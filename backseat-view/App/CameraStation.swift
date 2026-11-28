@@ -194,8 +194,17 @@ final class CameraStation: ObservableObject {
         }
     }
 
+    /// True while start() waits for permissions, so a second tap (or the screen's own auto-start)
+    /// can't start the camera and microphone twice. Starting the microphone twice crashes the app.
+    private var starting = false
+
+    /// The live camera, for a smooth preview on this phone's screen (pictures sent out stay at 2-3 a second).
+    var captureSession: AVCaptureSession { rig.session }
+
     func start() async {
-        guard !running else { return }
+        guard !running, !starting else { return }
+        starting = true
+        defer { starting = false }
         problem = nil
         if !audioOnly {
             guard await AVCaptureDevice.requestAccess(for: .video) else {
@@ -660,7 +669,7 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     var onCry: ((Double) -> Void)?
     var rotation = 90
 
-    private let session = AVCaptureSession()
+    let session = AVCaptureSession()
     private let videoQueue = DispatchQueue(label: "backseat.video")
     private let soundQueue = DispatchQueue(label: "backseat.sound")
     private let ci = CIContext(options: [.cacheIntermediates: false])
@@ -694,7 +703,13 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private var currentMusic: Soothing?
     private var musicVolume: Float = 0.5
 
+    /// Changes the camera on the video queue, so it can never overlap a start or stop that's still
+    /// running there (that overlap crashes AVFoundation, e.g. tapping Flip right after starting).
     func startVideo(front: Bool, night: Bool = false, lidar: Bool = false) throws {
+        try videoQueue.sync { try configureVideo(front: front, night: night, lidar: lidar) }
+    }
+
+    private func configureVideo(front: Bool, night: Bool, lidar: Bool) throws {
         session.beginConfiguration()
         session.sessionPreset = .vga640x480
         session.automaticallyConfiguresApplicationAudioSession = false
@@ -762,8 +777,7 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             }
         }
         session.commitConfiguration()
-        let running = self.session
-        videoQueue.async { if !running.isRunning { running.startRunning() } }
+        if !session.isRunning { session.startRunning() }
     }
 
     /// Night view: turns the depth map into a gray picture, near = bright, far = dark (about 0.3 to 2.5 m).

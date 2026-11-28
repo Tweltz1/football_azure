@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 private let navy = Color(red: 0.06, green: 0.11, blue: 0.2)
@@ -781,7 +782,16 @@ struct CameraScreen: View {
         ZStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    PicturePanel(image: station.preview, mood: station.running ? station.mood : nil, placeholder: "Tap Start Camera")
+                    LiveCameraPanel(station: station)
+                    if station.running {
+                        HStack {
+                            Button { station.rotation = (station.rotation + 90) % 360 } label: { Label("Rotate", systemImage: "rotate.right") }
+                            Spacer()
+                            Button { station.flip() } label: { Label("Flip", systemImage: "arrow.triangle.2.circlepath.camera") }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .card()
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Set up").font(.headline)
                         StepRow(number: 1, text: "Mount this phone on the back of a front headrest, camera facing the baby. Plug it in.")
@@ -819,13 +829,6 @@ struct CameraScreen: View {
                     }
                     if station.running {
                         BigButton(title: "Dark screen", symbol: "moon.fill") { darkScreen = true }
-                        HStack {
-                            Button { station.rotation = (station.rotation + 90) % 360 } label: { Label("Rotate", systemImage: "rotate.right") }
-                            Spacer()
-                            Button { station.flip() } label: { Label("Flip", systemImage: "arrow.triangle.2.circlepath.camera") }
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .card()
                         if CameraStation.nightViewAvailable {
                             VStack(alignment: .leading, spacing: 6) {
                                 Toggle(isOn: Binding(get: { station.nightView }, set: { station.nightView = $0 })) {
@@ -1048,6 +1051,69 @@ struct DriverSettings: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+}
+
+/// Camera phone's own preview: the live camera (smooth) for the normal camera, the 2-3 pictures a
+/// second for the night views (they're drawn from depth, not the live camera).
+struct LiveCameraPanel: View {
+    @ObservedObject var station: CameraStation
+
+    var body: some View {
+        if station.running && !station.nightView && !station.lidarView {
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 22).fill(navy)
+                LiveCameraView(session: station.captureSession, rotation: station.rotation)
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                Label(station.mood.title, systemImage: station.mood.symbol)
+                    .font(.subheadline.weight(.bold))
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .foregroundStyle(.white)
+                    .padding(10)
+            }
+            .frame(height: 320)
+            .accessibilityLabel("Live camera")
+        } else {
+            PicturePanel(image: station.preview, mood: station.running ? station.mood : nil, placeholder: "Tap Start Camera")
+        }
+    }
+}
+
+struct LiveCameraView: UIViewRepresentable {
+    let session: AVCaptureSession
+    let rotation: Int
+
+    final class PreviewView: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+        var rotation = 90
+
+        /// The camera's connection is replaced on Flip, so the turn is put back on each layout.
+        func applyRotation() {
+            guard let connection = preview.connection else { return }
+            let angle = CGFloat(rotation)
+            if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            applyRotation()
+        }
+    }
+
+    func makeUIView(context: Context) -> PreviewView {
+        let view = PreviewView()
+        view.preview.session = session
+        view.preview.videoGravity = .resizeAspect
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ view: PreviewView, context: Context) {
+        view.rotation = rotation
+        view.applyRotation()
+        view.setNeedsLayout()
     }
 }
 
