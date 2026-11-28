@@ -333,7 +333,7 @@ final class CameraStation: ObservableObject {
             var txt = NWTXTRecord()
             txt["id"] = Pairing.myID()
             txt["kind"] = home ? "baby" : "car"
-            listener.service = NWListener.Service(name: Pairing.name(or: home ? "Baby Phone" : "Back-seat camera"), type: BVLink.service, txtRecord: txt)
+            listener.service = NWListener.Service(name: Pairing.name(or: home ? "Baby Phone" : "Car seat phone"), type: BVLink.service, txtRecord: txt)
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated { self?.accept(connection) }
             }
