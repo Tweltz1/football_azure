@@ -62,6 +62,12 @@ final class CameraStation: ObservableObject {
 
     /// Car without a screen: this phone is alone above the car seat and dings by itself.
     var solo = false
+    /// One-phone CarPlay: this phone faces the baby AND is the phone connected to CarPlay, so it
+    /// runs the baby card (Live Activity) itself. CarPlay shows that card on its Dashboard.
+    var carPlayCard = false
+    private var ownCard: CarCard?
+    private var cardMood: BabyMood?
+    @Published private(set) var cardProblem: String?
     /// What it last dinged for, shown on screen.
     @Published private(set) var lastDing: (title: String, at: Date)?
     private let ding = Ding()
@@ -295,6 +301,19 @@ final class CameraStation: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = false
         running = false
         carScreen.show(mood: .offline, paused: false, phoneSound: false)
+        ownCard?.end()
+        ownCard = nil
+        cardMood = nil
+    }
+
+    /// One-phone CarPlay: refresh this phone's own baby card (picture every 4 s, mood changes at once).
+    private func updateOwnCard() {
+        if ownCard == nil { ownCard = CarCard(place: "Back seat") }
+        let changed = mood != cardMood
+        let startedCrying = changed && mood == .crying
+        cardMood = mood
+        let alert: CardAlert? = startedCrying ? (title: "Baby is crying", body: "Stork View hears crying in the back seat.") : nil
+        cardProblem = ownCard?.update(mood: mood, picture: audioOnly ? nil : preview, paused: false, force: changed, alert: alert)
     }
 
     // MARK: Network
@@ -605,6 +624,7 @@ final class CameraStation: ObservableObject {
         }
         if let musicUntil, now > musicUntil { stopMusic() }
         if solo { checkDings(now) }
+        if carPlayCard && running { updateOwnCard() }
         if talking && now.timeIntervalSince(lastTalk) > 1.5 { talking = false }
         let status = StatusMessage(mood: mood, level: level, dark: tooDark, battery: UIDevice.current.batteryLevel,
                                    music: music?.rawValue, talking: talking,

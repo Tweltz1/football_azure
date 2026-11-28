@@ -20,6 +20,7 @@ struct ContentView: View {
             case "camera": CameraScreen(tesla: false) { mode = "" }
             case "tesla": CameraScreen(tesla: true) { mode = "" }
             case "solo": CameraScreen(tesla: false, solo: true) { mode = "" }
+            case "carplayone": CameraScreen(tesla: false, carPlay: true) { mode = "" }
             case "babyphone": BabyPhoneScreen { mode = "" }
             case "listen": ListenScreen { mode = "" }
             case "driver": DriverScreen { mode = "" }
@@ -65,6 +66,8 @@ struct StartScreen: View {
                 }
 
                 ModeGroup(title: "Car with Apple CarPlay", symbol: "car.side.fill") {
+                    ModeCard(symbol: "iphone.rear.camera", color: mint, title: "One-phone CarPlay",
+                             detail: "Your phone faces the baby and stays connected to CarPlay. A baby card with a fresh snapshot shows on the CarPlay Dashboard. Only one phone needed.") { pick("carplayone") }
                     ModeCard(symbol: "video.fill", color: peach, title: "Back-seat camera",
                              detail: "Spare iPhone facing the baby. Sends the picture and sound to the driver's phone.") { pick("camera") }
                     ModeCard(symbol: "car.side.rear.open", color: sun, title: "Watch the back seat",
@@ -768,6 +771,8 @@ struct CameraScreen: View {
     let tesla: Bool
     /// Car without a screen: this phone works alone and dings.
     var solo = false
+    /// One-phone CarPlay: this phone is the camera and the CarPlay phone, and shows its own baby card.
+    var carPlay = false
     let back: () -> Void
     @StateObject private var station = CameraStation()
     @State private var darkScreen = false
@@ -781,7 +786,9 @@ struct CameraScreen: View {
                         Text("Set up").font(.headline)
                         StepRow(number: 1, text: "Mount this phone on the back of a front headrest, camera facing the baby. Plug it in.")
                         StepRow(number: 2, text: "Check the picture above. Use Rotate if it's sideways, Flip to switch cameras.")
-                        if solo {
+                        if carPlay {
+                            StepRow(number: 3, text: "Keep this phone connected to CarPlay: wireless CarPlay, or a USB cable long enough to reach the headrest. The baby card shows on the CarPlay Dashboard (swipe to the screen with the widgets and cards). If it's missing: Settings > General > CarPlay > your car > turn on Live Activities.")
+                        } else if solo {
                             StepRow(number: 3, text: "Pick the dings you want below. They play from this phone, so turn its volume up. The baby may hear them too.")
                         } else if tesla {
                             StepRow(number: 3, text: "Follow the Tesla steps below.")
@@ -799,6 +806,11 @@ struct CameraScreen: View {
                         SoloDingCard(station: station)
                     }
                     if let problem = station.problem { Text(problem).font(.footnote).foregroundStyle(.orange) }
+                    if carPlay, let problem = station.cardProblem { Text(problem).font(.footnote).foregroundStyle(.orange) }
+                    if carPlay {
+                        Text("The card's picture refreshes about every 4 seconds and says Quiet, Moving or Crying. Crying also makes the card chime. Apple doesn't let baby-camera apps put their own icon or video on the CarPlay screen, so the Dashboard card is how it shows.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if station.tooDark && station.running && !station.nightView && !station.lidarView && !station.lowLightBoost {
                         Text(CameraStation.nightViewAvailable
                              ? "It's too dark to see much. Turn on a night view below, or rely on sound and crying alerts."
@@ -828,7 +840,7 @@ struct CameraScreen: View {
                     } else {
                         BigButton(title: "Start Camera", symbol: "video.fill") { Task { await station.start() } }
                     }
-                    if !tesla && !solo {
+                    if !tesla && !solo && !carPlay {
                         StatusPill(text: station.viewers == 0 ? "Waiting for the driver's phone" : "Connected to the driver's phone",
                                    good: station.viewers > 0)
                         TapHint(name: Pairing.name(or: "Back-seat camera"), hint: "On the driver's phone pick Watch the back seat and tap \(Pairing.name(or: "Back-seat camera")). Then tap Allow here. Only once.")
@@ -847,9 +859,9 @@ struct CameraScreen: View {
         }
         .statusBarHidden(darkScreen)
         .toolbar(darkScreen ? .hidden : .visible, for: .navigationBar)
-        .modeToolbar(solo ? "Car-seat watcher" : tesla ? "Tesla camera" : "Back-seat camera", back: { station.stop(); back() })
+        .modeToolbar(carPlay ? "One-phone CarPlay" : solo ? "Car-seat watcher" : tesla ? "Tesla camera" : "Back-seat camera", back: { station.stop(); back() })
         .joinAlert(station)
-        .task { station.solo = solo; await station.start() }
+        .task { station.solo = solo; station.carPlayCard = carPlay; await station.start() }
     }
 }
 
