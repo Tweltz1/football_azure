@@ -54,16 +54,26 @@ struct BabyCardView: View {
 
     var body: some View {
         if family == .small {
-            // CarPlay Dashboard and Apple Watch: picture + one word.
-            HStack(spacing: 8) {
-                BabyThumb(data: state.thumb, size: 52)
-                VStack(alignment: .leading, spacing: 2) {
-                    MoodLabel(mood: state.mood, big: true)
-                    Text(place).font(.caption2).foregroundStyle(.white.opacity(0.7))
+            // CarPlay Dashboard and Apple Watch: CarPlay picks the card's size, so the picture fills
+            // the whole card and the mood sits on top of it.
+            ZStack(alignment: .bottomLeading) {
+                if let data = state.thumb, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                    LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+                } else {
+                    Color.white.opacity(0.06)
+                    Image(systemName: "figure.child").font(.system(size: 30)).foregroundStyle(mint)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                Spacer(minLength: 0)
+                Label(state.mood.title, systemImage: state.mood.symbol)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(moodColor(state.mood))
+                    .shadow(color: .black.opacity(0.8), radius: 3)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10).padding(.bottom, 6)
             }
-            .padding(8)
         } else {
             // Lock Screen: big picture, what the baby is doing, and for how long.
             HStack(spacing: 14) {

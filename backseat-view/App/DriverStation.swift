@@ -1183,13 +1183,20 @@ final class CarCard {
         guard image.size.width > 0, image.size.height > 0 else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        for width in [128.0, 100.0, 80.0] {
-            let size = CGSize(width: width, height: (width * image.size.height / image.size.width).rounded())
+        // The CarPlay card is wide, so a tall picture is cut to its middle 4:3 band first: every
+        // pixel sent then shows on the card. The whole state must stay under 4 KB after base64.
+        let aspect: CGFloat = 4.0 / 3.0
+        for width in [176.0, 152.0, 128.0, 100.0] {
+            let size = CGSize(width: width, height: (width / aspect).rounded())
+            // Draw the photo scaled to fill `size`, centered.
+            let scale = max(size.width / image.size.width, size.height / image.size.height)
+            let drawn = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let origin = CGPoint(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2)
             let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-                image.draw(in: CGRect(origin: .zero, size: size))
+                image.draw(in: CGRect(origin: origin, size: drawn))
             }
-            for quality in [0.55, 0.4, 0.25, 0.12] {
-                if let data = small.jpegData(compressionQuality: quality), data.count <= 2_300 { return data }
+            for quality in [0.5, 0.38, 0.28, 0.18, 0.1] {
+                if let data = small.jpegData(compressionQuality: quality), data.count <= 2_700 { return data }
             }
         }
         return nil
