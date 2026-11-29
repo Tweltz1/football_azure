@@ -1,8 +1,8 @@
 # Hood Protocol
 
-A separate iPhone app from Hood League FF and Backseat View (same "Hood" family name, its own app record): a hidden-role party game set at a college all-nighter in a basement. Most of the group are Crew; a few are Narcs, and one of them is the Snitch. The night gets darker as the game goes on, and a "bong rip" power lets the Host see who someone really is. It lives in `hood-protocol/` and has its own GitHub Actions workflow.
+A separate iPhone app from Hood League FF and Backseat View (same "Hood" family name, its own app record): a hidden-role party game set at a game night in a basement. Most of the group are Crew; a few are Crashers, and one of them is the Snitch. The night gets darker as the game goes on, and a "Read their texts" power lets the Host see who someone really is.
 
-Because of the drug references, the App Store age rating must be 17+.
+**No drinking or drug content.** Apple rejected 1.0 (Nov 2026) under 4.3(b) "drinking game" and 1.4.3 (promotes drugs/alcohol) when the theme was a college all-nighter with bong rips, keg stands and beer pong. Keep it clean: basement activities are video games, cup pong, cup flip and the couch, with snacks on the tables and no one drinking. Don't add alcohol, drugs or drinking-game mechanics back.
 
 **Modes:** play against bots on one phone; host or join **nearby** (MultipeerConnectivity, no internet, like Hood League's offline draft); host or join **online** with a 4-letter room code (Supabase Realtime broadcast on the Hood League project). Empty seats are filled by bots. The host phone runs the rules and sends each phone only its own view; online messages are encrypted per player.
 
@@ -12,7 +12,7 @@ The rules, names, art and text are original to this project. Do not copy cards, 
 
 ## Layout
 - `Engine/`: Swift package `RogueEngine` with every game rule (`GameState`) and the bot players (`Bot`). No UI code, fully unit tested.
-- `App/`: SwiftUI app. `Table.swift` (host and guest tables), `Net/` (nearby and online transports, wire format, encryption), `Views/` (home, lobby, game, appearance editor), `Hangout/` (the cartoon basement drawn in the Hood League art style: tap to move your character to the video games, beer pong, the bong or the couch; everyone else hangs out on their own).
+- `App/`: SwiftUI app. `Table.swift` (host and guest tables), `Net/` (nearby and online transports, wire format, encryption), `Views/` (home, lobby, game, appearance editor), `Hangout/` (the cartoon basement drawn in the Hood League art style: tap to move your character to the video games, cup pong, cup flip or the couch; everyone else hangs out on their own).
 - `App/Look.swift`: a player's appearance, sent to the table as a short code (`SeatInfo.look`).
 - `project.yml`: XcodeGen spec. The `.xcodeproj` is generated, not committed.
 - `tools/`: `basement_icon.py` (the app icon: the Hood League crew from the Hood League icon, in the basement; render its SVG to `AppIcon.png`) and Apple bundle ID registration.

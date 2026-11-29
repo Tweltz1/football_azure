@@ -48,11 +48,13 @@ def couch():
             f'<rect x="780" y="610" width="90" height="150" rx="36" fill="#5d4280" stroke="{INK}" stroke-width="7"/>')
 
 
-def cup(x, y, s=1, rot=0):
-    return (f'<g transform="translate({x} {y}) rotate({rot}) scale({s})" stroke="{INK}" stroke-width="6" stroke-linejoin="round">'
-            f'<path d="M-34 -50 L34 -50 L26 40 L-26 40Z" fill="#e0302e"/>'
-            f'<path d="M-36 -52 L36 -52" stroke="#fff" stroke-width="10" stroke-linecap="round"/>'
-            f'<path d="M-30 -20 L30 -20" stroke="#b02020" stroke-width="5"/></g>')
+def card(x, y, rot, fill, mark):
+    """A face-down party-game card in a fan at their feet."""
+    return (f'<g transform="translate({x} {y}) rotate({rot})" stroke="{INK}" stroke-width="6" stroke-linejoin="round">'
+            f'<rect x="-40" y="-58" width="80" height="116" rx="12" fill="{fill}"/>'
+            f'<rect x="-28" y="-46" width="56" height="92" rx="8" fill="none" stroke="#fff" stroke-width="5" opacity=".8"/>'
+            f'<text x="0" y="20" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" '
+            f'font-size="56" fill="#fff" stroke="{INK}" stroke-width="4" paint-order="stroke">{mark}</text></g>')
 
 
 def icon():
@@ -75,8 +77,9 @@ def icon():
         f'<path d="M-20 760 L1044 760 L1044 1050 L-20 1050Z" fill="#666c7a" stroke="{INK}" stroke-width="6"/>',
         f'<ellipse cx="512" cy="900" rx="430" ry="110" fill="#5b45a8" stroke="{INK}" stroke-width="6"/>',
         crew_line(530, 830, 0.92),
-        # Red cups at their feet instead of footballs
-        cup(512, 920, 0.8), cup(440, 930, 0.75, -12), cup(584, 930, 0.75, 12), cup(476, 885, 0.7, -6), cup(548, 885, 0.7, 6),
+        # A fan of house-rule cards at their feet instead of footballs
+        card(420, 925, -24, "#3ddc97", "?"), card(466, 905, -12, "#2f80ed", "?"), card(512, 898, 0, PURPLE, "?"),
+        card(558, 905, 12, "#ff6b6b", "?"), card(604, 925, 24, "#f5b84a", "?"),
         '</g>',
         f'<circle cx="512" cy="512" r="470" fill="none" stroke="{INK}" stroke-width="14"/>',
         f'<circle cx="512" cy="512" r="486" fill="none" stroke="{PURPLE}" stroke-width="14"/>',

@@ -61,7 +61,7 @@ struct GameView: View {
             }
         }
         .onChange(of: table.view.map(rips) ?? []) { _, found in
-            // A bong rip you just took: show the Host what they learned, once.
+            // Texts you just read: show the Host what they learned, once.
             defer { ripsSeen = found.count }
             guard found.count > ripsSeen, let last = found.last else { return }
             ripResult = last
@@ -118,7 +118,7 @@ struct GameView: View {
     }
 }
 
-// MARK: - Bong rip
+// MARK: - Reading texts
 
 struct RipResult: Identifiable, Equatable {
     var id: Int
@@ -126,7 +126,7 @@ struct RipResult: Identifiable, Equatable {
     var team: Team
 }
 
-/// What the Host learns from a bong rip. Only their phone shows it.
+/// What the Host learns from reading someone's texts. Only their phone shows it.
 struct RipResultView: View {
     let view: PlayerView
     let result: RipResult
@@ -136,10 +136,10 @@ struct RipResultView: View {
         let seat = view.seats[result.target]
         let narc = result.team != .crew
         VStack(spacing: 16) {
-            Image(systemName: "smoke.fill").font(.system(size: 34)).foregroundStyle(.secondary)
-            Text("\(seat.info.name) took the rip").font(.title3.weight(.bold))
+            Image(systemName: "iphone").font(.system(size: 34)).foregroundStyle(.secondary)
+            Text("You read \(seat.info.name)'s texts").font(.title3.weight(.bold))
             LookPortrait(code: seat.info.look, size: 90)
-            Text(narc ? "They're a Narc" : "They're Crew")
+            Text(narc ? "They're a Crasher" : "They're Crew")
                 .font(.largeTitle.weight(.black))
                 .foregroundStyle(narc ? Theme.breach : Theme.secure)
             Text("Only you can see this, and only this once. Tell everyone the truth, or lie.")
@@ -181,8 +181,8 @@ struct RoleRevealView: View {
     }
 }
 
-/// Heads down at the start of the night. Narcs open their eyes and see each other, and the Snitch
-/// puts a thumb up so the Narcs know who it is. Everyone gets the same screen length, so nobody's
+/// Heads down at the start of the night. Crashers open their eyes and see each other, and the Snitch
+/// puts a thumb up so the Crashers know who it is. Everyone gets the same screen length, so nobody's
 /// phone gives them away.
 struct LightsOutView: View {
     let view: PlayerView
@@ -204,7 +204,7 @@ struct LightsOutView: View {
                             if seat.role == .rogueAI {
                                 Label("Snitch", systemImage: "hand.thumbsup.fill").foregroundStyle(Theme.rogue).font(.subheadline.weight(.bold))
                             } else {
-                                Text("Narc").foregroundStyle(Theme.breach).font(.subheadline.weight(.bold))
+                                Text("Crasher").foregroundStyle(Theme.breach).font(.subheadline.weight(.bold))
                             }
                         }
                         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -225,12 +225,12 @@ struct LightsOutView: View {
     private func message(sees: Bool) -> String {
         switch view.myRole {
         case .crew:
-            return "Heads down, eyes closed. The Narcs are looking around the room right now. Wait for the lights."
+            return "Heads down, eyes closed. The Crashers are looking around the room right now. Wait for the lights."
         case .saboteur:
-            return "Open your eyes. These are the Narcs. The one with a thumb up is the Snitch."
+            return "Open your eyes. These are the Crashers. The one with a thumb up is the Snitch."
         case .rogueAI:
-            return sees ? "Thumb up. At a small table you get to look too: these are your Narcs."
-                        : "Put your thumb up and keep your eyes closed. The Narcs see you, but you don't know who they are."
+            return sees ? "Thumb up. At a small table you get to look too: these are your Crashers."
+                        : "Put your thumb up and keep your eyes closed. The Crashers see you, but you don't know who they are."
         }
     }
 }
@@ -319,7 +319,7 @@ struct BoardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             track(title: "Chill", filled: view.secureCount, total: GameState.securesToWin, color: Theme.secure) { _ in nil }
-            track(title: "Busted", filled: view.breachCount, total: GameState.breachesToWin, color: Theme.breach) { index in
+            track(title: "Chaos", filled: view.breachCount, total: GameState.breachesToWin, color: Theme.breach) { index in
                 index < view.powers.count ? view.powers[index]?.symbol : "flag.checkered"
             }
             HStack {
@@ -530,7 +530,7 @@ struct LogView: View {
         case let .abortResolved(accepted):
             return accepted ? "The whole hand got tossed." : "The veto was shut down."
         case let .scanned(by, target):
-            return "\(name(by)) hit the bong with \(name(target))."
+            return "\(name(by)) read \(name(target))'s texts."
         case let .sensorSweep(by):
             return "\(name(by)) checked the group chat."
         case let .emergencyCommand(by, chosen):

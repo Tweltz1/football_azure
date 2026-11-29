@@ -32,7 +32,7 @@ struct Look: Equatable {
                                        // Hot pink, electric blue, orange, platinum, teal
                                        0xFF5FA2, 0x2F6BFF, 0xFF8A2A, 0xF3EBD2, 0x1FB5A8]
     static let hats = ["None", "Cap", "Backwards cap", "Beanie", "Party hat", "Cowboy hat", "Crown", "Traffic cone",
-                       "Viking helmet", "Propeller cap", "Chef hat", "Tinfoil hat", "Angel halo", "Beer helmet",
+                       "Viking helmet", "Propeller cap", "Chef hat", "Tinfoil hat", "Angel halo", "Soda helmet",
                        "Top hat", "Wizard hat", "Pirate hat", "Bucket hat", "Beret", "Bunny ears", "Devil horns",
                        "Graduation cap", "Durag", "Bandana"]
     static let tops = ["Tee", "Hoodie", "Jersey", "Tank", "Dress", "Hawaiian shirt", "Tuxedo", "Toga", "Letterman jacket", "Referee shirt",

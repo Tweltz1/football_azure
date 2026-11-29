@@ -12,7 +12,7 @@ struct Stats: Codable, Equatable {
     var crewWins = 0
     var narcWins = 0
     var snitchWins = 0
-    // Basement counts, kept on this phone
+    // Basement counts, kept on this phone (the two old counts are no longer earned or shown)
     var bongRips = 0
     var kegStands = 0
     var pongWins = 0
@@ -51,7 +51,7 @@ struct Stats: Codable, Equatable {
 
 /// Things you do in the basement that count toward unlocks.
 enum BasementFeat {
-    case bongRip, kegStand, pongWin, gameWin, flipWin
+    case pongWin, gameWin, flipWin
 }
 
 /// A row of `hood_protocol_profiles`.
@@ -270,13 +270,11 @@ final class Account: NSObject, ObservableObject {
         return Unlocks.newlyUnlocked(before: before, after: stats)
     }
 
-    /// Counts a bong rip, keg stand or win in the basement. Returns the names of anything it unlocked.
+    /// Counts a win in the basement. Returns the names of anything it unlocked.
     @discardableResult
     func record(_ feat: BasementFeat) -> [String] {
         let before = stats
         switch feat {
-        case .bongRip: localStats.bongRips += 1
-        case .kegStand: localStats.kegStands += 1
         case .pongWin: localStats.pongWins += 1
         case .gameWin: localStats.gameWins += 1
         case .flipWin: localStats.flipWins += 1
