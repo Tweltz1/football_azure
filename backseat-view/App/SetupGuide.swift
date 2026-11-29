@@ -200,18 +200,18 @@ struct GuideArt: View {
                 PhoneMock(title: "Baby phone", rows: [.picture, .breath("Breathing motion: about 34 a minute"),
                                                        .toggle("Front night view + breathing", true)])
             case .tesla:
-                Placement(items: [("iphone", "iPhone on the headrest"), ("figure.child", "Baby"), ("bolt.car.fill", "Tesla screen")], gaps: ["faces", "internet"])
+                CarScene(screen: "Tesla screen shows the baby", link: "over the internet")
                 TeslaScreenMock()
                 PhoneMock(title: "Tesla camera", rows: [.toggle("Show on a Tesla screen", true), .text("1  Go to weltzcraft.com/storkview/car"),
                                                          .code("482 913"), .text("3  Tap Allow   4  Tap to start")])
             case .oneCarPlay:
-                Placement(items: [("iphone.rear.camera", "Your phone on the headrest"), ("figure.child", "Baby"), ("display", "CarPlay screen")], gaps: ["faces", "wireless or cable"])
+                CarScene(screen: "CarPlay screen shows the baby card", link: "wireless or cable")
                 CarPlayScreenMock(mood: .quiet)
             case .carPlay:
-                Placement(items: [("iphone", "Car seat phone on the headrest"), ("iphone", "Car parent phone"), ("display", "CarPlay screen")], gaps: ["direct", "wireless or cable"])
+                CarScene(screen: "CarPlay screen shows the baby card", link: "wireless or cable", phone: "Car seat phone on the front headrest, facing the baby", parentPhone: true)
                 CarPlayScreenMock(mood: .moving)
             case .solo:
-                Placement(items: [("iphone", "iPhone above the car seat"), ("figure.child", "Baby"), ("bell.fill", "Ding")], gaps: ["faces", ""])
+                CarScene(screen: nil, link: "", phone: "iPhone on the front headrest, facing the baby. It dings by itself.")
                 PhoneMock(title: "Car-seat watcher", rows: [.text("Ding on this phone when the baby is…"), .toggle("Crying (double ding)", true),
                                                              .toggle("Fussing", true), .toggle("Waking up (camera)", true), .button("Test the ding")])
             case .general:
@@ -356,13 +356,7 @@ struct CarPlayScreenMock: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("CarPlay Dashboard").font(.caption.bold()).frame(maxWidth: .infinity)
             VStack(spacing: 6) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.78, green: 0.88, blue: 0.74))
-                    Path { p in p.move(to: CGPoint(x: 20, y: 60)); p.addLine(to: CGPoint(x: 140, y: 30)); p.addLine(to: CGPoint(x: 260, y: 50)) }
-                        .stroke(Color.blue, lineWidth: 4)
-                    Image(systemName: "location.north.circle.fill").font(.title3).foregroundStyle(.blue)
-                }
-                .frame(height: 70)
+                MapMock().frame(height: 78).clipShape(RoundedRectangle(cornerRadius: 12))
                 HStack(spacing: 6) {
                     BabyCardMock(mood: mood)
                     VStack(alignment: .leading, spacing: 2) {
@@ -427,5 +421,178 @@ struct TeslaScreenMock: View {
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: 320)
+    }
+}
+
+/// A small map like the one on the CarPlay Dashboard: streets, a river, the route and the car.
+struct MapMock: View {
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
+            ZStack {
+                Color(red: 0.93, green: 0.94, blue: 0.9)
+                // Park and river
+                RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.76, green: 0.88, blue: 0.72))
+                    .frame(width: w * 0.26, height: h * 0.5).position(pt(0.2, 0.3))
+                Path { p in
+                    p.move(to: pt(0.55, -0.1))
+                    p.addCurve(to: pt(1.05, 0.75), control1: pt(0.62, 0.45), control2: pt(0.9, 0.35))
+                }
+                .stroke(Color(red: 0.62, green: 0.8, blue: 0.95), lineWidth: h * 0.16)
+                // Streets
+                Path { p in
+                    for y in [0.22, 0.58, 0.9] as [CGFloat] { p.move(to: pt(0, y)); p.addLine(to: pt(1, y + 0.06)) }
+                    for x in [0.12, 0.38, 0.66, 0.88] as [CGFloat] { p.move(to: pt(x, 0)); p.addLine(to: pt(x - 0.05, 1)) }
+                }
+                .stroke(Color.white, lineWidth: 3)
+                // Highway
+                Path { p in
+                    p.move(to: pt(-0.05, 0.95))
+                    p.addCurve(to: pt(1.05, 0.1), control1: pt(0.35, 0.8), control2: pt(0.6, 0.3))
+                }
+                .stroke(Color(red: 1.0, green: 0.85, blue: 0.5), lineWidth: 5)
+                // Route
+                Path { p in
+                    p.move(to: pt(0.36, 0.78))
+                    p.addLine(to: pt(0.35, 0.6))
+                    p.addLine(to: pt(0.64, 0.62))
+                    p.addLine(to: pt(0.66, 0.26))
+                    p.addLine(to: pt(0.82, 0.27))
+                }
+                .stroke(Color.blue, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                Image(systemName: "location.north.circle.fill").font(.callout)
+                    .foregroundStyle(.white, .blue).position(pt(0.36, 0.78))
+                Image(systemName: "mappin.circle.fill").font(.callout)
+                    .foregroundStyle(.white, .red).position(pt(0.82, 0.24))
+            }
+        }
+    }
+}
+
+/// Side view of the car showing where everything goes: baby in the back, the phone on the front
+/// headrest between the baby and the screen, and the car's screen up front.
+struct CarScene: View {
+    /// What the car's screen does (nil: no screen in this setup).
+    let screen: String?
+    let link: String
+    var phone = "Phone on the front headrest, facing the baby"
+    var parentPhone = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            GeometryReader { g in
+                let w = g.size.width, h = g.size.height
+                func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
+                ZStack {
+                    // Car body (front of the car is on the left)
+                    Path { p in
+                        p.move(to: pt(0.03, 0.74))
+                        p.addLine(to: pt(0.03, 0.56))
+                        p.addQuadCurve(to: pt(0.24, 0.42), control: pt(0.05, 0.45))
+                        p.addLine(to: pt(0.36, 0.12))
+                        p.addLine(to: pt(0.76, 0.1))
+                        p.addQuadCurve(to: pt(0.96, 0.46), control: pt(0.92, 0.12))
+                        p.addLine(to: pt(0.97, 0.74))
+                        p.closeSubpath()
+                    }
+                    .fill(Color.accentColor.opacity(0.14))
+                    // Cabin (windows)
+                    Path { p in
+                        p.move(to: pt(0.27, 0.44))
+                        p.addLine(to: pt(0.375, 0.17))
+                        p.addLine(to: pt(0.75, 0.15))
+                        p.addQuadCurve(to: pt(0.9, 0.46), control: pt(0.87, 0.17))
+                        p.addLine(to: pt(0.9, 0.7))
+                        p.addLine(to: pt(0.27, 0.7))
+                        p.closeSubpath()
+                    }
+                    .fill(Color(.systemBackground).opacity(0.85))
+                    // Wheels
+                    ForEach([0.2, 0.8] as [CGFloat], id: \.self) { x in
+                        Circle().fill(Color(white: 0.2)).frame(width: w * 0.15, height: w * 0.15).position(pt(x, 0.78))
+                        Circle().fill(Color(white: 0.7)).frame(width: w * 0.06, height: w * 0.06).position(pt(x, 0.78))
+                    }
+                    // Dashboard and the car's screen
+                    Path { p in
+                        p.move(to: pt(0.27, 0.7)); p.addLine(to: pt(0.27, 0.46)); p.addLine(to: pt(0.33, 0.46))
+                        p.addLine(to: pt(0.35, 0.7)); p.closeSubpath()
+                    }
+                    .fill(Color.gray.opacity(0.45))
+                    if screen != nil {
+                        RoundedRectangle(cornerRadius: 3).fill(Color.blue)
+                            .frame(width: w * 0.022, height: h * 0.2)
+                            .rotationEffect(.degrees(12)).position(pt(0.355, 0.42))
+                    }
+                    if parentPhone {
+                        RoundedRectangle(cornerRadius: 2).fill(Color.orange)
+                            .frame(width: w * 0.014, height: h * 0.1)
+                            .rotationEffect(.degrees(60)).position(pt(0.385, 0.6))
+                    }
+                    // Front seat: base, back, headrest
+                    RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.6))
+                        .frame(width: w * 0.11, height: h * 0.07).position(pt(0.475, 0.66))
+                    RoundedRectangle(cornerRadius: 5).fill(Color.gray.opacity(0.6))
+                        .frame(width: w * 0.035, height: h * 0.34)
+                        .rotationEffect(.degrees(8)).position(pt(0.53, 0.48))
+                    RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.6))
+                        .frame(width: w * 0.035, height: h * 0.11).position(pt(0.515, 0.25))
+                    // What the phone sees
+                    Path { p in
+                        p.move(to: pt(0.553, 0.27)); p.addLine(to: pt(0.74, 0.3)); p.addLine(to: pt(0.7, 0.62)); p.closeSubpath()
+                    }
+                    .fill(Color.yellow.opacity(0.28))
+                    // Phone on the back of the headrest
+                    RoundedRectangle(cornerRadius: 2).fill(Color.accentColor)
+                        .frame(width: w * 0.016, height: h * 0.14).position(pt(0.545, 0.26))
+                    // Rear-facing car seat with the baby, on the back seat
+                    RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.6))
+                        .frame(width: w * 0.2, height: h * 0.07).position(pt(0.76, 0.67))
+                    RoundedRectangle(cornerRadius: 5).fill(Color.gray.opacity(0.6))
+                        .frame(width: w * 0.035, height: h * 0.36)
+                        .rotationEffect(.degrees(12)).position(pt(0.865, 0.47))
+                    Path { p in
+                        p.move(to: pt(0.66, 0.6))
+                        p.addQuadCurve(to: pt(0.8, 0.3), control: pt(0.83, 0.64))
+                    }
+                    .stroke(Color(red: 1.0, green: 0.62, blue: 0.52), style: StrokeStyle(lineWidth: w * 0.022, lineCap: .round))
+                    Image(systemName: "figure.child").font(.system(size: h * 0.2))
+                        .foregroundStyle(.primary).rotationEffect(.degrees(-20)).position(pt(0.725, 0.45))
+                    // Number badges
+                    Badge(n: 1).position(pt(0.74, 0.22))
+                    Badge(n: 2).position(pt(0.56, 0.08))
+                    if screen != nil { Badge(n: 3).position(pt(0.31, 0.3)) }
+                    if parentPhone { Badge(n: 4).position(pt(0.43, 0.52)) }
+                }
+            }
+            .aspectRatio(2.0, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 5) {
+                Row(n: 1, text: "Baby in the car seat, in the back")
+                Row(n: 2, text: phone)
+                if let screen { Row(n: 3, text: link.isEmpty ? screen : "\(screen) (\(link))") }
+                if parentPhone { Row(n: 4, text: "Car parent phone up front, connected to CarPlay") }
+            }
+        }
+        .padding(12)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private struct Badge: View {
+        let n: Int
+        var body: some View {
+            Text("\(n)").font(.caption2.bold()).foregroundStyle(.white)
+                .frame(width: 18, height: 18).background(Color.accentColor, in: Circle())
+        }
+    }
+
+    private struct Row: View {
+        let n: Int
+        let text: String
+        var body: some View {
+            HStack(alignment: .top, spacing: 8) {
+                Badge(n: n)
+                Text(text).font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
