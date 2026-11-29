@@ -1,6 +1,6 @@
 // Makes the two example pictures for Stork View's "See example" screens with Gemini image generation.
 //   node backseat-view/tools/example_art.mjs   (writes /tmp/example-art/<name>.png; skips ones already in the app)
-// Env: GEMINI_KEY. Every request is counted and the total printed, so spend can be tracked.
+// Run 2 (2026-11-28, after the credit top-up). Env: GEMINI_KEY. Every request is counted and the total printed, so spend can be tracked.
 import fs from 'node:fs';
 
 const KEY = process.env.GEMINI_KEY;
