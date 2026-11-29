@@ -429,7 +429,7 @@ struct MapMock: View {
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
-            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
+            let pt: (CGFloat, CGFloat) -> CGPoint = { x, y in CGPoint(x: x * w, y: y * h) }
             ZStack {
                 Color(red: 0.93, green: 0.94, blue: 0.9)
                 // Park and river
@@ -483,7 +483,7 @@ struct CarScene: View {
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { g in
                 let w = g.size.width, h = g.size.height
-                func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
+                let pt: (CGFloat, CGFloat) -> CGPoint = { x, y in CGPoint(x: x * w, y: y * h) }
                 ZStack {
                     // Car body (front of the car is on the left)
                     Path { p in
