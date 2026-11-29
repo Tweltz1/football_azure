@@ -620,8 +620,14 @@ final class CameraStation: ObservableObject {
     }
 
     private func tick() {
-        // About 3 pictures a second while a parked Tesla is watching, otherwise 2.
-        rig.frameInterval = carScreen.wantsFastPictures ? 0.33 : 0.5
+        // About 8 pictures a second while another phone is watching over the direct link (4 for the
+        // night views, which are drawn from depth), 3 while a parked Tesla is watching, otherwise 2.
+        // The link skips pictures by itself when it can't keep up, so sound stays live.
+        if viewers > 0 {
+            rig.frameInterval = nightView || lidarView ? 0.25 : 0.125
+        } else {
+            rig.frameInterval = carScreen.wantsFastPictures ? 0.33 : 0.5
+        }
         let now = Date()
         if now.timeIntervalSince(lastCry) < 4 {
             mood = .crying
