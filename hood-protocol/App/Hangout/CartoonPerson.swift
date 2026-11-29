@@ -10,13 +10,9 @@ enum CartoonPerson {
         case sit
         case game
         case pongThrow(Double, CGFloat)   // 0...1 through the throw, facing right (1) or left (-1)
-        case bong(Double)                 // 0...1 through the rip
         case wave(Double)
-        case drink(Double)                // 0...1 through a cup
-        case flick(Double, CGFloat)       // 0...1 through one flip cup try
+        case flick(Double, CGFloat)       // 0...1 through one cup flip try
         case cheer(Double)
-        case kegStand(Double)             // seconds into the stand
-        case holdLegs
     }
 
     /// The face someone is making.
@@ -47,9 +43,7 @@ enum CartoonPerson {
         let sleeve = [3, 4, 7, 12].contains(look.top) ? skin : look.top == 6 ? Color(hex: 0x15151A) : look.top == 13 ? Color(hex: 0xF4F1EA) : shirt
 
         // Shadow on the floor
-        if case .kegStand = pose {} else {
-            ctx.fill(Path(ellipseIn: CGRect(x: -56, y: -10, width: 112, height: 22)), with: .color(.black.opacity(0.18)))
-        }
+        ctx.fill(Path(ellipseIn: CGRect(x: -56, y: -10, width: 112, height: 22)), with: .color(.black.opacity(0.18)))
 
         var lift: CGFloat = 0
         var legSwing: Double = 0
@@ -60,25 +54,18 @@ enum CartoonPerson {
         case .game:
             // Low on a beanbag
             lift = -34
-        case .sit, .bong:
+        case .sit:
             // Up on the couch cushions, legs hanging down to the floor
             lift = 30
         case let .cheer(clock):
             lift = CGFloat(abs(sin(clock * 6))) * 12
-        case let .kegStand(seconds):
-            // Legs kicking while upside down
-            if HangoutModel.kegFlip(seconds) == 1 { legSwing = 0.35 * sin(time * 7) }
         default:
             break
         }
         var body = ctx
         body.translateBy(x: 0, y: -lift)
-        // Coughing after a rip
-        if case let .bong(k) = pose, k > 0.8, k < 0.96 {
-            body.translateBy(x: 3 * CGFloat(sin(time * 45)), y: 2 * CGFloat(sin(time * 31)))
-        }
         let seated: Bool
-        switch pose { case .sit, .game, .bong: seated = true; default: seated = false }
+        switch pose { case .sit, .game: seated = true; default: seated = false }
 
         // A superhero cape hangs behind everything
         if look.top == 15 {
@@ -282,8 +269,8 @@ enum CartoonPerson {
         var left = CGPoint(x: -44, y: -70)
         var right = CGPoint(x: 44, y: -70)
         var holding: (() -> Void)?
-        var front: (() -> Void)?
-        var face = Face.smile
+        let front: (() -> Void)? = nil
+        let face = Face.smile
         switch pose {
         case let .walk(phase):
             left = CGPoint(x: -44 - 6 * sin(phase), y: -72)
@@ -307,12 +294,6 @@ enum CartoonPerson {
                 let ball = facing > 0 ? right : left
                 holding = { outlined(body, Path(ellipseIn: CGRect(x: ball.x - 7, y: ball.y - 16, width: 14, height: 14)), .white, width: 2.5) }
             }
-        case let .drink(k):
-            let raise = k < 0.22 ? smooth(k / 0.22) : k > 0.8 ? smooth((1 - k) / 0.2) : 1
-            right = CGPoint(x: 44 - 28 * raise, y: -70 - 92 * raise)
-            if raise > 0.6 { face = .sip }
-            let hand = right
-            front = { redCup(body, at: CGPoint(x: hand.x - 2, y: hand.y + 10), tilt: -70 * raise, empty: false) }
         case let .flick(k, facing):
             // Reach under the lip of the cup hanging off the table edge, then flick it up
             let reach = smooth(min(1, k / 0.3))
@@ -323,73 +304,6 @@ enum CartoonPerson {
         case let .cheer(clock):
             left = CGPoint(x: -58, y: -214 - 12 * sin(clock * 12))
             right = CGPoint(x: 58, y: -214 - 12 * sin(clock * 12 + 1.5))
-        case let .kegStand(seconds):
-            let over = HangoutModel.kegFlip(seconds)
-            if seconds < 0.6 {
-                left = CGPoint(x: -26, y: -84)
-                right = CGPoint(x: 26, y: -84)
-            } else if seconds < 6.3 {
-                left = CGPoint(x: -22, y: -205)
-                right = CGPoint(x: 22, y: -205)
-                if over == 1 { face = .sip }
-            } else {
-                left = CGPoint(x: -58, y: -214 - 12 * sin(time * 12))
-                right = CGPoint(x: 58, y: -214 - 12 * sin(time * 12 + 1.5))
-            }
-        case .holdLegs:
-            // Reaching over to hold the legs of whoever's on the keg, just to their left
-            left = CGPoint(x: -76, y: -196)
-            right = CGPoint(x: -30, y: -206)
-        case let .bong(k):
-            // Pick it up, light the bowl while pulling, clear it, put it down, hold it in, cough it out
-            let inHand = k >= 0.06 && k <= 0.72
-            let raise: Double
-            switch k {
-            case ..<0.06: raise = 0
-            case ..<0.14: raise = smooth((k - 0.06) / 0.08)
-            case ..<0.63: raise = 1
-            case ..<0.72: raise = 1 - smooth((k - 0.63) / 0.09)
-            default: raise = 0
-            }
-            let drop = CGFloat(1 - raise) * 30
-            let lighting = k >= 0.14 && k < 0.55
-            let clearing = k >= 0.55 && k < 0.63
-            if k < 0.06 {
-                left = CGPoint(x: -14, y: -76)
-                right = CGPoint(x: 18, y: -76)
-            } else if inHand {
-                right = CGPoint(x: 16, y: -122 + drop)
-                left = lighting ? CGPoint(x: -56, y: -120) : CGPoint(x: -22, y: -56 + drop)
-            }
-            switch k {
-            case 0.14..<0.63: face = .sip
-            case 0.63..<0.8: face = .puffed
-            case 0.8...: face = .cough
-            default: break
-            }
-            if inHand {
-                let fill = lighting ? (k - 0.14) / 0.41 : clearing ? 1.0 : 0
-                let cleared = clearing ? (k - 0.55) / 0.08 : 0
-                let lighter = left
-                front = {
-                    RoomArt.bong(body, base: CGPoint(x: 4, y: -50 + drop), scale: 1, smoke: (cleared, fill),
-                                 bubbling: lighting || clearing, ember: lighting || clearing, time: time)
-                    if lighting {
-                        // Lighter tipped into the bowl
-                        var hand = body
-                        hand.translateBy(x: lighter.x, y: lighter.y)
-                        hand.rotate(by: .degrees(35))
-                        outlined(hand, Path(roundedRect: CGRect(x: -6, y: -4, width: 12, height: 22), cornerRadius: 3), Color(hex: 0xE0302E), width: 2.5)
-                        let flicker = CGFloat(sin(time * 30)) * 2
-                        var flame = Path()
-                        flame.move(to: CGPoint(x: 0, y: -4))
-                        flame.addQuadCurve(to: CGPoint(x: 0, y: -22 - flicker), control: CGPoint(x: 9, y: -10))
-                        flame.addQuadCurve(to: CGPoint(x: 0, y: -4), control: CGPoint(x: -9, y: -10))
-                        hand.fill(flame, with: .color(Color(hex: 0xFFB33A)))
-                        hand.fill(Path(ellipseIn: CGRect(x: -2.5, y: -13, width: 5, height: 8)), with: .color(Color(hex: 0xFFF1A8)))
-                    }
-                }
-            }
         case let .wave(k):
             right = CGPoint(x: 66 + 10 * sin(k * 12), y: -196)
         default:
@@ -404,20 +318,6 @@ enum CartoonPerson {
     }
 
     private static func smooth(_ x: Double) -> Double { HangoutModel.smooth(max(0, min(1, x))) }
-
-    /// A red party cup held in a hand, bottom at the point.
-    static func redCup(_ ctx: GraphicsContext, at bottom: CGPoint, tilt: Double, empty: Bool) {
-        var cup = ctx
-        cup.translateBy(x: bottom.x, y: bottom.y)
-        cup.rotate(by: .degrees(tilt))
-        var path = Path()
-        path.move(to: CGPoint(x: -13, y: -36)); path.addLine(to: CGPoint(x: 13, y: -36))
-        path.addLine(to: CGPoint(x: 10, y: 0)); path.addLine(to: CGPoint(x: -10, y: 0)); path.closeSubpath()
-        outlined(cup, path, Color(hex: 0xE0302E), width: 3)
-        var rim = Path()
-        rim.move(to: CGPoint(x: -13, y: -34)); rim.addLine(to: CGPoint(x: 13, y: -34))
-        cup.stroke(rim, with: .color(.white), lineWidth: 4)
-    }
 
     // MARK: Parts
 
@@ -548,7 +448,7 @@ enum CartoonPerson {
             let ring = Path(ellipseIn: CGRect(x: -34, y: y, width: 68, height: 16))
             ctx.stroke(ring, with: .color(ink), lineWidth: 10)
             ctx.stroke(ring, with: .color(Color(hex: 0xFFE38A)), lineWidth: 5)
-        case 13: // Beer helmet: hard hat, a can on each side, straws down to the mouth
+        case 13: // Soda helmet: hard hat, a soda can on each side, straws down to the mouth
             for side in [-1.0, 1.0] {
                 var straw = Path()
                 straw.move(to: CGPoint(x: 56 * side, y: -238))

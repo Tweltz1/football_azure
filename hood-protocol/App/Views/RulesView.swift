@@ -8,14 +8,14 @@ struct RulesView: View {
             VStack(alignment: .leading, spacing: 14) {
                 card("Teams", "person.3.fill") {
                     line("Crew", "Most of the room. Win by passing 5 Chill house rules, or by kicking out the Snitch.", Theme.secure)
-                    line("Narcs", "A few players. Win by passing 6 Busted rules, or by getting the Snitch made Wingman once 3 Busted rules are down.", Theme.breach)
-                    line("The Snitch", "One of the Narcs. Plays it cool so the Crew trusts them.", Theme.rogue)
+                    line("Crashers", "A few players. Win by passing 6 Chaos rules, or by getting the Snitch made Wingman once 3 Chaos rules are down.", Theme.breach)
+                    line("The Snitch", "One of the Crashers. Plays it cool so the Crew trusts them.", Theme.rogue)
                 }
                 card("Lights out", "moon.fill") {
-                    Text("At the start everyone closes their eyes. The Narcs open theirs and see each other, and the Snitch puts a thumb up so the Narcs know who it is. The Snitch keeps their eyes closed, so they don't know the Narcs, except at a 5 or 6 player table where they get to look too.")
+                    Text("At the start everyone closes their eyes. The Crashers open theirs and see each other, and the Snitch puts a thumb up so the Crashers know who it is. The Snitch keeps their eyes closed, so they don't know the Crashers, except at a 5 or 6 player table where they get to look too.")
                 }
                 card("The deck", "rectangle.stack.fill") {
-                    Text("17 house rules: 6 Chill and 11 Busted. When fewer than 3 are left, the tossed ones get shuffled back in.")
+                    Text("17 house rules: 6 Chill and 11 Chaos. When fewer than 3 are left, the tossed ones get shuffled back in.")
                 }
                 card("Each round", "arrow.triangle.2.circlepath") {
                     step(1, "The Host picks a Wingman. The last Wingman can't be picked again (and at 6+ players, neither can the last Host).")
@@ -26,17 +26,17 @@ struct RulesView: View {
                 card("Drama", "flame.fill") {
                     Text("Every vote that fails adds drama. At 3, the parents come downstairs and the top rule passes on its own, with no power.")
                 }
-                card("Busted powers", "bolt.fill") {
+                card("Chaos powers", "bolt.fill") {
                     power(3, .scan)
                     power(4, .sensorSweep)
                     power(5, .airlock)
-                    Text("The 6th Busted rule shuts the party down and the Narcs win.").font(.footnote).foregroundStyle(.secondary)
+                    Text("The 6th Chaos rule wrecks game night and the Crashers win.").font(.footnote).foregroundStyle(.secondary)
                 }
-                card("Bong rip", "smoke.fill") {
-                    Text("The Host picks who takes the rip. Only the Host sees if that person is Crew or a Narc (it doesn't say if they're the Snitch). Everyone else just sees who got ripped, so the Host can tell the truth or lie. Nobody gets ripped twice.")
+                card("Read their texts", "iphone") {
+                    Text("The Host picks whose phone to peek at. Only the Host sees if that person is Crew or a Crasher (it doesn't say if they're the Snitch). Everyone else just sees whose texts got read, so the Host can tell the truth or lie. Nobody gets their texts read twice.")
                 }
                 card("Veto", "hand.raised.fill") {
-                    Text("After 5 Busted rules, the Wingman can ask to toss both rules. If the Host agrees, nothing passes and drama goes up by 1.")
+                    Text("After 5 Chaos rules, the Wingman can ask to toss both rules. If the Host agrees, nothing passes and drama goes up by 1.")
                 }
                 card("Bots", "cpu") {
                     Text("Short on friends? Empty seats are filled by bots from the Hood crew.")

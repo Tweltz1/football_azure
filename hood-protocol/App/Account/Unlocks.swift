@@ -6,8 +6,6 @@ enum Unlocks {
     struct Requirement: Equatable {
         var games = 0
         var wins = 0
-        var bongRips = 0
-        var kegStands = 0
         var pongWins = 0
         var gameWins = 0
         var flipWins = 0
@@ -16,14 +14,14 @@ enum Unlocks {
         var snitchWins = 0
 
         func isMet(by stats: Stats) -> Bool {
-            stats.games >= games && stats.wins >= wins && stats.bongRips >= bongRips && stats.kegStands >= kegStands
+            stats.games >= games && stats.wins >= wins
                 && stats.pongWins >= pongWins && stats.gameWins >= gameWins && stats.flipWins >= flipWins
                 && stats.crewWins >= crewWins && stats.narcWins >= narcWins && stats.snitchWins >= snitchWins
         }
 
         /// How far along you are, as (have, need), using whichever goal this item asks for.
         func progress(_ stats: Stats) -> (have: Int, need: Int) {
-            let goals: [(Int, Int)] = [(stats.bongRips, bongRips), (stats.kegStands, kegStands), (stats.pongWins, pongWins),
+            let goals: [(Int, Int)] = [(stats.pongWins, pongWins),
                                        (stats.gameWins, gameWins), (stats.flipWins, flipWins), (stats.crewWins, crewWins),
                                        (stats.narcWins, narcWins), (stats.snitchWins, snitchWins), (stats.wins, wins), (stats.games, games)]
             let goal = goals.first { $0.1 > 0 } ?? (stats.games, 0)
@@ -32,13 +30,11 @@ enum Unlocks {
 
         var text: String {
             func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
-            if bongRips > 0 { return "Take " + plural(bongRips, "bong rip", "bong rips") }
-            if kegStands > 0 { return "Do " + plural(kegStands, "keg stand", "keg stands") }
             if pongWins > 0 { return "Win " + plural(pongWins, "pong game", "pong games") }
             if gameWins > 0 { return "Win " + plural(gameWins, "video game match", "video game matches") }
-            if flipWins > 0 { return "Win " + plural(flipWins, "flip cup race", "flip cup races") }
+            if flipWins > 0 { return "Win " + plural(flipWins, "cup flip race", "cup flip races") }
             if crewWins > 0 { return "Win " + plural(crewWins, "game as Crew", "games as Crew") }
-            if narcWins > 0 { return "Win " + plural(narcWins, "game as a Narc", "games as a Narc") }
+            if narcWins > 0 { return "Win " + plural(narcWins, "game as a Crasher", "games as a Crasher") }
             if snitchWins > 0 { return "Win " + plural(snitchWins, "game as the Snitch", "games as the Snitch") }
             if wins > 0 { return "Win " + plural(wins, "game", "games") }
             return "Play " + plural(games, "game", "games")
@@ -82,12 +78,12 @@ enum Unlocks {
         Item(part: .hairColor, index: 6, name: "Purple hair", requirement: Requirement(wins: 10)),
         Item(part: .hairColor, index: 9, name: "Ice blue hair", requirement: Requirement(wins: 25)),
         // Earned in the basement
-        Item(part: .hat, index: 11, name: "Tinfoil hat", requirement: Requirement(bongRips: 10)),
-        Item(part: .hairColor, index: 8, name: "Neon green hair", requirement: Requirement(bongRips: 25)),
-        Item(part: .extra, index: 4, name: "Sweatband", requirement: Requirement(kegStands: 3)),
-        Item(part: .hat, index: 8, name: "Viking helmet", requirement: Requirement(kegStands: 15)),
+        Item(part: .hat, index: 11, name: "Tinfoil hat", requirement: Requirement(gameWins: 10)),
+        Item(part: .hairColor, index: 8, name: "Neon green hair", requirement: Requirement(gameWins: 30)),
+        Item(part: .extra, index: 4, name: "Sweatband", requirement: Requirement(flipWins: 2)),
+        Item(part: .hat, index: 8, name: "Viking helmet", requirement: Requirement(flipWins: 15)),
         Item(part: .extra, index: 3, name: "Eye black", requirement: Requirement(pongWins: 2)),
-        Item(part: .hat, index: 13, name: "Beer helmet", requirement: Requirement(pongWins: 10)),
+        Item(part: .hat, index: 13, name: "Soda helmet", requirement: Requirement(pongWins: 10)),
         Item(part: .hat, index: 9, name: "Propeller cap", requirement: Requirement(gameWins: 3)),
         Item(part: .hat, index: 12, name: "Angel halo", requirement: Requirement(gameWins: 20)),
         Item(part: .extra, index: 2, name: "Clown nose", requirement: Requirement(flipWins: 3)),
@@ -133,11 +129,11 @@ enum Unlocks {
         Item(part: .hat, index: 20, name: "Devil horns", requirement: Requirement(narcWins: 3)),
         Item(part: .extra, index: 10, name: "Fangs", requirement: Requirement(snitchWins: 1)),
         Item(part: .top, index: 16, name: "Leather jacket", requirement: Requirement(snitchWins: 2)),
-        Item(part: .hairColor, index: 14, name: "Teal hair", requirement: Requirement(bongRips: 5)),
-        Item(part: .top, index: 14, name: "Lab coat", requirement: Requirement(bongRips: 15)),
-        Item(part: .extra, index: 8, name: "Star tattoo", requirement: Requirement(kegStands: 5)),
-        Item(part: .hat, index: 19, name: "Bunny ears", requirement: Requirement(kegStands: 8)),
-        Item(part: .shoeColor, index: 6, name: "Neon kicks", requirement: Requirement(kegStands: 10)),
+        Item(part: .hairColor, index: 14, name: "Teal hair", requirement: Requirement(gameWins: 5)),
+        Item(part: .top, index: 14, name: "Lab coat", requirement: Requirement(gameWins: 15)),
+        Item(part: .extra, index: 8, name: "Star tattoo", requirement: Requirement(flipWins: 5)),
+        Item(part: .hat, index: 19, name: "Bunny ears", requirement: Requirement(flipWins: 8)),
+        Item(part: .shoeColor, index: 6, name: "Neon kicks", requirement: Requirement(flipWins: 12)),
         Item(part: .top, index: 12, name: "Basketball jersey", requirement: Requirement(pongWins: 4)),
         Item(part: .shoeColor, index: 8, name: "Purple kicks", requirement: Requirement(pongWins: 6)),
         Item(part: .pantsColor, index: 14, name: "Camo pants", requirement: Requirement(gameWins: 8)),

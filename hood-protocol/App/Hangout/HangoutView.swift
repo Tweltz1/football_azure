@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The bright cartoon basement, drawn like the Hood League art. Tap the room to move your
-/// character, or tap the TV, couch, keg, bong, flip cup or beer pong table to join in.
+/// character, or tap the TV, couch, cup flip or cup pong table to join in.
 struct HangoutView: View {
     var guests: [HangoutGuest]
     var night: Double = 0
@@ -94,10 +94,7 @@ struct HangoutView: View {
         enum Item { case person(HangoutModel.Person), furniture(CGFloat, (GraphicsContext) -> Void) }
         var items: [(CGFloat, Item)] = []
         for person in model.people.values {
-            // Whoever's flipped up on the keg is drawn over it, hands on the rim
-            var flipped = false
-            if case let .kegStand(seconds) = model.pose(for: person, at: t) { flipped = HangoutModel.kegFlip(seconds) > 0 }
-            items.append((flipped ? HangoutModel.kegBase.y + 1 : person.position(at: t).y + 0.5, .person(person)))
+            items.append((person.position(at: t).y + 0.5, .person(person)))
         }
         for (y, draw) in RoomArt.furniture(model, time: t) {
             items.append((y, .furniture(y, draw)))
@@ -112,7 +109,7 @@ struct HangoutView: View {
             }
         }
 
-        // Ping pong balls in the air, and the splash when one goes in
+        // Ping pong balls in the air, and a little splash of water when one goes in
         for ball in model.balls {
             guard let point = ball.position(at: t) else { continue }
             let rect = CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12)
@@ -126,20 +123,7 @@ struct HangoutView: View {
                 let dx = (Double(i) - 2) * 7 * k
                 let dy = -26 * sin(.pi * min(1, k * 1.3)) - Double(i % 2) * 6
                 ctx.fill(Path(ellipseIn: CGRect(x: splash.point.x + dx - 2.5, y: splash.point.y + dy - 2.5, width: 5, height: 5)),
-                         with: .color(Color(hex: 0xF5D36A).opacity(1 - k)))
-            }
-        }
-        // Smoke clouds after a rip
-        for puff in model.puffs {
-            let k = (t - puff.start) / (2.2 + puff.size)
-            guard k >= 0, k <= 1 else { continue }
-            let count = puff.size > 1 ? 6 : 3
-            for i in 0..<count {
-                let r = (10 + 26 * k + Double(i) * 5) * puff.size
-                let spread = Double(i - count / 2) * 12 * puff.size * (0.4 + k)
-                let center = CGPoint(x: puff.origin.x + spread + 24 * k, y: puff.origin.y - 110 * k * puff.size - Double(i % 3) * 10)
-                ctx.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
-                         with: .color(Color(white: 0.94).opacity(0.7 * (1 - k))))
+                         with: .color(Color(hex: 0x8FD3FF).opacity(1 - k)))
             }
         }
     }
@@ -149,43 +133,14 @@ struct HangoutView: View {
         let scale = HangoutModel.scale(at: point.y)
         let atDoor = person.guest.dimmed && !person.isWalking(at: t)
         let pose = model.pose(for: person, at: t)
-        var over = 0.0
-        var seconds = 0.0
-        if case let .kegStand(s) = pose {
-            seconds = s
-            over = HangoutModel.kegFlip(s)
-        }
-        if over > 0 {
-            // Flip up onto the keg: hands stay on the keg while the body swings over the top.
-            let hands = CGPoint(x: point.x, y: point.y - 205 * scale)
-            let top = HangoutModel.kegTop
-            let pivot = CGPoint(x: hands.x + (top.x - hands.x) * over, y: hands.y + (top.y - 20 - hands.y) * over)
-            var flipped = ctx
-            flipped.translateBy(x: pivot.x, y: pivot.y)
-            flipped.rotate(by: .radians(.pi * over))
-            CartoonPerson.draw(flipped, look: person.guest.look, at: CGPoint(x: 0, y: 205 * scale), scale: scale,
-                               pose: pose, time: t, seed: person.seed)
-            guard over == 1 else { return }
-            // The tap hose runs up into their mouth, and everyone counts
-            let mouth = CGPoint(x: pivot.x, y: pivot.y - 47 * scale)
-            var hose = Path()
-            hose.move(to: CGPoint(x: top.x + 4, y: top.y - 10))
-            hose.addQuadCurve(to: mouth, control: CGPoint(x: top.x + 34, y: (top.y + mouth.y) / 2))
-            ctx.stroke(hose, with: .color(CartoonPerson.ink), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-            ctx.stroke(hose, with: .color(Color(hex: 0xE8E2D2)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-            let count = Int(seconds - 1.4) + 1
-            let text = ctx.resolve(Text("\(count)!").font(.system(size: 30, weight: .black)).foregroundColor(Theme.warning))
-            ctx.draw(text, at: CGPoint(x: pivot.x + 70, y: pivot.y - 170 * scale))
-            return
-        }
         if person.guest.highlighted && !person.guest.dimmed {
             let ring = CGRect(x: point.x - 62 * scale, y: point.y - 14 * scale, width: 124 * scale, height: 28 * scale)
             ctx.stroke(Path(ellipseIn: ring), with: .color(Theme.accent.opacity(0.6 + 0.4 * sin(t * 5))), lineWidth: 5)
         }
         let raised: CGFloat
         switch pose {
-        case .holdLegs, .cheer: raised = 40
-        case .sit, .bong: raised = 30
+        case .cheer: raised = 40
+        case .sit: raised = 30
         default: raised = 0
         }
         if person.guest.id == model.me {
@@ -230,11 +185,9 @@ private struct WidthKey: PreferenceKey {
 private extension BasementFeat {
     var cheer: String {
         switch self {
-        case .bongRip: return "+1 bong rip"
-        case .kegStand: return "+1 keg stand"
-        case .pongWin: return "You won beer pong!"
+        case .pongWin: return "You won cup pong!"
         case .gameWin: return "You won the match!"
-        case .flipWin: return "You won flip cup!"
+        case .flipWin: return "You won cup flip!"
         }
     }
 }
