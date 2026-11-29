@@ -249,7 +249,7 @@ struct ModeExample: View {
                         Text("Use this phone for it").font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    Text("Example drawing. Your real picture shows the baby.")
+                    Text("Example drawing. Yours shows your baby's real picture.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding()
@@ -585,7 +585,7 @@ struct BabyPhoneScreen: View {
                                    level: station.running ? station.level : 0,
                                    caption: station.running ? "Listening for the baby" : "Tap Start to begin")
                     } else {
-                        PicturePanel(image: station.preview, mood: station.running ? station.mood : nil, placeholder: "Tap Start to begin")
+                        LiveCameraPanel(station: station, placeholder: "Tap Start to begin")
                     }
                     StatusPill(text: station.viewers == 0 ? "Waiting for the parent phone"
                                : !station.viewerNames.isEmpty ? "Connected to \(station.viewerNames.joined(separator: " and "))"
@@ -1280,6 +1280,7 @@ struct DriverSettings: View {
 /// second for the night views (they're drawn from depth, not the live camera).
 struct LiveCameraPanel: View {
     @ObservedObject var station: CameraStation
+    var placeholder = "Tap Start Camera"
 
     var body: some View {
         if station.running && !station.nightView && !station.lidarView {
@@ -1297,7 +1298,7 @@ struct LiveCameraPanel: View {
             .frame(height: 320)
             .accessibilityLabel("Live camera")
         } else {
-            PicturePanel(image: station.preview, mood: station.running ? station.mood : nil, placeholder: "Tap Start Camera")
+            PicturePanel(image: station.preview, mood: station.running ? station.mood : nil, placeholder: placeholder)
         }
     }
 }
