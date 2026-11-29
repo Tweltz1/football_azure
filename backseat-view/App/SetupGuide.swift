@@ -424,7 +424,7 @@ struct BabyCardMock: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             BabyPictureMock()
-            Text(mood.cardWord)
+            Text(mood == .quiet ? "Sleeping" : mood.cardWord(eyes: nil))
                 .font(.system(size: 24, weight: .heavy, design: .rounded))
                 .foregroundStyle(mood == .crying ? Color.red.opacity(0.85) : Color.white.opacity(0.65))
                 .shadow(color: .black.opacity(0.45), radius: 2)
