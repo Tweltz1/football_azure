@@ -249,7 +249,7 @@ struct ModeExample: View {
                         Text("Use this phone for it").font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    Text("Example drawing. Yours shows your baby's real picture.")
+                    Text("Example picture. Yours shows your own baby.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding()

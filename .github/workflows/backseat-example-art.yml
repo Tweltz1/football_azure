@@ -1,0 +1,37 @@
+name: Stork View example pictures (Gemini)
+
+# Makes the two example pictures shown on Stork View's "See example" screens and commits them to the app's
+# assets. Runs only when the prompt script changes on the Stork View work branch. Uses Tyler's paid Gemini
+# key (he OK'd this 2026-11-28); the log prints how many requests were made.
+on:
+  push:
+    branches: [claude/project-thread-ujg0zh]
+    paths: ['backseat-view/tools/example_art.mjs', '.github/workflows/backseat-example-art.yml']
+
+permissions:
+  contents: write
+
+concurrency: { group: backseat-example-art, cancel-in-progress: false }
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GEMINI_KEY: ${{ secrets.GENINI_TRAINING_KEY || secrets.GEMINI_TRAINING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node backseat-view/tools/example_art.mjs
+      - name: Shrink and commit
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null
+          A=backseat-view/App/Assets.xcassets
+          if [ -f /tmp/example-art/examplecrib.png ]; then convert /tmp/example-art/examplecrib.png -resize 960x960 -quality 82 $A/ExampleCrib.imageset/examplecrib.jpg; fi
+          if [ -f /tmp/example-art/examplecar.png ]; then convert /tmp/example-art/examplecar.png -resize 960x960 -quality 82 $A/ExampleCar.imageset/examplecar.jpg; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add $A
+          git commit -q -m "Stork View: example pictures" || exit 0
+          git pull -q --rebase && git push -q

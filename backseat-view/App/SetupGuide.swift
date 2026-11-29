@@ -318,66 +318,18 @@ private struct PhoneMock: View {
 
 // MARK: Drawings of the car screens (no real photos: a drawn baby stands in for the picture)
 
-/// A drawn baby picture for the examples: night-vision crib view or daytime car seat view.
+/// The example baby picture: a night-vision crib view or a daytime car seat view.
+/// (AI-made pictures, not a real child.)
 struct BabyPictureMock: View {
     enum Style { case night, car }
     var style: Style = .car
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, h = g.size.height, u = min(w, h)
-            let night = style == .night
-            let skin = night ? Color(white: 0.84) : Color(red: 0.98, green: 0.84, blue: 0.74)
-            let suit = night ? Color(white: 0.68) : Color(red: 0.72, green: 0.86, blue: 0.95)
-            let hat = night ? Color(white: 0.56) : Color(red: 0.99, green: 0.93, blue: 0.72)
-            let line = Color.black.opacity(0.55)
-            ZStack {
-                if night {
-                    RadialGradient(colors: [Color(white: 0.42), Color(white: 0.1)], center: .center, startRadius: 0, endRadius: max(w, h) * 0.7)
-                    Ellipse().stroke(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: u * 0.06, dash: [2, 2]))
-                        .frame(width: w * 0.9, height: h * 0.92)
-                    Ellipse().fill(Color.white.opacity(0.17)).frame(width: w * 0.78, height: h * 0.78)
-                } else {
-                    LinearGradient(colors: [Color(red: 0.78, green: 0.74, blue: 0.68), Color(red: 0.5, green: 0.47, blue: 0.44)], startPoint: .top, endPoint: .bottom)
-                    RoundedRectangle(cornerRadius: u * 0.22).fill(Color(white: 0.2)).frame(width: u * 0.9, height: h * 0.96)
-                    RoundedRectangle(cornerRadius: u * 0.18).fill(Color(white: 0.36)).frame(width: u * 0.72, height: h * 0.84)
-                }
-                // The baby
-                ZStack {
-                    Capsule().fill(suit).frame(width: u * 0.12, height: u * 0.28).rotationEffect(.degrees(32)).offset(x: -u * 0.2, y: u * 0.1)
-                    Capsule().fill(suit).frame(width: u * 0.12, height: u * 0.28).rotationEffect(.degrees(-32)).offset(x: u * 0.2, y: u * 0.1)
-                    Circle().fill(skin).frame(width: u * 0.1, height: u * 0.1).offset(x: -u * 0.27, y: u * 0.0)
-                    Circle().fill(skin).frame(width: u * 0.1, height: u * 0.1).offset(x: u * 0.27, y: u * 0.0)
-                    Capsule().fill(suit).frame(width: u * 0.36, height: u * 0.52).offset(y: u * 0.2)
-                    if !night {
-                        // Harness straps and chest clip
-                        Capsule().fill(Color(white: 0.15)).frame(width: u * 0.035, height: u * 0.36).rotationEffect(.degrees(-12)).offset(x: -u * 0.08, y: u * 0.14)
-                        Capsule().fill(Color(white: 0.15)).frame(width: u * 0.035, height: u * 0.36).rotationEffect(.degrees(12)).offset(x: u * 0.08, y: u * 0.14)
-                        RoundedRectangle(cornerRadius: u * 0.015).fill(Color(white: 0.1)).frame(width: u * 0.2, height: u * 0.05).offset(y: u * 0.1)
-                    }
-                    Circle().fill(skin).frame(width: u * 0.34, height: u * 0.34).offset(y: -u * 0.2)
-                    Circle().trim(from: 0.56, to: 0.94).fill(hat).frame(width: u * 0.36, height: u * 0.36).offset(y: -u * 0.2)
-                    // Closed eyes, nose, mouth, cheeks
-                    Circle().trim(from: 0.05, to: 0.45).stroke(line, style: StrokeStyle(lineWidth: u * 0.014, lineCap: .round))
-                        .frame(width: u * 0.06, height: u * 0.06).offset(x: -u * 0.07, y: -u * 0.2)
-                    Circle().trim(from: 0.05, to: 0.45).stroke(line, style: StrokeStyle(lineWidth: u * 0.014, lineCap: .round))
-                        .frame(width: u * 0.06, height: u * 0.06).offset(x: u * 0.07, y: -u * 0.2)
-                    Ellipse().fill(line.opacity(0.7)).frame(width: u * 0.035, height: u * 0.022).offset(y: -u * 0.105)
-                    if !night {
-                        Circle().fill(Color.pink.opacity(0.35)).frame(width: u * 0.06, height: u * 0.06).offset(x: -u * 0.11, y: -u * 0.13)
-                        Circle().fill(Color.pink.opacity(0.35)).frame(width: u * 0.06, height: u * 0.06).offset(x: u * 0.11, y: -u * 0.13)
-                    }
-                }
-                .rotationEffect(.degrees(night ? -14 : 0))
-                .offset(y: u * 0.02)
-                if night {
-                    RadialGradient(colors: [.clear, .black.opacity(0.55)], center: .center, startRadius: u * 0.4, endRadius: max(w, h) * 0.75)
-                } else {
-                    LinearGradient(colors: [Color.white.opacity(0.3), .clear], startPoint: .topLeading, endPoint: .center)
-                }
-            }
-            .frame(width: w, height: h)
-            .clipped()
+            Image(style == .night ? "ExampleCrib" : "ExampleCar")
+                .resizable().scaledToFill()
+                .frame(width: g.size.width, height: g.size.height)
+                .clipped()
         }
     }
 }
