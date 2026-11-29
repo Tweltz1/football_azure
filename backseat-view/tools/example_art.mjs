@@ -9,7 +9,7 @@ const MODELS = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview'];
 const A = 'backseat-view/App/Assets.xcassets';
 const items = [
   { name: 'examplecrib', set: 'ExampleCrib', prompt: 'A realistic baby monitor camera frame in black-and-white infrared night vision, looking straight down from above at a newborn baby asleep on their back in a mesh-sided bassinet, wearing a plain sleeper, calm and peaceful, soft grain like a real baby monitor. Landscape 4:3. No text, no timestamp, no logos, no watermark, no borders.' },
-  { name: 'examplecar', set: 'ExampleCar', prompt: 'A realistic phone camera photo, daytime, taken from a phone mounted on the back of a front seat headrest looking at a baby peacefully asleep, safely buckled with a five-point harness in a rear-facing infant car seat on the back seat of a family car. Soft natural window light. Landscape 4:3. No text, no logos, no watermark, no borders.' },
+  { name: 'examplecar', set: 'ExampleCar', prompt: 'A realistic close-up phone camera photo, daytime, point of view of the camera itself looking slightly down at the face and upper body of a baby peacefully asleep in a rear-facing infant car seat. The baby fills most of the frame, wears a simple long-sleeve cotton onesie, and is correctly buckled: snug five-point harness straps flat over both shoulders with the chest clip fastened at armpit level. Grey car seat padding around the head, soft natural window light. No camera, phone, mount, toys, stickers or labels visible. Landscape 4:3. No text, no logos, no watermark, no borders.' },
 ];
 fs.mkdirSync('/tmp/example-art', { recursive: true });
 let requests = 0, failed = 0;
