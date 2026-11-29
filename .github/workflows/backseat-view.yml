@@ -105,9 +105,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shots"
           xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview
           sleep 6; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/start.png"
-          for t in list babyPhone parentPhone nightView tesla carPlay solo general trouble; do
+          for t in list babyPhone parentPhone nightView tesla oneCarPlay carPlay solo general trouble; do
             xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -guideTopic "$t"
             sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/guide-$t.png"
+          done
+          for e in carplayone driver tesla listen; do
+            xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -exampleMode "$e"
+            sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/example-$e.png"
           done
           for m in tesla camera solo babyphone; do
             xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -mode "$m"

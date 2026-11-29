@@ -520,6 +520,7 @@ final class CameraStation: ObservableObject {
 
     private func gotFrame(_ jpeg: Data, motion: Double, brightness: Double) {
         preview = UIImage(data: jpeg)
+        if let preview { LastSnapshot.save(preview, mood: mood) }
         tooDark = brightness < 0.06
         // Two busy pictures in a row counts as movement; one alone is usually a passing shadow.
         // motion < 0: a between picture (faster pictures for the Tesla screen) with no movement check.

@@ -543,6 +543,7 @@ final class DriverStation: ObservableObject {
             lastSeen = Date()
             if let image = UIImage(data: payload) {
                 picture = turned(image)
+                if let picture { LastSnapshot.save(picture, mood: mood) }
                 if !home { carScreen.show(picture: payload) }
                 lastFrame = Date()
                 picturePaused = false
