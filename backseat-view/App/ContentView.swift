@@ -37,47 +37,71 @@ struct ContentView: View {
 struct StartScreen: View {
     let pick: (String) -> Void
     @State private var showGuide = UserDefaults.standard.string(forKey: "guideTopic") != nil
+    /// Screenshot runs open an example straight away (launch argument -exampleMode carplayone).
+    @State private var example: ModeExample.Key? = UserDefaults.standard.string(forKey: "exampleMode").map { ModeExample.Key(mode: $0) }
+    @State private var snap = LastSnapshot.load()
+    @AppStorage("babyName") private var babyName = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Hi there 👋").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
-                    Text("What is this phone for?").font(.largeTitle.bold())
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hi there 👋").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("Stork View").font(.largeTitle.bold())
+                    }
+                    Spacer()
+                    Button { showGuide = true } label: {
+                        Image(systemName: "book.fill").font(.title3).padding(6)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("Setup guide")
                 }
                 .padding(.top, 8)
 
-                Button { showGuide = true } label: {
-                    Label("Setup guide: where to put the phones and how to start", systemImage: "book.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                BabyDashboardCard(name: babyName.isEmpty ? "Baby" : babyName, snap: snap) {
+                    if let snap { pick(snap.mode) }
                 }
-                .buttonStyle(.bordered)
+
+                HStack(spacing: 10) {
+                    QuickChip(title: "Setup guide", symbol: "book.fill", color: sky) { showGuide = true }
+                    QuickChip(title: "See examples", symbol: "eye.fill", color: peach) { example = ModeExample.Key(mode: "carplayone") }
+                }
+
+                Text("What is this phone for?").font(.title2.bold()).padding(.top, 4)
 
                 ModeGroup(title: "At home", symbol: "house.fill") {
                     ModeCard(symbol: "ear.fill", color: mint, title: "Baby phone",
-                             detail: "Stays by the crib. Listens, and can show the baby on camera.") { pick("babyphone") }
+                             detail: "Stays by the crib. Listens, and can show the baby on camera.",
+                             example: { example = .init(mode: "babyphone") }) { pick("babyphone") }
                     ModeCard(symbol: "headphones", color: sky, title: "Parent phone",
-                             detail: "Hear and see the baby. Get alerts for crying, fussing and moving.") { pick("listen") }
+                             detail: "Hear and see the baby. Get alerts for crying, fussing and moving.",
+                             example: { example = .init(mode: "listen") }) { pick("listen") }
                 }
 
                 ModeGroup(title: "Car with a Tesla screen", symbol: "bolt.car.fill") {
                     ModeCard(symbol: "video.fill", color: peach, title: "Tesla camera",
-                             detail: "This iPhone is the camera, facing the baby. The Tesla's own screen shows it. Only one phone needed.") { pick("tesla") }
+                             detail: "This iPhone is the camera, facing the baby. The Tesla's own screen shows it. Only one phone needed.",
+                             example: { example = .init(mode: "tesla") }) { pick("tesla") }
                 }
 
                 ModeGroup(title: "Car with Apple CarPlay", symbol: "car.side.fill") {
                     ModeCard(symbol: "iphone.rear.camera", color: mint, title: "One-phone CarPlay",
-                             detail: "Your phone faces the baby and stays connected to CarPlay. A baby card with a fresh snapshot shows on the CarPlay Dashboard. Only one phone needed.") { pick("carplayone") }
+                             detail: "Your phone faces the baby and stays connected to CarPlay. A baby card with a fresh snapshot shows on the CarPlay Dashboard. Only one phone needed.",
+                             example: { example = .init(mode: "carplayone") }) { pick("carplayone") }
                     ModeCard(symbol: "video.fill", color: peach, title: "Car seat phone",
-                             detail: "Two-device setup, like Baby phone: a second iPhone or iPad facing the baby. Pairs with Car parent phone.") { pick("camera") }
+                             detail: "Two-device setup, like Baby phone: a second iPhone or iPad facing the baby. Pairs with Car parent phone.",
+                             example: { example = .init(mode: "camera") }) { pick("camera") }
                     ModeCard(symbol: "car.side.rear.open", color: sun, title: "Car parent phone",
-                             detail: "Two-device setup, like Parent phone: your phone up front on CarPlay. Shows what the Car seat phone sees on the CarPlay screen and plays the baby through the speakers.") { pick("driver") }
+                             detail: "Two-device setup, like Parent phone: your phone up front on CarPlay. Shows what the Car seat phone sees on the CarPlay screen and plays the baby through the speakers.",
+                             example: { example = .init(mode: "driver") }) { pick("driver") }
                 }
 
                 ModeGroup(title: "Car without a screen", symbol: "car.fill") {
                     ModeCard(symbol: "bell.fill", color: mint, title: "Car-seat watcher",
-                             detail: "One iPhone above the car seat. Dings by itself when the baby cries, fusses or wakes up. No other phone or screen needed.") { pick("solo") }
+                             detail: "One iPhone above the car seat. Dings by itself when the baby cries, fusses or wakes up. No other phone or screen needed.",
+                             example: { example = .init(mode: "solo") }) { pick("solo") }
                 }
 
                 PhoneNameCard()
@@ -90,6 +114,10 @@ struct StartScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showGuide) { SetupGuide() }
+        .sheet(item: $example) { key in
+            ModeExample(mode: key.mode) { example = nil; pick(key.mode) }
+        }
+        .onAppear { snap = LastSnapshot.load() }
     }
 
     private struct ModeGroup<Content: View>: View {
@@ -104,11 +132,185 @@ struct StartScreen: View {
             }
         }
     }
+
+    private struct QuickChip: View {
+        let title: String
+        let symbol: String
+        let color: Color
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                HStack(spacing: 10) {
+                    Image(systemName: symbol).font(.subheadline.weight(.bold)).foregroundStyle(navy)
+                        .frame(width: 32, height: 32)
+                        .background(color, in: RoundedRectangle(cornerRadius: 10))
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The big card at the top of the home screen: the baby's latest picture, like a camera app's home.
+struct BabyDashboardCard: View {
+    let name: String
+    let snap: LastSnapshot.Snap?
+    let open: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "figure.child").font(.title3.weight(.semibold)).foregroundStyle(navy)
+                    .frame(width: 44, height: 44)
+                    .background(mint, in: Circle())
+                Text(name).font(.title3.bold())
+                Spacer()
+                if snap != nil { Image(systemName: "chevron.right").foregroundStyle(.secondary) }
+            }
+            ZStack(alignment: .bottom) {
+                if let snap {
+                    Color.black
+                    Image(uiImage: snap.image).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(name)'s camera").font(.headline).foregroundStyle(.white)
+                            if snap.fresh {
+                                Label(snap.mood.title, systemImage: snap.mood.symbol).font(.subheadline.bold()).foregroundStyle(mint)
+                            } else {
+                                Label("Last picture · tap to watch", systemImage: "play.circle.fill")
+                                    .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.9))
+                            }
+                        }
+                        Spacer()
+                        Text(snap.time.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
+                            .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.85))
+                    }
+                    .padding(12)
+                } else {
+                    LinearGradient(colors: [Color(white: 0.35), Color(white: 0.15)], startPoint: .top, endPoint: .bottom)
+                    VStack(spacing: 8) {
+                        Image(systemName: "video.fill").font(.system(size: 34)).foregroundStyle(.white.opacity(0.75))
+                        Text("Your baby's picture shows here after you set up a camera below.")
+                            .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.85))
+                            .padding(.horizontal, 24)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .padding(14)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 24))
+        .contentShape(RoundedRectangle(cornerRadius: 24))
+        .onTapGesture { if snap != nil { open() } }
+        .accessibilityAddTraits(snap != nil ? .isButton : [])
+    }
+}
+
+/// "See example": what a mode looks like, without setting anything up.
+struct ModeExample: View {
+    struct Key: Identifiable { let mode: String; var id: String { mode } }
+    let mode: String
+    let use: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var info: (title: String, blurb: String, topic: GuideTopic) {
+        switch mode {
+        case "babyphone": return ("Baby phone", "This phone stays by the crib. Its screen can go dark while it listens and films.", .babyPhone)
+        case "listen": return ("Parent phone", "Your phone shows the baby and plays the sound. You get alerts for crying, fussing and moving.", .parentPhone)
+        case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla's own screen shows the picture and Quiet / Moving / Crying.", .tesla)
+        case "camera", "driver": return ("CarPlay with two devices", "A Car seat phone faces the baby and sends to the Car parent phone, which shows the baby card on CarPlay.", .carPlay)
+        case "solo": return ("Car-seat watcher", "One iPhone above the car seat that dings by itself.", .solo)
+        default: return ("One-phone CarPlay", "Your phone faces the baby and shows this baby card on the CarPlay Dashboard by itself.", .oneCarPlay)
+        }
+    }
+
+    var body: some View {
+        let i = info
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    Text(i.blurb).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    GuideArt(topic: i.topic)
+                    NavigationLink { GuidePage(topic: i.topic) } label: {
+                        Label("Full setup steps", systemImage: "list.number").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    Button(action: use) {
+                        Text("Use this phone for it").font(.headline).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Text("Example drawing. Your real picture shows the baby.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding()
+            }
+            .navigationTitle(i.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
+/// The newest baby picture any mode saw, kept on this phone only for the home screen card.
+enum LastSnapshot {
+    struct Snap {
+        let image: UIImage
+        let time: Date
+        let mood: BabyMood
+        let mode: String
+        var fresh: Bool { Date().timeIntervalSince(time) < 120 }
+    }
+
+    nonisolated(unsafe) private static var lastSave = Date.distantPast
+
+    private static var url: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("last-baby.jpg")
+    }
+
+    /// At most every 10 seconds, so it costs nothing while watching.
+    static func save(_ image: UIImage, mood: BabyMood) {
+        let now = Date()
+        guard now.timeIntervalSince(lastSave) > 10 else { return }
+        let mode = UserDefaults.standard.string(forKey: "mode") ?? ""
+        guard !mode.isEmpty else { return }
+        lastSave = now
+        let file = url
+        DispatchQueue.global(qos: .utility).async {
+            guard let data = image.jpegData(compressionQuality: 0.7) else { return }
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            let d = UserDefaults.standard
+            d.set(now.timeIntervalSince1970, forKey: "lastSnapTime")
+            d.set(mood.rawValue, forKey: "lastSnapMood")
+            d.set(mode, forKey: "lastSnapMode")
+        }
+    }
+
+    static func load() -> Snap? {
+        let d = UserDefaults.standard
+        let t = d.double(forKey: "lastSnapTime")
+        guard t > 0, let mode = d.string(forKey: "lastSnapMode"),
+              let data = try? Data(contentsOf: url), let image = UIImage(data: data) else { return nil }
+        let mood = BabyMood(rawValue: d.string(forKey: "lastSnapMood") ?? "") ?? .quiet
+        return Snap(image: image, time: Date(timeIntervalSince1970: t), mood: mood, mode: mode)
+    }
 }
 
 /// "This phone's name": what the other phone sees in its nearby list and when it connects.
 struct PhoneNameCard: View {
     @AppStorage("phoneName") private var phoneName = ""
+    @AppStorage("babyName") private var babyName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -118,6 +320,10 @@ struct PhoneNameCard: View {
                 .submitLabel(.done)
             Text("The other phone sees this name when it looks for nearby phones.")
                 .font(.footnote).foregroundStyle(.secondary)
+            Label("Baby's name", systemImage: "figure.child").font(.headline).padding(.top, 6)
+            TextField("Shown on the home screen picture", text: $babyName)
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.done)
         }
         .padding(14)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
@@ -129,27 +335,43 @@ struct ModeCard: View {
     let color: Color
     let title: String
     let detail: String
+    var example: (() -> Void)? = nil
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(navy)
-                    .frame(width: 54, height: 54)
-                    .background(color, in: RoundedRectangle(cornerRadius: 16))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+        VStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 14) {
+                    Image(systemName: symbol)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(navy)
+                        .frame(width: 54, height: 54)
+                        .background(color, in: RoundedRectangle(cornerRadius: 16))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(title).font(.headline).foregroundStyle(.primary)
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                .padding(14)
+                .contentShape(Rectangle())
             }
-            .padding(14)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .buttonStyle(.plain)
+            if let example {
+                Divider().padding(.leading, 82)
+                Button(action: example) {
+                    Label("See example", systemImage: "eye")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 82).padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(accent)
+            }
         }
-        .buttonStyle(.plain)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 

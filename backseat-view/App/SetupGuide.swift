@@ -16,7 +16,8 @@ struct SetupGuide: View {
                 }
                 Section("In the car") {
                     NavigationLink { GuidePage(topic: .tesla) } label: { Label("Tesla screen", systemImage: "bolt.car.fill") }
-                    NavigationLink { GuidePage(topic: .carPlay) } label: { Label("Apple CarPlay", systemImage: "car.side.fill") }
+                    NavigationLink { GuidePage(topic: .oneCarPlay) } label: { Label("CarPlay with one phone", systemImage: "iphone.rear.camera") }
+                    NavigationLink { GuidePage(topic: .carPlay) } label: { Label("CarPlay with two devices", systemImage: "car.side.fill") }
                     NavigationLink { GuidePage(topic: .solo) } label: { Label("Car without a screen", systemImage: "bell.fill") }
                 }
                 Section("Any setup") {
@@ -36,7 +37,7 @@ struct SetupGuide: View {
     }
 }
 
-private struct GuidePage: View {
+struct GuidePage: View {
     typealias Topic = GuideTopic
     
     let topic: Topic
@@ -91,8 +92,20 @@ private struct GuidePage: View {
                     ["Parked: live picture. Driving: Tesla stops video, so it shows a still photo every 5 seconds.",
                      "Flip and Front night view buttons show on the Tesla while parked.",
                      "Uses the iPhone's data: about 150 MB an hour while parked, much less while driving."])
+        case .oneCarPlay:
+            return ("CarPlay with one phone",
+                    "One iPhone, a mount facing the car seat, and CarPlay (wireless, or a cable long enough to reach the mount).",
+                    ["Open Stork View and pick One-phone CarPlay. Allow the camera and microphone.",
+                     "Mount the phone on a front headrest facing the baby and plug it in.",
+                     "Connect the phone to CarPlay. The baby card shows on the CarPlay Dashboard with a fresh picture every few seconds and Quiet / Moving / Crying.",
+                     "Use Rotate and Flip under the picture until the baby is the right way up. The card turns the same way.",
+                     "Tap Dark screen on the phone. Don't lock it or swipe Stork View closed."],
+                    ["No baby card? Turn on Settings > Stork View > Live Activities, and in CarPlay settings allow Stork View on the Dashboard.",
+                     "CarPlay picks the card's size. The picture fills the whole card.",
+                     "CarPlay doesn't allow live video from apps, so it shows snapshots.",
+                     "If the baby starts crying, you also get an alert on the CarPlay screen."])
         case .carPlay:
-            return ("Apple CarPlay",
+            return ("CarPlay with two devices",
                     "Two devices: a second iPhone or iPad as the Car seat phone, and your phone connected to CarPlay as the Car parent phone.",
                     ["On the second iPhone or iPad pick Car seat phone. Mount it on a front headrest facing the baby and plug it in.",
                      "On your phone pick Car parent phone and tap the camera's name. Tap Allow on the camera (first time only).",
@@ -163,12 +176,12 @@ private struct GuidePage: View {
 }
 
 enum GuideTopic: String, Hashable, CaseIterable {
-    case babyPhone, parentPhone, nightView, tesla, carPlay, solo, general, trouble
+    case babyPhone, parentPhone, nightView, tesla, oneCarPlay, carPlay, solo, general, trouble
     init?(name: String) { self.init(rawValue: name) }
 }
 
 /// Pictures for the setup guide: where things go, and what the screen looks like.
-private struct GuideArt: View {
+struct GuideArt: View {
     let topic: GuideTopic
 
     var body: some View {
@@ -188,11 +201,15 @@ private struct GuideArt: View {
                                                        .toggle("Front night view + breathing", true)])
             case .tesla:
                 Placement(items: [("iphone", "iPhone on the headrest"), ("figure.child", "Baby"), ("bolt.car.fill", "Tesla screen")], gaps: ["faces", "internet"])
+                TeslaScreenMock()
                 PhoneMock(title: "Tesla camera", rows: [.toggle("Show on a Tesla screen", true), .text("1  Go to weltzcraft.com/storkview/car"),
                                                          .code("482 913"), .text("3  Tap Allow   4  Tap to start")])
+            case .oneCarPlay:
+                Placement(items: [("iphone.rear.camera", "Your phone on the headrest"), ("figure.child", "Baby"), ("display", "CarPlay screen")], gaps: ["faces", "wireless or cable"])
+                CarPlayScreenMock(mood: .quiet)
             case .carPlay:
-                Placement(items: [("iphone", "Camera on the headrest"), ("iphone", "Driver's phone"), ("display", "CarPlay screen")], gaps: ["direct", "cable or wireless"])
-                PhoneMock(title: "CarPlay Dashboard", rows: [.card("Back seat", "Quiet for 12 min")])
+                Placement(items: [("iphone", "Car seat phone on the headrest"), ("iphone", "Car parent phone"), ("display", "CarPlay screen")], gaps: ["direct", "wireless or cable"])
+                CarPlayScreenMock(mood: .moving)
             case .solo:
                 Placement(items: [("iphone", "iPhone above the car seat"), ("figure.child", "Baby"), ("bell.fill", "Ding")], gaps: ["faces", ""])
                 PhoneMock(title: "Car-seat watcher", rows: [.text("Ding on this phone when the baby is…"), .toggle("Crying (double ding)", true),
@@ -241,7 +258,7 @@ private struct Placement: View {
 private struct PhoneMock: View {
     enum Row {
         case picture, pill(String), button(String), toggle(String, Bool), text(String), code(String)
-        case listItem(String, String), breath(String), card(String, String)
+        case listItem(String, String), breath(String), card(BabyMood)
     }
     let title: String
     let rows: [Row]
@@ -280,16 +297,8 @@ private struct PhoneMock: View {
                     .padding(6).background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                 case .breath(let text):
                     Label(text, systemImage: "lungs.fill").font(.caption.bold()).foregroundStyle(.green)
-                case .card(let place, let status):
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.2)).frame(width: 54, height: 40)
-                            .overlay(Image(systemName: "figure.child").foregroundStyle(.gray))
-                        VStack(alignment: .leading) { Text(place).font(.caption.bold()); Text(status).font(.caption2) }
-                        Spacer()
-                        Text("😴")
-                    }
-                    .padding(8).background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 12))
-                    .foregroundStyle(.white)
+                case .card(let mood):
+                    BabyCardMock(mood: mood).frame(height: 90)
                 }
             }
         }
@@ -297,5 +306,126 @@ private struct PhoneMock: View {
         .frame(maxWidth: 260)
         .background(RoundedRectangle(cornerRadius: 22).fill(Color(.secondarySystemBackground)))
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.gray.opacity(0.5), lineWidth: 3))
+    }
+}
+
+// MARK: Drawings of the car screens (no real photos: a drawn baby stands in for the picture)
+
+/// A drawn stand-in for the baby picture.
+struct BabyPictureMock: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(white: 0.42), Color(white: 0.18)], startPoint: .top, endPoint: .bottom)
+            Ellipse().fill(Color(white: 0.55)).frame(width: 120, height: 60).offset(y: 34).blur(radius: 6)
+            Image(systemName: "figure.child").font(.system(size: 40, weight: .regular)).foregroundStyle(Color(white: 0.82))
+        }
+    }
+}
+
+/// The CarPlay baby card as it really looks: picture fills the card, mood on top.
+struct BabyCardMock: View {
+    let mood: BabyMood
+
+    private var color: Color {
+        switch mood {
+        case .crying: return .red
+        case .fussing, .moving: return .yellow
+        case .noise: return .orange
+        default: return Color(red: 0.51, green: 0.87, blue: 0.73)
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            BabyPictureMock()
+            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+            Label(mood.title, systemImage: mood.symbol)
+                .font(.headline.weight(.bold)).foregroundStyle(color)
+                .shadow(color: .black.opacity(0.8), radius: 3)
+                .padding(.horizontal, 10).padding(.bottom, 6)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// The CarPlay Dashboard: map on top, the baby card beside another card, the dock at the bottom.
+struct CarPlayScreenMock: View {
+    let mood: BabyMood
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("CarPlay Dashboard").font(.caption.bold()).frame(maxWidth: .infinity)
+            VStack(spacing: 6) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.78, green: 0.88, blue: 0.74))
+                    Path { p in p.move(to: CGPoint(x: 20, y: 60)); p.addLine(to: CGPoint(x: 140, y: 30)); p.addLine(to: CGPoint(x: 260, y: 50)) }
+                        .stroke(Color.blue, lineWidth: 4)
+                    Image(systemName: "location.north.circle.fill").font(.title3).foregroundStyle(.blue)
+                }
+                .frame(height: 70)
+                HStack(spacing: 6) {
+                    BabyCardMock(mood: mood)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label("Home", systemImage: "house.fill").font(.caption.bold())
+                        Text("11 min").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(Color(white: 0.92), in: RoundedRectangle(cornerRadius: 14))
+                    .foregroundStyle(.black)
+                }
+                .frame(height: 96)
+                HStack(spacing: 14) {
+                    Image(systemName: "square.grid.3x3.fill")
+                    Image(systemName: "map.fill").foregroundStyle(.blue)
+                    Image(systemName: "music.note").foregroundStyle(.green)
+                    Image(systemName: "phone.fill").foregroundStyle(.green)
+                    Spacer()
+                }
+                .font(.caption).padding(8)
+                .background(Color(white: 0.9), in: Capsule())
+                .foregroundStyle(.black)
+            }
+            .padding(8)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 16))
+            Text("CarPlay picks the card's size. The picture fills it and updates every few seconds.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: 320)
+    }
+}
+
+/// The Tesla screen: driving view on the left, weltzcraft.com/storkview/car on the right.
+struct TeslaScreenMock: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Tesla screen").font(.caption.bold()).frame(maxWidth: .infinity)
+            HStack(spacing: 0) {
+                VStack(alignment: .leading) {
+                    Text("45").font(.title2.bold()).foregroundStyle(.white)
+                    Spacer()
+                    Image(systemName: "car.fill").font(.title2).foregroundStyle(.gray).frame(maxWidth: .infinity)
+                    Spacer()
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity)
+                .background(Color(white: 0.12))
+                VStack(spacing: 6) {
+                    Text("weltzcraft.com/storkview/car").font(.system(size: 8)).lineLimit(1)
+                        .padding(3).frame(maxWidth: .infinity).background(Color(white: 0.25), in: Capsule())
+                        .foregroundStyle(.white)
+                    BabyPictureMock().clipShape(RoundedRectangle(cornerRadius: 8))
+                    Label("Quiet", systemImage: "moon.zzz.fill").font(.headline.bold()).foregroundStyle(.white)
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity)
+                .background(Color(red: 0.1, green: 0.25, blue: 0.7))
+            }
+            .frame(height: 150)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            Text("Parked: live video. Driving: a fresh photo every 5 seconds.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: 320)
     }
 }
