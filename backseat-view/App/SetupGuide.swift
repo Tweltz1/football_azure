@@ -93,9 +93,9 @@ private struct GuidePage: View {
                      "Uses the iPhone's data: about 150 MB an hour while parked, much less while driving."])
         case .carPlay:
             return ("Apple CarPlay",
-                    "Two iPhones: a spare one as the back-seat camera, and the driver's phone connected to CarPlay.",
-                    ["On the spare iPhone pick Back-seat camera. Mount it on a front headrest facing the baby and plug it in.",
-                     "On the driver's phone pick Watch the back seat and tap the camera's name. Tap Allow on the camera (first time only).",
+                    "Two devices: a second iPhone or iPad as the Car seat phone, and your phone connected to CarPlay as the Car parent phone.",
+                    ["On the second iPhone or iPad pick Car seat phone. Mount it on a front headrest facing the baby and plug it in.",
+                     "On your phone pick Car parent phone and tap the camera's name. Tap Allow on the camera (first time only).",
                      "Connect the driver's phone to CarPlay. The baby card with a snapshot every few seconds shows on the CarPlay Dashboard and Lock Screen.",
                      "Tap Dark screen on the camera phone."],
                     ["CarPlay doesn't allow live video from apps, so it shows snapshots and Quiet / Moving / Crying.",

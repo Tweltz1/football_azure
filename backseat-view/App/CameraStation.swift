@@ -333,7 +333,7 @@ final class CameraStation: ObservableObject {
             var txt = NWTXTRecord()
             txt["id"] = Pairing.myID()
             txt["kind"] = home ? "baby" : "car"
-            listener.service = NWListener.Service(name: Pairing.name(or: home ? "Baby Phone" : "Back-seat camera"), type: BVLink.service, txtRecord: txt)
+            listener.service = NWListener.Service(name: Pairing.name(or: home ? "Baby Phone" : "Car seat phone"), type: BVLink.service, txtRecord: txt)
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated { self?.accept(connection) }
             }
@@ -1069,13 +1069,20 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         let now = CACurrentMediaTime()
         guard now - lastFrameTime >= frameInterval - 0.02, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         lastFrameTime = now
-        process(CIImage(cvPixelBuffer: pixels), now: now, night: false)
+        // Turn the camera's pictures the same way the on-screen live preview is turned, so what's sent
+        // (car card, other phone) always matches what this phone shows, front or back camera.
+        let angle = CGFloat(rotation)
+        if connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
+            return // this picture was taken before the turn
+        }
+        process(CIImage(cvPixelBuffer: pixels), now: now, night: false, alreadyTurned: connection.videoRotationAngle == angle)
     }
 
     /// Turns one camera (or night view) picture into the shared JPEG + movement + brightness check.
-    private func process(_ source: CIImage, now: CFTimeInterval, night: Bool) {
+    private func process(_ source: CIImage, now: CFTimeInterval, night: Bool, alreadyTurned: Bool = false) {
         let orientation: CGImagePropertyOrientation
-        switch rotation {
+        switch alreadyTurned ? 0 : rotation {
         case 90: orientation = .right
         case 180: orientation = .down
         case 270: orientation = .left

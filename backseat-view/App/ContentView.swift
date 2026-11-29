@@ -69,10 +69,10 @@ struct StartScreen: View {
                 ModeGroup(title: "Car with Apple CarPlay", symbol: "car.side.fill") {
                     ModeCard(symbol: "iphone.rear.camera", color: mint, title: "One-phone CarPlay",
                              detail: "Your phone faces the baby and stays connected to CarPlay. A baby card with a fresh snapshot shows on the CarPlay Dashboard. Only one phone needed.") { pick("carplayone") }
-                    ModeCard(symbol: "video.fill", color: peach, title: "Back-seat camera",
-                             detail: "Spare iPhone facing the baby. Sends the picture and sound to the driver's phone.") { pick("camera") }
-                    ModeCard(symbol: "car.side.rear.open", color: sun, title: "Watch the back seat",
-                             detail: "Driver's phone, plugged into CarPlay. Shows a baby card with a fresh snapshot on the CarPlay screen and Lock Screen.") { pick("driver") }
+                    ModeCard(symbol: "video.fill", color: peach, title: "Car seat phone",
+                             detail: "Two-device setup, like Baby phone: a second iPhone or iPad facing the baby. Pairs with Car parent phone.") { pick("camera") }
+                    ModeCard(symbol: "car.side.rear.open", color: sun, title: "Car parent phone",
+                             detail: "Two-device setup, like Parent phone: your phone up front on CarPlay. Shows what the Car seat phone sees on the CarPlay screen and plays the baby through the speakers.") { pick("driver") }
                 }
 
                 ModeGroup(title: "Car without a screen", symbol: "car.fill") {
@@ -765,7 +765,7 @@ struct SoundPanel: View {
     }
 }
 
-// MARK: Car: back-seat camera phone
+// MARK: Car: car seat phone (camera)
 
 struct CameraScreen: View {
     /// Tesla: the car's own screen watches. Otherwise (CarPlay) the driver's phone does.
@@ -803,7 +803,7 @@ struct CameraScreen: View {
                         } else if tesla {
                             StepRow(number: 3, text: "Follow the Tesla steps below.")
                         } else {
-                            StepRow(number: 3, text: "On the driver's phone, open Stork View, pick Watch the back seat and tap \(Pairing.name(or: "Back-seat camera")). Tap Allow here (only the first time).")
+                            StepRow(number: 3, text: "On the driver's phone, open Stork View, pick Car parent phone and tap \(Pairing.name(or: "Car seat phone")). Tap Allow here (only the first time).")
                         }
                         StepRow(number: 4, text: "Tap Dark screen to turn this screen black. The camera keeps going.")
                     }
@@ -846,7 +846,7 @@ struct CameraScreen: View {
                     if !tesla && !solo && !carPlay {
                         StatusPill(text: station.viewers == 0 ? "Waiting for the driver's phone" : "Connected to the driver's phone",
                                    good: station.viewers > 0)
-                        TapHint(name: Pairing.name(or: "Back-seat camera"), hint: "On the driver's phone pick Watch the back seat and tap \(Pairing.name(or: "Back-seat camera")). Then tap Allow here. Only once.")
+                        TapHint(name: Pairing.name(or: "Car seat phone"), hint: "On the driver's phone pick Car parent phone and tap \(Pairing.name(or: "Car seat phone")). Then tap Allow here. Only once.")
                     }
                     Text("Keep Stork View open on this phone and plug it in. Mount it securely so it can't fly loose.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -862,7 +862,7 @@ struct CameraScreen: View {
         }
         .statusBarHidden(darkScreen)
         .toolbar(darkScreen ? .hidden : .visible, for: .navigationBar)
-        .modeToolbar(carPlay ? "One-phone CarPlay" : solo ? "Car-seat watcher" : tesla ? "Tesla camera" : "Back-seat camera", back: { station.stop(); back() })
+        .modeToolbar(carPlay ? "One-phone CarPlay" : solo ? "Car-seat watcher" : tesla ? "Tesla camera" : "Car seat phone", back: { station.stop(); back() })
         .joinAlert(station)
         .task { station.solo = solo; station.carPlayCard = carPlay; await station.start() }
     }
@@ -935,7 +935,7 @@ struct DriverScreen: View {
                         BigButton(title: "Watch", symbol: "eye.fill") { station.start(code: pairCode) }
                     }
                     NearbyList(title: "Nearby camera iPhones",
-                               empty: "Looking… On the camera iPhone, open Stork View and pick Back-seat camera.",
+                               empty: "Looking… On the camera iPhone, open Stork View and pick Car seat phone.",
                                items: station.nearby) { station.start(code: pairCode, target: $0.id) }
                     Button("Using the mini camera instead? Connect to it") { station.start(code: pairCode) }
                         .font(.footnote)
@@ -948,7 +948,7 @@ struct DriverScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .routeBanner(station.routeNotice)
-        .modeToolbar("Back seat", back: { station.stop(); back() }, settings: { showSettings = true })
+        .modeToolbar("Car parent phone", back: { station.stop(); back() }, settings: { showSettings = true })
         .onAppear { station.look() }
         .sheet(isPresented: $showSettings) { DriverSettings(station: station) }
     }
