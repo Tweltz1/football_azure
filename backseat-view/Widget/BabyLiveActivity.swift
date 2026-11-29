@@ -55,23 +55,23 @@ struct BabyCardView: View {
     var body: some View {
         if family == .small {
             // CarPlay Dashboard and Apple Watch: CarPlay picks the card's size, so the picture fills
-            // the whole card and the mood sits on top of it.
+            // the whole card and the mood is written across it in see-through letters.
             ZStack(alignment: .bottomLeading) {
                 if let data = state.thumb, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipped()
-                    LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                 } else {
                     Color.white.opacity(0.06)
                     Image(systemName: "figure.child").font(.system(size: 30)).foregroundStyle(mint)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                Label(state.mood.title, systemImage: state.mood.symbol)
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(moodColor(state.mood))
-                    .shadow(color: .black.opacity(0.8), radius: 3)
-                    .lineLimit(1)
+                // See-through lettering right on the picture, so the baby stays visible behind it.
+                Text(state.mood.cardWord)
+                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .foregroundStyle(state.mood == .crying ? Color.red.opacity(0.85) : Color.white.opacity(0.65))
+                    .shadow(color: .black.opacity(0.45), radius: 2)
+                    .lineLimit(1).minimumScaleFactor(0.5)
                     .padding(.horizontal, 10).padding(.bottom, 6)
             }
         } else {

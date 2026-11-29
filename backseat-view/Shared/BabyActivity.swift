@@ -16,6 +16,18 @@ enum BabyMood: String, Codable, Hashable {
         }
     }
 
+    /// The one big word written across the picture on the car card.
+    var cardWord: String {
+        switch self {
+        case .quiet: return "Sleeping"
+        case .moving: return "Moving"
+        case .noise: return "Awake"
+        case .fussing: return "Fussing"
+        case .crying: return "Crying"
+        case .offline: return "Not connected"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .quiet: return "moon.zzz.fill"

@@ -97,7 +97,7 @@ struct GuidePage: View {
                     "One iPhone, a mount facing the car seat, and CarPlay (wireless, or a cable long enough to reach the mount).",
                     ["Open Stork View and pick One-phone CarPlay. Allow the camera and microphone.",
                      "Mount the phone on a front headrest facing the baby and plug it in.",
-                     "Connect the phone to CarPlay. The baby card shows on the CarPlay Dashboard with a fresh picture every few seconds and Quiet / Moving / Crying.",
+                     "Connect the phone to CarPlay. The baby card shows on the CarPlay Dashboard with a fresh picture every few seconds and Sleeping / Moving / Crying written across it.",
                      "Use Rotate and Flip under the picture until the baby is the right way up. The card turns the same way.",
                      "Tap Dark screen on the phone. Don't lock it or swipe Stork View closed."],
                     ["No baby card? Turn on Settings > Stork View > Live Activities, and in CarPlay settings allow Stork View on the Dashboard.",
@@ -111,7 +111,7 @@ struct GuidePage: View {
                      "On your phone pick Car parent phone and tap the camera's name. Tap Allow on the camera (first time only).",
                      "Connect the driver's phone to CarPlay. The baby card with a snapshot every few seconds shows on the CarPlay Dashboard and Lock Screen.",
                      "Tap Dark screen on the camera phone."],
-                    ["CarPlay doesn't allow live video from apps, so it shows snapshots and Quiet / Moving / Crying.",
+                    ["CarPlay doesn't allow live video from apps, so it shows snapshots with Sleeping / Moving / Crying written across them.",
                      "No car to test with? Apple's free CarPlay Simulator app for Mac (in Xcode's Additional Tools) shows the same Dashboard with your iPhone plugged into the Mac.",
                      "The phones connect directly, like AirDrop, so no Wi-Fi or cell signal is needed."])
         case .solo:
@@ -326,22 +326,13 @@ struct BabyPictureMock: View {
 struct BabyCardMock: View {
     let mood: BabyMood
 
-    private var color: Color {
-        switch mood {
-        case .crying: return .red
-        case .fussing, .moving: return .yellow
-        case .noise: return .orange
-        default: return Color(red: 0.51, green: 0.87, blue: 0.73)
-        }
-    }
-
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             BabyPictureMock()
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
-            Label(mood.title, systemImage: mood.symbol)
-                .font(.headline.weight(.bold)).foregroundStyle(color)
-                .shadow(color: .black.opacity(0.8), radius: 3)
+            Text(mood.cardWord)
+                .font(.system(size: 24, weight: .heavy, design: .rounded))
+                .foregroundStyle(mood == .crying ? Color.red.opacity(0.85) : Color.white.opacity(0.65))
+                .shadow(color: .black.opacity(0.45), radius: 2)
                 .padding(.horizontal, 10).padding(.bottom, 6)
         }
         .clipShape(RoundedRectangle(cornerRadius: 14))
