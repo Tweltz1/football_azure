@@ -620,11 +620,14 @@ final class CameraStation: ObservableObject {
     }
 
     private func tick() {
-        // About 8 pictures a second while another phone is watching over the direct link (4 for the
-        // night views, which are drawn from depth), 3 while a parked Tesla is watching, otherwise 2.
-        // The link skips pictures by itself when it can't keep up, so sound stays live.
-        if viewers > 0 {
-            rig.frameInterval = nightView || lidarView ? 0.25 : 0.125
+        // The night views are drawn picture by picture (there's no live camera layer for them), so they
+        // always run at about 7 a second to look smooth on this phone too. The normal camera sends about
+        // 8 a second while another phone is watching over the direct link, 3 for a parked Tesla,
+        // otherwise 2. The link skips pictures by itself when it can't keep up, so sound stays live.
+        if nightView || lidarView {
+            rig.frameInterval = 0.14
+        } else if viewers > 0 {
+            rig.frameInterval = 0.125
         } else {
             rig.frameInterval = carScreen.wantsFastPictures ? 0.33 : 0.5
         }
