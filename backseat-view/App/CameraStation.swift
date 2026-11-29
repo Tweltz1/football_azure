@@ -4,6 +4,7 @@ import ImageIO
 import Network
 import SoundAnalysis
 import UIKit
+import Vision
 
 /// Runs on the spare iPhone mounted in the back seat. Shares a small picture, the baby's
 /// sound and a Quiet / Moving / Crying guess with the driver's phone.
@@ -15,6 +16,8 @@ import UIKit
 final class CameraStation: ObservableObject {
     @Published private(set) var preview: UIImage?
     @Published private(set) var mood: BabyMood = .quiet
+    /// Eyes as the camera sees them: "open", "closed", or nil when the face isn't visible.
+    @Published private(set) var eyes: String?
     @Published private(set) var viewers = 0
     /// Names of the connected parent phones, for "Connected to Tyler's iPhone".
     @Published private(set) var viewerNames: [String] = []
@@ -67,6 +70,7 @@ final class CameraStation: ObservableObject {
     var carPlayCard = false
     private var ownCard: CarCard?
     private var cardMood: BabyMood?
+    private var cardEyes: String?
     @Published private(set) var cardProblem: String?
     /// What it last dinged for, shown on screen.
     @Published private(set) var lastDing: (title: String, at: Date)?
@@ -322,7 +326,9 @@ final class CameraStation: ObservableObject {
         let startedCrying = changed && mood == .crying
         cardMood = mood
         let alert: CardAlert? = startedCrying ? (title: "Baby is crying", body: "Stork View hears crying in the back seat.") : nil
-        cardProblem = ownCard?.update(mood: mood, picture: audioOnly ? nil : preview, paused: false, force: changed, alert: alert)
+        let eyesChanged = eyes != cardEyes
+        cardEyes = eyes
+        cardProblem = ownCard?.update(mood: mood, picture: audioOnly ? nil : preview, paused: false, force: changed || eyesChanged, alert: alert, eyes: eyes)
     }
 
     // MARK: Network
@@ -641,6 +647,8 @@ final class CameraStation: ObservableObject {
         } else {
             mood = .quiet
         }
+        let seen = running && !audioOnly ? rig.eyesNow() : nil
+        if seen != eyes { eyes = seen }
         if let musicUntil, now > musicUntil { stopMusic() }
         if solo { checkDings(now) }
         if carPlayCard && running { updateOwnCard() }
@@ -654,6 +662,7 @@ final class CameraStation: ObservableObject {
                                    breathQuiet: breathQuiet,
                                    night: audioOnly ? nil : nightView,
                                    nightOK: !audioOnly && Self.nightViewAvailable,
+                                   eyes: eyes,
                                    boost: audioOnly ? nil : lowLightBoost,
                                    lidar: audioOnly ? nil : lidarView,
                                    lidarOK: !audioOnly && Self.lidarAvailable)
@@ -703,6 +712,65 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     var breathing: BreathWatcher?
     private var lastBreathTime = 0.0
     private var lastTiny: [Double] = []
+    // Apple's built-in face and body detectors, about once a second on the normal camera.
+    private var lastLookTime = 0.0
+    private let eyeLock = NSLock()
+    private var eyeRatios: [Double] = []
+    private var eyeState: String?
+    private var eyeSeenTime = 0.0
+    /// Where the baby is in the picture (0...1, origin top-left), and when it was last found.
+    private var babyBox: CGRect?
+    private var babyBoxTime = 0.0
+
+    /// "open" / "closed" if the baby's eyes were seen in the last 6 seconds, else nil.
+    func eyesNow() -> String? {
+        eyeLock.lock(); defer { eyeLock.unlock() }
+        return CACurrentMediaTime() - eyeSeenTime < 6 ? eyeState : nil
+    }
+
+    /// Height / width of an eye's outline: about 0.3 or more open, 0.15 or less closed.
+    private static func openness(_ eye: VNFaceLandmarkRegion2D?) -> Double? {
+        guard let points = eye?.normalizedPoints, points.count >= 4 else { return nil }
+        let xs = points.map { Double($0.x) }, ys = points.map { Double($0.y) }
+        let width = xs.max()! - xs.min()!, height = ys.max()! - ys.min()!
+        return width > 0.001 ? height / width : nil
+    }
+
+    /// Finds the baby's face (eyes open or closed) and body (so only the baby's movement counts).
+    private func look(at image: CIImage, now: CFTimeInterval) {
+        let faces = VNDetectFaceLandmarksRequest()
+        let bodies = VNDetectHumanRectanglesRequest()
+        bodies.upperBodyOnly = false
+        try? VNImageRequestHandler(ciImage: image, options: [:]).perform([faces, bodies])
+        let face = faces.results?.max { $0.boundingBox.width < $1.boundingBox.width }
+        if let face, let marks = face.landmarks {
+            // The eye outlines are in the face box's own coordinates, so undo the box's shape.
+            let shape = Double(face.boundingBox.height / max(face.boundingBox.width, 0.001))
+                * Double(image.extent.height / max(image.extent.width, 1))
+            let both = [Self.openness(marks.leftEye), Self.openness(marks.rightEye)].compactMap { $0 }.map { $0 * shape }
+            if !both.isEmpty {
+                eyeLock.lock()
+                eyeRatios.append(both.reduce(0, +) / Double(both.count))
+                if eyeRatios.count > 5 { eyeRatios.removeFirst() }
+                let middle = eyeRatios.sorted()[eyeRatios.count / 2]
+                // Stays as it was in between, so it doesn't flicker on a half-open eye.
+                if middle < 0.17 { eyeState = "closed" } else if middle > 0.24 { eyeState = "open" }
+                if eyeState != nil { eyeSeenTime = now }
+                eyeLock.unlock()
+            }
+        }
+        // Vision's boxes have their origin at the bottom-left; the movement grid's is the top-left.
+        var box = bodies.results?.max { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }?.boundingBox
+        if box == nil, let face {
+            let f = face.boundingBox
+            box = f.insetBy(dx: -f.width * 1.2, dy: -f.height * 1.5)
+        }
+        if let box {
+            babyBox = CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+                .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            babyBoxTime = now
+        }
+    }
     private var interruptionObserver: NSObjectProtocol?
     private var configObserver: NSObjectProtocol?
     private var watchdog: Timer?
@@ -1126,6 +1194,10 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             shown = shown.applyingFilter("CIGammaAdjust", parameters: ["inputPower": 0.85])
             shown = shown.cropped(to: image.extent)
         }
+        if !night, now - lastLookTime >= 1 {
+            lastLookTime = now
+            look(at: image.transformed(by: CGAffineTransform(scaleX: 640 / max(width, height), y: 640 / max(width, height))), now: now)
+        }
         let scale = 480 / max(width, height)
         let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
         guard let jpeg = ci.jpegRepresentation(of: shown.transformed(by: CGAffineTransform(scaleX: scale, y: scale)),
@@ -1142,9 +1214,25 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             // Remove the overall brightness change first so streetlights and tunnels
             // don't count as the baby moving.
             let lastMean = lastTiny.reduce(0, +) / Double(lastTiny.count)
-            var diff = 0.0
-            for i in 0..<luma.count { diff += abs((luma[i] - mean) - (lastTiny[i] - lastMean)) }
-            motion = diff / Double(luma.count)
+            // Only the squares where the baby was found count (if it was found in the last 5 seconds),
+            // so a swaying toy or the view out of the window isn't the baby moving.
+            let box = !night && now - babyBoxTime < 5 ? babyBox : nil
+            var diff = 0.0, counted = 0
+            for i in 0..<luma.count {
+                if let box {
+                    let x = (Double(i % 32) + 0.5) / 32, y = (Double(i / 32) + 0.5) / 24
+                    if !box.contains(CGPoint(x: x, y: y)) { continue }
+                }
+                diff += abs((luma[i] - mean) - (lastTiny[i] - lastMean))
+                counted += 1
+            }
+            if counted < 24 {
+                // Too small a box to trust: use the whole picture.
+                diff = 0
+                for i in 0..<luma.count { diff += abs((luma[i] - mean) - (lastTiny[i] - lastMean)) }
+                counted = luma.count
+            }
+            motion = diff / Double(counted)
         }
         lastTiny = luma
         onFrame?(jpeg, motion, brightness)

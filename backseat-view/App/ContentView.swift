@@ -697,7 +697,7 @@ struct ListenScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if station.connected, station.picture != nil {
-                    PicturePanel(image: station.picture, mood: station.mood, placeholder: "")
+                    PicturePanel(image: station.picture, mood: station.mood, placeholder: "", eyes: station.eyes)
                 } else {
                     SoundPanel(mood: station.running ? station.mood : nil, level: nil,
                                caption: !station.running ? "Start the baby phone, then tap Listen"
@@ -1288,7 +1288,7 @@ struct LiveCameraPanel: View {
                 RoundedRectangle(cornerRadius: 22).fill(navy)
                 LiveCameraView(session: station.captureSession, rotation: station.rotation)
                     .clipShape(RoundedRectangle(cornerRadius: 22))
-                Label(station.mood.title, systemImage: station.mood.symbol)
+                Label(station.mood.title(eyes: station.eyes), systemImage: station.mood.symbol(eyes: station.eyes))
                     .font(.subheadline.weight(.bold))
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(.black.opacity(0.55), in: Capsule())
@@ -1344,6 +1344,7 @@ struct PicturePanel: View {
     let image: UIImage?
     let mood: BabyMood?
     let placeholder: String
+    var eyes: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -1361,7 +1362,7 @@ struct PicturePanel: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if let mood {
-                Label(mood.title, systemImage: mood.symbol)
+                Label(mood.title(eyes: eyes), systemImage: mood.symbol(eyes: eyes))
                     .font(.subheadline.weight(.bold))
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(.black.opacity(0.55), in: Capsule())

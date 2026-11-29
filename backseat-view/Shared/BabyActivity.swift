@@ -16,10 +16,25 @@ enum BabyMood: String, Codable, Hashable {
         }
     }
 
+    /// With the eyes seen by the camera ("open" / "closed", nil when the face isn't visible):
+    /// a quiet baby is Sleeping or Awake instead of just Quiet.
+    func title(eyes: String?) -> String {
+        guard self == .quiet else { return title }
+        switch eyes {
+        case "closed": return "Sleeping"
+        case "open": return "Awake"
+        default: return title
+        }
+    }
+
+    func symbol(eyes: String?) -> String {
+        self == .quiet && eyes == "open" ? "eye.fill" : symbol
+    }
+
     /// The one big word written across the picture on the car card.
-    var cardWord: String {
+    func cardWord(eyes: String?) -> String {
         switch self {
-        case .quiet: return "Sleeping"
+        case .quiet: return title(eyes: eyes)
         case .moving: return "Moving"
         case .noise: return "Awake"
         case .fussing: return "Fussing"
@@ -53,6 +68,8 @@ struct BabyActivityAttributes: ActivityAttributes {
         var since: Date?
         /// The picture stopped arriving (camera phone locked); sound and alerts may still be working.
         var paused: Bool?
+        /// Eyes as the camera sees them: "open", "closed", or nil when the face isn't visible.
+        var eyes: String?
     }
 
     var seatName: String

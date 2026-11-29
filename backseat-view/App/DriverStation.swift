@@ -44,6 +44,8 @@ final class DriverStation: ObservableObject {
     @Published private(set) var hearing = false
     /// Pictures were coming in but stopped (usually the camera phone locked). Sound may still be live.
     @Published private(set) var picturePaused = false
+    /// Eyes as the camera phone sees them: "open", "closed", or nil when the face isn't visible.
+    @Published private(set) var eyes: String?
     /// How the phones are connected right now.
     enum Route: Equatable {
         /// Through the home Wi-Fi router.
@@ -553,6 +555,7 @@ final class DriverStation: ObservableObject {
             lastSeen = Date()
             guard let message = try? JSONDecoder().decode(StatusMessage.self, from: payload) else { return }
             cameraBattery = message.battery
+            eyes = message.eyes
             cameraNight = message.night
             cameraNightOK = message.nightOK ?? false
             cameraBoost = message.boost
@@ -943,7 +946,7 @@ final class DriverStation: ObservableObject {
     private func pushCard(force: Bool = false, alert: CardAlert? = nil) {
         if !home { carScreen.show(mood: running ? mood : .offline, paused: picturePaused, turns: turns, phoneSound: true) }
         guard running else { return }
-        let error = card.update(mood: mood, picture: showPictureInCar || home ? picture : nil, paused: picturePaused, force: force, alert: alert)
+        let error = card.update(mood: mood, picture: showPictureInCar || home ? picture : nil, paused: picturePaused, force: force, alert: alert, eyes: eyes)
         if let error { cardProblem = error }
     }
 }
@@ -1124,7 +1127,7 @@ final class CarCard {
     private var sending = false
 
     /// Returns a message for the user when the card can't be shown.
-    func update(mood: BabyMood, picture: UIImage?, paused: Bool, force: Bool, alert: CardAlert?) -> String? {
+    func update(mood: BabyMood, picture: UIImage?, paused: Bool, force: Bool, alert: CardAlert?, eyes: String? = nil) -> String? {
         let now = Date()
         // iOS throttles Live Activity updates from a locked phone. At home (no CarPlay) refresh the
         // picture every 5 s while locked (Tyler asked for 5) so the card keeps updating instead of freezing.
@@ -1134,7 +1137,8 @@ final class CarCard {
         lastSent = now
         if mood != lastMood { lastMood = mood; moodSince = now }
         let state = BabyActivityAttributes.ContentState(mood: mood, thumb: picture.flatMap(Self.tinyJPEG), updated: now,
-                                                        since: mood == .offline ? nil : moodSince, paused: paused)
+                                                        since: mood == .offline ? nil : moodSince, paused: paused,
+                                                        eyes: mood == .quiet ? eyes : nil)
         let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(60))
         // The card was swiped away or ended by iOS (they last 8 hours at most): start a fresh one.
         if let activity, activity.activityState == .ended || activity.activityState == .dismissed {

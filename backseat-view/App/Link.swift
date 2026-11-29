@@ -37,6 +37,8 @@ struct StatusMessage: Codable {
     /// Camera on: night view is on right now / this phone has night view (Face ID camera).
     var night: Bool? = nil
     var nightOK: Bool? = nil
+    /// Eyes as the camera sees them: "open", "closed", or nil when the face isn't visible.
+    var eyes: String? = nil
     /// Test switches: low-light boost on, LiDAR view on, and whether the camera phone has LiDAR.
     var boost: Bool? = nil
     var lidar: Bool? = nil

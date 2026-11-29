@@ -67,7 +67,7 @@ struct BabyCardView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 // See-through lettering right on the picture, so the baby stays visible behind it.
-                Text(state.mood.cardWord)
+                Text(state.mood.cardWord(eyes: state.eyes))
                     .font(.system(size: 26, weight: .heavy, design: .rounded))
                     .foregroundStyle(state.mood == .crying ? Color.red.opacity(0.85) : Color.white.opacity(0.65))
                     .shadow(color: .black.opacity(0.45), radius: 2)
@@ -80,7 +80,7 @@ struct BabyCardView: View {
                 BabyThumb(data: state.thumb, size: 104, paused: state.paused == true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(place.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(.white.opacity(0.7))
-                    Label(state.mood.title, systemImage: state.mood.symbol)
+                    Label(state.mood.title(eyes: state.eyes), systemImage: state.mood.symbol(eyes: state.eyes))
                         .font(.title2.weight(.bold))
                         .foregroundStyle(moodColor(state.mood))
                         .lineLimit(1)
