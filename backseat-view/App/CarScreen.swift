@@ -52,9 +52,19 @@ final class CarScreen: ObservableObject {
     /// The camera takes pictures faster while a parked car screen is watching.
     var wantsFastPictures: Bool { on && carWatching && parked }
 
+    /// The switch is remembered per screen: on by default for Tesla camera, off by default on the
+    /// Car parent phone (a CarPlay car usually has no Tesla screen, and it would use data for nothing).
+    private let wantedKey: String
+    private let wantedByDefault: Bool
+
+    init(wantedKey: String = "carScreenOn", onByDefault: Bool = true) {
+        self.wantedKey = wantedKey
+        wantedByDefault = onByDefault
+    }
+
     var wanted: Bool {
-        get { UserDefaults.standard.object(forKey: "carScreenOn") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "carScreenOn"); newValue ? start() : stop() }
+        get { UserDefaults.standard.object(forKey: wantedKey) as? Bool ?? wantedByDefault }
+        set { UserDefaults.standard.set(newValue, forKey: wantedKey); newValue ? start() : stop() }
     }
 
     /// This phone's private car room. Made once; "Disconnect all car screens" makes a new one.

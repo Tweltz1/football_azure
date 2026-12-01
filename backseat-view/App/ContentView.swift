@@ -227,7 +227,7 @@ struct ModeExample: View {
         switch mode {
         case "babyphone": return ("Baby phone", "This phone stays by the crib. Its screen can go dark while it listens and films.", .babyPhone)
         case "listen": return ("Parent phone", "Your phone shows the baby and plays the sound. You get alerts for crying, fussing and moving.", .parentPhone)
-        case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla's own screen shows the picture and Quiet / Moving / Crying.", .tesla)
+        case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla's own screen shows the picture and whether the baby is sleeping, moving or crying.", .tesla)
         case "camera", "driver": return ("CarPlay with two devices", "A Car seat phone faces the baby and sends to the Car parent phone, which shows the baby card on CarPlay.", .carPlay)
         case "solo": return ("Car-seat watcher", "One iPhone above the car seat that dings by itself.", .solo)
         default: return ("One-phone CarPlay", "Your phone faces the baby and shows this baby card on the CarPlay Dashboard by itself.", .oneCarPlay)
