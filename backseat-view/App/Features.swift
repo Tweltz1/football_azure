@@ -813,6 +813,7 @@ struct MoreTab: View {
     @AppStorage("autoSoothe") private var autoSoothe = false
     @AppStorage("autoSootheSound") private var autoSootheSound = Soothing.lullaby.rawValue
     @AppStorage("autoSootheMinutes") private var autoSootheMinutes = 10
+    @AppStorage("autoSootheFussing") private var autoSootheFussing = true
     @AppStorage("watchWristAlerts") private var wristAlerts = true
     @AppStorage("momentsToPhotos") private var toPhotos = false
     @State private var showGuide = false
@@ -822,8 +823,12 @@ struct MoreTab: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Auto-soothe when the baby cries", isOn: $autoSoothe)
+                    Toggle("Auto-soothe when the baby fusses or cries", isOn: $autoSoothe)
                     if autoSoothe {
+                        Picker("Start on", selection: $autoSootheFussing) {
+                            Text("Fussing or crying").tag(true)
+                            Text("Crying only").tag(false)
+                        }
                         Picker("Sound", selection: $autoSootheSound) {
                             ForEach(Soothing.allCases.filter { $0 != .mine || Soothing.hasMine }) { Text($0.title).tag($0.rawValue) }
                         }
@@ -834,7 +839,7 @@ struct MoreTab: View {
                         }
                     }
                 } header: { Text("At home") } footer: {
-                    Text("When the Parent phone hears crying and nothing is playing, the baby phone starts this sound by itself (at most once every 5 minutes). You can stop it from the Parent phone.")
+                    Text("When the Parent phone hears fussing or crying (your choice above) and nothing is playing, the baby phone starts this sound by itself (at most once every 5 minutes). You can stop it from the Parent phone.")
                 }
                 Section {
                     Toggle("Check the back seat reminder", isOn: $backSeat)

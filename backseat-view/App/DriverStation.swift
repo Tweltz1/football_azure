@@ -954,6 +954,8 @@ final class DriverStation: ObservableObject {
             if newMood == .crying {
                 Moments.shared.cryingStarted()
                 if home { autoSootheIfWanted() }
+            } else if newMood == .fussing && home && (UserDefaults.standard.object(forKey: "autoSootheFussing") as? Bool ?? true) {
+                autoSootheIfWanted()
             }
             if !home {
                 pushCard(force: true, alert: newMood == .crying && cryAlerts ? (title: "Baby is crying", body: "Stork View hears crying.") : nil)
