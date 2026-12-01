@@ -116,12 +116,15 @@ struct StartScreen: View {
                     ModeCard(symbol: "iphone.rear.camera", color: mint, title: "One-phone CarPlay",
                              detail: "Your phone faces the baby and stays connected to CarPlay. A baby card with a fresh snapshot shows on the CarPlay Dashboard. Only one phone needed.",
                              example: { example = .init(mode: "carplayone") }) { pick("carplayone") }
-                    ModeCard(symbol: "video.fill", color: peach, title: "Car seat phone",
-                             detail: "Two-device setup, like Baby phone: a second iPhone or iPad facing the baby. Pairs with Car parent phone.",
-                             example: { example = .init(mode: "camera") }) { pick("camera") }
-                    ModeCard(symbol: "car.side.rear.open", color: sun, title: "Car parent phone",
-                             detail: "Two-device setup, like Parent phone: your phone up front on CarPlay. Shows what the Car seat phone sees on the CarPlay screen and plays the baby through the speakers.",
-                             example: { example = .init(mode: "driver") }) { pick("driver") }
+                    TwoPhoneCard(detail: "Set up one phone up front and one facing the baby. Pick this phone's job:") {
+                        ModeCard(symbol: "car.side.rear.open", color: sun, title: "Two phones - Parent phone",
+                                 detail: "Your phone up front on CarPlay. Shows the baby on the CarPlay screen and plays them through the car speakers.",
+                                 example: { example = .init(mode: "driver") }, boxed: false) { pick("driver") }
+                        Divider().padding(.leading, 82)
+                        ModeCard(symbol: "video.fill", color: peach, title: "Two phones - Car seat phone",
+                                 detail: "A second iPhone or iPad facing the baby. Sends the picture and sound to the Parent phone.",
+                                 example: { example = .init(mode: "camera") }, boxed: false) { pick("camera") }
+                    }
                 }
 
                 ModeGroup(title: "Car without a screen", symbol: "car.fill") {
@@ -374,6 +377,7 @@ struct ModeCard: View {
     let title: String
     let detail: String
     var example: (() -> Void)? = nil
+    var boxed = true
     let action: () -> Void
 
     var body: some View {
@@ -408,6 +412,28 @@ struct ModeCard: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(accent)
             }
+        }
+        .background { if boxed { RoundedRectangle(cornerRadius: 20).fill(.thinMaterial) } }
+    }
+}
+
+/// One box holding both jobs of a two-phone setup (each phone picks its own job).
+struct TwoPhoneCard<Content: View>: View {
+    let detail: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "iphone.gen3").font(.subheadline.weight(.semibold))
+                Image(systemName: "iphone.gen3").font(.subheadline.weight(.semibold)).padding(.leading, -6)
+                Text("Two phones").font(.headline)
+            }
+            .foregroundStyle(accent)
+            .padding(.horizontal, 14).padding(.top, 14)
+            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 2)
+            content
         }
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
@@ -1093,7 +1119,7 @@ struct CameraScreen: View {
                         } else if tesla {
                             StepRow(number: 3, text: "Follow the Tesla steps below.")
                         } else {
-                            StepRow(number: 3, text: "On the driver's phone, open Stork View, pick Car parent phone and tap \(Pairing.name(or: "Car seat phone")). Tap Allow here (only the first time).")
+                            StepRow(number: 3, text: "On the driver's phone, open Stork View, under Car with Apple CarPlay pick Two phones - Parent phone, and tap \(Pairing.name(or: "Car seat phone")). Tap Allow here (only the first time).")
                         }
                         StepRow(number: 4, text: "Tap Dark screen to turn this screen black. The camera keeps going.")
                     }
@@ -1136,7 +1162,7 @@ struct CameraScreen: View {
                     if !tesla && !solo && !carPlay {
                         StatusPill(text: station.viewers == 0 ? "Waiting for the driver's phone" : "Connected to the driver's phone",
                                    good: station.viewers > 0)
-                        TapHint(name: Pairing.name(or: "Car seat phone"), hint: "On the driver's phone pick Car parent phone and tap \(Pairing.name(or: "Car seat phone")). Then tap Allow here. Only once.")
+                        TapHint(name: Pairing.name(or: "Car seat phone"), hint: "On the driver's phone, under Car with Apple CarPlay, pick Two phones - Parent phone and tap \(Pairing.name(or: "Car seat phone")). Then tap Allow here. Only once.")
                     }
                     Text("Keep Stork View open on this phone and plug it in. Mount it securely so it can't fly loose.")
                         .font(.caption).foregroundStyle(.secondary)
