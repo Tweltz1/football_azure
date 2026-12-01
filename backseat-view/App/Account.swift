@@ -413,7 +413,9 @@ struct SignInCard: View {
                 .buttonStyle(.bordered)
                 if let message = account.message { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
-            .card()
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
         }
     }
 }
