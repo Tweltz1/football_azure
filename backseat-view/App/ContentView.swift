@@ -14,21 +14,42 @@ private let accent = Color(UIColor { $0.userInterfaceStyle == .dark
 /// Start menu: four modes. The app reopens in the last mode used; each mode has a back button.
 struct ContentView: View {
     @AppStorage("mode") private var mode = ""
+    /// Screenshot runs can open a tab with the launch argument -startTab 1.
+    @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
+    @ObservedObject private var launcher = MonitorLauncher.shared
 
     var body: some View {
-        NavigationStack {
-            switch mode {
-            case "camera": CameraScreen(tesla: false) { mode = "" }
-            case "tesla": CameraScreen(tesla: true) { mode = "" }
-            case "solo": CameraScreen(tesla: false, solo: true) { mode = "" }
-            case "carplayone": CameraScreen(tesla: false, carPlay: true) { mode = "" }
-            case "babyphone": BabyPhoneScreen { mode = "" }
-            case "listen": ListenScreen { mode = "" }
-            case "driver": DriverScreen { mode = "" }
-            default: StartScreen { mode = $0 }
+        TabView(selection: $tab) {
+            Tab("Monitor", systemImage: "video.fill", value: 0) {
+                NavigationStack {
+                    switch mode {
+                    case "camera": CameraScreen(tesla: false) { mode = "" }
+                    case "tesla": CameraScreen(tesla: true) { mode = "" }
+                    case "solo": CameraScreen(tesla: false, solo: true) { mode = "" }
+                    case "carplayone": CameraScreen(tesla: false, carPlay: true) { mode = "" }
+                    case "babyphone": BabyPhoneScreen { mode = "" }
+                    case "listen": ListenScreen { mode = "" }
+                    case "driver": DriverScreen { mode = "" }
+                    default: StartScreen { mode = $0 }
+                    }
+                }
+                .id(mode)
             }
+            Tab("Sleep log", systemImage: "moon.zzz.fill", value: 1) { SleepTab() }
+            Tab("Moments", systemImage: "photo.on.rectangle", value: 2) { MomentsTab() }
+            Tab("More", systemImage: "ellipsis.circle.fill", value: 3) { MoreTab() }
         }
         .tint(accent)
+        .onReceive(launcher.$requested) { job in
+            guard let job else { return }
+            launcher.requested = nil
+            tab = 0
+            guard job != mode else { return }
+            // Siri asked for another job: stop the one running, then open the new one.
+            ActiveMonitor.stop?()
+            ActiveMonitor.stop = nil
+            mode = job
+        }
     }
 }
 
@@ -617,6 +638,12 @@ struct BabyPhoneScreen: View {
 
                     if station.running {
                         BigButton(title: "Dark screen", symbol: "moon.fill") { darkScreen = true }
+                        Button { station.nightLight = NightLightColor.amber.rawValue } label: {
+                            Label("Night light", systemImage: "lightbulb.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        if !station.audioOnly { MomentButtons().card() }
                     } else {
                         BigButton(title: "Start", symbol: "play.fill") { Task { await station.start() } }
                     }
@@ -677,9 +704,13 @@ struct BabyPhoneScreen: View {
             if darkScreen {
                 DarkScreen(text: station.audioOnly ? "Listening. Tap to wake." : "Camera and sound on. Tap to wake.") { darkScreen = false }
             }
+            if let light = station.nightLight.flatMap(NightLightColor.init(rawValue:)) {
+                NightLightOverlay(color: light) { station.nightLight = $0?.rawValue }
+            }
         }
-        .statusBarHidden(darkScreen)
-        .toolbar(darkScreen ? .hidden : .visible, for: .navigationBar)
+        .statusBarHidden(darkScreen || station.nightLight != nil)
+        .toolbar(darkScreen || station.nightLight != nil ? .hidden : .visible, for: .navigationBar)
+        .toolbar(darkScreen || station.nightLight != nil ? .hidden : .visible, for: .tabBar)
         .modeToolbar("Baby phone", back: { station.stop(); back() })
         .joinAlert(station)
         .task { await station.start() }
@@ -703,6 +734,13 @@ struct ListenScreen: View {
                                caption: !station.running ? (station.hasSaved ? "Start the baby phone, then tap Listen" : "Start the baby phone, then tap its name below")
                                : !station.connected ? station.status
                                : station.hearing ? "You're hearing the baby's room" : "Quiet. Sound comes on when there's a noise.")
+                }
+
+                if station.running && station.connected && station.picture != nil {
+                    MomentButtons().card()
+                }
+                if station.running && !station.otherCameras.isEmpty {
+                    RoomSwitcher(others: station.otherCameras) { station.switchTo($0.id) }
                 }
 
                 if station.running {
@@ -1013,6 +1051,7 @@ struct CameraScreen: View {
                         }
                         .font(.subheadline.weight(.semibold))
                         .card()
+                        MomentButtons().card()
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Set up").font(.headline)
@@ -1084,6 +1123,7 @@ struct CameraScreen: View {
         }
         .statusBarHidden(darkScreen)
         .toolbar(darkScreen ? .hidden : .visible, for: .navigationBar)
+        .toolbar(darkScreen ? .hidden : .visible, for: .tabBar)
         .modeToolbar(carPlay ? "One-phone CarPlay" : solo ? "Car-seat watcher" : tesla ? "Tesla camera" : "Car seat phone", back: { station.stop(); back() })
         .joinAlert(station)
         .task { station.solo = solo; station.carPlayCard = carPlay; await station.start() }
@@ -1127,6 +1167,12 @@ struct DriverScreen: View {
                 PicturePanel(image: station.connected ? station.picture : nil,
                              mood: station.running ? station.mood : nil,
                              placeholder: station.running ? station.status : (station.hasSaved ? "Open Stork View on the Car seat phone, then tap Watch" : "Open Stork View on the Car seat phone, then tap its name below"))
+                if station.running && station.connected && station.picture != nil {
+                    MomentButtons().card()
+                }
+                if station.running && !station.otherCameras.isEmpty {
+                    RoomSwitcher(others: station.otherCameras) { station.switchTo($0.id) }
+                }
                 if station.running {
                     StatusPill(text: station.connected ? (station.route?.label.map { "Connected · \($0)" } ?? "Connected") : station.status, good: station.connected)
                     if station.cameraTooDark && station.connected {
@@ -1240,6 +1286,15 @@ struct CarScreenCard: View {
         }
         .onAppear { if screen.wanted { screen.start() } }
         .onDisappear { screen.stop() }
+        .onChange(of: screen.carWatching) { was, now in
+            // The Tesla page stopped (car turned off, usually): remind about the baby if it stays gone.
+            guard was, !now else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
+                MainActor.assumeIsolated {
+                    if screen.on && !screen.carWatching { BackSeatReminder.shared.remind(why: "The Tesla screen disconnected.") }
+                }
+            }
+        }
     }
 }
 
@@ -1469,6 +1524,7 @@ struct TalkAndSoothe: View {
     @ObservedObject var station: DriverStation
     @AppStorage("sootheMinutes") private var minutes = 30
     @AppStorage("sootheVolume") private var volume = 0.5
+    @AppStorage("autoSoothe") private var autoSoothe = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1542,6 +1598,18 @@ struct TalkAndSoothe: View {
                 Text("Playing \(sound.title) on the baby phone. Tap it again to stop.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if autoSoothe {
+                Label("Auto-soothe is on: crying starts a sound by itself (change it in More).", systemImage: "wand.and.stars")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            Picker(selection: Binding(get: { station.babyLight ?? "off" }, set: { station.setNightLight($0 == "off" ? nil : $0) })) {
+                Text("Off").tag("off")
+                ForEach(NightLightColor.allCases) { Text($0.title).tag($0.rawValue) }
+            } label: {
+                Label("Night light on the baby phone", systemImage: "lightbulb.fill").font(.subheadline.weight(.semibold))
+            }
+            .pickerStyle(.menu)
         }
         .card()
     }

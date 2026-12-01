@@ -53,6 +53,9 @@ final class CameraStation: ObservableObject {
     /// Soothing sound the parent started on this phone.
     @Published private(set) var music: Soothing?
     @Published private(set) var talking = false
+    /// Night light (NightLightColor raw value) on this baby phone's screen, nil when off.
+    @Published var nightLight: String?
+    private var moodBefore: BabyMood = .quiet
     /// Breathing readout (home baby phone with night view on). nil = not measuring.
     @Published private(set) var breath: BreathReading?
     /// A breathing rhythm was seen since the baby last moved, so a gap in it means something.
@@ -276,6 +279,8 @@ final class CameraStation: ObservableObject {
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        ActiveMonitor.stop = { [weak self] in self?.stop() }
+        if carPlayCard { BackSeatReminder.shared.arm() }
     }
 
     /// Home baby phone: switch the camera on or off (restarts the phone's side; the listening
@@ -292,6 +297,10 @@ final class CameraStation: ObservableObject {
     }
 
     func stop() {
+        if running { SleepLog.shared.stopped() }
+        Moments.shared.reset()
+        if carPlayCard { BackSeatReminder.shared.disarm() }
+        nightLight = nil
         ticker?.invalidate()
         ticker = nil
         listener?.cancel()
@@ -438,6 +447,7 @@ final class CameraStation: ObservableObject {
     private func apply(_ payload: Data) {
         guard let control = try? JSONDecoder().decode(ControlMessage.self, from: payload) else { return }
         if let command = control.camera { camera(command); return }
+        if let light = control.light { nightLight = light == "off" ? nil : light; return }
         var sound = control.music.flatMap(Soothing.init(rawValue:))
         // Never shown as playing if this phone hasn't been sent the recording yet.
         if sound == .mine && !Soothing.hasMine { sound = nil }
@@ -529,6 +539,7 @@ final class CameraStation: ObservableObject {
     private func gotFrame(_ jpeg: Data, motion: Double, brightness: Double) {
         preview = UIImage(data: jpeg)
         if let preview { LastSnapshot.save(preview, mood: mood) }
+        Moments.shared.note(frame: jpeg)
         tooDark = brightness < 0.06
         // Two busy pictures in a row counts as movement; one alone is usually a passing shadow.
         // motion < 0: a between picture (faster pictures for the Tesla screen) with no movement check.
@@ -651,6 +662,10 @@ final class CameraStation: ObservableObject {
         }
         let seen = running && !audioOnly ? rig.eyesNow() : nil
         if seen != eyes { eyes = seen }
+        // Crying clip on this phone only when nobody else is watching (the watching phone saves it).
+        if mood == .crying && moodBefore != .crying && viewers == 0 && !remoteViewer && !audioOnly { Moments.shared.cryingStarted() }
+        moodBefore = mood
+        if running { SleepLog.shared.note(mood: mood, eyes: eyes, morning: false) }
         if let musicUntil, now > musicUntil { stopMusic() }
         if solo { checkDings(now) }
         if carPlayCard && running { updateOwnCard() }
@@ -667,7 +682,8 @@ final class CameraStation: ObservableObject {
                                    eyes: eyes,
                                    boost: audioOnly ? nil : lowLightBoost,
                                    lidar: audioOnly ? nil : lidarView,
-                                   lidarOK: !audioOnly && Self.lidarAvailable)
+                                   lidarOK: !audioOnly && Self.lidarAvailable,
+                                   light: nightLight)
         if let data = try? JSONEncoder().encode(status) {
             broadcast(.status, data)
             remoteViewer = relay != nil && now.timeIntervalSince(remoteListen) < 15

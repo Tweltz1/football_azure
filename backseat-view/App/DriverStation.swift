@@ -70,6 +70,13 @@ final class DriverStation: ObservableObject {
     @Published private(set) var lastSound: Date?
     /// Soothing sound playing on the baby phone (from its status).
     @Published private(set) var babyMusic: Soothing?
+    /// Night light on the baby phone (NightLightColor raw value), nil when off.
+    @Published private(set) var babyLight: String?
+    /// Pairing id of the baby phone / camera connected now, for switching between cameras.
+    @Published private(set) var connectedPeer: String?
+    private var lastAutoSoothe = Date.distantPast
+    /// Other baby phones / cameras nearby that this phone could switch to.
+    var otherCameras: [Nearby] { connectedPeer == nil ? [] : nearby.filter { $0.id != connectedPeer } }
     /// The parent is talking to the baby right now.
     @Published private(set) var talking = false
     /// Recording the parent's own soothing sound right now (since when).
@@ -277,9 +284,40 @@ final class DriverStation: ObservableObject {
         }
         UIApplication.shared.isIdleTimerDisabled = true
         pushCard(force: true)
+        ActiveMonitor.stop = { [weak self] in self?.stop() }
+        if !home { BackSeatReminder.shared.arm() }
+    }
+
+    /// Switch to another nearby baby phone or camera.
+    func switchTo(_ id: String) {
+        let code = self.code
+        stop()
+        start(code: code, target: id)
+    }
+
+    /// Night light on the baby phone: a color, or nil for off.
+    func setNightLight(_ color: String?) {
+        if let data = try? JSONEncoder().encode(ControlMessage(light: color ?? "off")) { sendToBaby(.control, data) }
+        babyLight = color
+    }
+
+    /// Auto-soothe (More tab): crying with nothing playing starts the chosen sound on the baby phone.
+    private func autoSootheIfWanted() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "autoSoothe"), babyMusic == nil, Date().timeIntervalSince(lastAutoSoothe) > 300 else { return }
+        var sound = Soothing(rawValue: defaults.string(forKey: "autoSootheSound") ?? "") ?? .lullaby
+        if sound == .mine && !hasRecording { sound = .lullaby }
+        let minutes = defaults.object(forKey: "autoSootheMinutes") as? Int ?? 10
+        let volume = defaults.object(forKey: "sootheVolume") as? Double ?? 0.5
+        lastAutoSoothe = Date()
+        soothe(sound, minutes: minutes, volume: Float(volume))
     }
 
     func stop() {
+        if running { SleepLog.shared.stopped() }
+        Moments.shared.reset()
+        if !home { BackSeatReminder.shared.disarm() }
+        connectedPeer = nil
         running = false
         ticker?.invalidate()
         ticker = nil
@@ -509,6 +547,7 @@ final class DriverStation: ObservableObject {
             }
             localUp = true
             relayUp = false
+            connectedPeer = linkPeer
             if !connected { lastConnect = Date() }
             connected = true
             // Hand the baby phone the parent's own recording (only over the local link; it's big).
@@ -544,6 +583,7 @@ final class DriverStation: ObservableObject {
         case .frame:
             lastSeen = Date()
             if let image = UIImage(data: payload) {
+                Moments.shared.note(frame: payload)
                 picture = turned(image)
                 if let picture { LastSnapshot.save(picture, mood: mood) }
                 if !home { carScreen.show(picture: payload) }
@@ -573,6 +613,7 @@ final class DriverStation: ObservableObject {
                 }
             }
             babyMusic = message.music.flatMap(Soothing.init(rawValue:))
+            babyLight = message.light
             // Over the internet sound only comes on noise, so the status level is the live meter.
             if relayUp { noteSound(message.level) }
             // Over the internet the sound only comes when there's a noise, so also trust the baby phone's own guess.
@@ -906,6 +947,10 @@ final class DriverStation: ObservableObject {
             let wasQuiet = mood == .quiet
             let wasCrying = mood == .crying
             mood = newMood
+            if newMood == .crying {
+                Moments.shared.cryingStarted()
+                if home { autoSootheIfWanted() }
+            }
             if !home {
                 pushCard(force: true, alert: newMood == .crying && cryAlerts ? (title: "Baby is crying", body: "Stork View hears crying.") : nil)
             } else if newMood == .crying && cryAlerts {
@@ -924,6 +969,7 @@ final class DriverStation: ObservableObject {
             // "updated" time moves and a dropped update fixes itself within a few seconds.
             pushCard()
         }
+        SleepLog.shared.note(mood: mood, eyes: eyes, morning: home)
     }
 
     private func turned(_ image: UIImage) -> UIImage {

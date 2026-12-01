@@ -117,6 +117,10 @@ jobs:
             xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -mode "$m"
             sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/mode-$m.png"
           done
+          for t in 1 2 3; do
+            xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -startTab "$t" -mode ""
+            sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/tab-$t.png"
+          done
           # Small copies in the log too (artifact downloads aren't reachable from every machine).
           set +x
           for f in "$RUNNER_TEMP"/shots/*.png; do
