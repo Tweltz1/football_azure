@@ -281,6 +281,7 @@ final class CameraStation: ObservableObject {
         }
         ActiveMonitor.stop = { [weak self] in self?.stop() }
         if carPlayCard { BackSeatReminder.shared.arm() }
+        WatchLink.shared.start()
     }
 
     /// Home baby phone: switch the camera on or off (restarts the phone's side; the listening
@@ -297,7 +298,10 @@ final class CameraStation: ObservableObject {
     }
 
     func stop() {
-        if running { SleepLog.shared.stopped() }
+        if running {
+            SleepLog.shared.stopped()
+            WatchLink.shared.status(mood: .offline, eyes: nil, place: home ? "Baby's room" : "Back seat", role: "camera")
+        }
         Moments.shared.reset()
         if carPlayCard { BackSeatReminder.shared.disarm() }
         nightLight = nil
@@ -540,6 +544,7 @@ final class CameraStation: ObservableObject {
         preview = UIImage(data: jpeg)
         if let preview { LastSnapshot.save(preview, mood: mood) }
         Moments.shared.note(frame: jpeg)
+        WatchLink.shared.picture(jpeg)
         tooDark = brightness < 0.06
         // Two busy pictures in a row counts as movement; one alone is usually a passing shadow.
         // motion < 0: a between picture (faster pictures for the Tesla screen) with no movement check.
@@ -631,6 +636,7 @@ final class CameraStation: ObservableObject {
         level = rms
         if rms > SoundGate.Sensitivity.medium.threshold { lastNoise = Date() }
         broadcast(.audio, pcm)
+        WatchLink.shared.hear(pcm)
         // Over the internet, sound only goes while there's a noise (and 8 s after), at 8 kHz.
         if remoteViewer, Date().timeIntervalSince(lastNoise) < 8 {
             relay?.send(.audio, InternetRelay.shrink(pcm))
@@ -664,8 +670,16 @@ final class CameraStation: ObservableObject {
         if seen != eyes { eyes = seen }
         // Crying clip on this phone only when nobody else is watching (the watching phone saves it).
         if mood == .crying && moodBefore != .crying && viewers == 0 && !remoteViewer && !audioOnly { Moments.shared.cryingStarted() }
+        // Phone left in the room, Apple Watch on your wrist: a notification iOS shows on the Watch while
+        // this iPhone is locked.
+        if home && mood == .crying && moodBefore != .crying && UIApplication.shared.applicationState != .active {
+            WatchLink.shared.wristAlert(title: "Baby is crying", body: "Stork View hears crying in the baby's room.")
+        }
         moodBefore = mood
-        if running { SleepLog.shared.note(mood: mood, eyes: eyes, morning: false) }
+        if running {
+            SleepLog.shared.note(mood: mood, eyes: eyes, morning: false)
+            WatchLink.shared.status(mood: mood, eyes: eyes, place: home ? "Baby's room" : "Back seat", role: "camera")
+        }
         if let musicUntil, now > musicUntil { stopMusic() }
         if solo { checkDings(now) }
         if carPlayCard && running { updateOwnCard() }

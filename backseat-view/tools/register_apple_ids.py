@@ -45,6 +45,7 @@ def request(url, payload=None):
 for identifier, name in (
     ("com.tweltz1.backseatview", "Backseat View"),
     ("com.tweltz1.backseatview.widget", "Backseat View Widget"),
+    ("com.tweltz1.backseatview.watchkitapp", "Stork View Watch"),
 ):
     query = urllib.parse.urlencode({"filter[identifier]": identifier})
     response = request(BASE + "?" + query)

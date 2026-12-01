@@ -40,6 +40,7 @@ struct ContentView: View {
             Tab("More", systemImage: "ellipsis.circle.fill", value: 3) { MoreTab() }
         }
         .tint(accent)
+        .task { WatchLink.shared.start() }
         .onReceive(launcher.$requested) { job in
             guard let job else { return }
             launcher.requested = nil
@@ -99,6 +100,8 @@ struct StartScreen: View {
                     ModeCard(symbol: "headphones", color: sky, title: "Parent phone",
                              detail: "Hear and see the baby. Get alerts for crying, fussing and moving.",
                              example: { example = .init(mode: "listen") }) { pick("listen") }
+                    ModeCard(symbol: "applewatch", color: sun, title: "This phone + Apple Watch",
+                             detail: "Leave this iPhone in the baby's room as the Baby phone. See, hear and feel crying alerts on your Apple Watch. No second phone needed.") { pick("babyphone") }
                 }
 
                 ModeGroup(title: "Car with a Tesla screen", symbol: "bolt.car.fill") {
@@ -612,6 +615,7 @@ struct BabyPhoneScreen: View {
                                : !station.viewerNames.isEmpty ? "Connected to \(station.viewerNames.joined(separator: " and "))"
                                : station.viewers == 1 ? "Parent phone connected" : "\(station.viewers) parent phones connected",
                                good: station.viewers > 0)
+                    WatchHint()
                     DoNotDisturbTip()
                     if let problem = station.problem { Text(problem).font(.footnote).foregroundStyle(.orange) }
                     if station.talking {

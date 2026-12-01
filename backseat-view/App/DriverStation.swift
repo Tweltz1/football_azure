@@ -286,6 +286,7 @@ final class DriverStation: ObservableObject {
         pushCard(force: true)
         ActiveMonitor.stop = { [weak self] in self?.stop() }
         if !home { BackSeatReminder.shared.arm() }
+        WatchLink.shared.start()
     }
 
     /// Switch to another nearby baby phone or camera.
@@ -584,6 +585,7 @@ final class DriverStation: ObservableObject {
             lastSeen = Date()
             if let image = UIImage(data: payload) {
                 Moments.shared.note(frame: payload)
+                WatchLink.shared.picture(payload)
                 picture = turned(image)
                 if let picture { LastSnapshot.save(picture, mood: mood) }
                 if !home { carScreen.show(picture: payload) }
@@ -888,6 +890,7 @@ final class DriverStation: ObservableObject {
         guard let sound = BabySpeaker.decode(payload) else { return }
         noteSound(InternetRelay.rms(sound))
         if !home { carScreen.hear(payload) }
+        WatchLink.shared.hear(payload)
         watcher.hear(sound)
         gate.listen(to: sound)
         // While the parent talks, don't play the room back (it would echo their own voice).
@@ -906,6 +909,7 @@ final class DriverStation: ObservableObject {
 
     private func tick() {
         speaker.keepAlive()
+        WatchLink.shared.status(mood: connected ? mood : .offline, eyes: eyes, place: home ? "Baby's room" : "Back seat", role: "parent")
         if home { failsafes() }
         let since = lastSeen.map { Date().timeIntervalSince($0) } ?? 0
         if localUp, since > 8 { lostCamera() }
