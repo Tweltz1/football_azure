@@ -113,7 +113,7 @@ jobs:
             xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -exampleMode "$e"
             sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/example-$e.png"
           done
-          for m in tesla camera solo babyphone; do
+          for m in tesla camera solo babyphone carplayone listen driver; do
             xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -mode "$m"
             sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/mode-$m.png"
           done

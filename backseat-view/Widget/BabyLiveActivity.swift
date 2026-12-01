@@ -28,7 +28,7 @@ struct BabyLiveActivity: Widget {
                     BabyThumb(data: context.state.thumb, size: 56)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    MoodLabel(mood: context.state.mood, big: true)
+                    MoodLabel(mood: context.state.mood, eyes: context.state.eyes, big: true)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     Text("\(context.attributes.seatName) · updated \(context.state.updated, style: .relative) ago")
@@ -36,9 +36,9 @@ struct BabyLiveActivity: Widget {
                         .foregroundStyle(.secondary)
                 }
             } compactLeading: {
-                Image(systemName: context.state.mood.symbol).foregroundStyle(moodColor(context.state.mood))
+                Image(systemName: context.state.mood.symbol(eyes: context.state.eyes)).foregroundStyle(moodColor(context.state.mood))
             } compactTrailing: {
-                Text(context.state.mood.title).font(.caption2).foregroundStyle(moodColor(context.state.mood))
+                Text(context.state.mood.title(eyes: context.state.eyes)).font(.caption2).foregroundStyle(moodColor(context.state.mood))
             } minimal: {
                 Image(systemName: context.state.mood.symbol).foregroundStyle(moodColor(context.state.mood))
             }
@@ -114,10 +114,11 @@ struct BabyCardView: View {
 
 struct MoodLabel: View {
     let mood: BabyMood
+    var eyes: String?
     let big: Bool
 
     var body: some View {
-        Label(mood.title, systemImage: mood.symbol)
+        Label(mood.title(eyes: eyes), systemImage: mood.symbol(eyes: eyes))
             .font(big ? .headline : .caption)
             .foregroundStyle(moodColor(mood))
             .lineLimit(1)

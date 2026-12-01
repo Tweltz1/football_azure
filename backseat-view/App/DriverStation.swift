@@ -944,7 +944,7 @@ final class DriverStation: ObservableObject {
     }
 
     private func pushCard(force: Bool = false, alert: CardAlert? = nil) {
-        if !home { carScreen.show(mood: running ? mood : .offline, paused: picturePaused, turns: turns, phoneSound: true) }
+        if !home { carScreen.show(mood: running ? mood : .offline, paused: picturePaused, turns: turns, phoneSound: true, eyes: eyes) }
         guard running else { return }
         let error = card.update(mood: mood, picture: showPictureInCar || home ? picture : nil, paused: picturePaused, force: force, alert: alert, eyes: eyes)
         if let error { cardProblem = error }

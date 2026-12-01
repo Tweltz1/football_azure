@@ -100,7 +100,7 @@ struct GuidePage: View {
                      "Connect the phone to CarPlay. The baby card shows on the CarPlay Dashboard with a fresh picture every few seconds and Sleeping / Moving / Crying written across it.",
                      "Use Rotate and Flip under the picture until the baby is the right way up. The card turns the same way.",
                      "Tap Dark screen on the phone. Don't lock it or swipe Stork View closed."],
-                    ["No baby card? Turn on Settings > Stork View > Live Activities, and in CarPlay settings allow Stork View on the Dashboard.",
+                    ["No baby card? Turn on Settings > Stork View > Live Activities, and check Live Activities are allowed in Settings > General > CarPlay > your car.",
                      "CarPlay picks the card's size. The picture fills the whole card.",
                      "CarPlay doesn't allow live video from apps, so it shows snapshots.",
                      "If the baby starts crying, you also get an alert on the CarPlay screen."])

@@ -37,6 +37,7 @@ final class CarScreen: ObservableObject {
     // What the page shows, fed by the camera phone or the driver's phone.
     private var mood: BabyMood = .offline
     private var moodSince = Date()
+    private var eyes: String?
     private var paused = false
     private var turns = 0
     private var phoneSound = false
@@ -191,9 +192,10 @@ final class CarScreen: ObservableObject {
         }
     }
 
-    func show(mood new: BabyMood, paused: Bool, turns: Int = 0, phoneSound: Bool) {
-        let changed = new != mood || paused != self.paused
+    func show(mood new: BabyMood, paused: Bool, turns: Int = 0, phoneSound: Bool, eyes: String? = nil) {
+        let changed = new != mood || paused != self.paused || eyes != self.eyes
         if new != mood { mood = new; moodSince = Date() }
+        self.eyes = eyes
         self.paused = paused
         self.turns = turns
         self.phoneSound = phoneSound
@@ -225,7 +227,7 @@ final class CarScreen: ObservableObject {
         lastStatusSent = now
         let json: [String: Any] = [
             "mood": mood.rawValue,
-            "title": mood.title,
+            "title": mood.title(eyes: eyes),
             "since": mood == .offline ? 0 : moodSince.timeIntervalSince1970,
             "paused": paused,
             "turns": turns,

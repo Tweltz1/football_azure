@@ -644,7 +644,7 @@ struct BabyPhoneScreen: View {
                             Toggle(isOn: Binding(get: { station.nightView }, set: { station.nightView = $0 })) {
                                 Label("Front night view + breathing", systemImage: "moon.stars.fill")
                             }
-                            Text("Uses the Face ID camera's own infrared light, so it sees in total darkness (gray shapes, closer is brighter). Point the screen side at the baby, about 0.5 to 1.5 m away. When the baby is still, it also shows about how many breaths a minute it sees. Not a medical device.")
+                            Text("Uses the Face ID camera's own infrared light, so it sees in total darkness (gray shapes, closer is brighter). Point the screen side at the baby, about 0.5 to 1.5 m (2 to 5 ft) away. When the baby is still, it also shows about how many breaths a minute it sees. Not a medical device.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         if !station.audioOnly {
@@ -700,7 +700,7 @@ struct ListenScreen: View {
                     PicturePanel(image: station.picture, mood: station.mood, placeholder: "", eyes: station.eyes)
                 } else {
                     SoundPanel(mood: station.running ? station.mood : nil, level: nil,
-                               caption: !station.running ? "Start the baby phone, then tap Listen"
+                               caption: !station.running ? (station.hasSaved ? "Start the baby phone, then tap Listen" : "Start the baby phone, then tap its name below")
                                : !station.connected ? station.status
                                : station.hearing ? "You're hearing the baby's room" : "Quiet. Sound comes on when there's a noise.")
                 }
@@ -1019,7 +1019,7 @@ struct CameraScreen: View {
                         StepRow(number: 1, text: "Mount this phone on the back of a front headrest, camera facing the baby. Plug it in.")
                         StepRow(number: 2, text: "Check the picture above. Use Rotate if it's sideways, Flip to switch cameras.")
                         if carPlay {
-                            StepRow(number: 3, text: "Keep this phone connected to CarPlay: wireless CarPlay, or a USB cable long enough to reach the headrest. The baby card shows on the CarPlay Dashboard (swipe to the screen with the widgets and cards). If it's missing: Settings > General > CarPlay > your car > turn on Live Activities.")
+                            StepRow(number: 3, text: "Keep this phone connected to CarPlay: wireless CarPlay, or a USB cable long enough to reach the headrest. The baby card shows on the CarPlay Dashboard (swipe to the screen with the widgets and cards). If it's missing: turn on Settings > Stork View > Live Activities, and check Live Activities are allowed in Settings > General > CarPlay > your car.")
                         } else if solo {
                             StepRow(number: 3, text: "Pick the dings you want below. They play from this phone, so turn its volume up. The baby may hear them too.")
                         } else if tesla {
@@ -1040,7 +1040,7 @@ struct CameraScreen: View {
                     if let problem = station.problem { Text(problem).font(.footnote).foregroundStyle(.orange) }
                     if carPlay, let problem = station.cardProblem { Text(problem).font(.footnote).foregroundStyle(.orange) }
                     if carPlay {
-                        Text("The card's picture refreshes about every 4 seconds and says Quiet, Moving or Crying. Crying also makes the card chime. Apple doesn't let baby-camera apps put their own icon or video on the CarPlay screen, so the Dashboard card is how it shows.")
+                        Text("The card's picture refreshes about every 4 seconds and says what the baby is doing: Sleeping, Awake, Moving or Crying. Crying also makes the card chime. Apple doesn't let baby-camera apps put their own icon or video on the CarPlay screen, so the Dashboard card is how it shows.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if station.tooDark && station.running && !station.nightView && !station.lidarView && !station.lowLightBoost {
@@ -1056,7 +1056,7 @@ struct CameraScreen: View {
                                 Toggle(isOn: Binding(get: { station.nightView }, set: { station.nightView = $0 })) {
                                     Label("Front night view", systemImage: "moon.stars.fill").font(.subheadline.weight(.semibold))
                                 }
-                                Text("Uses the Face ID camera's own infrared light, so it works in total darkness. Shows a gray shape view (closer is brighter), not a color photo. Uses the front camera: point the screen side at the baby, about 1 to 2 m away.")
+                                Text("Uses the Face ID camera's own infrared light, so it works in total darkness. Shows a gray shape view (closer is brighter), not a color photo. Uses the front camera: point the screen side at the baby, about 0.5 to 1.5 m (2 to 5 ft) away.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             .card()
@@ -1126,7 +1126,7 @@ struct DriverScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 PicturePanel(image: station.connected ? station.picture : nil,
                              mood: station.running ? station.mood : nil,
-                             placeholder: station.running ? station.status : "Open Stork View on the camera iPhone, then tap it below")
+                             placeholder: station.running ? station.status : (station.hasSaved ? "Open Stork View on the Car seat phone, then tap Watch" : "Open Stork View on the Car seat phone, then tap its name below"))
                 if station.running {
                     StatusPill(text: station.connected ? (station.route?.label.map { "Connected · \($0)" } ?? "Connected") : station.status, good: station.connected)
                     if station.cameraTooDark && station.connected {
@@ -1156,11 +1156,9 @@ struct DriverScreen: View {
                     if station.hasSaved {
                         BigButton(title: "Watch", symbol: "eye.fill") { station.start(code: pairCode) }
                     }
-                    NearbyList(title: "Nearby camera iPhones",
-                               empty: "Looking… On the camera iPhone, open Stork View and pick Car seat phone.",
+                    NearbyList(title: "Nearby car seat phones",
+                               empty: "Looking… On the other iPhone or iPad, open Stork View and pick Car seat phone.",
                                items: station.nearby) { station.start(code: pairCode, target: $0.id) }
-                    Button("Using the mini camera instead? Connect to it") { station.start(code: pairCode) }
-                        .font(.footnote)
                 }
                 CarScreenCard(screen: station.carScreen)
                 Text("Glance only, like a mirror. Not a medical or safety device. Never leave a child alone in a car.")
@@ -1223,7 +1221,7 @@ struct CarScreenCard: View {
                     .padding(.leading, 36)
                 StepRow(number: 3, text: "Tap Allow when this phone asks.")
                 StepRow(number: 4, text: "Tap \"Tap to start\" on the Tesla. Done! Bookmark the page; next time it connects by itself while this switch is on.")
-                Text("Live picture while parked. While driving, Tesla stops video, so the screen shows a still photo every 5 seconds and big Quiet, Moving or Crying. Uses this phone's data: about 150 MB an hour while parked, much less while driving. Encrypted on the phone.")
+                Text("Live picture while parked. While driving, Tesla stops video, so the screen shows a still photo every 5 seconds and big words like Sleeping, Moving or Crying. Uses this phone's data: about 150 MB an hour while parked, much less while driving. Encrypted on the phone.")
                     .foregroundStyle(.secondary)
                 if let problem = screen.problem { Text(problem).foregroundStyle(.orange) }
                 Button("Disconnect all car screens", role: .destructive) { screen.forgetAll() }
@@ -1248,6 +1246,7 @@ struct CarScreenCard: View {
 struct DriverSettings: View {
     @ObservedObject var station: DriverStation
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("pairCode") private var miniCode = ""
 
     var body: some View {
         NavigationStack {
@@ -1259,12 +1258,17 @@ struct DriverSettings: View {
                 Section {
                     Text("1. On this phone: Settings > Personal Hotspot. Turn on Allow Others to Join and Maximize Compatibility.")
                     Text("2. Once, on a computer with Chrome or Edge: open weltzcraft.com/backseatview/camera, plug the camera in by USB and click Install. Type this phone's hotspot name and password when asked.")
-                    Text("3. In the car: switch the camera on, keep your hotspot on, and tap Watch.")
+                    Text("3. In the car: switch the camera on, keep your hotspot on, and tap Connect to the mini camera below.")
                     Link("Open the setup page", destination: URL(string: "https://weltzcraft.com/backseatview/camera/")!)
-                } header: { Text("Mini camera setup") }
+                    if !station.running {
+                        Button("Connect to the mini camera") { dismiss(); station.start(code: miniCode) }
+                    }
+                } header: { Text("Mini camera (DIY, optional)") } footer: {
+                    Text("Only if you built the small rechargeable camera. Most people use a second iPhone or iPad as the Car seat phone instead.")
+                }
                 Section {
-                    Text("With iOS 26, a Stork View card appears on your CarPlay Dashboard while you're watching. It shows a small picture that refreshes every few seconds and says Quiet, Moving or Crying.")
-                    Text("Don't see it? Settings > General > CarPlay > your car: make sure Live Activities is on.")
+                    Text("With iOS 26, a Stork View card appears on your CarPlay Dashboard while you're watching. It shows a picture that refreshes every few seconds and says what the baby is doing: Sleeping, Awake, Moving or Crying.")
+                    Text("Don't see it? Turn on Settings > Stork View > Live Activities, and check Live Activities are allowed in Settings > General > CarPlay > your car.")
                         .foregroundStyle(.secondary)
                 } header: { Text("Car screen") }
             }
