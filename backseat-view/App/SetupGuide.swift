@@ -682,3 +682,45 @@ struct CarScene: View {
         }
     }
 }
+
+/// Example for "This phone + Apple Watch": the iPhone stays by the crib, the Watch shows and plays the baby.
+struct WatchExampleArt: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 54).fill(Color.black)
+                    .frame(width: 230, height: 280)
+                    .overlay(RoundedRectangle(cornerRadius: 54).stroke(Color.gray.opacity(0.5), lineWidth: 6))
+                VStack(spacing: 8) {
+                    Image("ExampleCrib").resizable().scaledToFill()
+                        .frame(width: 186, height: 104).clipShape(RoundedRectangle(cornerRadius: 14))
+                    Label("Sleeping", systemImage: "moon.zzz.fill")
+                        .font(.headline).foregroundStyle(Color(red: 0.51, green: 0.87, blue: 0.73))
+                    Text("Nursery · 2 min ago").font(.caption2).foregroundStyle(.gray)
+                    HStack {
+                        Label("Hear the baby", systemImage: "speaker.wave.2.fill").font(.caption.weight(.semibold))
+                        Spacer()
+                        Capsule().fill(Color.green).frame(width: 34, height: 20)
+                            .overlay(Circle().fill(.white).frame(width: 16).offset(x: 7))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .frame(width: 186)
+                }
+                .padding(.top, 26)
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "bell.badge.fill").foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Baby is crying").font(.subheadline.weight(.semibold))
+                    Text("Your Watch taps your wrist, even with the iPhone locked.").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            Placement(items: [("iphone", "iPhone by the crib"), ("wifi", "Near it, or the same Wi-Fi"), ("applewatch", "Watch on your wrist")], gaps: ["", ""])
+        }
+    }
+}
