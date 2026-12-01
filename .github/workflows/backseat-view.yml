@@ -154,9 +154,6 @@ jobs:
           shot -exampleMode tesla; xcrun simctl io "$DEV" screenshot "$OUT/iphone/4-tesla.png"
           shot -mode "" -startTab 1; xcrun simctl io "$DEV" screenshot "$OUT/iphone/5-sleep.png"
           shot -exampleMode solo; xcrun simctl io "$DEV" screenshot "$OUT/iphone/6-car-seat.png"
-          # 13-inch iPad set (App Store Connect may ask for one even for an iPhone-only app): the iPhone pictures on an iPad canvas.
-          mkdir -p "$OUT/ipad"
-          for f in "$OUT"/iphone/*.png; do swift tools/ipad_canvas.swift "$f" "$OUT/ipad/$(basename "$f")" || true; done
           # App preview video: a few seconds of each screen, with a caption band on top (886x1920, 30 fps, silent stereo).
           CLIPS="$RUNNER_TEMP/clips"; mkdir -p "$CLIPS" "$OUT/preview" "$OUT/frames"
           clip() {
@@ -177,16 +174,17 @@ jobs:
             for n in 1 2 3 4 5 6; do
               swift tools/caption.swift "${caps[$n]}" "$CLIPS/c$n.png"
               ffmpeg -loglevel error -y -i "$CLIPS/$n.mov" -loop 1 -i "$CLIPS/c$n.png" -an -filter_complex \
-                "[0:v]tpad=stop_mode=clone:stop_duration=6,trim=start=0.5:duration=4.4,setpts=PTS-STARTPTS,fps=30,scale=-2:1640,pad=886:1920:(ow-iw)/2:250:color=0x0F5C55[v];[v][1:v]overlay=0:0:shortest=1,fade=t=in:st=0:d=0.3,fade=t=out:st=4.1:d=0.3,format=yuv420p" \
+                "[0:v]tpad=stop_mode=clone:stop_duration=6,trim=start=0.5:duration=4.4,setpts=PTS-STARTPTS,fps=30,scale=-2:1640,setsar=1,pad=886:1920:(ow-iw)/2:250:color=0x0F5C55[v];[v][1:v]overlay=0:0:shortest=1,fade=t=in:st=0:d=0.3,fade=t=out:st=4.1:d=0.3,format=yuv420p" \
                 -t 4.4 -c:v libx264 -preset medium -crf 18 "$CLIPS/p$n.mp4"
             done
             printf "file '%s'\n" "$CLIPS"/p[1-6].mp4 > "$CLIPS/list.txt"
             ffmpeg -loglevel error -y -f concat -safe 0 -i "$CLIPS/list.txt" -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100 \
-              -map 0:v -map 1:a -shortest -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -r 30 -crf 18 -c:a aac -b:a 256k -movflags +faststart "$OUT/preview/preview.mp4"
-            ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate -of compact "$OUT/preview/preview.mp4"
-            for t in 2 9 15 24; do ffmpeg -loglevel error -y -ss $t -i "$OUT/preview/preview.mp4" -frames:v 1 "$OUT/frames/at-$t.png"; done
+              -map 0:v -map 1:a -t 26.4 -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -r 30 -fps_mode cfr -g 30 \
+              -b:v 10M -maxrate 12M -bufsize 24M -c:a aac -b:a 256k -ar 44100 -ac 2 -use_editlist 0 -movflags +faststart "$OUT/preview/preview.mov"
+            ffprobe -v error -show_entries format=duration:stream=codec_name,profile,level,width,height,r_frame_rate,sample_aspect_ratio,bit_rate,sample_rate,channels -of compact "$OUT/preview/preview.mov"
+            for t in 2 9 15 24; do ffmpeg -loglevel error -y -ss $t -i "$OUT/preview/preview.mov" -frames:v 1 "$OUT/frames/at-$t.png"; done
           }
-          make_preview || { echo "::warning::App preview video failed (screenshots still upload)"; rm -f "$OUT/preview/preview.mp4"; }
+          make_preview || { echo "::warning::App preview video failed (screenshots still upload)"; rm -f "$OUT/preview/preview.mov"; }
           WATCH=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; ws=[x for k in sorted(d, reverse=True) if "watchOS" in k for x in d[k]]; pick=[x for x in ws if "46mm" in x["name"] or "49mm" in x["name"]] or ws; print(pick[0]["udid"] if pick else "")')
           WAPP=$(find "$RUNNER_TEMP/backseat-dd" -name 'StorkWatch.app' -path '*watchsimulator*' | head -1)
           if [ -n "$WATCH" ] && [ -n "$WAPP" ]; then
