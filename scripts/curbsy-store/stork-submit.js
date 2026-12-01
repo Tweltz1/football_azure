@@ -5,6 +5,7 @@ const { api, step } = require('./asc');
 
 const BUNDLE = 'com.tweltz1.backseatview';
 const VERSION = '1.1';
+const BUILD = '131'; // iPhone-only build; newer is fine, older isn't
 const one = (type, id) => ({ data: { type, id } });
 
 (async () => {
@@ -16,16 +17,16 @@ const one = (type, id) => ({ data: { type, id } });
   if (v.attributes.appStoreState !== 'PREPARE_FOR_SUBMISSION') { console.log('Already sent; nothing to do.'); return; }
 
   await step('attach newest build', async () => {
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 50; i++) {
       const b = (await api(`/v1/builds?filter[app]=${app.id}&filter[preReleaseVersion.version]=${VERSION}&sort=-uploadedDate&limit=1`)).data[0];
-      if (b && b.attributes.processingState === 'VALID') {
+      if (b && Number(b.attributes.version) >= Number(BUILD) && b.attributes.processingState === 'VALID') {
         if (b.attributes.usesNonExemptEncryption !== false) {
           await api(`/v1/builds/${b.id}`, { method: 'PATCH', body: { data: { type: 'builds', id: b.id, attributes: { usesNonExemptEncryption: false } } } });
         }
         await api(`/v1/appStoreVersions/${v.id}/relationships/build`, { method: 'PATCH', body: one('builds', b.id) });
         return `build ${b.attributes.version}`;
       }
-      console.log(`  waiting for the build to finish processing (${b ? b.attributes.processingState : 'none yet'})`);
+      console.log(`  waiting for build ${BUILD} (newest: ${b ? b.attributes.version + ' ' + b.attributes.processingState : 'none yet'})`);
       await new Promise((r) => setTimeout(r, 30000));
     }
     throw new Error('no processed build yet');
