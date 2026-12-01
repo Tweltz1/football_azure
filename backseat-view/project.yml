@@ -21,6 +21,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tweltz1.backseatview
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/BackseatView.entitlements
+        # iPhone only (XcodeGen's iOS preset would make it iPhone + iPad, and then App Review needs iPad
+        # screenshots and tests the iPad layout). It still runs on iPad in iPhone mode.
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
@@ -36,6 +39,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tweltz1.backseatview.widget
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Widget/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
   StorkWatch:
