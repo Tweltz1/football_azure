@@ -283,7 +283,7 @@ extension StorkAccount: ASWebAuthenticationPresentationContextProviding {
 
 /// What the backup holds: the sleep log and the app's settings. Nothing else.
 enum StorkBackup {
-    static let settings = ["autoClip", "autoSoothe", "autoSootheMinutes", "autoSootheSound", "babyName", "backSeatReminder",
+    static let settings = ["autoClip", "autoSoothe", "autoSootheFussing", "autoSootheMinutes", "autoSootheSound", "babyName", "backSeatReminder",
                            "morningSummary", "nightLightLevel", "sootheMinutes", "sootheVolume", "watchWristAlerts"]
 
     @MainActor

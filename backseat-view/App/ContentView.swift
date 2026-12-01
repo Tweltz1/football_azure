@@ -1752,7 +1752,7 @@ struct TalkAndSoothe: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if autoSoothe {
-                Label("Auto-soothe is on: crying starts a sound by itself (change it in More).", systemImage: "wand.and.stars")
+                Label("Auto-soothe is on: fussing or crying starts a sound by itself (change it in More).", systemImage: "wand.and.stars")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Divider()
