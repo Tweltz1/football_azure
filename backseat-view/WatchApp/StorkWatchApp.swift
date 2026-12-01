@@ -182,7 +182,8 @@ struct WatchHome: View {
         ScrollView {
             VStack(spacing: 8) {
                 if let picture = model.picture, !model.offline {
-                    Image(uiImage: picture).resizable().scaledToFit()
+                    Image(uiImage: picture).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: 110)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 Label(model.title, systemImage: model.symbol)
