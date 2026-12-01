@@ -43,6 +43,8 @@ struct StatusMessage: Codable {
     var boost: Bool? = nil
     var lidar: Bool? = nil
     var lidarOK: Bool? = nil
+    /// Night light on the baby phone (NightLightColor raw value), nil when off.
+    var light: String? = nil
 }
 
 enum BVLink {

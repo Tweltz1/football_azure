@@ -147,6 +147,8 @@ struct ControlMessage: Codable {
     var minutes: Int?
     /// Camera command instead of a sound: "flip", "night-on" or "night-off".
     var camera: String? = nil
+    /// Night light on the baby phone: a NightLightColor raw value, or "off".
+    var light: String? = nil
 }
 
 /// Parent phone microphone for talking to the baby. 16 kHz mono 16-bit, like the baby phone's sound.
