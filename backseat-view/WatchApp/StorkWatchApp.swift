@@ -36,8 +36,16 @@ final class WatchModel: NSObject, ObservableObject {
     private let speaker = WatchSpeaker()
     private var lastBuzz = Date.distantPast
 
+    private let demo = UserDefaults.standard.bool(forKey: "demo")
+
     override init() {
         super.init()
+        if demo {
+            title = "Sleeping"; symbol = "moon.zzz.fill"; calm = true; offline = false
+            place = "Nursery"; updated = Date().addingTimeInterval(-120)
+            picture = UIImage(named: "ExampleCrib"); phoneNearby = true
+            return
+        }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -68,6 +76,7 @@ final class WatchModel: NSObject, ObservableObject {
     }
 
     func reachability(_ reachable: Bool) {
+        if demo { return }
         phoneNearby = reachable
         if reachable && soundOn { send(["sound": true]) }
         if reachable { send(["hello": true]) }
@@ -173,7 +182,8 @@ struct WatchHome: View {
         ScrollView {
             VStack(spacing: 8) {
                 if let picture = model.picture, !model.offline {
-                    Image(uiImage: picture).resizable().scaledToFit()
+                    Image(uiImage: picture).resizable().scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: 110)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 Label(model.title, systemImage: model.symbol)

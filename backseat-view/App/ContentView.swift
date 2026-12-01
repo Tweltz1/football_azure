@@ -61,7 +61,7 @@ struct StartScreen: View {
     @State private var showGuide = UserDefaults.standard.string(forKey: "guideTopic") != nil
     /// Screenshot runs open an example straight away (launch argument -exampleMode carplayone).
     @State private var example: ModeExample.Key? = UserDefaults.standard.string(forKey: "exampleMode").map { ModeExample.Key(mode: $0) }
-    @State private var snap = LastSnapshot.load()
+    @State private var snap: LastSnapshot.Snap? = { _ = SleepLog.shared; return LastSnapshot.load() }()
     @AppStorage("babyName") private var babyName = ""
 
     var body: some View {
@@ -319,6 +319,18 @@ enum LastSnapshot {
             d.set(mood.rawValue, forKey: "lastSnapMood")
             d.set(mode, forKey: "lastSnapMode")
         }
+    }
+
+    /// Screenshot runs only: an example picture on the home card.
+    static func saveDemo(_ image: UIImage) {
+        guard let data = image.jpegData(compressionQuality: 0.8) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+        let d = UserDefaults.standard
+        d.set(Date().addingTimeInterval(-30).timeIntervalSince1970, forKey: "lastSnapTime")
+        d.set(BabyMood.quiet.rawValue, forKey: "lastSnapMood")
+        d.set("listen", forKey: "lastSnapMode")
+        d.set("Ava", forKey: "babyName")
     }
 
     static func load() -> Snap? {
