@@ -100,7 +100,7 @@ struct GuidePage: View {
                      "Connect the phone to CarPlay. The baby card shows on the CarPlay Dashboard with a fresh picture every few seconds and Sleeping / Moving / Crying written across it.",
                      "Use Rotate and Flip under the picture until the baby is the right way up. The card turns the same way.",
                      "Tap Dark screen on the phone. Don't lock it or swipe Stork View closed."],
-                    ["No baby card? Turn on Settings > Stork View > Live Activities, and in CarPlay settings allow Stork View on the Dashboard.",
+                    ["No baby card? Turn on Settings > Stork View > Live Activities, and check Live Activities are allowed in Settings > General > CarPlay > your car.",
                      "CarPlay picks the card's size. The picture fills the whole card.",
                      "CarPlay doesn't allow live video from apps, so it shows snapshots.",
                      "If the baby starts crying, you also get an alert on the CarPlay screen."])
@@ -189,19 +189,19 @@ struct GuideArt: View {
             switch topic {
             case .babyPhone:
                 PhoneFrame {
-                    ExampleScreen(title: "Baby phone", style: .night, mood: "Quiet",
+                    ExampleScreen(title: "Baby phone", style: .night, mood: "Sleeping",
                                   status: "Connected to Parent's iPhone", button: "Dark screen")
                 }
-                Placement(items: [("iphone", "Baby phone on a shelf"), ("bed.double.fill", "Crib")], gaps: ["1 to 2 m"])
+                Placement(items: [("iphone", "Baby phone on a shelf"), ("bed.double.fill", "Crib")], gaps: ["1 to 2 m (3 to 6 ft)"])
             case .parentPhone:
                 PhoneFrame {
-                    ExampleScreen(title: "Parent phone", style: .night, mood: "Quiet",
+                    ExampleScreen(title: "Parent phone", style: .night, mood: "Fussing",
                                   status: "Connected to Baby Phone", sound: true,
                                   banner: ("Baby is fussing", "Stork View hears fussing in the nursery."))
                 }
                 Placement(items: [("iphone", "Baby phone by the crib"), ("wifi", "Same Wi-Fi, or away from home"), ("iphone", "Your phone")], gaps: ["", ""])
             case .nightView:
-                Placement(items: [("iphone", "Screen side facing down at the baby"), ("figure.child", "Baby's chest in view")], gaps: ["0.5 to 1.5 m"])
+                Placement(items: [("iphone", "Screen side facing down at the baby"), ("figure.child", "Baby's chest in view")], gaps: ["0.5 to 1.5 m (2 to 5 ft)"])
                 PhoneMock(title: "Baby phone", rows: [.picture, .breath("Breathing motion: about 34 a minute"),
                                                        .toggle("Front night view + breathing", true)])
             case .tesla:
@@ -495,7 +495,7 @@ struct TeslaScreenMock: View {
                         .padding(3).frame(maxWidth: .infinity).background(Color(white: 0.25), in: Capsule())
                         .foregroundStyle(.white)
                     BabyPictureMock().clipShape(RoundedRectangle(cornerRadius: 8))
-                    Label("Quiet", systemImage: "moon.zzz.fill").font(.headline.bold()).foregroundStyle(.white)
+                    Label("Sleeping", systemImage: "moon.zzz.fill").font(.headline.bold()).foregroundStyle(.white)
                 }
                 .padding(6)
                 .frame(maxWidth: .infinity)

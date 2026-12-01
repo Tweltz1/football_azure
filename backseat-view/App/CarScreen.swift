@@ -37,6 +37,7 @@ final class CarScreen: ObservableObject {
     // What the page shows, fed by the camera phone or the driver's phone.
     private var mood: BabyMood = .offline
     private var moodSince = Date()
+    private var eyes: String?
     private var paused = false
     private var turns = 0
     private var phoneSound = false
@@ -51,9 +52,19 @@ final class CarScreen: ObservableObject {
     /// The camera takes pictures faster while a parked car screen is watching.
     var wantsFastPictures: Bool { on && carWatching && parked }
 
+    /// The switch is remembered per screen: on by default for Tesla camera, off by default on the
+    /// Car parent phone (a CarPlay car usually has no Tesla screen, and it would use data for nothing).
+    private let wantedKey: String
+    private let wantedByDefault: Bool
+
+    init(wantedKey: String = "carScreenOn", onByDefault: Bool = true) {
+        self.wantedKey = wantedKey
+        wantedByDefault = onByDefault
+    }
+
     var wanted: Bool {
-        get { UserDefaults.standard.object(forKey: "carScreenOn") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "carScreenOn"); newValue ? start() : stop() }
+        get { UserDefaults.standard.object(forKey: wantedKey) as? Bool ?? wantedByDefault }
+        set { UserDefaults.standard.set(newValue, forKey: wantedKey); newValue ? start() : stop() }
     }
 
     /// This phone's private car room. Made once; "Disconnect all car screens" makes a new one.
@@ -191,9 +202,10 @@ final class CarScreen: ObservableObject {
         }
     }
 
-    func show(mood new: BabyMood, paused: Bool, turns: Int = 0, phoneSound: Bool) {
-        let changed = new != mood || paused != self.paused
+    func show(mood new: BabyMood, paused: Bool, turns: Int = 0, phoneSound: Bool, eyes: String? = nil) {
+        let changed = new != mood || paused != self.paused || eyes != self.eyes
         if new != mood { mood = new; moodSince = Date() }
+        self.eyes = eyes
         self.paused = paused
         self.turns = turns
         self.phoneSound = phoneSound
@@ -225,7 +237,7 @@ final class CarScreen: ObservableObject {
         lastStatusSent = now
         let json: [String: Any] = [
             "mood": mood.rawValue,
-            "title": mood.title,
+            "title": mood.title(eyes: eyes),
             "since": mood == .offline ? 0 : moodSince.timeIntervalSince1970,
             "paused": paused,
             "turns": turns,

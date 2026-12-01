@@ -497,6 +497,8 @@ final class CameraStation: ObservableObject {
     /// Forget every phone this one allowed (they'll have to ask again).
     func forgetPhones() {
         Pairing.allowed = [:]
+        // The baby phone also remembered them for swapping jobs; forget that copy too.
+        if home { Pairing.setSaved("baby", [:]) }
         links.values.forEach { $0.cancel() }
     }
 
@@ -675,7 +677,7 @@ final class CameraStation: ObservableObject {
             }
         }
         if !home {
-            carScreen.show(mood: mood, paused: false, phoneSound: false)
+            carScreen.show(mood: mood, paused: false, phoneSound: false, eyes: eyes)
             carScreen.setCamera(night: nightView, nightOK: Self.nightViewAvailable)
         }
     }
