@@ -93,6 +93,30 @@ final class SleepLog: ObservableObject {
         }
         current = entries.last?.state
         lastNote = UserDefaults.standard.object(forKey: "sleepLastNote") as? Date ?? .distantPast
+        if UserDefaults.standard.bool(forKey: "demoData") { fillDemo() }
+    }
+
+    /// App Store screenshots (launch argument -demoData YES): a made-up night, and an example home picture.
+    private func fillDemo() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        func at(_ dayOffset: Int, _ hour: Int, _ minute: Int) -> Date {
+            calendar.date(byAdding: .minute, value: dayOffset * 1440 + hour * 60 + minute, to: today)!
+        }
+        var list: [Entry] = []
+        for back in (0...4).reversed() {
+            let d = -back
+            list += [Entry(time: at(d - 1, 19, 40 + back), state: "asleep"),
+                     Entry(time: at(d - 1, 23, 50 - back * 3), state: "crying"),
+                     Entry(time: at(d, 0, 5 + back), state: "asleep"),
+                     Entry(time: at(d, 6, 25 + back * 4), state: "awake")]
+            if back % 2 == 0 {
+                list += [Entry(time: at(d, 12, 40), state: "asleep"), Entry(time: at(d, 14, 5), state: "awake")]
+            }
+        }
+        entries = list.filter { $0.time < Date() }.sorted { $0.time < $1.time }
+        current = entries.last?.state
+        if let image = UIImage(named: "ExampleCrib") { LastSnapshot.saveDemo(image) }
     }
 
     /// Called about once a second by whichever monitor is running and can see or hear the baby.
