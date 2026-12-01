@@ -182,7 +182,17 @@ final class SleepLog: ObservableObject {
         if morning, entry.state == "awake" || entry.state == "crying" { maybeGoodMorning(at: entry.time) }
     }
 
+    /// Adds entries from a sign-in backup (App/Account.swift) that this phone doesn't have yet.
+    func merge(_ restored: [Entry]) {
+        let known = Set(entries.map(\.id))
+        let added = restored.filter { !known.contains($0.id) }
+        guard !added.isEmpty else { return }
+        entries = (entries + added).sorted { $0.time < $1.time }
+        save()
+    }
+
     private func save() {
+        StorkAccount.shared.backupSoon()
         let list = entries
         let file = Self.url
         DispatchQueue.global(qos: .utility).async {
@@ -805,7 +815,7 @@ struct MoreTab: View {
                     Toggle("Good morning sleep summary", isOn: $morning)
                     Button("Clear sleep log", role: .destructive) { askClear = true }
                 } header: { Text("Moments and sleep log") } footer: {
-                    Text("Clips, photos and the sleep log stay on this phone.")
+                    Text("Clips and photos stay on this phone. The sleep log does too, unless you sign in below to back it up.")
                 }
                 Section {
                     Text("Say \"Hey Siri, start the baby monitor in Stork View\", \"Hey Siri, listen to the baby in Stork View\" or \"Hey Siri, watch the back seat in Stork View\". You can also add them to the Action button or a Shortcut.")
@@ -823,6 +833,7 @@ struct MoreTab: View {
                     Text("When your iPhone is the Baby phone and it's locked, a crying alert shows on your Watch. If the Watch is off your wrist, the alert plays on the iPhone in the baby's room instead.")
                         .font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Apple Watch") }
+                AccountSection()
                 Section {
                     Button { showGuide = true } label: { Label("Setup guide", systemImage: "book.fill") }
                     Link(destination: URL(string: "https://weltzcraft.com/storkview/privacy")!) { Label("Privacy policy", systemImage: "hand.raised.fill") }

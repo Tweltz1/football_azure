@@ -77,9 +77,15 @@ jobs:
           current=$(curl -fsS "${auth[@]}" "$api/config/auth")
           allow=$(echo "$current" | jq -r '.uri_allow_list // ""')
           # Email links (confirm sign-up, reset password) come back to the website.
-          for url in "https://hood-league.com/**" "https://www.hood-league.com/**"; do
+          # Stork View's Google sign-in comes back to the app through Apple's sign-in sheet (storkview://auth).
+          for url in "https://hood-league.com/**" "https://www.hood-league.com/**" "storkview://auth"; do
             case ",$allow," in *",$url,"*) ;; *) allow="${allow:+$allow,}$url" ;; esac
           done
-          body=$(jq -n --arg allow "$allow" '{external_github_enabled: false, external_email_enabled: true, uri_allow_list: $allow}')
+          # Sign in with Apple's own sheet: Supabase accepts Apple tokens made for these bundle IDs (public, not secret).
+          apple=$(echo "$current" | jq -r '.external_apple_client_id // ""')
+          for id in com.tweltz1.backseatview; do
+            case ",$apple," in *",$id,"*) ;; *) apple="${apple:+$apple,}$id" ;; esac
+          done
+          body=$(jq -n --arg allow "$allow" --arg apple "$apple" '{external_github_enabled: false, external_email_enabled: true, uri_allow_list: $allow, external_apple_client_id: $apple}')
           curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$body" \
-            | jq '{external_github_enabled, external_google_enabled, external_apple_enabled, external_email_enabled, mailer_autoconfirm, custom_smtp_on: (.smtp_host != null and .smtp_host != "")}'
+            | jq '{external_github_enabled, external_google_enabled, external_apple_enabled, apple_ids: ((.external_apple_client_id // "") | split(",") | length), external_email_enabled, mailer_autoconfirm, custom_smtp_on: (.smtp_host != null and .smtp_host != "")}'

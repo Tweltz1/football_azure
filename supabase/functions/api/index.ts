@@ -3,7 +3,7 @@
 // the health check are public; every other route checks the sign-in token itself in handlers.ts.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
-import { handle, type Ctx } from '../_shared/handlers.ts';
+import { handle, type Ctx, type Res } from '../_shared/handlers.ts';
 import { getInitialPlayerPool } from '../_shared/playerData.ts';
 import { dndRoute } from '../_shared/dnd.ts';
 import { askRoute } from '../_shared/footballAsk.ts';
@@ -160,6 +160,35 @@ async function getSignedInUser(req: Request): Promise<SignedInUser | null> {
   };
 }
 
+// Stork View sign-in backup: the sleep log and settings, so a new phone gets them back (App/Account.swift).
+// Signed in with Apple or Google on the shared hobby accounts. DELETE stork/account deletes the backup and the
+// sign-in account itself (App Store rule 5.1.1(v)).
+async function storkRoute(userId: string | null, method: string, parts: string[], body: unknown): Promise<Res | null> {
+  if (parts[0] !== 'stork') return null;
+  if (!userId) return { status: 401, body: 'Sign in first.' };
+  if (parts[1] === 'backup' && method === 'GET') {
+    const { data, error } = await db.from('stork_backups').select('data, updated_at').eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    return { status: 200, body: data ? { data: data.data, updatedAt: data.updated_at } : { data: null } };
+  }
+  if (parts[1] === 'backup' && method === 'POST') {
+    const data = (body as Record<string, unknown> | null)?.data;
+    if (!data || typeof data !== 'object') return { status: 400, body: 'Nothing to save.' };
+    if (JSON.stringify(data).length > 512_000) return { status: 413, body: 'The backup is too big.' };
+    const updatedAt = new Date().toISOString();
+    const { error } = await db.from('stork_backups').upsert({ user_id: userId, data, updated_at: updatedAt });
+    if (error) throw error;
+    return { status: 200, body: { updatedAt } };
+  }
+  if (parts[1] === 'account' && method === 'DELETE') {
+    await db.from('stork_backups').delete().eq('user_id', userId);
+    const { error } = await db.auth.admin.deleteUser(userId);
+    if (error) throw error;
+    return { status: 200, body: { deleted: true } };
+  }
+  return { status: 405, body: 'Not allowed.' };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -286,7 +315,8 @@ Deno.serve(async (req) => {
     };
 
     const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
-    const result = (await shopRoute(ctx, shop, req.method, parts, body))
+    const result = (await storkRoute(ctx.userId, req.method, parts, body))
+      ?? (await shopRoute(ctx, shop, req.method, parts, body))
       ?? (await dndRoute(ctx, dnd, req.method, parts, body))
       ?? (await cardsRoute(ctx, cardGames, req.method, parts, body, url.searchParams))
       ?? (await junkRoute(ctx, junk, req.method, parts, body, url.searchParams))

@@ -25,7 +25,7 @@ const QUIET = {
 const SUBTITLE = 'Baby monitor for home and car';
 const PROMO = 'Turn a spare iPhone into a baby monitor. Hear and see your baby at home, on your Apple Watch, on CarPlay or on a Tesla screen.';
 const KEYWORDS = 'baby monitor,baby cam,nursery,crib,car seat,carplay,tesla,sleep log,white noise,lullaby,watch';
-const DESCRIPTION = `Stork View turns the iPhones you already have into a baby monitor, at home and in the car. No account, no subscription, no ads.
+const DESCRIPTION = `Stork View turns the iPhones you already have into a baby monitor, at home and in the car. No subscription, no ads, and no account needed.
 
 AT HOME
 - Baby phone: leave a spare iPhone by the crib. It listens, and can show the baby on camera.
@@ -51,10 +51,12 @@ MORE
 - Moments: save photos and short clips of your baby, and a clip when crying starts.
 - Siri and Shortcuts: "Start the baby monitor in Stork View".
 
-Pictures and sound go straight between your own devices. Stork View keeps your sleep log, photos and clips on your phone.
+Pictures and sound go straight between your own devices. Photos and clips stay on your phone. Sign in with Apple or Google if you want your sleep log and settings backed up for a new phone (optional).
 
 Stork View is not a medical or safety device. Always follow safe sleep guidance, check on your baby in person, and never leave a child alone in a car.`;
-const NOTES = `No account or sign-in. Stork View is free with no in-app purchases.
+const NOTES = `No account needed: every feature works without signing in. Stork View is free with no in-app purchases.
+
+Optional sign-in (More tab > Account): Sign in with Apple or Google, only to back up the sleep log and settings to a new phone. Any Apple ID works, so no demo account is needed. Delete account is in the same place (More > Account > Delete account) and deletes the account and its backup right away.
 
 Most modes pair two of the user's own devices (e.g. Baby phone + Parent phone) over the local network / peer-to-peer Wi-Fi, AirDrop-style: tap the other phone in the nearby list, then Allow. To try it with ONE device: on the start screen pick "Car-seat watcher" (camera + microphone on this phone, chimes when the baby falls asleep or wakes), or tap "See example" on any card to see what each mode looks like.
 
@@ -62,7 +64,7 @@ Apple Watch: with the iPhone running Baby phone or Parent phone, open Stork View
 CarPlay: the baby card is our Live Activity, shown on the CarPlay Dashboard (iOS 26) and the Lock Screen. Apple doesn't allow live video in CarPlay, so it shows snapshots.
 Tesla: in a car's web browser, weltzcraft.com/storkview/car with the 6-digit code shown in "Tesla camera" mode, then Allow on the iPhone. Traffic goes through a relay encrypted end to end between the iPhone and the page; nothing is stored.
 
-Not a medical device: the breathing readout is labeled an estimate, and the Beta breathing alert is off by default and clearly says it is not an apnea/SIDS monitor. Nothing is collected by us; App Privacy: Data Not Collected.`;
+Not a medical device: the breathing readout is labeled an estimate, and the Beta breathing alert is off by default and clearly says it is not an apnea/SIDS monitor. Without sign-in nothing is collected. With the optional sign-in we keep the email and the sleep log/settings backup, used only for the backup (App Privacy says so).`;
 
 (async () => {
   const app = (await api(`/v1/apps?filter[bundleId]=${BUNDLE}`)).data[0];
