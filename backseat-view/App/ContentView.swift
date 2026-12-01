@@ -147,7 +147,7 @@ struct StartScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showGuide) { SetupGuide() }
         .sheet(item: $example) { key in
-            ModeExample(mode: key.mode) { example = nil; pick(key.mode) }
+            ModeExample(mode: key.mode) { chosen in example = nil; pick(chosen) }
         }
         .onAppear { snap = LastSnapshot.load() }
     }
@@ -251,8 +251,8 @@ struct BabyDashboardCard: View {
 /// "See example": what a mode looks like, without setting anything up.
 struct ModeExample: View {
     struct Key: Identifiable { let mode: String; var id: String { mode } }
-    let mode: String
-    let use: () -> Void
+    @State var mode: String
+    let use: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var info: (title: String, blurb: String, topic: GuideTopic) {
@@ -260,24 +260,104 @@ struct ModeExample: View {
         case "babyphone": return ("Baby phone", "This phone stays by the crib. Its screen can go dark while it listens and films.", .babyPhone)
         case "listen": return ("Parent phone", "Your phone shows the baby and plays the sound. You get alerts for crying, fussing and moving.", .parentPhone)
         case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla's own screen shows the picture and whether the baby is sleeping, moving or crying.", .tesla)
-        case "camera", "driver": return ("CarPlay with two devices", "A Car seat phone faces the baby and sends to the Car parent phone, which shows the baby card on CarPlay.", .carPlay)
+        case "camera": return ("Car seat phone", "This phone faces the baby and sends to your Parent phone up front, which shows the baby card on CarPlay.", .carPlay)
+        case "driver": return ("Parent phone (CarPlay)", "Your phone up front, on CarPlay. The Car seat phone faces the baby and sends to it.", .carPlay)
         case "solo": return ("Car-seat watcher", "One iPhone above the car seat that dings by itself.", .solo)
         default: return ("One-phone CarPlay", "Your phone faces the baby and shows this baby card on the CarPlay Dashboard by itself.", .oneCarPlay)
         }
     }
 
+    /// How many devices, and (for two-phone setups) the other phone's job, so every example reads the same way.
+    private var devices: (count: String, other: (title: String, mode: String)?) {
+        switch mode {
+        case "babyphone": return ("2 phones", ("Parent phone", "listen"))
+        case "listen": return ("2 phones", ("Baby phone", "babyphone"))
+        case "camera": return ("2 devices", ("Parent phone (CarPlay)", "driver"))
+        case "driver": return ("2 devices", ("Car seat phone", "camera"))
+        default: return ("1 phone", nil)
+        }
+    }
+
+    /// What this phone does in this job.
+    private var features: [(symbol: String, text: String)] {
+        switch mode {
+        case "babyphone": return [
+            ("video.fill", "Camera view, or sound only (then you can lock it)"),
+            ("moon.fill", "Dark screen keeps it watching with the screen black"),
+            ("music.note", "Plays soothing sounds and a night light the parent phone turns on"),
+            ("speaker.wave.2.fill", "Plays your voice when you talk from the parent phone"),
+            ("applewatch", "Or skip the second phone and listen on your Apple Watch"),
+        ]
+        case "listen": return [
+            ("video.fill", "Live picture and sound from the baby phone"),
+            ("bell.badge.fill", "Alerts for crying, fussing and moving, also when locked"),
+            ("mic.fill", "Talk to the baby with the microphone button"),
+            ("music.note", "Start soothing sounds or the night light on the baby phone"),
+            ("slider.horizontal.3", "Volume and which alerts you get in Settings"),
+        ]
+        case "camera": return [
+            ("video.fill", "Faces the baby from the front headrest"),
+            ("waveform", "Hears crying and sees sleeping, moving and awake"),
+            ("arrow.left.arrow.right", "Sends it all to the phone up front"),
+        ]
+        case "driver": return [
+            ("rectangle.on.rectangle", "Baby card on the CarPlay Dashboard"),
+            ("speaker.wave.2.fill", "The baby's sound through the car speakers"),
+            ("bell.badge.fill", "A ding when the baby cries"),
+            ("exclamationmark.triangle.fill", "Back seat reminder when you turn the car off"),
+        ]
+        case "tesla": return [
+            ("video.fill", "Faces the baby from the front headrest"),
+            ("display", "Live video on the Tesla screen when parked, a fresh photo every 5 s while driving"),
+            ("moon.zzz.fill", "Shows sleeping, moving or crying in big words"),
+        ]
+        case "solo": return [
+            ("video.fill", "Faces the baby from the front headrest"),
+            ("music.note", "A soft lullaby chime when the baby falls asleep"),
+            ("bell.fill", "A different ping when they wake up"),
+            ("moon.fill", "Dark screen keeps it watching with the screen black"),
+        ]
+        default: return [
+            ("video.fill", "Faces the baby from the front headrest, connected to CarPlay"),
+            ("rectangle.on.rectangle", "Baby card on the CarPlay Dashboard"),
+            ("bell.badge.fill", "A ding when the baby cries"),
+        ]
+        }
+    }
+
     var body: some View {
         let i = info
+        let d = devices
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
                     Text(i.blurb).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Label(d.count, systemImage: d.count == "1 phone" ? "iphone" : "iphone.gen3.circle")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(accent.opacity(0.12), in: Capsule())
                     GuideArt(topic: i.topic)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("What this phone does").font(.headline)
+                        ForEach(features, id: \.text) { f in
+                            Label { Text(f.text).font(.subheadline) } icon: { Image(systemName: f.symbol).foregroundStyle(accent) }
+                        }
+                        if let o = d.other {
+                            Divider()
+                            Button { withAnimation { mode = o.mode } } label: {
+                                Label("The other phone: \(o.title)", systemImage: "arrow.right.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
                     NavigationLink { GuidePage(topic: i.topic) } label: {
                         Label("Full setup steps", systemImage: "list.number").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    Button(action: use) {
+                    Button { use(mode) } label: {
                         Text("Use this phone for it").font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
