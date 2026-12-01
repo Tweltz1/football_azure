@@ -96,12 +96,15 @@ struct StartScreen: View {
                 Text("What is this phone for?").font(.title2.bold()).padding(.top, 4)
 
                 ModeGroup(title: "At home", symbol: "house.fill") {
-                    ModeCard(symbol: "ear.fill", color: mint, title: "Baby phone",
-                             detail: "Stays by the crib. Listens, and can show the baby on camera.",
-                             example: { example = .init(mode: "babyphone") }) { pick("babyphone") }
-                    ModeCard(symbol: "headphones", color: sky, title: "Parent phone",
-                             detail: "Hear and see the baby. Get alerts for crying, fussing and moving.",
-                             example: { example = .init(mode: "listen") }) { pick("listen") }
+                    TwoPhoneCard(detail: "One phone stays by the crib, the other is with you. Pick this phone's job:") {
+                        ModeCard(symbol: "headphones", color: sky, title: "Two phones - Parent phone",
+                                 detail: "Hear and see the baby. Get alerts for crying, fussing and moving.",
+                                 example: { example = .init(mode: "listen") }, boxed: false) { pick("listen") }
+                        Divider().padding(.leading, 82)
+                        ModeCard(symbol: "ear.fill", color: mint, title: "Two phones - Baby phone",
+                                 detail: "Stays by the crib. Listens, and can show the baby on camera.",
+                                 example: { example = .init(mode: "babyphone") }, boxed: false) { pick("babyphone") }
+                    }
                     ModeCard(symbol: "applewatch", color: sun, title: "This phone + Apple Watch",
                              detail: "Leave this iPhone in the baby's room as the Baby phone. See, hear and feel crying alerts on your Apple Watch. No second phone needed.") { pick("babyphone") }
                 }
