@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMotion
 import CoreImage
 import ImageIO
 import Network
@@ -751,6 +752,26 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     /// Night and LiDAR views turn depth maps into pictures here, so the camera queue never waits on it.
     private let depthQueue = DispatchQueue(label: "backseat.depth", qos: .userInitiated)
     private var depthBusy = false
+    private var frontCamera = false
+    /// Car bumps: the phone's own motion sensor. While the phone itself is shaking, picture changes
+    /// aren't counted as the baby moving.
+    private let motionSensor = CMMotionManager()
+    private var lastShake = 0.0
+
+    private func watchShakes() {
+        guard motionSensor.isDeviceMotionAvailable, !motionSensor.isDeviceMotionActive else { return }
+        motionSensor.deviceMotionUpdateInterval = 1.0 / 20
+        let queue = OperationQueue()
+        queue.underlyingQueue = videoQueue
+        queue.maxConcurrentOperationCount = 1
+        motionSensor.startDeviceMotionUpdates(to: queue) { [weak self] motion, _ in
+            guard let self, let motion else { return }
+            let a = motion.userAcceleration, r = motion.rotationRate
+            let jolt = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
+            let turn = (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot()
+            if jolt > 0.12 || turn > 0.5 { self.lastShake = CACurrentMediaTime() }
+        }
+    }
     private let ci = CIContext(options: [.cacheIntermediates: false])
     private let engine = AVAudioEngine()
     /// Home baby phone: Apple's echo cancelling, so its own lullaby and the parent's voice
@@ -848,6 +869,8 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     }
 
     private func configureVideo(front: Bool, night: Bool, lidar: Bool) throws {
+        frontCamera = front && !night && !lidar
+        watchShakes()
         session.beginConfiguration()
         session.sessionPreset = .vga640x480
         session.automaticallyConfiguresApplicationAudioSession = false
@@ -1233,16 +1256,21 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             connection.videoRotationAngle = angle
             return // this picture was taken before the turn
         }
-        process(CIImage(cvPixelBuffer: pixels), now: now, night: false, alreadyTurned: connection.videoRotationAngle == angle)
+        // Only trust the connection's turn when the picture really came out that way: a sideways turn must
+        // give a portrait picture. (Some cameras ignore it, and then the car screen got the picture sideways.)
+        let portrait = CVPixelBufferGetHeight(pixels) > CVPixelBufferGetWidth(pixels)
+        let turned = connection.videoRotationAngle == angle && (rotation % 180 == 0 || portrait)
+        process(CIImage(cvPixelBuffer: pixels), now: now, night: false, alreadyTurned: turned)
     }
 
     /// Turns one camera (or night view) picture into the shared JPEG + movement + brightness check.
     private func process(_ source: CIImage, now: CFTimeInterval, night: Bool, alreadyTurned: Bool = false) {
         let orientation: CGImagePropertyOrientation
+        // The front camera's raw pictures lie the other way round from the back camera's.
         switch alreadyTurned ? 0 : rotation {
-        case 90: orientation = .right
+        case 90: orientation = frontCamera && !night ? .left : .right
         case 180: orientation = .down
-        case 270: orientation = .left
+        case 270: orientation = frontCamera && !night ? .right : .left
         default: orientation = .up
         }
         var image = source.oriented(orientation)
@@ -1296,13 +1324,14 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             // Only the squares where the baby was found count (if it was found in the last 5 seconds),
             // so a swaying toy or the view out of the window isn't the baby moving.
             let box = !night && now - babyBoxTime < 5 ? babyBox : nil
-            var diff = 0.0, counted = 0
+            var diff = 0.0, counted = 0, outside = 0.0, outsideCount = 0
             for i in 0..<luma.count {
+                let change = abs((luma[i] - mean) - (lastTiny[i] - lastMean))
                 if let box {
                     let x = (Double(i % 32) + 0.5) / 32, y = (Double(i / 32) + 0.5) / 24
-                    if !box.contains(CGPoint(x: x, y: y)) { continue }
+                    if !box.contains(CGPoint(x: x, y: y)) { outside += change; outsideCount += 1; continue }
                 }
-                diff += abs((luma[i] - mean) - (lastTiny[i] - lastMean))
+                diff += change
                 counted += 1
             }
             if counted < 24 {
@@ -1312,6 +1341,11 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
                 counted = luma.count
             }
             motion = diff / Double(counted)
+            // A bump moves the whole picture (the seat and the car behind the baby too), and the phone's
+            // motion sensor feels it: neither counts as the baby moving.
+            let shaking = now - lastShake < 0.8
+            let wholePicture = outsideCount > 24 && outside / Double(outsideCount) >= motion * 0.8 && motion > 0.03
+            if shaking || wholePicture { motion = 0 }
         }
         lastTiny = luma
         onFrame?(jpeg, motion, brightness)
