@@ -154,6 +154,9 @@ jobs:
           shot -exampleMode tesla; xcrun simctl io "$DEV" screenshot "$OUT/iphone/4-tesla.png"
           shot -mode "" -startTab 1; xcrun simctl io "$DEV" screenshot "$OUT/iphone/5-sleep.png"
           shot -exampleMode solo; xcrun simctl io "$DEV" screenshot "$OUT/iphone/6-car-seat.png"
+          # 13-inch iPad set (App Store Connect may ask for one even for an iPhone-only app): the iPhone pictures on an iPad canvas.
+          mkdir -p "$OUT/ipad"
+          for f in "$OUT"/iphone/*.png; do swift tools/ipad_canvas.swift "$f" "$OUT/ipad/$(basename "$f")" || true; done
           # App preview video: a few seconds of each screen, with a caption band on top (886x1920, 30 fps, silent stereo).
           CLIPS="$RUNNER_TEMP/clips"; mkdir -p "$CLIPS" "$OUT/preview" "$OUT/frames"
           clip() {

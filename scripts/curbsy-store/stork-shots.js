@@ -16,12 +16,12 @@ const WATCH_TYPES = { '410x502': 'APP_WATCH_ULTRA', '422x514': 'APP_WATCH_ULTRA'
   const v = (await api(`/v1/apps/${app.id}/appStoreVersions?limit=5`)).data.find((x) => x.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
   if (!v) throw new Error('no version being prepared');
   const loc = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === 'en-US');
-  for (const kind of ['iphone', 'watch']) {
+  for (const kind of ['iphone', 'ipad', 'watch']) {
     const dir = path.join(DIR, kind);
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.png')).sort() : [];
     if (!files.length) { console.log(`${kind}: no pictures`); continue; }
     const [w, h] = size(path.join(dir, files[0]));
-    const type = kind === 'iphone' ? 'APP_IPHONE_67' : WATCH_TYPES[`${w}x${h}`];
+    const type = kind === 'iphone' ? 'APP_IPHONE_67' : kind === 'ipad' ? 'APP_IPAD_PRO_3GEN_129' : WATCH_TYPES[`${w}x${h}`];
     console.log(`${kind}: ${files.length} pictures ${w}x${h} -> ${type}`);
     if (!type) continue;
     const sets = await api(`/v1/appStoreVersionLocalizations/${loc.id}/appScreenshotSets`);
