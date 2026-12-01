@@ -82,6 +82,8 @@ struct StartScreen: View {
                 }
                 .padding(.top, 8)
 
+                SignInCard()
+
                 BabyDashboardCard(name: babyName.isEmpty ? "Baby" : babyName, snap: snap) {
                     if let snap { pick(snap.mode) }
                 }
@@ -610,7 +612,21 @@ private struct DarkScreen: View {
 struct BabyPhoneScreen: View {
     let back: () -> Void
     @StateObject private var station = CameraStation(home: true)
+    @ObservedObject private var watch = WatchLink.shared
     @State private var darkScreen = false
+
+    /// Who's listening: parent phones, and the Apple Watch (which is enough on its own).
+    private var listeners: (text: String, good: Bool) {
+        let phones = station.viewers == 0 ? nil
+            : !station.viewerNames.isEmpty ? "Connected to \(station.viewerNames.joined(separator: " and "))"
+            : station.viewers == 1 ? "Parent phone connected" : "\(station.viewers) parent phones connected"
+        switch (phones, watch.watchOpen) {
+        case let (phones?, true): return (phones + " and your Apple Watch", true)
+        case let (phones?, false): return (phones, true)
+        case (nil, true): return ("Your Apple Watch is listening", true)
+        case (nil, false): return (watch.watchReady ? "Waiting for a parent phone or your Apple Watch" : "Waiting for the parent phone", false)
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -623,10 +639,7 @@ struct BabyPhoneScreen: View {
                     } else {
                         LiveCameraPanel(station: station, placeholder: "Tap Start to begin")
                     }
-                    StatusPill(text: station.viewers == 0 ? "Waiting for the parent phone"
-                               : !station.viewerNames.isEmpty ? "Connected to \(station.viewerNames.joined(separator: " and "))"
-                               : station.viewers == 1 ? "Parent phone connected" : "\(station.viewers) parent phones connected",
-                               good: station.viewers > 0)
+                    StatusPill(text: listeners.text, good: listeners.good)
                     WatchHint()
                     DoNotDisturbTip()
                     if let problem = station.problem { Text(problem).font(.footnote).foregroundStyle(.orange) }

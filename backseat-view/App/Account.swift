@@ -186,6 +186,8 @@ final class StorkAccount: NSObject, ObservableObject {
     }
 
     private func uploadNow() async throws {
+        // Another signed-in phone may have backed up entries this phone doesn't have: keep them too.
+        if let saved = try await api("GET", "stork/backup")["data"] as? [String: Any] { StorkBackup.mergeLog(saved) }
         _ = try await api("POST", "stork/backup", ["data": StorkBackup.make()])
         lastBackup = Date()
         UserDefaults.standard.set(lastBackup, forKey: "accountLastBackup")
@@ -299,6 +301,11 @@ enum StorkBackup {
         for (key, value) in data["settings"] as? [String: Any] ?? [:] where settings.contains(key) {
             UserDefaults.standard.set(value, forKey: key)
         }
+        mergeLog(data)
+    }
+
+    @MainActor
+    static func mergeLog(_ data: [String: Any]) {
         if let raw = data["sleepLog"], let json = try? JSONSerialization.data(withJSONObject: raw),
            let entries = try? JSONDecoder.storkDates.decode([SleepLog.Entry].self, from: json) {
             SleepLog.shared.merge(entries)
@@ -374,6 +381,39 @@ struct AccountSection: View {
             Button("Delete account", role: .destructive) { account.deleteAccount() }
         } message: {
             Text("This deletes your sign-in account and its backup. If you use the same sign-in for other Weltzcraft apps, you'll be signed out of them too. Everything on this phone stays.")
+        }
+    }
+}
+
+/// One-time card on the start screen: back up the sleep log? Skippable; afterwards sign-in lives in More > Account.
+struct SignInCard: View {
+    @ObservedObject private var account = StorkAccount.shared
+    @AppStorage("signInCardDone") private var done = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if !done && !account.signedIn && StorkAccount.available && !UserDefaults.standard.bool(forKey: "demoData") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("Back up your sleep log?", systemImage: "icloud.and.arrow.up").font(.headline)
+                    Spacer()
+                    Button("Not now") { done = true }.font(.subheadline.weight(.semibold))
+                }
+                Text("Sign in to keep the sleep log and settings, and get them back on a new phone. Optional: everything works without an account.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                SignInWithAppleButton(.signIn) { account.prepare($0) } onCompletion: { result in
+                    account.finishApple(result)
+                    if case .success = result { done = true }
+                }
+                .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                .frame(height: 44)
+                Button { done = true; account.signInWithGoogle() } label: {
+                    Label("Sign in with Google", systemImage: "g.circle.fill").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.bordered)
+                if let message = account.message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            }
+            .card()
         }
     }
 }
