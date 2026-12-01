@@ -748,6 +748,9 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     let session = AVCaptureSession()
     private let videoQueue = DispatchQueue(label: "backseat.video")
     private let soundQueue = DispatchQueue(label: "backseat.sound")
+    /// Night and LiDAR views turn depth maps into pictures here, so the camera queue never waits on it.
+    private let depthQueue = DispatchQueue(label: "backseat.depth", qos: .userInitiated)
+    private var depthBusy = false
     private let ci = CIContext(options: [.cacheIntermediates: false])
     private let engine = AVAudioEngine()
     /// Home baby phone: Apple's echo cancelling, so its own lullaby and the parent's voice
@@ -901,13 +904,20 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             if session.canAddOutput(depth) { session.addOutput(depth) }
             depth.setDelegate(self, callbackQueue: videoQueue)
             depth.connection(with: .depthData)?.isEnabled = true
-            // Sharpest depth the camera offers (more detail on the face).
-            let best = device.activeFormat.supportedDepthDataFormats
+            // About 320 wide: the sensor's real detail, at a quarter of the work of 640 (the bigger maps are
+            // upscaled and made the picture lag and freeze). Falls back to the smallest float format.
+            let floats = device.activeFormat.supportedDepthDataFormats
                 .filter { [kCVPixelFormatType_DepthFloat32, kCVPixelFormatType_DisparityFloat32]
                     .contains(CMFormatDescriptionGetMediaSubType($0.formatDescription)) }
-                .max { CMVideoFormatDescriptionGetDimensions($0.formatDescription).width < CMVideoFormatDescriptionGetDimensions($1.formatDescription).width }
-            if let best, (try? device.lockForConfiguration()) != nil {
-                device.activeDepthDataFormat = best
+            let width = { (f: AVCaptureDevice.Format) in CMVideoFormatDescriptionGetDimensions(f.formatDescription).width }
+            let pick = floats.filter { width($0) <= 360 }.max { width($0) < width($1) } ?? floats.min { width($0) < width($1) }
+            if (try? device.lockForConfiguration()) != nil {
+                if let pick { device.activeDepthDataFormat = pick }
+                // Depth arrives with every video frame; 15 a second is plenty for 7 pictures and the breathing.
+                if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 15 && $0.maxFrameRate >= 15 }) {
+                    device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 15)
+                    device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 15)
+                }
                 device.unlockForConfiguration()
             }
         }
@@ -921,14 +931,30 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         let now = CACurrentMediaTime()
         let pictureDue = now - lastFrameTime >= frameInterval - 0.02
         let breathDue = breathing != nil && now - lastBreathTime >= 0.09
-        guard pictureDue || breathDue else { return }
+        // The last map is still being worked on: skip this one instead of queueing up (that was the freeze).
+        guard (pictureDue || breathDue), !depthBusy else { return }
+        depthBusy = true
+        if pictureDue { lastFrameTime = now }
+        if breathDue { lastBreathTime = now }
+        let breathing = breathDue ? self.breathing : nil
+        depthQueue.async { [weak self] in
+            guard let self else { return }
+            let picture = self.depthWork(depthData, now: now, picture: pictureDue, breathing: breathing)
+            self.videoQueue.async {
+                self.depthBusy = false
+                if let picture { self.process(picture, now: now, night: true) }
+            }
+        }
+    }
+
+    private func depthWork(_ depthData: AVDepthData, now: CFTimeInterval, picture pictureDue: Bool, breathing: BreathWatcher?) -> CIImage? {
         let map = depthData.converting(toDepthDataType: kCVPixelFormatType_DisparityFloat32).depthDataMap
         CVPixelBufferLockBaseAddress(map, .readOnly)
         let width = CVPixelBufferGetWidth(map), height = CVPixelBufferGetHeight(map)
         let rowBytes = CVPixelBufferGetBytesPerRow(map)
         guard let base = CVPixelBufferGetBaseAddress(map), width > 0, height > 0 else {
             CVPixelBufferUnlockBaseAddress(map, .readOnly)
-            return
+            return nil
         }
         // Distance in meters per pixel (0 = no reading).
         let count = width * height
@@ -941,18 +967,14 @@ final class CaptureRig: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             }
         }
         CVPixelBufferUnlockBaseAddress(map, .readOnly)
-        if breathDue, let breathing {
-            lastBreathTime = now
-            breathing.add(z, width: width, height: height, now: now)
-        }
-        guard pictureDue else { return }
-        lastFrameTime = now
+        if let breathing { breathing.add(z, width: width, height: height, now: now) }
+        guard pictureDue else { return nil }
         let gray = Self.nightPicture(z, width: width, height: height)
         guard let provider = CGDataProvider(data: Data(gray) as CFData),
               let cg = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width,
                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
-                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return }
-        process(CIImage(cgImage: cg), now: now, night: true)
+                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+        return CIImage(cgImage: cg)
     }
 
     /// Night view picture from distances: the contrast is fitted to the nearest ~50 cm (the baby, not

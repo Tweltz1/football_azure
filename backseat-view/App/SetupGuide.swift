@@ -107,8 +107,8 @@ struct GuidePage: View {
         case .carPlay:
             return ("CarPlay with two devices",
                     "Two devices: a second iPhone or iPad as the Car seat phone, and your phone connected to CarPlay as the Car parent phone.",
-                    ["On the second iPhone or iPad pick Car seat phone. Mount it on a front headrest facing the baby and plug it in.",
-                     "On your phone pick Car parent phone and tap the camera's name. Tap Allow on the camera (first time only).",
+                    ["On the second iPhone or iPad pick Two phones - Car seat phone (under Car with Apple CarPlay). Mount it on a front headrest facing the baby and plug it in.",
+                     "On your phone pick Two phones - Parent phone and tap the camera's name. Tap Allow on the camera (first time only).",
                      "Connect the driver's phone to CarPlay. The baby card with a snapshot every few seconds shows on the CarPlay Dashboard and Lock Screen.",
                      "Tap Dark screen on the camera phone."],
                     ["CarPlay doesn't allow live video from apps, so it shows snapshots with Sleeping / Moving / Crying written across them.",

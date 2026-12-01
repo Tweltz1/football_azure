@@ -1,6 +1,7 @@
 import AppIntents
 import AVFoundation
 import AVKit
+import Photos
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -447,8 +448,30 @@ final class Moments: ObservableObject {
         saveIndex()
     }
 
+    /// More > "Always save to Photos": photos and clips you save also go to the Photos app (and so to iCloud
+    /// Photos if it's on). Automatic crying clips don't, so Photos doesn't fill up.
+    static var alwaysToPhotos: Bool { UserDefaults.standard.bool(forKey: "momentsToPhotos") }
+
+    func saveToPhotos(_ item: Item, quiet: Bool = false) {
+        let clip = item.kind == "clip"
+        let url = clip ? videoURL(item) : pictureURL(item)
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+                Task { @MainActor in self.show("Allow Stork View to add to Photos in Settings") }
+                return
+            }
+            PHPhotoLibrary.shared().performChanges({
+                if clip { PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: url) }
+                else { PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: url) }
+            }) { ok, _ in
+                Task { @MainActor in if !quiet || !ok { self.show(ok ? "Saved to Photos" : "Couldn't save to Photos") } }
+            }
+        }
+    }
+
     private func add(_ item: Item) {
         items.insert(item, at: 0)
+        if Self.alwaysToPhotos && !item.auto { saveToPhotos(item, quiet: true) }
         // Keep the newest 40 automatic crying clips; photos and clips you saved stay until you delete them.
         let autos = items.filter(\.auto)
         if autos.count > 40 { autos.suffix(autos.count - 40).forEach(delete) }
@@ -618,10 +641,17 @@ struct MomentDetail: View {
             }
             Text("\(item.label) · \(item.time.formatted(date: .abbreviated, time: .shortened))")
                 .font(.subheadline).foregroundStyle(.secondary)
-            ShareLink(item: item.kind == "clip" ? moments.videoURL(item) : moments.pictureURL(item)) {
-                Label("Share or save to Photos", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+            Button { moments.saveToPhotos(item) } label: {
+                Label("Save to Photos", systemImage: "photo.on.rectangle.angled").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            ShareLink(item: item.kind == "clip" ? moments.videoURL(item) : moments.pictureURL(item)) {
+                Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            if let toast = moments.toast {
+                Text(toast).font(.footnote).foregroundStyle(.secondary)
+            }
             Button("Delete", role: .destructive) { askDelete = true }
             Spacer()
         }
@@ -784,6 +814,7 @@ struct MoreTab: View {
     @AppStorage("autoSootheSound") private var autoSootheSound = Soothing.lullaby.rawValue
     @AppStorage("autoSootheMinutes") private var autoSootheMinutes = 10
     @AppStorage("watchWristAlerts") private var wristAlerts = true
+    @AppStorage("momentsToPhotos") private var toPhotos = false
     @State private var showGuide = false
     @State private var askClear = false
 
@@ -812,10 +843,11 @@ struct MoreTab: View {
                 }
                 Section {
                     Toggle("Save a clip when crying starts", isOn: $autoClip)
+                    Toggle("Always save moments to Photos", isOn: $toPhotos)
                     Toggle("Good morning sleep summary", isOn: $morning)
                     Button("Clear sleep log", role: .destructive) { askClear = true }
                 } header: { Text("Moments and sleep log") } footer: {
-                    Text("Clips and photos stay on this phone. The sleep log does too, unless you sign in below to back it up.")
+                    Text("Clips and photos stay on this phone. Turn on Always save to Photos to keep the ones you save in your Photos app too (and iCloud Photos, if it's on). Automatic crying clips stay in Moments. The sleep log stays on this phone unless you sign in below to back it up.")
                 }
                 Section {
                     Text("Say \"Hey Siri, start the baby monitor in Stork View\", \"Hey Siri, listen to the baby in Stork View\" or \"Hey Siri, watch the back seat in Stork View\". You can also add them to the Action button or a Shortcut.")
