@@ -85,8 +85,9 @@ final class CameraStation: ObservableObject {
     private var wakeDinged = false
 
     var dingCry: Bool {
-        get { UserDefaults.standard.object(forKey: "soloDingCry") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "soloDingCry"); objectWillChange.send() }
+        // Off by default (Tyler 2026-12-01): a crying baby is loud enough on its own.
+        get { UserDefaults.standard.object(forKey: "soloDingCry2") as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: "soloDingCry2"); objectWillChange.send() }
     }
     var dingFuss: Bool {
         get { UserDefaults.standard.object(forKey: "soloDingFuss") as? Bool ?? true }
@@ -97,7 +98,14 @@ final class CameraStation: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "soloDingWake"); objectWillChange.send() }
     }
 
-    func testDing() { ding.play() }
+    /// Soft lullaby notes when the baby falls asleep.
+    var dingSleep: Bool {
+        get { UserDefaults.standard.object(forKey: "soloDingSleep") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "soloDingSleep"); objectWillChange.send() }
+    }
+    private var lastSleepState: String?
+
+    func testDing(_ tune: Ding.Tune = .ding) { ding.play(tune) }
 
     init(home: Bool = false) {
         self.home = home
@@ -280,6 +288,7 @@ final class CameraStation: ObservableObject {
             MainActor.assumeIsolated { self?.tick() }
         }
         ActiveMonitor.stop = { [weak self] in self?.stop() }
+        lastSleepState = nil
         if carPlayCard { BackSeatReminder.shared.arm() }
         WatchLink.shared.start()
     }
@@ -584,11 +593,27 @@ final class CameraStation: ObservableObject {
     /// Car without a screen: ding on this phone for crying, fussing and waking up.
     private func checkDings(_ now: Date) {
         fussHits.removeAll { now.timeIntervalSince($0) > 20 }
-        func dingOnce(_ kind: String, _ title: String, every: TimeInterval, times: Int) {
+        func dingOnce(_ kind: String, _ title: String, every: TimeInterval, times: Int, tune: Ding.Tune = .ding) {
             if let last = lastDingAt[kind], now.timeIntervalSince(last) < every { return }
             lastDingAt[kind] = now
             lastDing = (title, now)
-            ding.play(times: times)
+            ding.play(tune, times: times)
+        }
+        // Fell asleep / woke up, from the sleep log's guess (eyes closed for 2 minutes, or 10 quiet minutes).
+        let sleep = SleepLog.shared.current
+        if sleep != lastSleepState {
+            let before = lastSleepState
+            lastSleepState = sleep
+            if sleep == "asleep", before != nil, dingSleep {
+                dingOnce("sleep", "Fell asleep", every: 120, times: 1, tune: .asleep)
+                wakeDinged = false
+                return
+            }
+            if sleep == "awake", before == "asleep", dingWake, !wakeDinged {
+                wakeDinged = true
+                dingOnce("wake", "Woke up", every: 60, times: 1, tune: .awake)
+                return
+            }
         }
         if mood == .crying {
             if dingCry { dingOnce("cry", "Crying", every: 30, times: 2) }
@@ -598,7 +623,7 @@ final class CameraStation: ObservableObject {
                   now.timeIntervalSince(lastMotion) < 2, now.timeIntervalSince(moveStart) >= 4 {
             // Moving for a few seconds after 3+ minutes of being still: probably waking up.
             wakeDinged = true
-            dingOnce("wake", "Waking up", every: 60, times: 1)
+            dingOnce("wake", "Woke up", every: 60, times: 1, tune: .awake)
         }
     }
 

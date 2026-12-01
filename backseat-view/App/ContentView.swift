@@ -124,7 +124,7 @@ struct StartScreen: View {
 
                 ModeGroup(title: "Car without a screen", symbol: "car.fill") {
                     ModeCard(symbol: "bell.fill", color: mint, title: "Car-seat watcher",
-                             detail: "One iPhone above the car seat. Dings by itself when the baby cries, fusses or wakes up. No other phone or screen needed.",
+                             detail: "One iPhone above the car seat. Plays a soft lullaby when the baby falls asleep and a ping when they wake up. No other phone or screen needed.",
                              example: { example = .init(mode: "solo") }) { pick("solo") }
                 }
 
@@ -1140,17 +1140,23 @@ struct SoloDingCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Ding on this phone when the baby is…", systemImage: "bell.fill").font(.headline)
-            Toggle("Crying (double ding)", isOn: Binding(get: { station.dingCry }, set: { station.dingCry = $0 }))
-            Toggle("Fussing", isOn: Binding(get: { station.dingFuss }, set: { station.dingFuss = $0 }))
-            Toggle("Waking up (camera)", isOn: Binding(get: { station.dingWake }, set: { station.dingWake = $0 }))
+            Label("Chime on this phone when the baby…", systemImage: "bell.fill").font(.headline)
+            Toggle("Falls asleep (soft lullaby)", isOn: Binding(get: { station.dingSleep }, set: { station.dingSleep = $0 }))
+            Toggle("Wakes up (bright ping)", isOn: Binding(get: { station.dingWake }, set: { station.dingWake = $0 }))
+            Toggle("Fusses (ding)", isOn: Binding(get: { station.dingFuss }, set: { station.dingFuss = $0 }))
+            Toggle("Cries (double ding)", isOn: Binding(get: { station.dingCry }, set: { station.dingCry = $0 }))
             if let last = station.lastDing {
                 Text("Last ding: \(last.title) at \(last.at.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline.weight(.semibold))
             }
-            Button { station.testDing() } label: { Label("Test the ding", systemImage: "speaker.wave.2.fill") }
-                .buttonStyle(.bordered)
-            Text("Crying and fussing come from sound, so they work while driving. Waking up means moving for a few seconds after 3 minutes still; bumpy roads can fool it. Breathing isn't checked in the car because road shake is far bigger than a baby's breathing. Not a safety device.")
+            HStack {
+                Text("Hear them:").font(.subheadline)
+                Button("Asleep") { station.testDing(.asleep) }
+                Button("Awake") { station.testDing(.awake) }
+                Button("Ding") { station.testDing(.ding) }
+            }
+            .buttonStyle(.bordered)
+            Text("Asleep means eyes closed for about 2 minutes (or 10 quiet minutes if the face isn't in view). Awake means eyes open, or moving for a while after being still; bumpy roads can fool it. Fussing and crying come from sound. Breathing isn't checked in the car because road shake is far bigger than a baby's breathing. Not a safety device.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .card()

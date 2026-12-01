@@ -78,7 +78,7 @@ final class SleepLog: ObservableObject {
     }
 
     @Published private(set) var entries: [Entry] = []
-    private var current: String?
+    private(set) var current: String?
     private var pending: (state: String, since: Date)?
     private var lastActive = Date()
     private var lastNote = Date.distantPast
