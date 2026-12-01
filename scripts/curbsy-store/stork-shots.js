@@ -1,5 +1,6 @@
 // Uploads Stork View's App Store screenshots (made in the simulator by backseat-view.yml with store: true)
-// to the version being prepared, replacing what's there. SHOTS_DIR/iphone -> 6.9" iPhone, SHOTS_DIR/watch -> Apple Watch.
+// to the version being prepared, replacing what's there. SHOTS_DIR/iphone -> 6.9" iPhone, SHOTS_DIR/watch -> Apple Watch,
+// SHOTS_DIR/preview/preview.mp4 -> 6.9" iPhone app preview video.
 // Env: KEY_ID, ISSUER_ID, KEY_P8, SHOTS_DIR.
 const fs = require('fs');
 const path = require('path');
@@ -46,6 +47,30 @@ const WATCH_TYPES = { '410x502': 'APP_WATCH_ULTRA', '422x514': 'APP_WATCH_ULTRA'
       });
     }
   }
+  // App preview video (SHOTS_DIR/preview/preview.mp4, 886x1920) for 6.9" iPhone.
+  const video = path.join(DIR, 'preview', 'preview.mp4');
+  if (fs.existsSync(video)) {
+    await step('preview video', async () => {
+      const bytes = fs.readFileSync(video);
+      const sets = await api(`/v1/appStoreVersionLocalizations/${loc.id}/appPreviewSets`);
+      let set = sets.data.find((x) => x.attributes.previewType === 'IPHONE_67');
+      if (set) {
+        const old = await api(`/v1/appPreviewSets/${set.id}/appPreviews`);
+        for (const x of old.data) await api(`/v1/appPreviews/${x.id}`, { method: 'DELETE' });
+      } else {
+        set = (await api('/v1/appPreviewSets', { method: 'POST', body: { data: { type: 'appPreviewSets', attributes: { previewType: 'IPHONE_67' }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } } })).data;
+      }
+      const made = (await api('/v1/appPreviews', { method: 'POST', body: { data: { type: 'appPreviews', attributes: { fileName: 'stork-view-preview.mp4', fileSize: bytes.length, mimeType: 'video/mp4', previewFrameTimeCode: '00:00:02:00' }, relationships: { appPreviewSet: { data: { type: 'appPreviewSets', id: set.id } } } } } })).data;
+      for (const op of made.attributes.uploadOperations || []) {
+        const headers = Object.fromEntries((op.requestHeaders || []).map((x) => [x.name, x.value]));
+        const res = await fetch(op.url, { method: op.method, headers, body: bytes.subarray(op.offset, op.offset + op.length) });
+        if (!res.ok) throw new Error(`upload part answered ${res.status}`);
+      }
+      const md5 = crypto.createHash('md5').update(bytes).digest('hex');
+      await api(`/v1/appPreviews/${made.id}`, { method: 'PATCH', body: { data: { type: 'appPreviews', id: made.id, attributes: { uploaded: true, sourceFileChecksum: md5 } } } });
+      return `uploaded ${(bytes.length / 1e6).toFixed(1)} MB`;
+    });
+  }
   await new Promise((r) => setTimeout(r, 30000));
   const sets = await api(`/v1/appStoreVersionLocalizations/${loc.id}/appScreenshotSets`);
   for (const s of sets.data) {
@@ -53,5 +78,11 @@ const WATCH_TYPES = { '410x502': 'APP_WATCH_ULTRA', '422x514': 'APP_WATCH_ULTRA'
     const states = {};
     for (const x of shots.data) { const st = x.attributes.assetDeliveryState?.state || '?'; states[st] = (states[st] || 0) + 1; }
     console.log(`${s.attributes.screenshotDisplayType}: ${JSON.stringify(states)}`);
+  }
+  for (const s of (await api(`/v1/appStoreVersionLocalizations/${loc.id}/appPreviewSets`)).data) {
+    for (const x of (await api(`/v1/appPreviewSets/${s.id}/appPreviews`)).data) {
+      const d = x.attributes.assetDeliveryState || {};
+      console.log(`preview ${s.attributes.previewType}: ${d.state || '?'}${d.errors?.length ? ' ' + JSON.stringify(d.errors).slice(0, 300) : ''}`);
+    }
   }
 })().catch((e) => { console.log('FAIL', e.message); process.exit(1); });
