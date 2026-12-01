@@ -106,7 +106,8 @@ struct StartScreen: View {
                                  example: { example = .init(mode: "babyphone") }, boxed: false) { pick("babyphone") }
                     }
                     ModeCard(symbol: "applewatch", color: sun, title: "This phone + Apple Watch",
-                             detail: "Leave this iPhone in the baby's room as the Baby phone. See, hear and feel crying alerts on your Apple Watch. No second phone needed.") { pick("babyphone") }
+                             detail: "Leave this iPhone in the baby's room as the Baby phone. See, hear and feel crying alerts on your Apple Watch. No second phone needed.",
+                             example: { example = .init(mode: "watch") }) { pick("babyphone") }
                 }
 
                 ModeGroup(title: "Car with a Tesla screen", symbol: "bolt.car.fill") {
@@ -258,6 +259,7 @@ struct ModeExample: View {
     private var info: (title: String, blurb: String, topic: GuideTopic) {
         switch mode {
         case "babyphone": return ("Baby phone", "This phone stays by the crib. Its screen can go dark while it listens and films.", .babyPhone)
+        case "watch": return ("This phone + Apple Watch", "Leave this iPhone by the crib. Your Apple Watch shows the baby, plays the sound and taps your wrist when they cry.", .babyPhone)
         case "listen": return ("Parent phone", "Your phone shows the baby and plays the sound. You get alerts for crying, fussing and moving.", .parentPhone)
         case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla's own screen shows the picture and whether the baby is sleeping, moving or crying.", .tesla)
         case "camera": return ("Car seat phone", "This phone faces the baby and sends to your Parent phone up front, which shows the baby card on CarPlay.", .carPlay)
@@ -271,6 +273,7 @@ struct ModeExample: View {
     private var devices: (count: String, other: (title: String, mode: String)?) {
         switch mode {
         case "babyphone": return ("2 phones", ("Parent phone", "listen"))
+        case "watch": return ("iPhone + Apple Watch", nil)
         case "listen": return ("2 phones", ("Baby phone", "babyphone"))
         case "camera": return ("2 devices", ("Parent phone (CarPlay)", "driver"))
         case "driver": return ("2 devices", ("Car seat phone", "camera"))
@@ -287,6 +290,12 @@ struct ModeExample: View {
             ("music.note", "Plays soothing sounds and a night light the parent phone turns on"),
             ("speaker.wave.2.fill", "Plays your voice when you talk from the parent phone"),
             ("applewatch", "Or skip the second phone and listen on your Apple Watch"),
+        ]
+        case "watch": return [
+            ("iphone", "The iPhone listens by the crib, with the camera or sound only"),
+            ("applewatch", "Open Stork View on the Watch to see the baby and how they're doing"),
+            ("speaker.wave.2.fill", "Turn on Hear the baby to listen on the Watch"),
+            ("bell.badge.fill", "Crying taps your wrist (lock the iPhone and use sound only)"),
         ]
         case "listen": return [
             ("video.fill", "Live picture and sound from the baby phone"),
@@ -332,11 +341,11 @@ struct ModeExample: View {
             ScrollView {
                 VStack(spacing: 18) {
                     Text(i.blurb).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Label(d.count, systemImage: d.count == "1 phone" ? "iphone" : "iphone.gen3.circle")
+                    Label(d.count, systemImage: d.count == "1 phone" ? "iphone" : mode == "watch" ? "applewatch" : "iphone.gen3.circle")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(accent.opacity(0.12), in: Capsule())
-                    GuideArt(topic: i.topic)
+                    if mode == "watch" { WatchExampleArt() } else { GuideArt(topic: i.topic) }
                     VStack(alignment: .leading, spacing: 10) {
                         Text("What this phone does").font(.headline)
                         ForEach(features, id: \.text) { f in
@@ -357,7 +366,7 @@ struct ModeExample: View {
                         Label("Full setup steps", systemImage: "list.number").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    Button { use(mode) } label: {
+                    Button { use(mode == "watch" ? "babyphone" : mode) } label: {
                         Text("Use this phone for it").font(.headline).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
