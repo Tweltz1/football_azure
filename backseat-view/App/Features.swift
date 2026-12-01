@@ -78,7 +78,7 @@ final class SleepLog: ObservableObject {
     }
 
     @Published private(set) var entries: [Entry] = []
-    private var current: String?
+    private(set) var current: String?
     private var pending: (state: String, since: Date)?
     private var lastActive = Date()
     private var lastNote = Date.distantPast
@@ -749,6 +749,7 @@ struct MoreTab: View {
     @AppStorage("autoSoothe") private var autoSoothe = false
     @AppStorage("autoSootheSound") private var autoSootheSound = Soothing.lullaby.rawValue
     @AppStorage("autoSootheMinutes") private var autoSootheMinutes = 10
+    @AppStorage("watchWristAlerts") private var wristAlerts = true
     @State private var showGuide = false
     @State private var askClear = false
 
@@ -792,8 +793,11 @@ struct MoreTab: View {
                         .font(.subheadline)
                 } header: { Text("Night light") }
                 Section {
-                    Text("Your Apple Watch already shows the baby card in the Smart Stack while the Parent phone (or a car mode) is running, and crying and fussing alerts tap your wrist when your iPhone is locked.")
+                    Text("Open Stork View on your Apple Watch to see the baby, how they're doing, and hear them. It works two ways: leave your iPhone in the baby's room as the Baby phone and the Watch listens to it, or use your iPhone as the Parent phone and the Watch shows the same thing.")
                         .font(.subheadline)
+                    Toggle("Crying alerts on the Watch from the Baby phone", isOn: $wristAlerts)
+                    Text("When your iPhone is the Baby phone and it's locked, a crying alert shows on your Watch. If the Watch is off your wrist, the alert plays on the iPhone in the baby's room instead.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Apple Watch") }
                 Section {
                     Button { showGuide = true } label: { Label("Setup guide", systemImage: "book.fill") }
@@ -890,5 +894,24 @@ struct StorkShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StartJobIntent(),
                     phrases: ["Start \(\.$job) in \(.applicationName)"],
                     shortTitle: "Start a job", systemImageName: "play.fill")
+    }
+}
+
+/// Baby phone: how to listen on the Apple Watch (shown when a Watch with Stork View is paired).
+struct WatchHint: View {
+    @ObservedObject private var watch = WatchLink.shared
+
+    var body: some View {
+        if watch.watchReady {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(watch.watchOpen ? "Your Apple Watch is watching" : "Listen on your Apple Watch", systemImage: "applewatch")
+                    .font(.subheadline.weight(.semibold))
+                Text("Open Stork View on your Watch to see and hear the baby. For crying alerts on your wrist, use sound only and lock this phone. Keep Do Not Disturb off on this phone, or the Watch stays quiet too.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        }
     }
 }

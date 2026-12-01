@@ -119,7 +119,7 @@ struct GuidePage: View {
                     "One iPhone and a mount above or facing the car seat.",
                     ["Pick Car-seat watcher.",
                      "Mount it securely where it sees the baby, and plug it in.",
-                     "Choose which dings you want: crying, fussing, waking up. Tap Test the ding.",
+                     "Choose your chimes: a soft lullaby when the baby falls asleep, a bright ping when they wake up, and dings for fussing or crying (crying is off to start). Tap Asleep or Awake to hear them.",
                      "Turn the phone's volume up so you can hear it from the front seat."],
                     ["Crying and fussing come from sound, so they work while driving.",
                      "Waking up uses the camera and can be fooled by bumpy roads.",
@@ -219,7 +219,7 @@ struct GuideArt: View {
                 PhoneFrame {
                     ExampleScreen(title: "Car-seat watcher", style: .car, mood: "Moving",
                                   status: "Watching and listening", button: "Dark screen",
-                                  banner: ("Ding! Baby is waking up", "This phone dings by itself."))
+                                  banner: ("Ping! Baby woke up", "This phone chimes by itself."))
                 }
                 CarScene(screen: nil, link: "", phone: "iPhone on the front headrest, facing the baby. It dings by itself.")
             case .general:

@@ -85,8 +85,9 @@ final class CameraStation: ObservableObject {
     private var wakeDinged = false
 
     var dingCry: Bool {
-        get { UserDefaults.standard.object(forKey: "soloDingCry") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "soloDingCry"); objectWillChange.send() }
+        // Off by default (Tyler 2026-12-01): a crying baby is loud enough on its own.
+        get { UserDefaults.standard.object(forKey: "soloDingCry2") as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: "soloDingCry2"); objectWillChange.send() }
     }
     var dingFuss: Bool {
         get { UserDefaults.standard.object(forKey: "soloDingFuss") as? Bool ?? true }
@@ -97,7 +98,14 @@ final class CameraStation: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "soloDingWake"); objectWillChange.send() }
     }
 
-    func testDing() { ding.play() }
+    /// Soft lullaby notes when the baby falls asleep.
+    var dingSleep: Bool {
+        get { UserDefaults.standard.object(forKey: "soloDingSleep") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "soloDingSleep"); objectWillChange.send() }
+    }
+    private var lastSleepState: String?
+
+    func testDing(_ tune: Ding.Tune = .ding) { ding.play(tune) }
 
     init(home: Bool = false) {
         self.home = home
@@ -280,7 +288,9 @@ final class CameraStation: ObservableObject {
             MainActor.assumeIsolated { self?.tick() }
         }
         ActiveMonitor.stop = { [weak self] in self?.stop() }
+        lastSleepState = nil
         if carPlayCard { BackSeatReminder.shared.arm() }
+        WatchLink.shared.start()
     }
 
     /// Home baby phone: switch the camera on or off (restarts the phone's side; the listening
@@ -297,7 +307,10 @@ final class CameraStation: ObservableObject {
     }
 
     func stop() {
-        if running { SleepLog.shared.stopped() }
+        if running {
+            SleepLog.shared.stopped()
+            WatchLink.shared.status(mood: .offline, eyes: nil, place: home ? "Baby's room" : "Back seat", role: "camera")
+        }
         Moments.shared.reset()
         if carPlayCard { BackSeatReminder.shared.disarm() }
         nightLight = nil
@@ -540,6 +553,7 @@ final class CameraStation: ObservableObject {
         preview = UIImage(data: jpeg)
         if let preview { LastSnapshot.save(preview, mood: mood) }
         Moments.shared.note(frame: jpeg)
+        WatchLink.shared.picture(jpeg)
         tooDark = brightness < 0.06
         // Two busy pictures in a row counts as movement; one alone is usually a passing shadow.
         // motion < 0: a between picture (faster pictures for the Tesla screen) with no movement check.
@@ -579,11 +593,27 @@ final class CameraStation: ObservableObject {
     /// Car without a screen: ding on this phone for crying, fussing and waking up.
     private func checkDings(_ now: Date) {
         fussHits.removeAll { now.timeIntervalSince($0) > 20 }
-        func dingOnce(_ kind: String, _ title: String, every: TimeInterval, times: Int) {
+        func dingOnce(_ kind: String, _ title: String, every: TimeInterval, times: Int, tune: Ding.Tune = .ding) {
             if let last = lastDingAt[kind], now.timeIntervalSince(last) < every { return }
             lastDingAt[kind] = now
             lastDing = (title, now)
-            ding.play(times: times)
+            ding.play(tune, times: times)
+        }
+        // Fell asleep / woke up, from the sleep log's guess (eyes closed for 2 minutes, or 10 quiet minutes).
+        let sleep = SleepLog.shared.current
+        if sleep != lastSleepState {
+            let before = lastSleepState
+            lastSleepState = sleep
+            if sleep == "asleep", before != nil, dingSleep {
+                dingOnce("sleep", "Fell asleep", every: 120, times: 1, tune: .asleep)
+                wakeDinged = false
+                return
+            }
+            if sleep == "awake", before == "asleep", dingWake, !wakeDinged {
+                wakeDinged = true
+                dingOnce("wake", "Woke up", every: 60, times: 1, tune: .awake)
+                return
+            }
         }
         if mood == .crying {
             if dingCry { dingOnce("cry", "Crying", every: 30, times: 2) }
@@ -593,7 +623,7 @@ final class CameraStation: ObservableObject {
                   now.timeIntervalSince(lastMotion) < 2, now.timeIntervalSince(moveStart) >= 4 {
             // Moving for a few seconds after 3+ minutes of being still: probably waking up.
             wakeDinged = true
-            dingOnce("wake", "Waking up", every: 60, times: 1)
+            dingOnce("wake", "Woke up", every: 60, times: 1, tune: .awake)
         }
     }
 
@@ -631,6 +661,7 @@ final class CameraStation: ObservableObject {
         level = rms
         if rms > SoundGate.Sensitivity.medium.threshold { lastNoise = Date() }
         broadcast(.audio, pcm)
+        WatchLink.shared.hear(pcm)
         // Over the internet, sound only goes while there's a noise (and 8 s after), at 8 kHz.
         if remoteViewer, Date().timeIntervalSince(lastNoise) < 8 {
             relay?.send(.audio, InternetRelay.shrink(pcm))
@@ -664,8 +695,16 @@ final class CameraStation: ObservableObject {
         if seen != eyes { eyes = seen }
         // Crying clip on this phone only when nobody else is watching (the watching phone saves it).
         if mood == .crying && moodBefore != .crying && viewers == 0 && !remoteViewer && !audioOnly { Moments.shared.cryingStarted() }
+        // Phone left in the room, Apple Watch on your wrist: a notification iOS shows on the Watch while
+        // this iPhone is locked.
+        if home && mood == .crying && moodBefore != .crying && UIApplication.shared.applicationState != .active {
+            WatchLink.shared.wristAlert(title: "Baby is crying", body: "Stork View hears crying in the baby's room.")
+        }
         moodBefore = mood
-        if running { SleepLog.shared.note(mood: mood, eyes: eyes, morning: false) }
+        if running {
+            SleepLog.shared.note(mood: mood, eyes: eyes, morning: false)
+            WatchLink.shared.status(mood: mood, eyes: eyes, place: home ? "Baby's room" : "Back seat", role: "camera")
+        }
         if let musicUntil, now > musicUntil { stopMusic() }
         if solo { checkDings(now) }
         if carPlayCard && running { updateOwnCard() }

@@ -91,7 +91,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project BackseatView.xcodeproj -scheme BackseatView -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/backseat-dd" CODE_SIGNING_ALLOWED=NO \
             build | tail -n 65
       - name: Setup guide screenshots
