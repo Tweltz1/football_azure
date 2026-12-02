@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Draft room / start-sit alerts (PushPlugin). The upload workflow turns the capability on (PUSH=1). -->
+	<key>aps-environment</key>
+	<string>production</string>
 	<!-- Sign in with Apple through Apple's own sheet (AuthSessionPlugin.appleSignIn). App Store guideline 4.8
 	     needs it next to Google sign-in. Signed into the TestFlight build by the upload workflow. -->
 	<key>com.apple.developer.applesignin</key>

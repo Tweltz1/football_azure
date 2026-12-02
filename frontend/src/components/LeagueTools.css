@@ -297,3 +297,44 @@
 .league-card a {
   text-decoration: none;
 }
+
+/* Run it back for next season (finished leagues) */
+.run-it-back {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed rgba(245, 197, 66, 0.55);
+  background: rgba(245, 197, 66, 0.06);
+}
+.run-it-back-kicker {
+  margin: 0;
+  font-weight: 800;
+}
+.run-it-back-count {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.run-it-back-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.league-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.league-alerts p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}

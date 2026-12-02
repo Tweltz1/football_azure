@@ -36,16 +36,48 @@ export const spotsLeft = (team) => SLOTS.length - team.roster.length;
 /** The most a team can bid and still fill every other spot at $1. */
 export const maxBid = (team) => (spotsLeft(team) <= 0 ? 0 : team.budget - (spotsLeft(team) - 1));
 
-export function newDraft(players, seed = Date.now()) {
+/**
+ * How a player's value moves into next season by age (the age they'll be then). Young players climb, running
+ * backs fade first, quarterbacks last. Players without an age keep this season's value.
+ */
+export function ageFactor(position, age, exp) {
+  if (!Number.isFinite(age)) return 1;
+  const next = age + 1;
+  let f = 1;
+  if (position === 'RB') f = next <= 24 ? 1.08 : next <= 26 ? 1 : next === 27 ? 0.88 : next === 28 ? 0.78 : 0.65;
+  else if (position === 'WR') f = next <= 24 ? 1.1 : next <= 28 ? 1 : next === 29 ? 0.92 : next === 30 ? 0.85 : 0.72;
+  else if (position === 'TE') f = next <= 25 ? 1.1 : next <= 30 ? 1 : next === 31 ? 0.88 : 0.75;
+  else if (position === 'QB') f = next <= 27 ? 1.05 : next <= 33 ? 1 : next <= 35 ? 0.9 : 0.75;
+  // Rookies usually take a step in year two.
+  if (exp === 0) f *= 1.06;
+  return f;
+}
+
+/** Next season's value for a player: this year's auction value moved by age. */
+export const nextSeasonValue = (p) => Math.max(1, Math.round(getEstimatedAuctionValue({ ...p, scoringRank: p.rank }) * ageFactor(p.position, p.age, p.exp)));
+
+/** True once the player list carries ages (the daily player update adds them). */
+export const hasAges = (players) => players.some((p) => Number.isFinite(p.age));
+
+/** The year "next season" means: after September it's next calendar year, before that it's this one. */
+export const nextSeasonYear = (now = new Date()) => now.getFullYear() + (now.getMonth() >= 8 ? 1 : 0);
+
+/** Off-season (January to July): the mock draft starts on next season's values. */
+export const offSeason = (now = new Date()) => now.getMonth() <= 6;
+
+export function newDraft(players, seed = Date.now(), { nextSeason = false } = {}) {
   const rand = mulberry(seed);
+  const valueOf = nextSeason ? nextSeasonValue : (p) => getEstimatedAuctionValue({ ...p, scoringRank: p.rank });
   const pool = players
     .filter((p) => POSITIONS.includes(p.position))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, 160)
-    .map((p) => ({ ...p, value: getEstimatedAuctionValue({ ...p, scoringRank: p.rank }) }));
+    .map((p) => ({ ...p, value: valueOf(p) }));
+  // Next season: the board re-sorts by the moved values, so ranks show next year's order.
+  if (nextSeason) pool.sort((a, b) => b.value - a.value || a.rank - b.rank).forEach((p, i) => { p.rank = i + 1; });
   const teams = [{ id: 'you', name: 'You', bot: false, budget: BUDGET, roster: [] }]
     .concat(BOT_NAMES.map((name, i) => ({ id: `bot${i}`, name, bot: true, style: STYLE[i] * (0.94 + rand() * 0.12), budget: BUDGET, roster: [] })));
-  const d = { seed, rand, pool, teams, lot: null, log: [], nominator: Math.floor(rand() * teams.length), done: false };
+  const d = { seed, rand, pool, teams, lot: null, log: [], nominator: Math.floor(rand() * teams.length), done: false, nextSeason };
   nextLot(d);
   return d;
 }

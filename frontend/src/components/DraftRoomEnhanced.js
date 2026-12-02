@@ -6,6 +6,7 @@ import { useAuth } from '../AuthContext';
 import { API_BASE_URL } from '../api';
 import { subscribeProfileUpdates } from '../profileSync';
 import DraftScreen from './DraftScreen';
+import { roomWords } from './roomWords';
 import OfflineDraftPanel from './OfflineDraftPanel';
 import NearbyDraftPanel from './NearbyDraftPanel';
 import WhiteboardPad from '../whiteboard/WhiteboardPad';
@@ -399,18 +400,18 @@ const ManualCompanionPanel = ({ leagueId, league, user, currentTeam, rosterTotal
       await axios.post(`${API_BASE_URL}/leagues/${leagueId}/request-beer`, { requestingTeamId: currentTeam.id });
     } catch (error) {
       setBeerRequestCooldown(0);
-      alert(`Error requesting beer: ${error.response?.data || error.message}`);
+      alert(`Error requesting ${roomWords().item}: ${error.response?.data || error.message}`);
     }
   };
 
   const canRequestBeer = Boolean(currentTeam && beerDutyTeam && beerDutyTeam.id !== currentTeam.id);
   const beerButtonLabel = beerRequestCooldown > 0
-    ? `Request Beer (${beerRequestCooldown}s)`
+    ? `${roomWords().request} (${beerRequestCooldown}s)`
     : !currentTeam
       ? 'Waiting for Team'
       : beerDutyTeam?.id === currentTeam.id
         ? 'You Are on Duty'
-        : 'Request Beer';
+        : roomWords().request;
 
   return (
     <CollapsiblePanel title="Manual Room" storageKey="draft-panel-manual-room" defaultOpen>
@@ -469,8 +470,8 @@ const ManualCompanionPanel = ({ leagueId, league, user, currentTeam, rosterTotal
         </section>
 
         <section className="manual-companion-card">
-          <p className="draft-command-kicker">Beer</p>
-          <p className="draft-muted">{beerDutyTeam ? `${beerDutyTeam.name} is on beer duty.` : 'No beer duty assigned.'}</p>
+          <p className="draft-command-kicker">{roomWords().Item}</p>
+          <p className="draft-muted">{beerDutyTeam ? `${beerDutyTeam.name} is on ${roomWords().duty}.` : `No ${roomWords().duty} assigned.`}</p>
           <button type="button" onClick={handleRequestBeer} disabled={!canRequestBeer || beerRequestCooldown > 0}>
             {beerButtonLabel}
           </button>
@@ -540,7 +541,7 @@ const useSharedDraftConnection = ({
         connection.on('beerRequestReceived', (requestingTeamName) => {
           onBeerRequest({
             id: `${Date.now()}-${requestingTeamName}`,
-            message: `${requestingTeamName} wants a beer!`,
+            message: `${requestingTeamName} ${roomWords().wants}`,
           });
         });
 

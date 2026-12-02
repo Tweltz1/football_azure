@@ -2,6 +2,7 @@
 // be tested on its own. The TV owns the state and calls tick() many times a second.
 
 import { pickQuestions } from '../quizQuestions.js';
+import { mixInPack } from '../pack.js';
 import { themeInfo } from '../season.js';
 
 export const QUIZ_CHAMP = `${themeInfo().quiz.title} Champ`;
@@ -54,11 +55,12 @@ export const roundOf = (index) => Math.min(ROUNDS.length - 1, Math.floor(index /
 export const multiplier = (index) => (roundOf(index) === ROUNDS.length - 1 ? 2 : 1);
 
 /** A new quiz. players: [{ cid, name }]. */
-export function createQuiz(players, seed = Date.now(), now = 0, count = QUESTION_COUNT, seen = []) {
+export function createQuiz(players, seed = Date.now(), now = 0, count = QUESTION_COUNT, seen = [], pack = null) {
   const rand = mulberry(seed);
   const s = {
     players: players.map((p) => ({ cid: p.cid, name: p.name })),
-    questions: pickQuestions(rand, count, seen),
+    // "Make your own questions": the host's pack (from the game link) is mixed in with ours.
+    questions: mixInPack(pickQuestions(rand, count, seen), pack, rand),
     index: 0,
     phase: 'round',
     phaseAt: now,

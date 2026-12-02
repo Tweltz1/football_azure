@@ -1,6 +1,7 @@
 import React from 'react';
 import ClimbBackdrop from './ClimbBackdrop';
 import StudioCredit from './StudioCredit';
+import MoreFromWeltzcraft from './MoreFromWeltzcraft';
 import { themeInfo } from '../party/season';
 
 /** First thing on the site before signing in: football (the draft site), party games or tabletop adventures. */
@@ -35,6 +36,7 @@ const FrontDoor = ({ onFootball }) => (
       </div>
       <p className="front-door-extra"><a href="/mock-draft">Try a mock auction draft against 9 bots, no sign-in →</a></p>
     </section>
+    <MoreFromWeltzcraft current="league" />
     <StudioCredit />
   </main>
 );

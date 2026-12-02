@@ -1,5 +1,6 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { onLeagueAlertOpen } from './native/leaguePush';
 import Home from './components/Home';
 import Leagues from './components/Leagues';
 import DraftRoomEnhanced from './components/DraftRoomEnhanced';
@@ -11,6 +12,7 @@ import Profile from './components/Profile';
 import StartSit from './components/StartSit';
 import Rankings from './components/Rankings';
 import StudioCredit from './components/StudioCredit';
+import MoreFromWeltzcraft from './components/MoreFromWeltzcraft';
 import GamesPage from './games/GamesPage';
 import RacePage from './games/race/RacePage';
 import { DraftHistoryDetail, DraftHistoryList } from './components/DraftHistory';
@@ -35,7 +37,14 @@ const isHubPath = (path) => (path || '').replace(/\/$/, '') === HOOD_GAMES_PATH;
 function SiteCredit() {
   const { pathname } = useLocation();
   if (pathname.startsWith('/draft/')) return null;
-  return <StudioCredit />;
+  return <><MoreFromWeltzcraft current="league" /><StudioCredit /></>;
+}
+
+// Tapping a Hood League phone alert opens its page (draft room, My Leagues, Start/Sit).
+function AlertTaps() {
+  const navigate = useNavigate();
+  useEffect(() => onLeagueAlertOpen((path) => navigate(path)), [navigate]);
+  return null;
 }
 
 function App() {
@@ -136,6 +145,7 @@ function App() {
 
   return (
     <Router>
+      <AlertTaps />
       <div className="app-shell">
         <nav className="top-nav">
           <Link to="/" className="brand-lockup" aria-label="Hood League home">

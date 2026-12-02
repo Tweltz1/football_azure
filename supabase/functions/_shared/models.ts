@@ -124,6 +124,10 @@ export interface League {
   cohostId?: string | null;
   /** Lobby mini-games the commissioner set up for extra draft dollars (see miniGames.ts). */
   miniGames?: MiniGameChallenge[];
+  /** "Run it back": members who said they're in for next season, after this year's draft finished. */
+  nextSeasonIn?: string[];
+  /** Last time members got a "the draft room is open" phone alert (one every 12 hours at most). */
+  roomPingAt?: string | null;
 }
 
 /** One member's official try at a lobby mini-game. */

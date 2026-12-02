@@ -1,3 +1,4 @@
+import { packFromLink } from './pack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import Person from './Person';
@@ -77,9 +78,13 @@ const Qr = ({ text }) => {
   return <div className="lc-qr" dangerouslySetInnerHTML={{ __html: svg }} />;
 };
 
+// "Make your own questions": a pack in the link goes into the quiz, so the quiz is picked first.
+const PACK = packFromLink();
+
 const startingGame = () => {
   const asked = new URLSearchParams(window.location.search).get('game');
   if (isPlayable(asked)) return asked;
+  if (PACK) return 'quiz';
   const saved = loadRoom()?.gameId;
   return isPlayable(saved) ? saved : (HOLIDAY_GAME?.id || 'candle');
 };
@@ -412,6 +417,7 @@ export default function PartyHost() {
         <div className="lc-splash-card">
           <h1 className="lc-title">Weltzcraft Games Night</h1>
           <p className="lc-sub">{themeInfo().party} for 1 to 12 players.<br />Put this page on the TV. Everyone plays on their phone.</p>
+          {PACK && <p className="lc-sub lc-pack-note">✏️ Your questions are in: “{PACK.title}” ({PACK.questions.length}) get mixed into the {themeInfo().quiz.title}.</p>}
           <button type="button" className="lc-btn lc-btn-big" onClick={openRoom}>Open a new room</button>
           {savedRoom && (
             <button type="button" className="lc-btn lc-splash-reopen" onClick={reopenRoom}>

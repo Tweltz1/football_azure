@@ -59,6 +59,8 @@ export interface Ctx {
   deviceId?: string | null;
   /** Apple DeviceCheck token from the Curbsy iPhone app (X-Curbsy-DC header). */
   deviceToken?: string | null;
+  /** Hood League iPhone alerts to these members (no-op without the app or Apple's keys). */
+  notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
 }
 
 export interface Res {
@@ -444,16 +446,50 @@ const done = (result: Updated | Res | 'conflict', body?: unknown | ((u: Updated)
 
 const leagueBody = (ctx: Ctx, u: Updated) => clientLeague(ctx, clone(u.league), u.version);
 
+const ROOM_PING_EVERY_MS = 12 * 60 * 60 * 1000;
+
 async function setPresence(ctx: Ctx, leagueId: string, status: 'active' | 'away' | 'offline', requireMember: boolean): Promise<Res> {
   const userId = ctx.userId!;
+  const ping: { to: string[]; name: string } = { to: [], name: '' };
   const result = await updateLeague(ctx, leagueId, (league) => {
     if (requireMember && !league.members.includes(userId) && !league.teams.some((t) => t?.ownerId === userId)) {
       return notFound('User is not a member of this league.');
     }
     applyPresence(league, userId, status);
+    ping.to = [];
+    // The commissioner opening the draft room before the draft pings everyone who isn't there yet.
+    const waiting = ['', 'created', 'lobby'].includes(str(league.status).toLowerCase());
+    const last = league.roomPingAt ? Date.parse(league.roomPingAt) : 0;
+    if (ctx.notify && status === 'active' && userId === league.adminId && waiting && !isManual(league.draftMode)
+      && ctx.now().getTime() - (Number.isFinite(last) ? last : 0) > ROOM_PING_EVERY_MS) {
+      const away = league.members.filter((id) => id !== userId && !league.onlineUserIds.includes(id));
+      if (away.length) {
+        league.roomPingAt = ctx.now().toISOString();
+        ping.to = away;
+        ping.name = league.name;
+      }
+    }
     return null;
   });
+  if (!isRes(result) && result !== 'conflict' && ping.to.length) {
+    await ctx.notify!(ping.to, { title: `${ping.name}: draft room is open`, body: 'Your commissioner just opened the draft room. Tap to join.', path: `/draft/${leagueId}` })
+      .catch((error) => ctx.log.warn('Draft room alert failed.', error));
+  }
   return done(result, requireMember ? { userId, status } : undefined);
+}
+
+/** "Run it back": a member says they're in (or out) for next season once this year's draft is done. */
+async function runItBack(ctx: Ctx, leagueId: string, data: Body): Promise<Res> {
+  const userId = ctx.userId!;
+  const result = await updateLeague(ctx, leagueId, (league) => {
+    if (!league.members.includes(userId)) return notFound('User is not a member of this league.');
+    const set = new Set(league.nextSeasonIn ?? []);
+    if (data.in === false) set.delete(userId);
+    else set.add(userId);
+    league.nextSeasonIn = [...set].filter((id) => league.members.includes(id));
+    return null;
+  });
+  return done(result, (u: Updated) => leagueBody(ctx, u));
 }
 
 async function presence(ctx: Ctx, leagueId: string, data: Body): Promise<Res> {
@@ -1113,6 +1149,8 @@ async function startNewSeason(ctx: Ctx, leagueId: string): Promise<Res> {
     league.tieBreaker = null;
     league.boardReview = null;
     league.miniGames = [];
+    league.nextSeasonIn = [];
+    league.roomPingAt = null;
     for (const team of league.teams) {
       if (!team) continue;
       team.budget = 200;
@@ -1120,7 +1158,14 @@ async function startNewSeason(ctx: Ctx, leagueId: string): Promise<Res> {
     }
     return null;
   });
-  if (!isRes(result) && result !== 'conflict' && finished.league) await archiveDraft(ctx, finished.league, true);
+  if (!isRes(result) && result !== 'conflict' && finished.league) {
+    await archiveDraft(ctx, finished.league, true);
+    const others = finished.league.members.filter((id) => id !== ctx.userId);
+    if (ctx.notify && others.length) {
+      await ctx.notify(others, { title: `${finished.league.name} is back`, body: 'Your commissioner started a new season. Name your team and get ready to draft.', path: '/leagues' })
+        .catch((error) => ctx.log.warn('New season alert failed.', error));
+    }
+  }
   return done(result, (u: Updated) => leagueBody(ctx, u));
 }
 
@@ -1959,6 +2004,7 @@ const LEAGUE_POSTS: Record<string, LeagueAction> = {
   'undo-pick': (ctx, id) => undoLastPick(ctx, id),
   complete: (ctx, id) => completeDraft(ctx, id),
   'new-season': (ctx, id) => startNewSeason(ctx, id),
+  'run-it-back': runItBack,
   'manual-current-player': manualSelectPlayer,
   'manual-award': manualAward,
   'manual-teams': addManualTeam,

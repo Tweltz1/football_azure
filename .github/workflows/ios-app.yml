@@ -174,7 +174,7 @@ jobs:
           # ID and the entitlement in the app. The archive above is unsigned, so sign the entitlement in here
           # (a throwaway signature; the export re-signs it for the App Store and keeps the entitlement).
           APP_PATH="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
-          BUNDLE=com.hoodleague.draft KEY_P8="$KEY_P8" KEY_ID="$KEY_ID" ISSUER_ID="$ISSUER_ID" node "$GITHUB_WORKSPACE/scripts/ios/enable-apple-signin.js" || { rm -f "$KEY_PATH"; exit 1; }
+          BUNDLE=com.hoodleague.draft PUSH=1 KEY_P8="$KEY_P8" KEY_ID="$KEY_ID" ISSUER_ID="$ISSUER_ID" node "$GITHUB_WORKSPACE/scripts/ios/enable-apple-signin.js" || { rm -f "$KEY_PATH"; exit 1; }
           find "$APP_PATH/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
           codesign --force --sign - --entitlements App/App.entitlements "$APP_PATH"
 

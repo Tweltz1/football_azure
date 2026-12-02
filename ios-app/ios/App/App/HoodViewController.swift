@@ -1,12 +1,14 @@
 import UIKit
 import Capacitor
 import AuthenticationServices
+import UserNotifications
 
 // Registers the app's own native plugins with the web view.
 class HoodViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(NearbyPlugin())
         bridge?.registerPluginInstance(AuthSessionPlugin())
+        bridge?.registerPluginInstance(PushPlugin())
     }
 }
 
@@ -95,5 +97,93 @@ public class AuthSessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
 
     public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         return bridge?.webView?.window ?? ASPresentationAnchor()
+    }
+}
+
+// MARK: - Draft alerts
+// AppDelegate hands the device token and notification taps to PushRouter, which passes them to PushPlugin.
+// JS: frontend/src/native/leaguePush.js
+final class PushRouter: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = PushRouter()
+    var pendingPath: String?
+    var onOpen: ((String) -> Void)?
+    private var waiting: [(Result<String, Error>) -> Void] = []
+
+    func waitForToken(_ done: @escaping (Result<String, Error>) -> Void) { waiting.append(done) }
+    func gotToken(_ data: Data) {
+        let token = data.map { String(format: "%02x", $0) }.joined()
+        let list = waiting; waiting = []
+        list.forEach { $0(.success(token)) }
+    }
+    func failed(_ error: Error) {
+        let list = waiting; waiting = []
+        list.forEach { $0(.failure(error)) }
+    }
+
+    // Show alerts while the app is open too.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let path = response.notification.request.content.userInfo["path"] as? String, path.hasPrefix("/"), !path.hasPrefix("//") {
+            if let open = onOpen { open(path) } else { pendingPath = path }
+        }
+        completionHandler()
+    }
+}
+
+@objc(PushPlugin)
+public class PushPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "PushPlugin"
+    public let jsName = "Push"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "register", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+    ]
+
+    override public func load() {
+        PushRouter.shared.onOpen = { [weak self] path in
+            self?.notifyListeners("open", data: ["path": path], retainUntilConsumed: true)
+        }
+        if let path = PushRouter.shared.pendingPath {
+            PushRouter.shared.pendingPath = nil
+            notifyListeners("open", data: ["path": path], retainUntilConsumed: true)
+        }
+    }
+
+    #if DEBUG
+    private let sandbox = true
+    #else
+    private let sandbox = false
+    #endif
+
+    @objc func status(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let s = settings.authorizationStatus
+            call.resolve(["status": s == .authorized || s == .provisional ? "granted" : s == .denied ? "denied" : "ask"])
+        }
+    }
+
+    /// Asks once for permission, then returns this phone's token for Apple's notification service.
+    @objc func register(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            guard granted else {
+                call.resolve(["granted": false])
+                return
+            }
+            let sandbox = self.sandbox
+            DispatchQueue.main.async {
+                PushRouter.shared.waitForToken { result in
+                    switch result {
+                    case .success(let token): call.resolve(["granted": true, "token": token, "sandbox": sandbox])
+                    case .failure(let error): call.reject("Alerts aren't set up for this build: \(error.localizedDescription)")
+                    }
+                }
+                UIApplication.shared.registerForRemoteNotifications()
+            }
+        }
     }
 }

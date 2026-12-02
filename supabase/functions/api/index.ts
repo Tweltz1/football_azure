@@ -118,6 +118,25 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+// Hood League iPhone app alerts (same Apple key as Curbsy's, its own app topic). Off without the APNs secrets.
+const leaguePush = applePushSender({
+  keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY'),
+  topic: 'com.hoodleague.draft',
+});
+
+/** Sends one alert to every phone these members turned alerts on for; drops tokens Apple says are dead. */
+async function notifyLeague(userIds: string[], note: { title: string; body: string; path?: string }): Promise<number> {
+  const ids = [...new Set(userIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  if (!leaguePush || !ids.length) return 0;
+  const { data, error } = await db.from('league_push_tokens').select('token, sandbox').in('user_id', ids);
+  if (error) throw error;
+  const targets = (data ?? []) as { token: string; sandbox: boolean }[];
+  if (!targets.length) return 0;
+  const dead = await leaguePush.send(targets, note);
+  if (dead.length) await db.from('league_push_tokens').delete().in('token', dead);
+  return targets.length - dead.length;
+}
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device, x-curbsy-dc',
@@ -251,6 +270,27 @@ Deno.serve(async (req) => {
     } catch { return new Response('SMS processing unavailable.',{status:503}); }
   }
   // Hourly from GitHub Actions (.github/workflows/talkshops-hourly.yml): reminder texts and morning summary emails.
+  // The weekly start/sit and August reminder jobs (GitHub Actions) send their phone alerts through here.
+  if (req.method === 'POST' && path === 'league/push-send') {
+    const auth = req.headers.get('Authorization') ?? '';
+    if (!SERVICE_ROLE_KEY || auth !== 'Bearer ' + SERVICE_ROLE_KEY) return new Response('Not allowed.', { status: 401 });
+    try {
+      const notes = ((await req.json()) as { notes?: unknown })?.notes;
+      if (!Array.isArray(notes) || notes.length > 2000) return new Response('Send { notes: [...] }.', { status: 400 });
+      let sent = 0;
+      for (const n of notes as { userIds?: unknown; title?: unknown; body?: unknown; path?: unknown }[]) {
+        const userIds = Array.isArray(n?.userIds) ? n.userIds.map(String) : [];
+        const title = String(n?.title ?? '').slice(0, 120);
+        const text = String(n?.body ?? '').slice(0, 300);
+        const where = typeof n?.path === 'string' && n.path.startsWith('/') ? n.path.slice(0, 200) : undefined;
+        if (userIds.length && title && text) sent += await notifyLeague(userIds, { title, body: text, path: where });
+      }
+      return Response.json({ sent, on: Boolean(leaguePush) });
+    } catch (error) {
+      log.error('league push failed', error);
+      return new Response('Push failed.', { status: 500 });
+    }
+  }
   if (req.method === 'POST' && path === 'shop/cron') {
     const auth = req.headers.get('Authorization') ?? '';
     if (!SERVICE_ROLE_KEY || auth !== 'Bearer ' + SERVICE_ROLE_KEY) return new Response('Not allowed.', { status: 401 });
@@ -300,6 +340,22 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(data), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }
 
+  if (path === 'league/push-token' && (req.method === 'POST' || req.method === 'DELETE')) {
+    const user = await getSignedInUser(req);
+    if (!user) return new Response('Sign in first.', { status: 401, headers: corsHeaders });
+    const b = (body ?? {}) as Record<string, unknown>;
+    const token = String(b.token ?? '');
+    if (!/^[0-9a-f]{32,200}$/i.test(token)) return new Response('That phone token is not valid.', { status: 400, headers: corsHeaders });
+    const { error } = req.method === 'DELETE'
+      ? await db.from('league_push_tokens').delete().eq('token', token).eq('user_id', user.id)
+      : await db.from('league_push_tokens').upsert({ token, user_id: user.id, sandbox: b.sandbox === true, updated_at: new Date().toISOString() });
+    if (error) {
+      log.warn('Saving a Hood League phone token failed.', error);
+      return new Response('Could not save alerts right now.', { status: 500, headers: corsHeaders });
+    }
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
   try {
     const user = await getSignedInUser(req);
     const ctx: Ctx = {
@@ -324,6 +380,7 @@ Deno.serve(async (req) => {
       userProvider: user?.provider ?? null,
       deviceId: /^[0-9A-Fa-f-]{36}$/.test(req.headers.get('X-Curbsy-Device') ?? '') ? req.headers.get('X-Curbsy-Device')!.toLowerCase() : null,
       deviceToken: /^[A-Za-z0-9+/=]{20,6000}$/.test(req.headers.get('X-Curbsy-DC') ?? '') ? req.headers.get('X-Curbsy-DC') : null,
+      notify: async (userIds, note) => { await notifyLeague(userIds, note); },
     };
 
     const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));

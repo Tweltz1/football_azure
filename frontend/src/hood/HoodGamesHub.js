@@ -8,6 +8,7 @@ import { canSignInWithApple, currentUser, firstName, signInWithApple, signInWith
 import '../party/party.css';
 import './hood.css';
 import StudioCredit from '../components/StudioCredit';
+import MoreFromWeltzcraft from '../components/MoreFromWeltzcraft';
 import DeleteAccount from '../components/DeleteAccount';
 import { themeInfo, fontsHref } from '../party/season';
 import ThemeSky from '../party/ThemeSky';
@@ -54,6 +55,30 @@ const PLACES = [
     tone: 'is-league',
   },
 ];
+
+// No TV or no group: things one phone can do right now.
+const NOW = [
+  { href: '/daily', icon: '📅', name: 'Daily 5', blurb: 'Five questions a day, the same for everyone. Keep your streak going.' },
+  { href: '/pass-play', icon: '📱', name: 'Pass the phone', blurb: '2 to 8 players on one phone, no TV. Everyone gets their own question.' },
+  { href: '/my-questions', icon: '✏️', name: 'Make your own questions', blurb: 'Inside jokes and family trivia, mixed into the quiz on the TV.' },
+];
+
+function PlayNow() {
+  return (
+    <section className="hg-now" aria-label="Play right now">
+      <h2>Play right now, no TV needed</h2>
+      <div className="hg-places">
+        {NOW.map((p) => (
+          <a key={p.href} className="lch-card hg-card is-party" href={p.href}>
+            <span className="lch-icon" aria-hidden="true">{p.icon}</span>
+            <b>{p.name}</b>
+            <small>{p.blurb}</small>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 // The "start a game in 30 seconds" strip: pick one, open it on the TV, phones join with the code.
 const QUICK = [
@@ -139,6 +164,7 @@ export default function HoodGamesHub() {
       <p className="lch-sub">Party games, tabletop quests and the league, all in one place.</p>
       <div className="lch-crew">{looks.map((l, i) => <Person key={i} look={l} pose={i === 2 ? 'wave' : 'stand'} className={`lc-bob lc-d${i % 4}`} />)}</div>
       <QuickStart />
+      <PlayNow />
       {/* The game cards show right away; only the account box waits for the sign-in check. */}
       <div className="hg-places">
         {PLACES.map((p) => (
@@ -175,6 +201,7 @@ export default function HoodGamesHub() {
       <p className="lch-sub" style={{ fontSize: 13 }}>
         By playing you agree to the <a href="/terms.html">Terms</a>. See the <a href="/privacy.html">Privacy Policy</a>.
       </p>
+      <MoreFromWeltzcraft current="games" />
       <StudioCredit />
     </div>
   );

@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { initialPlayerList } from '../data/playerData';
 import StudioCredit from '../components/StudioCredit';
 import {
-  BUDGET, SLOTS, bid, finish, grade, maxBid, newDraft, nominate, nominationChoices, slotFor, sold, youOf,
+  BUDGET, SLOTS, bid, finish, grade, hasAges, maxBid, newDraft, nextSeasonYear, nominate, nominationChoices, offSeason, slotFor, sold, youOf,
 } from './mockAuction';
+import { drawRecapImage, shareImage } from '../components/recapShare';
+import MoreFromWeltzcraft from '../components/MoreFromWeltzcraft';
 import './mock.css';
 
 const clone = (d) => ({ ...d });
@@ -23,21 +25,39 @@ function Roster({ you, long }) {
 
 /** hood-league.com/mock-draft: a practice auction draft against 9 bots. No sign-in, nothing saved. */
 export default function GuestMockDraft() {
-  const [d, setD] = useState(() => newDraft(initialPlayerList));
+  const [nextSeason, setNextSeason] = useState(() => offSeason() && hasAges(initialPlayerList));
+  const [d, setD] = useState(() => newDraft(initialPlayerList, Date.now(), { nextSeason }));
   const [pick, setPick] = useState('');
+  const [shareNote, setShareNote] = useState('');
+  const thisYear = nextSeasonYear() - 1;
+  const seasonLabel = nextSeason ? `${nextSeasonYear()} early values` : `${thisYear} values`;
   const you = youOf(d);
   const lot = d.lot;
 
   useEffect(() => { document.title = 'Free fantasy football mock auction draft | Hood League'; }, []);
 
   const act = (fn) => setD((prev) => clone(fn(prev)));
-  const restart = () => { setPick(''); setD(newDraft(initialPlayerList)); };
+  const restart = (next = nextSeason) => { setPick(''); setShareNote(''); setNextSeason(next); setD(newDraft(initialPlayerList, Date.now(), { nextSeason: next })); };
   const cap = maxBid(you);
   const canBid = Boolean(lot?.player) && lot.leader !== 'you' && slotFor(you.roster, lot.player.position) !== null && cap > lot.price;
   const last = d.log[d.log.length - 1];
 
   if (d.done) {
     const g = grade(d);
+    const shareGrade = async () => {
+      setShareNote('Making your picture...');
+      const blob = await drawRecapImage({
+        kicker: `Mock auction draft · ${seasonLabel}`,
+        title: `I got a ${g.letter}`,
+        subtitle: `$${g.spent} spent · #${g.rank} roster of 10 · $${g.value} of player value`,
+        lines: SLOTS.map((slot, i) => {
+          const p = you.roster.find((r) => r.slot === i);
+          return { left: `${slot}  ${p ? `${p.player.name} (${p.player.team})` : 'Open'}`, right: p ? `$${p.price}` : '' };
+        }),
+      });
+      const how = await shareImage(blob, 'hood-league-mock-draft.png', `I got a ${g.letter} in Hood League's free mock auction draft. Beat it: https://hood-league.com/mock-draft`);
+      setShareNote(how === 'downloaded' ? 'Saved the picture. Send it to your league.' : '');
+    };
     return (
       <main className="mock-page">
         <header className="mock-head"><a href="/">Hood League</a><span>Mock auction draft</span></header>
@@ -47,11 +67,14 @@ export default function GuestMockDraft() {
           <p>You spent ${g.spent} of ${BUDGET} and drafted ${g.value} of player value, the #{g.rank} roster of 10.</p>
           <Roster you={you} long />
           <div className="mock-actions">
-            <button type="button" className="mock-btn" onClick={restart}>Draft again</button>
+            <button type="button" className="mock-btn" onClick={shareGrade}>Share my grade</button>
+            <button type="button" className="mock-btn is-ghost" onClick={() => restart()}>Draft again</button>
             <a className="mock-btn is-gold" href="/?football=1">Run your league's real draft here, free</a>
           </div>
+          {shareNote && <p className="mock-note">{shareNote}</p>}
           <p className="mock-note">Hood League runs live auction drafts for your whole league: everyone bids from their phone, the TV shows the board, and it keeps the budget math for you.</p>
         </section>
+        <MoreFromWeltzcraft current="league" />
         <StudioCredit />
       </main>
     );
@@ -59,7 +82,13 @@ export default function GuestMockDraft() {
 
   return (
     <main className="mock-page">
-      <header className="mock-head"><a href="/">Hood League</a><span>Mock auction draft · no sign-in</span></header>
+      <header className="mock-head"><a href="/">Hood League</a><span>Mock auction draft · {seasonLabel}</span></header>
+      {hasAges(initialPlayerList) && d.log.length === 0 && (
+        <div className="mock-season" role="group" aria-label="Which season">
+          <button type="button" className={!nextSeason ? 'is-on' : ''} onClick={() => restart(false)}>This season</button>
+          <button type="button" className={nextSeason ? 'is-on' : ''} onClick={() => restart(true)}>{nextSeasonYear()} early values</button>
+        </div>
+      )}
       <section className="mock-card">
         <div className="mock-budget">
           <span>Your budget <b>${you.budget}</b></span>
