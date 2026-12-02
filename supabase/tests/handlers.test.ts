@@ -24,6 +24,7 @@ function memoryWorld({ latencyMs = 0 } = {}) {
   const fetched: string[] = [];
   let fetchResponses: (url: string) => unknown = () => { throw new Error('offline'); };
   const sent: { leagueId: string; event: string; payload: any; toUserId?: string }[] = [];
+  const notified: { userIds: string[]; title: string; body: string; path?: string }[] = [];
   let clock = Date.parse('2026-09-01T18:00:00Z');
   let ids = 0;
 
@@ -95,13 +96,14 @@ function memoryWorld({ latencyMs = 0 } = {}) {
     async fetchJson(url) { fetched.push(url); return clone(fetchResponses(url)); },
     userId,
     displayName: userId ? `${userId}-name` : null,
+    async notify(userIds, note) { notified.push({ userIds: [...userIds], ...note }); },
   });
 
   const call = (userId: string | null, method: string, path: string, body?: unknown, query = '') =>
     handle(ctxFor(userId), method, path, new URLSearchParams(query), body);
 
   return {
-    call, sent, leagueRows, historyRows, snapshotRows, fetched,
+    call, sent, notified, leagueRows, historyRows, snapshotRows, fetched,
     respondWith: (fn: (url: string) => unknown) => { fetchResponses = fn; },
     advance: (seconds: number) => { clock += seconds * 1000; },
     league: (id: string) => leagueRows.get(id)!.league as League,
@@ -1794,4 +1796,45 @@ test('leaderboards: Fun Run times are replayed, and a live room\'s win goes to t
   const times = (await world.call('ann', 'GET', 'games/leaderboard', undefined, `game=race&board=time-${ann.map}`)).body as any;
   assert.deepEqual(times.rows.map((r: any) => r.score), [ann.finishTick, bob.finishTick].sort((a, b) => a - b));
   assert.equal((await world.call('ann', 'POST', 'games/race/finish', { seed, slot: 0, crew: 0, inputs: [[5, 'x']] })).status, 400);
+});
+
+test('run it back: members say they are in for next season; a new season clears it and alerts the league', async () => {
+  const world = memoryWorld();
+  const leagueId = await setupAuctionLeague(world, ['admin', 'bob', 'cara']);
+  await draftOnePick(world, leagueId, 'bob', 12);
+  await world.call('admin', 'POST', `leagues/${leagueId}/complete`);
+
+  assert.equal((await world.call('stranger', 'POST', `leagues/${leagueId}/run-it-back`, { in: true })).status, 404);
+  const bobIn = await world.call('bob', 'POST', `leagues/${leagueId}/run-it-back`, { in: true });
+  assert.equal(bobIn.status, 200, String(bobIn.body));
+  assert.deepEqual((bobIn.body as any).nextSeasonIn, ['bob']);
+  await world.call('cara', 'POST', `leagues/${leagueId}/run-it-back`, {});
+  await world.call('bob', 'POST', `leagues/${leagueId}/run-it-back`, { in: false });
+  assert.deepEqual(world.league(leagueId).nextSeasonIn, ['cara']);
+
+  assert.equal((await world.call('admin', 'POST', `leagues/${leagueId}/new-season`)).status, 200);
+  assert.deepEqual(world.league(leagueId).nextSeasonIn, []);
+  const alert = world.notified.at(-1)!;
+  assert.deepEqual(alert.userIds.sort(), ['bob', 'cara']);
+  assert.match(alert.title, /is back/);
+});
+
+test('draft room alert: the commissioner opening the room pings members who are not there, at most every 12 hours', async () => {
+  const world = memoryWorld();
+  const leagueId = await setupAuctionLeague(world, ['admin', 'bob', 'cara']);
+  await world.call('bob', 'POST', `leagues/${leagueId}/connect`);
+  await world.call('bob', 'POST', `leagues/${leagueId}/connect`);
+  assert.equal(world.notified.length, 0, 'members opening the room ping nobody');
+
+  await world.call('admin', 'POST', `leagues/${leagueId}/connect`);
+  assert.equal(world.notified.length, 1);
+  assert.deepEqual(world.notified[0].userIds, ['cara']);
+  assert.equal(world.notified[0].path, `/draft/${leagueId}`);
+
+  await world.call('admin', 'POST', `leagues/${leagueId}/disconnect`);
+  await world.call('admin', 'POST', `leagues/${leagueId}/connect`);
+  assert.equal(world.notified.length, 1, 'no second ping within 12 hours');
+  world.advance(13 * 3600);
+  await world.call('admin', 'POST', `leagues/${leagueId}/connect`);
+  assert.equal(world.notified.length, 2);
 });

@@ -34,3 +34,17 @@ test('bots outbid a lowball', () => {
   expect(d.lot.leader).not.toBe('you');
   expect(d.lot.price).toBe(3);
 });
+
+test('next season values: young players climb, older running backs fade, no age keeps the value', async () => {
+  const { ageFactor, nextSeasonValue, newDraft: fresh2 } = await import('./mockAuction');
+  expect(ageFactor('RB', 22)).toBeGreaterThan(1);
+  expect(ageFactor('RB', 29)).toBeLessThan(0.7);
+  expect(ageFactor('QB', 30)).toBe(1);
+  expect(ageFactor('WR', undefined)).toBe(1);
+  const young = { id: 'a', name: 'A', position: 'RB', team: 'X', rank: 30, age: 22, exp: 0 };
+  const old = { ...young, id: 'b', age: 30, exp: 8 };
+  expect(nextSeasonValue(young)).toBeGreaterThan(nextSeasonValue(old));
+  const d = fresh2([young, old, { ...young, id: 'c', age: undefined }], 1, { nextSeason: true });
+  expect(d.pool.map((p) => p.rank)).toEqual([1, 2, 3]);
+  expect(d.pool[0].id).toBe('a');
+});

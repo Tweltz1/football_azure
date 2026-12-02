@@ -28,3 +28,6 @@
 .mock-note { font-size: 13px; color: #aab3d6; margin: 10px 0 0; }
 .mock-note a { color: #ffd36e; }
 .mock-done h1 { color: #ffd36e; }
+.mock-season { display: flex; gap: 8px; justify-content: center; margin: 0 auto 12px; max-width: 720px; }
+.mock-season button { font: inherit; font-weight: 700; border: 2px solid #4f6bff; border-radius: 999px; padding: 8px 14px; background: transparent; color: inherit; cursor: pointer; }
+.mock-season button.is-on { background: #4f6bff; color: #fff; }

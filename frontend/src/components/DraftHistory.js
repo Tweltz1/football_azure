@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { buildDraftRecap } from '../data/strategyUtils';
+import { drawRecapImage, gradeTeams, leagueRecapLines, shareImage } from './recapShare';
 import '../App.css';
 import './LeagueTools.css';
 import './SeasonTools.css';
@@ -95,6 +96,7 @@ export const DraftHistoryDetail = ({ userId }) => {
   const { historyId } = useParams();
   const [entry, setEntry] = useState(null);
   const [error, setError] = useState('');
+  const [shareNote, setShareNote] = useState('');
 
   useEffect(() => {
     setEntry(null);
@@ -128,6 +130,24 @@ export const DraftHistoryDetail = ({ userId }) => {
 
   const teamName = (teamId) => entry.teams.find((t) => t.id === teamId)?.name || 'Unknown team';
   const recap = buildDraftRecap(entry);
+  const grades = gradeTeams(entry);
+  const myTeamId = entry.teams.find((t) => t.ownerId === userId)?.id;
+  const myGrade = grades.find((row) => row.team.id === myTeamId);
+
+  const shareRecap = async () => {
+    setShareNote('Making your picture...');
+    const blob = await drawRecapImage({
+      kicker: `${entry.season} draft grades`,
+      title: entry.leagueName,
+      subtitle: recap.bestValue?.player?.name
+        ? `Steal of the draft: ${recap.bestValue.player.name} for $${recap.bestValue.winningBid}`
+        : `${entry.teams.length} teams · ${entry.draftLog.length} picks`,
+      lines: leagueRecapLines(entry, grades, myTeamId),
+    });
+    const how = await shareImage(blob, `${entry.leagueName}-${entry.season}-draft-grades.png`,
+      `Our ${entry.season} draft grades${myGrade ? ` (I got a ${myGrade.letter})` : ''}. Run your league's auction draft free at https://hood-league.com`);
+    setShareNote(how === 'downloaded' ? 'Saved the picture. Send it to your group chat.' : '');
+  };
   const totalSpent = entry.draftLog.reduce((sum, pick) => sum + (Number(pick.winningBid) || 0), 0);
 
   const downloadCsv = () => {
@@ -155,6 +175,28 @@ export const DraftHistoryDetail = ({ userId }) => {
           <button type="button" className="join-button" onClick={downloadCsv}>Download CSV</button>
         </div>
       </section>
+
+      {grades.length > 1 && (
+        <section className="card league-analyzer-panel recap-grades">
+          <h2>Draft Grades</h2>
+          <p className="recap-grades-note">Graded on player value for the money, against the rest of your league.</p>
+          <ol className="recap-grade-list">
+            {grades.map((row) => (
+              <li key={row.team.id} className={row.team.id === myTeamId ? 'mine' : ''}>
+                <span className="recap-grade-letter">{row.letter}</span>
+                <span className="history-player">
+                  {row.team.name}
+                  <small>${row.spent} spent{row.best?.player?.name ? ` · best buy ${row.best.player.name} ($${row.best.winningBid})` : ''}</small>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="scoreboard-strip">
+            <button type="button" className="create-button" onClick={shareRecap}>Share the grades picture</button>
+            {shareNote && <span>{shareNote}</span>}
+          </div>
+        </section>
+      )}
 
       {recap.picks > 0 && (
         <section className="card league-analyzer-panel">

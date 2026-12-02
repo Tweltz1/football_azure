@@ -684,6 +684,9 @@ function normalizeSleeperPlayer(player, byeWeeks) {
     practiceStatus,
     sourceRank: position === 'DST' ? Math.min(sourceRank, SLEEPER_DST_SORT_RANK) : sourceRank,
     depthChartOrder,
+    // Age and NFL seasons played, for the off-season (next year) mock draft values.
+    age: hasPositiveInteger(player.age) ? Number(player.age) : undefined,
+    exp: Number.isInteger(Number(player.years_exp)) && Number(player.years_exp) >= 0 && player.years_exp !== null && player.years_exp !== '' ? Number(player.years_exp) : undefined,
   };
 }
 
@@ -1039,6 +1042,8 @@ function renderOptionalJavaScriptFields(player) {
   if (player.practiceStatus) fields.push(`practiceStatus: ${jsString(player.practiceStatus)}`);
   if (Number.isFinite(player.previousRank)) fields.push(`previousRank: ${player.previousRank}`);
   if (Number.isFinite(player.rankMovement) && player.rankMovement !== 0) fields.push(`rankMovement: ${player.rankMovement}`);
+  if (Number.isFinite(player.age)) fields.push(`age: ${player.age}`);
+  if (Number.isFinite(player.exp)) fields.push(`exp: ${player.exp}`);
   return fields.length ? `, ${fields.join(', ')}` : '';
 }
 

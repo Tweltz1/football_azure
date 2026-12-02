@@ -11,6 +11,7 @@ import { isDraftLive, leagueStatusKey, leagueStatusLabel } from '../data/leagueL
 import BiddingStyleField from '../whiteboard/BiddingStyleField';
 import { biddingStyleLabel, isWhiteboardLeague, normalizeBiddingMode } from '../whiteboard/biddingStyle';
 import OfflineNotice from '../help/OfflineNotice';
+import LeagueAlerts from './LeagueAlerts';
 import OfflineDraftStart from '../help/OfflineDraftStart';
 import useOnline from '../offline/useOnline';
 import { useAuth } from '../AuthContext';
@@ -227,6 +228,26 @@ const Leagues = ({ userId }) => {
     }
   };
 
+  const handleRunItBack = async (league, isIn) => {
+    try {
+      await axios.post(`${API_BASE_URL}/leagues/${league.id}/run-it-back`, { in: isIn });
+      fetchLeagues();
+    } catch (error) {
+      alert(`Couldn't save that: ${error.response?.data || error.message}`);
+    }
+  };
+
+  const handleAskGroup = async (league) => {
+    const text = `Who's in for next season's ${league.name} draft? Tap "I'm in" on Hood League: ${siteOrigin()}/leagues`;
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      alert('Copied. Paste it in your group chat.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') window.prompt('Copy this and send it to your league:', text);
+    }
+  };
+
   const handleCopyInvite = async (league) => {
     const inviteUrl = `${siteOrigin()}/leagues?join=${league.id}`;
     try {
@@ -278,6 +299,7 @@ const Leagues = ({ userId }) => {
       </section>
 
       <OfflineNotice action="Creating or joining a league needs internet. Your leagues still open below." />
+      <LeagueAlerts />
       {online && <OfflineDraftStart user={user?.guest ? null : user} />}
 
       <div className="league-toolbar">
@@ -311,6 +333,8 @@ const Leagues = ({ userId }) => {
               onCopyInvite={handleCopyInvite}
               onSettings={openSettings}
               onNewSeason={handleNewSeason}
+              onRunItBack={handleRunItBack}
+              onAskGroup={handleAskGroup}
               onDelete={handleDelete}
               onLeave={handleLeave}
             />
@@ -476,7 +500,30 @@ const draftModeLabel = (league) => {
   return isWhiteboardLeague(league) ? `Auction, ${biddingStyleLabel(league.biddingMode).toLowerCase()}` : 'Auction';
 };
 
-const LeagueCard = ({ league, userId, onRename, onAnalyze, onCopyInvite, onSettings, onNewSeason, onDelete, onLeave }) => {
+/** The NFL season after the one this league just drafted for (a draft in Jan/Feb counts for the season before). */
+const nextSeasonOf = (now = new Date()) => now.getFullYear() + (now.getMonth() >= 2 ? 1 : 0);
+
+const RunItBack = ({ league, userId, onRunItBack, onAskGroup }) => {
+  const inList = league.nextSeasonIn || [];
+  const members = league.members || [];
+  const imIn = inList.includes(userId);
+  return (
+    <div className="run-it-back">
+      <div>
+        <p className="run-it-back-kicker">Run it back for {nextSeasonOf()}</p>
+        <p className="run-it-back-count">{inList.length} of {members.length} in{imIn ? ' · you are in' : ''}</p>
+      </div>
+      <div className="run-it-back-actions">
+        <button type="button" className={imIn ? 'join-button' : 'create-button'} onClick={() => onRunItBack(league, !imIn)}>
+          {imIn ? "I'm in ✓" : "I'm in"}
+        </button>
+        <button type="button" className="join-button" onClick={() => onAskGroup(league)}>Ask the group</button>
+      </div>
+    </div>
+  );
+};
+
+const LeagueCard = ({ league, userId, onRename, onAnalyze, onCopyInvite, onSettings, onNewSeason, onRunItBack, onAskGroup, onDelete, onLeave }) => {
   const isAdmin = league.adminId === userId;
   const health = buildCommissionerHealth(league, userId);
   const statusKey = leagueStatusKey(league);
@@ -526,6 +573,10 @@ const LeagueCard = ({ league, userId, onRename, onAnalyze, onCopyInvite, onSetti
           </Link>
         )}
       </div>
+
+      {finished && !isOfflineLeague(league.id) && onRunItBack && (
+        <RunItBack league={league} userId={userId} onRunItBack={onRunItBack} onAskGroup={onAskGroup} />
+      )}
 
       {!isAdmin && (isNearbyTicket(league.id) || ['', 'created', 'lobby'].includes(String(league.status || '').toLowerCase())) && (
         <div className="league-card-more">

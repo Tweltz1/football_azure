@@ -7,7 +7,9 @@
 // Env: SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID (database queries through the Management API),
 //      RESEND_API_KEY (a weltzcraft.com sending key), SEND=true to really send (anything else = dry run),
 //      TEST_TO=<address> to send every email to that one address instead (for a preview).
-// This repo's logs are public: it prints counts only, never names or addresses.
+//      MODE=comeback for the August "run it back" reminder instead of the weekly email (see comeback() below).
+// Phone alerts go to the Hood League iPhone app through the API's league/push-send route (service key fetched
+// with the same access token). This repo's logs are public: it prints counts only, never names or addresses.
 
 import { getWeekProjections, type ProjectedPlayer } from '../supabase/functions/_shared/startSit.ts';
 
@@ -101,6 +103,74 @@ function render(row: Row, week: number, start: LineupLine[], sit: LineupLine[], 
   return { subject, text, html };
 }
 
+interface PushNote { userIds: string[]; title: string; body: string; path?: string }
+
+/** Sends phone alerts through the API (Hood League iPhone app). Returns how many phones got one. */
+async function sendPushes(notes: PushNote[]): Promise<number> {
+  if (!notes.length) return 0;
+  const keys = await fetch(`https://api.supabase.com/v1/projects/${PROJECT}/api-keys`, {
+    headers: { Authorization: `Bearer ${env('SUPABASE_ACCESS_TOKEN')}` },
+  }).then((r) => (r.ok ? r.json() : [])).catch(() => []) as { name?: string; api_key?: string }[];
+  const service = keys.find((k) => k.name === 'service_role')?.api_key;
+  if (!service) { console.log('push skipped: no service key'); return 0; }
+  const r = await fetch(`https://${PROJECT}.supabase.co/functions/v1/api/league/push-send`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ notes }),
+  });
+  if (!r.ok) { console.log(`push failed: ${r.status}`); return 0; }
+  return Number((await r.json())?.sent) || 0;
+}
+
+/**
+ * August "run it back": every member of a league whose draft finished last season gets an email (unless they
+ * unsubscribed) and a phone alert that draft season is back, with how many of their league already said
+ * they're in. Run by league-weekly-email.yml on August 1 (MODE=comeback).
+ */
+async function comeback() {
+  const leagues = await sql<{ id: string; name: string; members: string[]; in_count: number; admin: string }>(`
+    select l.id, l.data->>'name' as name, l.data->>'adminId' as admin,
+      coalesce((select array_agg(m) from jsonb_array_elements_text(coalesce(l.data->'members', '[]'::jsonb)) m), '{}') as members,
+      jsonb_array_length(coalesce(l.data->'nextSeasonIn', '[]'::jsonb)) as in_count
+    from public.leagues l
+    where coalesce(l.data->>'status', '') = 'completed' and l.updated_at > now() - interval '400 days'`);
+  const members = [...new Set(leagues.flatMap((l) => l.members))];
+  if (!members.length) { console.log('LEAGUE_COMEBACK_JSON {"leagues":0}'); return; }
+  const people = await sql<{ id: string; email: string; off: boolean | null }>(`
+    select u.id::text as id, u.email, p.weekly_off as off from auth.users u
+    left join public.league_email_prefs p on p.user_id = u.id::text
+    where u.id::text in (${members.map((m) => `'${m.replace(/[^0-9a-f-]/gi, '')}'`).join(',')})`);
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const notes: PushNote[] = [];
+  let sent = 0, failed = 0;
+  for (const league of leagues) {
+    const line = league.in_count > 0 ? `${league.in_count} of ${league.members.length} already said they're in.` : 'Tap "I\'m in" so your commissioner knows.';
+    notes.push({ userIds: league.members, title: `${league.name}: draft season is back`, body: `Run it back? ${line}`, path: '/leagues' });
+    for (const id of league.members) {
+      const person = byId.get(id);
+      if (!person?.email || person.off || (!SEND && !TEST_TO)) continue;
+      const text = `Draft season is back for ${league.name}.\n\n${line}\n\nSay you're in and get your league drafting: https://hood-league.com/leagues\n\nHood League by Weltzcraft Studios`;
+      const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;color:#1b1f3a"><p style="font-size:13px;color:#7a809b;margin:0">Hood League</p><h1 style="font-size:22px;margin:4px 0 12px">Run it back: ${esc(league.name)}</h1><p>Draft season is back. ${esc(line)}</p><p style="margin:18px 0"><a href="https://hood-league.com/leagues" style="background:#4f6bff;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">I'm in</a></p><p style="font-size:12px;color:#7a809b">You get this because you were in a Hood League league last season. Hood League by Weltzcraft Studios</p></div>`;
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: FROM, to: [TEST_TO || person.email], reply_to: REPLY_TO, subject: `Run it back? ${league.name} drafts again soon`, text, html }),
+      });
+      if (r.ok) sent += 1; else { failed += 1; console.log(`send failed: ${r.status}`); }
+      if (TEST_TO && sent >= 3) break;
+      await new Promise((res) => setTimeout(res, 600));
+    }
+  }
+  const pushed = SEND ? await sendPushes(notes) : 0;
+  console.log(`LEAGUE_COMEBACK_JSON ${JSON.stringify({ leagues: leagues.length, members: members.length, sent, failed, pushed, mode: TEST_TO ? 'test' : SEND ? 'send' : 'dry-run' })}`);
+}
+
+if (import.meta.main && env('MODE') === 'comeback') {
+  if (!PROJECT || !env('SUPABASE_ACCESS_TOKEN')) throw new Error('Set SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_ID.');
+  await comeback();
+  Deno.exit(0);
+}
+
 if (import.meta.main) {
   if (!PROJECT || !env('SUPABASE_ACCESS_TOKEN')) throw new Error('Set SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_ID.');
   const projections = await getWeekProjections(fetchJson, new Date());
@@ -138,5 +208,13 @@ if (import.meta.main) {
     if (TEST_TO && sent >= 3) break;
     await new Promise((res) => setTimeout(res, 600)); // Resend allows 2 requests a second.
   }
-  console.log(`LEAGUE_EMAIL_JSON ${JSON.stringify({ week: projections.week, teams: rows.length, sent, failed, mode: TEST_TO ? 'test' : SEND ? 'send' : 'dry-run' })}`);
+  // Phone alerts for every drafted team owner (email or not): one per owner and league.
+  let pushed = 0;
+  if (SEND && !TEST_TO) {
+    const owners = await sql<{ owner: string; team_name: string; league_name: string }>(`select owner, team_name, league_name from (${teams}) x`);
+    pushed = await sendPushes(owners.map((o) => ({
+      userIds: [o.owner], title: `Week ${projections.week} start/sit`, body: `Your best lineup for ${o.team_name || 'your team'} (${o.league_name}) is ready.`, path: '/start-sit',
+    })));
+  }
+  console.log(`LEAGUE_EMAIL_JSON ${JSON.stringify({ week: projections.week, teams: rows.length, sent, failed, pushed, mode: TEST_TO ? 'test' : SEND ? 'send' : 'dry-run' })}`);
 }

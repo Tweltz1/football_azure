@@ -1067,3 +1067,42 @@ details[open] > .history-team-summary::after {
   opacity: 0.5;
   text-decoration: line-through;
 }
+
+/* Draft grades (Draft History) */
+.recap-grades-note {
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+.recap-grade-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.recap-grade-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.recap-grade-list li.mine {
+  background: rgba(245, 197, 66, 0.08);
+  border-radius: 10px;
+  padding-left: 8px;
+}
+
+.recap-grade-letter {
+  flex: 0 0 52px;
+  font-size: 1.5rem;
+  font-weight: 900;
+  text-align: center;
+  color: var(--accent, #f5c542);
+}
+
+.recap-grade-list .history-player small {
+  display: block;
+  color: var(--muted);
+}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { roomWords } from './roomWords';
 import { useAuth } from '../AuthContext';
 import { createDraftConnection } from '../realtime';
 import { API_BASE_URL } from '../api';
@@ -129,7 +130,7 @@ const DraftScreen = ({
                 });
 
                 connection.on('beerRequestReceived', (requestingTeamName) => {
-                    setToast({ show: true, message: `${requestingTeamName} wants a beer!` });
+                    setToast({ show: true, message: `${requestingTeamName} ${roomWords().wants}` });
                     setTimeout(() => setToast({ show: false, message: '' }), 5000);
                 });
                 
@@ -325,8 +326,8 @@ const DraftingView = ({ league, user, leagueId, draftProfile, chatMessages = [],
 
             {beerBitchTeam && (
                 <div className="card beer-duty-card" style={{marginTop: '20px'}}>
-                    <h3>Beer Duty!</h3>
-                    <p><strong>{beerBitchTeam.name}</strong> has been assigned to Beer Duty!</p>
+                    <h3>{roomWords().Duty}!</h3>
+                    <p><strong>{beerBitchTeam.name}</strong> has been assigned to {roomWords().Duty}!</p>
                 </div>
             )}
             
@@ -373,7 +374,7 @@ const AdminControls = ({ league, user, leagueId, draftProfile }) => {
             await axios.post(`${API_BASE_URL}/leagues/${leagueId}/beer-bitch`, { adminId: user.userId, teamId });
             setShowBeerBitchModal(false);
         } catch (error) {
-            alert(`Error assigning beer duty: ${error.response?.data || error.message}`);
+            alert(`Error assigning ${roomWords().duty}: ${error.response?.data || error.message}`);
         }
     };
 
@@ -487,15 +488,15 @@ const AdminControls = ({ league, user, leagueId, draftProfile }) => {
 
                 {!isManual && <button onClick={() => setShowNominateModal(true)} disabled={!isPaused}>Nominate Player</button>}
                 <button onClick={() => setShowManageMembersModal(true)} disabled={!isManual && !isPaused}>{isManual ? 'Manage Teams' : 'Manage Members'}</button>
-                <button onClick={() => setShowBeerBitchModal(true)} disabled={!isManual && !isPaused}>Beer B!tch</button>
+                <button onClick={() => setShowBeerBitchModal(true)} disabled={!isManual && !isPaused}>{roomWords().assign}</button>
                 <button onClick={handleCompleteDraft} disabled={!isManual && !isPaused}>Complete Draft</button>
             </div>
 
             {showBeerBitchModal && (
                 <div className="modal-overlay">
                     <div className="modal-content">
-                        <h3>Assign Beer B!tch</h3>
-                        <p>Select a team to assign beer duty to.</p>
+                        <h3>Assign {roomWords().assign}</h3>
+                        <p>Select a team to assign {roomWords().duty} to.</p>
                         <ul style={{listStyle: 'none', padding: 0}}>
                             {(league.teams || []).map(team => (
                                 <li key={team.id} className="player-list-item">
@@ -1047,7 +1048,7 @@ const ManualParticipantView = ({ league, user, leagueId, draftProfile, chatMessa
             await axios.post(`${API_BASE_URL}/leagues/${leagueId}/request-beer`, { requestingTeamId: currentTeam.id });
         } catch (error) {
             setBeerRequestCooldown(0);
-            alert(`Error requesting beer: ${error.response?.data || error.message}`);
+            alert(`Error requesting ${roomWords().item}: ${error.response?.data || error.message}`);
         }
     };
 
@@ -1070,12 +1071,12 @@ const ManualParticipantView = ({ league, user, leagueId, draftProfile, chatMessa
     };
 
     const beerButtonLabel = beerRequestCooldown > 0
-        ? `Request Beer (${beerRequestCooldown}s)`
+        ? `${roomWords().request} (${beerRequestCooldown}s)`
         : !currentTeam
             ? 'Waiting for Team'
             : beerDutyTeam?.id === currentTeam.id
                 ? 'You Are on Duty'
-                : 'Request Beer';
+                : roomWords().request;
 
     return (
         <div className="manual-participant-view">
@@ -1129,7 +1130,7 @@ const ManualParticipantView = ({ league, user, leagueId, draftProfile, chatMessa
             </section>
 
             <section className="manual-participant-card">
-                <p className="section-kicker">Beer</p>
+                <p className="section-kicker">{roomWords().Item}</p>
                 <h3>{beerDutyTeam ? beerDutyTeam.name : 'No duty set'}</h3>
                 <button type="button" onClick={handleRequestBeer} disabled={!canRequestBeer || beerRequestCooldown > 0}>
                     {beerButtonLabel}
@@ -1444,7 +1445,7 @@ const TeamListViewer = ({ league, user, leagueId, draftProfile }) => {
         try {
             await axios.post(`${API_BASE_URL}/leagues/${leagueId}/request-beer`, { requestingTeamId: userTeam.id });
         } catch (error) {
-            alert(`Error requesting beer: ${error.response?.data || error.message}`);
+            alert(`Error requesting ${roomWords().item}: ${error.response?.data || error.message}`);
             setBeerRequestCooldown(0);
         }
     };

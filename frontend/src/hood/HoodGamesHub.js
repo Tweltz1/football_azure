@@ -8,6 +8,7 @@ import { canSignInWithApple, currentUser, firstName, signInWithApple, signInWith
 import '../party/party.css';
 import './hood.css';
 import StudioCredit from '../components/StudioCredit';
+import MoreFromWeltzcraft from '../components/MoreFromWeltzcraft';
 import DeleteAccount from '../components/DeleteAccount';
 import { themeInfo, fontsHref } from '../party/season';
 import ThemeSky from '../party/ThemeSky';
@@ -175,6 +176,7 @@ export default function HoodGamesHub() {
       <p className="lch-sub" style={{ fontSize: 13 }}>
         By playing you agree to the <a href="/terms.html">Terms</a>. See the <a href="/privacy.html">Privacy Policy</a>.
       </p>
+      <MoreFromWeltzcraft current="games" />
       <StudioCredit />
     </div>
   );

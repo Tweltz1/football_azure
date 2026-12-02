@@ -2,7 +2,7 @@
 // App Store Connect API key the TestFlight upload already uses. Exits 0 when the App ID has it (so the build
 // can carry App/App.entitlements: Apple's own sign-in sheet), 1 when it couldn't be checked or added.
 // Used by the Hood League (ios-app.yml) and Hood Games (hood-games-app.yml) uploads.
-// Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8.
+// Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8, and PUSH=1 to also turn on Push Notifications.
 const crypto = require('crypto');
 
 const BUNDLE = process.env.BUNDLE;
@@ -39,6 +39,8 @@ async function api(path, init = {}) {
       capabilityType: 'APPLE_ID_AUTH',
       settings: [{ key: 'APPLE_ID_AUTH_APP_CONSENT', options: [{ key: 'PRIMARY_APP_CONSENT' }] }],
     },
+    // PUSH=1: phone alerts too (Hood League's draft room / start-sit alerts).
+    ...(process.env.PUSH === '1' ? [{ capabilityType: 'PUSH_NOTIFICATIONS' }] : []),
   ];
   for (const attributes of wanted) {
     if (caps.some((c) => c.attributes.capabilityType === attributes.capabilityType)) {
@@ -58,6 +60,6 @@ async function api(path, init = {}) {
     console.log(`Turned on ${attributes.capabilityType} for`, BUNDLE);
   }
 })().catch((error) => {
-  console.log(`::warning::Couldn't turn on Sign in with Apple for ${BUNDLE} (${error.message}).`);
+  console.log(`::warning::Couldn't turn on Sign in with Apple${process.env.PUSH === '1' ? ' / Push' : ''} for ${BUNDLE} (${error.message}).`);
   process.exit(1);
 });
