@@ -30,9 +30,9 @@ enum Unlocks {
 
         var text: String {
             func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
-            if pongWins > 0 { return "Win " + plural(pongWins, "pong game", "pong games") }
+            if pongWins > 0 { return "Win " + plural(pongWins, "cornhole game", "cornhole games") }
             if gameWins > 0 { return "Win " + plural(gameWins, "video game match", "video game matches") }
-            if flipWins > 0 { return "Win " + plural(flipWins, "cup flip race", "cup flip races") }
+            if flipWins > 0 { return "Win " + plural(flipWins, "pool game", "pool games") }
             if crewWins > 0 { return "Win " + plural(crewWins, "game as Crew", "games as Crew") }
             if narcWins > 0 { return "Win " + plural(narcWins, "game as a Crasher", "games as a Crasher") }
             if snitchWins > 0 { return "Win " + plural(snitchWins, "game as the Snitch", "games as the Snitch") }

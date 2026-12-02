@@ -48,6 +48,18 @@ public struct PlayerView: Codable, Equatable, Sendable {
     public var intel: [Intel]
     public var log: [Event]
     public var pendingActors: [Int]
+    /// This viewer's unused once-per-game abilities.
+    public var myAbilities: [Ability]
+    /// The Crew specialty this viewer started with, if any.
+    public var mySpecialty: Ability?
+    /// Abilities this viewer could spend right now.
+    public var usableAbilities: [Ability]
+    /// Whether this viewer already claimed a basement perk this game.
+    public var perkEarned: Bool
+    /// Seats whose vote counts twice in the current vote (public once they use it).
+    public var doubled: [Int]
+    /// The latest quick reactions at the table, newest last.
+    public var reactions: [Reacted]
 
     public var isOver: Bool {
         if case .gameOver = phase { return true }
@@ -95,7 +107,13 @@ extension GameState {
             abortRequested: abortRequested,
             intel: intel[seat] ?? [],
             log: log,
-            pendingActors: pendingActors
+            pendingActors: pendingActors,
+            myAbilities: abilities[seat] ?? [],
+            mySpecialty: specialties[seat],
+            usableAbilities: (abilities[seat] ?? []).filter { canUse($0, seat: seat) },
+            perkEarned: perkEarned.contains(seat),
+            doubled: doubled.sorted(),
+            reactions: reactions
         )
     }
 }

@@ -10,6 +10,11 @@ struct GameView: View {
     @State private var ripsSeen = 0
     @State private var ripResult: RipResult?
     @State private var unlocked: [String] = []
+    /// Your private notebook marks, by seat. Never leaves this phone.
+    @State private var notes: [Int: NoteMark] = [:]
+    /// Reactions popping up over characters right now, by seat.
+    @State private var bubbles: [Int: String] = [:]
+    @State private var seenReaction = 0
 
     var body: some View {
         ZStack {
@@ -18,7 +23,10 @@ struct GameView: View {
                 if table.hasSeenRole {
                     ScrollView {
                         VStack(spacing: 14) {
-                            HangoutView(guests: guests(view), night: night(view), me: view.mySeat)
+                            HangoutView(guests: guests(view), night: night(view), me: view.mySeat, onWin: earnPerk)
+                            if !view.isOver && view.seats[view.mySeat].isAlive {
+                                ReactionBar { table.perform(.react($0)) }
+                            }
                             RoleRevealButton(view: view)
                             if !unlocked.isEmpty {
                                 Label("Unlocked: \(unlocked.joined(separator: ", "))", systemImage: "gift.fill")
@@ -30,6 +38,8 @@ struct GameView: View {
                             }
                             BoardView(view: view)
                             ActionPanel(view: view) { table.perform($0) }
+                            AbilityBar(view: view) { table.perform($0) }
+                            NotebookView(view: view, notes: $notes)
                             LogView(view: view)
                         }
                         .padding(14)
@@ -52,6 +62,8 @@ struct GameView: View {
                     .disabled(!table.hasSeenRole)
             }
         }
+        .onAppear { seenReaction = table.view?.reactions.last?.id ?? 0 }
+        .onChange(of: table.view?.reactions.last?.id ?? 0) { _, _ in popReactions() }
         .onChange(of: table.view?.isOver == true, initial: true) { _, over in
             if over { recordResult() }
         }
@@ -78,6 +90,32 @@ struct GameView: View {
                 RulesView().toolbar { Button("Done") { showingRules = false } }
             }
         }
+    }
+
+    /// A cornhole or pool win during the night earns this seat's one perk.
+    private func earnPerk(_ feat: BasementFeat) -> String? {
+        guard let view = table.view, !view.isOver, !view.perkEarned, view.seats[view.mySeat].isAlive else { return nil }
+        let perk: Ability
+        switch feat {
+        case .pongWin: perk = .doubleVote
+        case .flipWin: perk = .peek
+        case .gameWin: return nil
+        }
+        table.perform(.earnPerk(perk))
+        return "Perk earned: \(perk.title)!"
+    }
+
+    private func popReactions() {
+        guard let view = table.view else { return }
+        for reacted in view.reactions where reacted.id > seenReaction {
+            let emoji = reacted.reaction.emoji
+            bubbles[reacted.seat] = emoji
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if bubbles[reacted.seat] == emoji { bubbles[reacted.seat] = nil }
+            }
+        }
+        seenReaction = max(seenReaction, view.reactions.last?.id ?? 0)
     }
 
     private func rips(_ view: PlayerView) -> [RipResult] {
@@ -112,7 +150,8 @@ struct GameView: View {
                 name: seat.id == view.mySeat ? "You" : seat.info.name,
                 badge: badge,
                 dimmed: !seat.isAlive,
-                highlighted: view.pendingActors.contains(seat.id)
+                highlighted: view.pendingActors.contains(seat.id),
+                reaction: bubbles[seat.id]
             )
         }
     }
@@ -443,7 +482,8 @@ struct ActionPanel: View {
     }
 
     private var lastSweep: [ProtocolCard] {
-        for case let .sweep(cards) in view.intel.reversed() { return cards }
+        // A Roommate peek is one card; the group chat check is three.
+        for case let .sweep(cards) in view.intel.reversed() where cards.count > 1 { return cards }
         return []
     }
 
@@ -486,6 +526,160 @@ struct ActionPanel: View {
         .foregroundStyle(.black)
         .frame(width: 84, height: 110)
         .background(Theme.color(card), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+// MARK: - Abilities, notebook, reactions
+
+/// Your once-a-night moves: a Crew specialty and any perk you won in the basement.
+struct AbilityBar: View {
+    let view: PlayerView
+    let perform: (Action) -> Void
+
+    var body: some View {
+        let peek = lastPeek
+        if !view.myAbilities.isEmpty || peek != nil {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Your moves").font(.headline)
+                ForEach(Array(view.myAbilities.enumerated()), id: \.offset) { _, ability in
+                    let ready = view.usableAbilities.contains(ability)
+                    Button { perform(.useAbility(ability)) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: ability.symbol).font(.title3).frame(width: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ability.title + (view.mySpecialty == ability ? " (your specialty)" : " (perk)")).font(.subheadline.bold())
+                                Text(ability.hint).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(ready ? "Use" : "Not now").font(.caption.bold())
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(ready ? Theme.accent : Color.white.opacity(0.08), in: Capsule())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!ready)
+                    .opacity(ready ? 1 : 0.6)
+                }
+                if let peek {
+                    Label("You peeked: the next house rule is \(Words.card(peek)).", systemImage: "eye.fill")
+                        .font(.footnote.bold())
+                        .foregroundStyle(Theme.color(peek))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var lastPeek: ProtocolCard? {
+        for case let .sweep(cards) in view.intel.reversed() where cards.count == 1 { return cards[0] }
+        return nil
+    }
+}
+
+/// A private mark for each player. Tap to cycle: trusted, unsure, sus, blank.
+enum NoteMark: CaseIterable {
+    case trusted, unsure, sus
+
+    var symbol: String {
+        switch self {
+        case .trusted: return "hand.thumbsup.fill"
+        case .unsure: return "questionmark.circle.fill"
+        case .sus: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .trusted: return "Trusted"
+        case .unsure: return "Unsure"
+        case .sus: return "Sus"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .trusted: return Theme.secure
+        case .unsure: return Theme.warning
+        case .sus: return Theme.breach
+        }
+    }
+
+    static func next(after mark: NoteMark?) -> NoteMark? {
+        switch mark {
+        case nil: return .trusted
+        case .trusted: return .unsure
+        case .unsure: return .sus
+        case .sus: return nil
+        }
+    }
+}
+
+struct NotebookView: View {
+    let view: PlayerView
+    @Binding var notes: [Int: NoteMark]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Notebook", systemImage: "note.text").font(.headline)
+                Spacer()
+                Text("Only you see this").font(.caption).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], spacing: 8) {
+                ForEach(view.seats.filter { $0.id != view.mySeat }) { seat in
+                    let mark = notes[seat.id]
+                    Button { notes[seat.id] = NoteMark.next(after: mark) } label: {
+                        VStack(spacing: 3) {
+                            LookPortrait(code: seat.info.look, size: 30)
+                                .opacity(seat.isAlive ? 1 : 0.4)
+                            Text(seat.info.name).font(.caption.bold()).lineLimit(1)
+                            Label(mark?.label ?? "Tap", systemImage: mark?.symbol ?? "circle.dashed")
+                                .font(.caption2.bold())
+                                .foregroundStyle(mark?.color ?? .secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background((mark?.color ?? .clear).opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
+        .sensoryFeedback(.selection, trigger: notes.count)
+    }
+}
+
+/// Quick reactions everyone at the table sees pop up over your character.
+struct ReactionBar: View {
+    let send: (Reaction) -> Void
+    @State private var coolingDown = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Reaction.allCases, id: \.self) { reaction in
+                Button {
+                    guard !coolingDown else { return }
+                    send(reaction)
+                    coolingDown = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 1_200_000_000)
+                        coolingDown = false
+                    }
+                } label: {
+                    Text(reaction.emoji).font(.title2)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .opacity(coolingDown ? 0.5 : 1)
     }
 }
 
@@ -539,6 +733,10 @@ struct LogView: View {
             return "\(name(by)) kicked \(name(target)) out of the basement."
         case .deckReshuffled:
             return "The house rules got reshuffled."
+        case let .abilityUsed(by, ability):
+            return ability.used(by: name(by))
+        case let .perkEarned(by, ability):
+            return "\(name(by)) won in the basement and earned a \(ability.title) perk."
         case .gameOver:
             return nil
         }

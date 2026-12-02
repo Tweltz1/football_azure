@@ -26,7 +26,7 @@ extension Role {
     var goal: String {
         switch self {
         case .crew: return "Pass 5 Chill rules or kick out the Snitch. Trust carefully."
-        case .saboteur: return "Pass 6 Chaos rules, or get the Snitch made Wingman after 3 Chaos rules."
+        case .saboteur: return "Pass 5 Chaos rules, or get the Snitch made Wingman after 3 Chaos rules."
         case .rogueAI: return "Stay low-key. Get made Wingman after 3 Chaos rules and the party's over."
         }
     }
@@ -65,9 +65,57 @@ extension WinReason {
     var text: String {
         switch self {
         case .secureProtocols: return "Five Chill rules passed. Party saved."
-        case .breachProtocols: return "Six Chaos rules passed. Game night got wrecked."
+        case .breachProtocols: return "Five Chaos rules passed. Game night got wrecked."
         case .rogueAirlocked: return "The Snitch got kicked out."
         case .rogueElected: return "The Snitch became Wingman."
+        }
+    }
+}
+
+extension Ability {
+    var title: String {
+        switch self {
+        case .doubleVote: return "Hype Man"
+        case .cancelVote: return "DJ"
+        case .peek: return "Roommate"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .doubleVote: return "Once a night, before you vote, make your vote count twice."
+        case .cancelVote: return "Once a night, cut the music during a vote. The pick is called off with no Drama."
+        case .peek: return "Once a night, sneak a look at the next house rule in the pile."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .doubleVote: return "megaphone.fill"
+        case .cancelVote: return "headphones"
+        case .peek: return "eye.fill"
+        }
+    }
+
+    /// What everyone reads when someone uses it.
+    func used(by name: String) -> String {
+        switch self {
+        case .doubleVote: return "\(name) hyped up their vote. It counts twice."
+        case .cancelVote: return "\(name) cut the music. The vote is off."
+        case .peek: return "\(name) snuck a look at the next house rule."
+        }
+    }
+}
+
+extension Reaction {
+    var emoji: String {
+        switch self {
+        case .agree: return "👍"
+        case .hmm: return "🤔"
+        case .sus: return "👀"
+        case .lol: return "😂"
+        case .yikes: return "😬"
+        case .trustMe: return "🙏"
         }
     }
 }

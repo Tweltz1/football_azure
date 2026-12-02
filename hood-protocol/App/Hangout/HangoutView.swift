@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// The bright cartoon basement, drawn like the Hood League art. Tap the room to move your
-/// character, or tap the TV, couch, cup flip or cup pong table to join in.
+/// character, or tap the TV, couch, pool table or cornhole board to join in.
 struct HangoutView: View {
     var guests: [HangoutGuest]
     var night: Double = 0
     /// Your guest id, or nil when you only watch (the home screen crew).
     var me: Int? = nil
     var showButtons = true
+    /// Called for a basement win during a night. Return text to show instead of the usual cheer.
+    var onWin: ((BasementFeat) -> String?)? = nil
 
     @StateObject private var model = HangoutModel()
     @State private var toast: String?
@@ -66,7 +68,8 @@ struct HangoutView: View {
             model.onFeat = { feat in
                 Task { @MainActor in
                     let unlocked = Account.shared.record(feat)
-                    show(unlocked.isEmpty ? feat.cheer : "Unlocked: \(unlocked.joined(separator: ", "))!")
+                    let perk = onWin?(feat)
+                    show(unlocked.isEmpty ? (perk ?? feat.cheer) : "Unlocked: \(unlocked.joined(separator: ", "))!")
                 }
             }
         }
@@ -109,12 +112,10 @@ struct HangoutView: View {
             }
         }
 
-        // Ping pong balls in the air, and a little splash of water when one goes in
+        // Bean bags in the air, and a little puff of sawdust when one drops in the hole
         for ball in model.balls {
             guard let point = ball.position(at: t) else { continue }
-            let rect = CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12)
-            ctx.fill(Path(ellipseIn: rect), with: .color(.white))
-            ctx.stroke(Path(ellipseIn: rect), with: .color(CartoonPerson.ink), lineWidth: 2)
+            RoomArt.bag(ctx, at: point, side: ball.side)
         }
         for splash in model.splashes {
             let k = (t - splash.start) / 0.6
@@ -123,7 +124,7 @@ struct HangoutView: View {
                 let dx = (Double(i) - 2) * 7 * k
                 let dy = -26 * sin(.pi * min(1, k * 1.3)) - Double(i % 2) * 6
                 ctx.fill(Path(ellipseIn: CGRect(x: splash.point.x + dx - 2.5, y: splash.point.y + dy - 2.5, width: 5, height: 5)),
-                         with: .color(Color(hex: 0x8FD3FF).opacity(1 - k)))
+                         with: .color(Color(hex: 0xE2C08E).opacity(1 - k)))
             }
         }
     }
@@ -174,6 +175,16 @@ struct HangoutView: View {
             ctx.fill(Path(roundedRect: pill, cornerRadius: pill.height / 2), with: .color(Theme.accent))
             ctx.draw(text, at: center)
         }
+        if let reaction = guest.reaction {
+            let bubble = CGRect(x: rect.maxX + 2, y: rect.midY - 44, width: 46, height: 42)
+            ctx.fill(Path(roundedRect: bubble, cornerRadius: 14), with: .color(.white))
+            var tail = Path()
+            tail.move(to: CGPoint(x: bubble.minX + 6, y: bubble.maxY - 8))
+            tail.addLine(to: CGPoint(x: bubble.minX - 4, y: bubble.maxY + 6))
+            tail.addLine(to: CGPoint(x: bubble.minX + 18, y: bubble.maxY - 2))
+            ctx.fill(tail, with: .color(.white))
+            ctx.draw(ctx.resolve(Text(reaction).font(.system(size: 26))), at: CGPoint(x: bubble.midX, y: bubble.midY))
+        }
     }
 }
 
@@ -185,9 +196,9 @@ private struct WidthKey: PreferenceKey {
 private extension BasementFeat {
     var cheer: String {
         switch self {
-        case .pongWin: return "You won cup pong!"
+        case .pongWin: return "You won cornhole!"
         case .gameWin: return "You won the match!"
-        case .flipWin: return "You won cup flip!"
+        case .flipWin: return "You won at pool!"
         }
     }
 }

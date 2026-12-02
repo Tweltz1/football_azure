@@ -35,6 +35,12 @@ struct HomeView: View {
                     VStack(spacing: 6) {
                         Text("Hood Protocol").font(.largeTitle.weight(.black))
                         Text(Words.tagline).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        if let title = ThemeNight.tonight.title {
+                            Label("Tonight: \(title)", systemImage: ThemeNight.tonight.symbol)
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12).padding(.vertical, 5)
+                                .background(Theme.accent.opacity(0.25), in: Capsule())
+                        }
                     }
 
                     profile

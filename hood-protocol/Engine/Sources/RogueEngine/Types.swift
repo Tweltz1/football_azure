@@ -32,6 +32,31 @@ public enum Power: String, Codable, Sendable, CaseIterable {
     case airlock
 }
 
+/// Once-per-game moves. Some Crew start with one as their specialty; anyone can earn a
+/// Hype Man or Roommate perk by winning cornhole or pool in the basement.
+public enum Ability: String, Codable, Sendable, CaseIterable {
+    /// Hype Man: during a vote, before you vote, your vote counts twice.
+    case doubleVote
+    /// DJ: during a vote, cut the music. The pick is called off with no Drama and the Host moves on.
+    case cancelVote
+    /// Roommate: look at the next rule in the pile.
+    case peek
+
+    /// Abilities a basement win can earn.
+    public static let perks: [Ability] = [.doubleVote, .peek]
+}
+
+/// Quick reactions anyone can throw at the table. They change nothing in the game.
+public enum Reaction: String, Codable, Sendable, CaseIterable {
+    case agree, hmm, sus, lol, yikes, trustMe
+}
+
+public struct Reacted: Codable, Equatable, Sendable, Identifiable {
+    public var id: Int
+    public var seat: Int
+    public var reaction: Reaction
+}
+
 public enum BoardMode: String, Codable, Sendable {
     /// Fixed powers by player count.
     case classic
@@ -81,6 +106,12 @@ public enum Action: Codable, Equatable, Sendable {
     case respondAbort(accept: Bool)
     /// Use the pending power. Sensor sweep takes no target.
     case usePower(target: Int?)
+    /// Spend a once-per-game ability (a Crew specialty or an earned perk).
+    case useAbility(Ability)
+    /// Claim a perk for a basement win. Each seat earns at most one per game.
+    case earnPerk(Ability)
+    /// A quick reaction. Anyone still in the game can send one at any time.
+    case react(Reaction)
 }
 
 /// Public record of what happened. Private results live in `GameState.intel`.
@@ -98,6 +129,8 @@ public enum Event: Codable, Equatable, Sendable {
     case emergencyCommand(by: Int, chosen: Int)
     case airlocked(by: Int, target: Int)
     case deckReshuffled
+    case abilityUsed(by: Int, Ability)
+    case perkEarned(by: Int, Ability)
     case gameOver(Team, WinReason)
 }
 

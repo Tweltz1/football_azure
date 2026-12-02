@@ -8,6 +8,8 @@ struct HangoutGuest: Equatable {
     var badge: String? = nil
     var dimmed = false
     var highlighted = false
+    /// A quick reaction to pop up beside the name for a moment.
+    var reaction: String? = nil
 }
 
 /// Things to do in the basement.
@@ -17,8 +19,8 @@ enum Activity: CaseIterable {
     var title: String {
         switch self {
         case .games: return "Video games"
-        case .pong: return "Cup pong"
-        case .flip: return "Cup flip"
+        case .pong: return "Cornhole"
+        case .flip: return "Pool"
         case .couch: return "Couch"
         }
     }
@@ -26,8 +28,8 @@ enum Activity: CaseIterable {
     var symbol: String {
         switch self {
         case .games: return "gamecontroller.fill"
-        case .pong: return "circle.grid.cross.fill"
-        case .flip: return "arrow.uturn.up"
+        case .pong: return "target"
+        case .flip: return "circle.circle.fill"
         case .couch: return "sofa.fill"
         }
     }
@@ -35,8 +37,8 @@ enum Activity: CaseIterable {
 
 /// Where everyone is and what they're doing. Positions are worked out from the time,
 /// so the view can draw any frame without changing state. Your own character goes where you tap;
-/// everyone else picks things to do on their own. Cup pong and cup flip races
-/// are played out for real: turns, cups pulled, races won.
+/// everyone else picks things to do on their own. Cornhole and pool
+/// are played out for real: turns, bags in the hole, balls sunk, games won.
 final class HangoutModel: ObservableObject {
     /// The room is drawn in a 1000 x 640 space.
     static let size = CGSize(width: 1000, height: 640)
@@ -55,15 +57,17 @@ final class HangoutModel: ObservableObject {
         Spot(uses: [.couch], point: CGPoint(x: 440, y: 482)),
         Spot(uses: [.couch], point: CGPoint(x: 530, y: 482)),
         Spot(uses: [.couch], point: CGPoint(x: 620, y: 482)),
-        Spot(uses: [.pong], point: CGPoint(x: 735, y: 590)),
-        Spot(uses: [.pong], point: CGPoint(x: 958, y: 590)),
+        Spot(uses: [.pong], point: CGPoint(x: 754, y: 548)),
+        Spot(uses: [.pong], point: CGPoint(x: 934, y: 548)),
         Spot(uses: [.flip], point: CGPoint(x: 398, y: 622)),
         Spot(uses: [.flip], point: CGPoint(x: 682, y: 622)),
         Spot(uses: [.games], point: CGPoint(x: 78, y: 610)),
         Spot(uses: [.games], point: CGPoint(x: 190, y: 630)),
     ]
     /// Left end, right end.
+    /// Cornhole: left end, right end. (Internally still "pong" so saved stats keep their names.)
     static let pongSpots = [5, 6]
+    /// Pool: left end, right end. (Internally still "flip".)
     static let flipSpots = [7, 8]
 
     /// Tap areas for each activity, in room space, checked in this order.
@@ -73,7 +77,7 @@ final class HangoutModel: ObservableObject {
         switch activity {
         case .games: return CGRect(x: 20, y: 170, width: 276, height: 470)
         case .couch: return CGRect(x: 350, y: 330, width: 360, height: 165)
-        case .flip: return CGRect(x: 420, y: 556, width: 240, height: 84)
+        case .flip: return CGRect(x: 420, y: 540, width: 240, height: 100)
         case .pong: return CGRect(x: 700, y: 440, width: 300, height: 200)
         }
     }
@@ -99,15 +103,16 @@ final class HangoutModel: ObservableObject {
         func isWalking(at t: Double) -> Bool { t >= start && t < start + duration }
     }
 
-    /// A ping pong ball: an arc to the cups, then either in or off the table.
+    /// A bean bag in the air: an arc to the board, then it either drops in the hole or slides to a stop.
     struct Ball {
         static let flight = 0.8
-        static let roll = 0.6
+        static let roll = 0.3
         var from: CGPoint
         var to: CGPoint
         var start: Double
         var hit: Bool
         var bounce: CGPoint
+        var side: Int
 
         func position(at t: Double) -> CGPoint? {
             let k = (t - start) / Self.flight
@@ -118,8 +123,14 @@ final class HangoutModel: ObservableObject {
             guard !hit else { return nil }
             let j = (t - start - Self.flight) / Self.roll
             guard j <= 1 else { return nil }
-            return CGPoint(x: to.x + (bounce.x - to.x) * j, y: to.y + (bounce.y - to.y) * j - 50 * sin(.pi * j))
+            return CGPoint(x: to.x + (bounce.x - to.x) * j, y: to.y + (bounce.y - to.y) * j)
         }
+    }
+
+    /// A bag that has landed and is lying on the board or the floor.
+    struct Bag {
+        var point: CGPoint
+        var side: Int
     }
 
     struct Splash {
@@ -127,15 +138,37 @@ final class HangoutModel: ObservableObject {
         var start: Double
     }
 
-    enum FlipStage { case ready, flipping, landed }
-
-    struct FlipLane {
-        var stage: FlipStage = .ready
+    /// One pool ball: where it is, or where it's rolling to.
+    struct PoolBall {
+        /// 0 or 1 for each player's balls, -1 for the cue ball.
+        var owner: Int
+        var from: CGPoint
+        var to: CGPoint
         var start = 0.0
-        var success = false
+        var duration = 0.0
+        var sinks = false
+
+        func position(at t: Double) -> CGPoint {
+            guard duration > 0, t < start + duration else { return to }
+            guard t > start else { return from }
+            let k = HangoutModel.smooth((t - start) / duration)
+            return CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)
+        }
+
+        func gone(at t: Double) -> Bool { sinks && t >= start + duration }
     }
 
-    static let flipTry = 0.9
+    static let cueLength = 0.9
+    static let bagsToWin = 5
+    static let poolRack: [(Int, CGPoint)] = [(0, CGPoint(x: 586, y: 576)), (1, CGPoint(x: 598, y: 570)), (0, CGPoint(x: 598, y: 582)),
+                                              (1, CGPoint(x: 610, y: 564)), (0, CGPoint(x: 610, y: 576)), (1, CGPoint(x: 610, y: 588))]
+    static let cueSpot = CGPoint(x: 486, y: 576)
+    static let pockets = [CGPoint(x: 446, y: 561), CGPoint(x: 540, y: 559), CGPoint(x: 634, y: 561),
+                          CGPoint(x: 446, y: 593), CGPoint(x: 540, y: 595), CGPoint(x: 634, y: 593)]
+
+    static func freshRack() -> [PoolBall] {
+        [PoolBall(owner: -1, from: cueSpot, to: cueSpot)] + poolRack.map { PoolBall(owner: $0.0, from: $0.1, to: $0.1) }
+    }
 
     private(set) var people: [Int: Person] = [:]
     private(set) var balls: [Ball] = []
@@ -144,16 +177,19 @@ final class HangoutModel: ObservableObject {
     /// Called when you win something in the basement.
     var onFeat: ((BasementFeat) -> Void)?
 
-    /// Cups still standing at each end of the pong table, left end first.
-    private(set) var pongCups = [[Bool]](repeating: [Bool](repeating: true, count: 6), count: 2)
+    /// Cornhole: bags in the hole for each side (left end first), and bags lying around.
+    private(set) var holeScores = [0, 0]
+    private(set) var bags: [Bag] = []
     private(set) var pongWinner: Int?
     private var pongTurn = 0
     private var pongNext = 0.0
 
-    private(set) var flipLanes = [FlipLane(), FlipLane()]
+    /// Pool: the balls on the table, whose turn it is, and who won the last rack.
+    private(set) var poolBalls = HangoutModel.freshRack()
     private(set) var flipWinner: Int?
-    private var flipRacing = false
-    private var flipNext = 0.0
+    private(set) var flipWonAt = -100.0
+    private var poolTurn = 0
+    private var poolNext = 0.0
 
     private var lastCompany = 0.0
     private var matchEnd = 0.0
@@ -256,6 +292,9 @@ final class HangoutModel: ObservableObject {
         later.append((Self.now + delay, action))
     }
 
+    /// Whether someone is standing at this end of the pool table (their cue is in their hands).
+    func poolPlayerAt(_ lane: Int, _ now: Double) -> Bool { occupant(Self.flipSpots[lane], now) != nil }
+
     /// Whoever has arrived at a spot.
     private func occupant(_ spot: Int, _ now: Double) -> Int? {
         people.first { $0.value.spot == spot && !$0.value.guest.dimmed && !$0.value.isWalking(at: now) }?.key
@@ -277,7 +316,7 @@ final class HangoutModel: ObservableObject {
         decide(now)
     }
 
-    // MARK: Cup pong
+    // MARK: Cornhole
 
     private func tickPong(_ now: Double) {
         guard occupant(Self.pongSpots[0], now) != nil, occupant(Self.pongSpots[1], now) != nil,
@@ -286,109 +325,101 @@ final class HangoutModel: ObservableObject {
     }
 
     private func shoot(side: Int, now: Double) {
-        let target = 1 - side
-        let open = pongCups[target].indices.filter { pongCups[target][$0] }
-        guard let cup = open.randomElement(), let shooter = occupant(Self.pongSpots[side], now) else { return }
+        guard let shooter = occupant(Self.pongSpots[side], now) else { return }
         people[shooter]?.actionStart = now
         let from = Self.spots[Self.pongSpots[side]].point
         let scale = Self.scale(at: from.y)
         let dir: CGFloat = side == 0 ? 1 : -1
         let hand = CGPoint(x: from.x + dir * 50 * scale, y: from.y - 210 * scale)
-        let cupPoint = RoomArt.pongCup(side: target, index: cup)
-        let hit = Double.random(in: 0...1) < 0.42
-        let to = hit ? CGPoint(x: cupPoint.x, y: cupPoint.y - 15)
-                     : CGPoint(x: cupPoint.x + CGFloat.random(in: -18...18), y: cupPoint.y - 20)
-        let bounce = CGPoint(x: to.x + dir * CGFloat.random(in: 70...120), y: 640)
-        balls.append(Ball(from: hand, to: to, start: now + 0.3, hit: hit, bounce: bounce))
-        pongTurn = target
-        pongNext = now + (hit ? 4 : 2.4)
-        guard hit else { return }
-        after(0.3 + Ball.flight) { [weak self] in self?.splashes.append(Splash(point: to, start: Self.now)) }
-        after(1.7) { [weak self] in self?.pullCup(side: target, index: cup) }
+        let target = 1 - side
+        let roll = Double.random(in: 0...1)
+        let hit = roll < 0.35
+        let onBoard = roll < 0.8
+        let to: CGPoint
+        if hit {
+            to = RoomArt.cornholeHole(target)
+        } else if onBoard {
+            to = RoomArt.cornholeBoardPoint(target, CGFloat.random(in: 0.1...0.9), CGFloat.random(in: 0.15...0.85))
+        } else {
+            to = CGPoint(x: RoomArt.cornholeHole(target).x + dir * CGFloat.random(in: 30...44), y: CGFloat.random(in: 576...604))
+        }
+        let bounce = hit ? to : CGPoint(x: to.x + dir * CGFloat.random(in: 4...12), y: to.y + 2)
+        balls.append(Ball(from: hand, to: to, start: now + 0.3, hit: hit, bounce: bounce, side: side))
+        pongTurn = 1 - side
+        pongNext = now + (hit ? 3.4 : 2.4)
+        if hit {
+            after(0.3 + Ball.flight) { [weak self] in
+                self?.splashes.append(Splash(point: to, start: Self.now))
+                self?.scoreBag(side: side)
+            }
+        } else {
+            after(0.3 + Ball.flight + Ball.roll) { [weak self] in self?.bags.append(Bag(point: bounce, side: side)) }
+        }
     }
 
-    /// The cup that got hit comes off the table.
-    private func pullCup(side: Int, index: Int) {
+    /// A bag dropped in the hole. First to five wins the game.
+    private func scoreBag(side: Int) {
         let now = Self.now
-        pongCups[side][index] = false
-        if !pongCups[side].contains(true) {
-            pongWinner = 1 - side
-            if let winner = occupant(Self.pongSpots[1 - side], now), winner == me { onFeat?(.pongWin) }
+        holeScores[side] += 1
+        if holeScores[side] >= Self.bagsToWin {
+            pongWinner = side
+            if let winner = occupant(Self.pongSpots[side], now), winner == me { onFeat?(.pongWin) }
             after(5) { [weak self] in self?.rerack() }
         }
     }
 
     private func rerack() {
-        pongCups = [[Bool]](repeating: [Bool](repeating: true, count: 6), count: 2)
+        holeScores = [0, 0]
+        bags = []
         pongWinner = nil
         pongNext = Self.now + 1.5
     }
 
-    // MARK: Cup flip
+    // MARK: Pool
 
     private func tickFlip(_ now: Double) {
-        let players = Self.flipSpots.map { occupant($0, now) }
-        if !flipRacing {
-            guard players.contains(where: { $0 != nil }), now >= flipNext else { return }
-            flipRacing = true
-            flipWinner = nil
-            for lane in 0..<2 {
-                flipLanes[lane] = players[lane] == nil ? FlipLane(stage: .ready, start: now)
-                    : FlipLane(stage: .flipping, start: now, success: Double.random(in: 0...1) < 0.3)
-            }
-            return
-        }
-        for lane in 0..<2 {
-            var current = flipLanes[lane]
-            if players[lane] == nil && current.stage != .landed { current.stage = .ready }
-            switch current.stage {
-            case .flipping where now - current.start >= Self.flipTry:
-                if current.success {
-                    current.stage = .landed
-                    current.start = now
-                    if flipWinner == nil && players[1 - lane] != nil {
-                        flipWinner = lane
-                        if players[lane] == me { onFeat?(.flipWin) }
-                    }
-                } else {
-                    current.start = now
-                    current.success = Double.random(in: 0...1) < 0.35
-                }
-            default:
-                break
-            }
-            flipLanes[lane] = current
-        }
-        let stillGoing = flipLanes.contains { $0.stage == .flipping }
-        if flipWinner != nil || !stillGoing {
-            flipRacing = false
-            flipNext = now + 3.2
-            after(3) { [weak self] in
-                guard let self, !self.flipRacing else { return }
-                self.flipLanes = [FlipLane(), FlipLane()]
-                self.flipWinner = nil
-            }
-        }
+        guard occupant(Self.flipSpots[0], now) != nil, occupant(Self.flipSpots[1], now) != nil,
+              flipWinner == nil, now >= poolNext else { return }
+        takeShot(lane: poolTurn, now: now)
     }
 
-    /// The cup on the table for one side of cup flip.
-    func flipCup(lane: Int, at t: Double) -> (angle: Double, lift: CGFloat, full: Bool)? {
-        let state = flipLanes[lane]
-        let elapsed = t - state.start
-        switch state.stage {
-        case .ready:
-            return (0, 0, false)
-        case .landed:
-            return (180, 0, false)
-        case .flipping:
-            let k = elapsed / Self.flipTry
-            guard k > 0.35 else { return (0, 0, false) }
-            if state.success {
-                let e = min(1, (k - 0.35) / 0.4)
-                return (180 * e, 46 * CGFloat(sin(.pi * e)), false)
-            }
-            let e = min(1, (k - 0.35) / 0.45)
-            return (130 * sin(.pi * e), 34 * CGFloat(sin(.pi * e)), false)
+    private func takeShot(lane: Int, now: Double) {
+        guard let shooter = occupant(Self.flipSpots[lane], now) else { return }
+        let mine = poolBalls.indices.filter { poolBalls[$0].owner == lane && !poolBalls[$0].sinks }
+        guard let target = mine.randomElement(), let cue = poolBalls.firstIndex(where: { $0.owner == -1 }) else { return }
+        people[shooter]?.actionStart = now
+        let strike = now + 0.55 * Self.cueLength
+        // The cue ball rolls up to the target and stops just short of it
+        let cueFrom = poolBalls[cue].position(at: strike)
+        let aim = poolBalls[target].position(at: strike)
+        let stop = CGPoint(x: aim.x + (cueFrom.x - aim.x) * 0.12, y: aim.y + (cueFrom.y - aim.y) * 0.12)
+        poolBalls[cue] = PoolBall(owner: -1, from: cueFrom, to: stop, start: strike, duration: 0.35)
+        let sinks = Double.random(in: 0...1) < 0.45
+        let end: CGPoint
+        if sinks {
+            end = Self.pockets.min { hypot($0.x - aim.x, $0.y - aim.y) < hypot($1.x - aim.x, $1.y - aim.y) } ?? Self.pockets[0]
+        } else {
+            end = CGPoint(x: min(max(aim.x + CGFloat.random(in: -50...50), 456), 624), y: min(max(aim.y + CGFloat.random(in: -10...10), 566), 588))
+        }
+        poolBalls[target] = PoolBall(owner: lane, from: aim, to: end, start: strike + 0.35, duration: 0.6, sinks: sinks)
+        poolTurn = 1 - lane
+        poolNext = now + 3
+        guard sinks else { return }
+        after(0.55 * Self.cueLength + 1) { [weak self] in self?.sunk(lane: lane) }
+    }
+
+    /// A ball went down. Sink all three of yours to win the rack.
+    private func sunk(lane: Int) {
+        let now = Self.now
+        poolBalls.removeAll { $0.gone(at: now) }
+        guard flipWinner == nil, !poolBalls.contains(where: { $0.owner == lane }) else { return }
+        flipWinner = lane
+        flipWonAt = now
+        if let winner = occupant(Self.flipSpots[lane], now), winner == me { onFeat?(.flipWin) }
+        after(5) { [weak self] in
+            self?.poolBalls = HangoutModel.freshRack()
+            self?.flipWinner = nil
+            self?.poolNext = Self.now + 1.5
         }
     }
 
@@ -418,7 +449,7 @@ final class HangoutModel: ObservableObject {
 
     // MARK: Everyone else
 
-    /// Someone to play with when you walk up to the pong table or cup flip alone.
+    /// Someone to play with when you walk up to cornhole or the pool table alone.
     private func bringCompany(_ now: Double) {
         guard let me, now - lastCompany > 4, let mine = people[me], let spot = mine.spot, !mine.isWalking(at: now) else { return }
         let group: [Int]
@@ -437,9 +468,8 @@ final class HangoutModel: ObservableObject {
     /// In the middle of a game or a turn, so they stay put.
     private func busy(_ id: Int, _ now: Double) -> Bool {
         guard let spot = people[id]?.spot else { return false }
-        if Self.flipSpots.contains(spot) && flipRacing { return true }
-        if Self.pongSpots.contains(spot) && pongWinner == nil && pongCups.allSatisfy({ $0.contains(true) })
-            && Self.pongSpots.allSatisfy({ occupant($0, now) != nil }) { return true }
+        if Self.flipSpots.contains(spot) && flipWinner == nil && Self.flipSpots.allSatisfy({ occupant($0, now) != nil }) { return true }
+        if Self.pongSpots.contains(spot) && pongWinner == nil && Self.pongSpots.allSatisfy({ occupant($0, now) != nil }) { return true }
         return false
     }
 
@@ -482,13 +512,9 @@ final class HangoutModel: ObservableObject {
                 return k >= 0 && k <= 1 ? .pongThrow(k, side == 0 ? 1 : -1) : .stand
             case .flip:
                 let lane = Self.flipSpots.firstIndex(of: spot) ?? 0
-                let state = flipLanes[lane]
-                let elapsed = t - state.start
-                switch state.stage {
-                case .flipping where elapsed < Self.flipTry: return .flick(elapsed / Self.flipTry, lane == 0 ? 1 : -1)
-                case .landed where flipWinner == lane && elapsed < 2.8: return .cheer(t + person.seed)
-                default: return .stand
-                }
+                if flipWinner == lane && t - flipWonAt < 2.8 { return .cheer(t + person.seed) }
+                let k = (t - person.actionStart) / Self.cueLength
+                return k >= 0 && k <= 1 ? .cue(k, lane == 0 ? 1 : -1) : .holdCue(lane == 0 ? 1 : -1)
             }
         }
         if person.guest.highlighted {

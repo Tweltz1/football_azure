@@ -14,9 +14,9 @@ final class GameStateTests: XCTestCase {
         }
     }
 
-    func testDeckHasSixSecureAndElevenBreach() {
+    func testDeckHasSixChillAndTenChaos() {
         let game = GameState(names: names(7), seed: 1)
-        XCTAssertEqual(game.deck.count, 17)
+        XCTAssertEqual(game.deck.count, 16)
         XCTAssertEqual(game.deck.filter { $0 == .secure }.count, 6)
     }
 
@@ -103,9 +103,56 @@ final class GameStateTests: XCTestCase {
         for count in 5...10 {
             for mode in [BoardMode.classic, .random] {
                 let game = GameState(names: names(count), boardMode: mode, seed: 7)
-                XCTAssertEqual(game.powers, [nil, nil, .scan, .sensorSweep, .airlock])
+                XCTAssertEqual(game.powers, [nil, .sensorSweep, .scan, .airlock])
             }
         }
+    }
+
+    func testSpecialtiesGoToDistinctCrew() {
+        for count in 5...10 {
+            let game = GameState(names: names(count), seed: UInt64(count) &* 31)
+            XCTAssertEqual(game.specialties.count, GameState.specialtyCount(for: count))
+            XCTAssertEqual(Set(game.specialties.values).count, game.specialties.count)
+            for seat in game.specialties.keys { XCTAssertEqual(game.players[seat].role, .crew) }
+        }
+    }
+
+    func testHypeManVoteCountsTwice() throws {
+        var game = GameState(names: names(5), seed: 4)
+        try game.apply(.earnPerk(.doubleVote), by: 0)
+        XCTAssertThrowsError(try game.apply(.earnPerk(.peek), by: 0), "one perk per game")
+        let nominee = game.eligibleNominees[0]
+        try game.apply(.nominate(nominee), by: game.commander)
+        try game.apply(.useAbility(.doubleVote), by: 0)
+        // Seat 0 (worth 2) and one more say yes; three say no: 3 of 6 is not a majority.
+        let others = game.players.map(\.id).filter { $0 != 0 }
+        try game.apply(.vote(true), by: 0)
+        try game.apply(.vote(true), by: others[0])
+        for seat in others.dropFirst() { try game.apply(.vote(false), by: seat) }
+        XCTAssertEqual(game.unrest, 1)
+        XCTAssertThrowsError(try game.apply(.useAbility(.doubleVote), by: 0), "once per game")
+    }
+
+    func testDJCallsOffTheVote() throws {
+        var game = GameState(names: names(7), seed: 8)
+        let dj = try XCTUnwrap(game.specialties.first { $0.value == .cancelVote }?.key)
+        let commander = game.commander
+        let nominee = game.eligibleNominees.first { $0 != dj } ?? game.eligibleNominees[0]
+        try game.apply(.nominate(nominee), by: commander)
+        try game.apply(.useAbility(.cancelVote), by: dj)
+        XCTAssertEqual(game.phase, .nominate)
+        XCTAssertNotEqual(game.commander, commander)
+        XCTAssertEqual(game.unrest, 0)
+        XCTAssertTrue(game.log.contains(.abilityUsed(by: dj, .cancelVote)))
+    }
+
+    func testRoommatePeeksAtNextRule() throws {
+        var game = GameState(names: names(5), seed: 2)
+        let roommate = 3
+        try game.apply(.earnPerk(.peek), by: roommate)
+        let top = game.deck[0]
+        try game.apply(.useAbility(.peek), by: roommate)
+        XCTAssertEqual(game.intel[roommate], [.sweep([top])])
     }
 
     // MARK: - Helpers

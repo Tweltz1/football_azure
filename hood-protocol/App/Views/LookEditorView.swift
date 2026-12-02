@@ -64,7 +64,7 @@ struct LookEditorView: View {
                     } header: {
                         Text("Extras")
                     } footer: {
-                        Text("Locked items unlock as you play more games, and from cup pong, cup flip and video game wins in the basement. You've played \(stats.games) and won \(stats.wins).")
+                        Text("Locked items unlock as you play more games, and from cornhole, pool and video game wins in the basement. You've played \(stats.games) and won \(stats.wins).")
                     }
                 }
                 .scrollContentBackground(.hidden)
