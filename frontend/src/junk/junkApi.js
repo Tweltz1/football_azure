@@ -42,12 +42,26 @@ const deviceId = () => {
   return deviceIdPromise;
 };
 
+// Apple DeviceCheck token from the iPhone app, made once per launch (see junkDeviceCheck.ts on the server).
+let dcPromise = null;
+const deviceCheckToken = () => {
+  if (!dcPromise) {
+    const plugin = typeof window !== 'undefined' && window.Capacitor?.Plugins?.DeviceTrust;
+    dcPromise = plugin && plugin.deviceCheckToken
+      ? Promise.race([plugin.deviceCheckToken().then((r) => (r && r.token) || null), new Promise((resolve) => { setTimeout(() => resolve(null), 3000); })]).catch(() => null)
+      : Promise.resolve(null);
+  }
+  return dcPromise;
+};
+
 const call = async (method, path, body) => {
   const headers = {};
   const t = await token();
   if (t) headers.Authorization = `Bearer ${t}`;
   const device = await deviceId();
   if (device) headers['X-Curbsy-Device'] = device;
+  const dc = method !== 'GET' || path === 'member' ? await deviceCheckToken() : null;
+  if (dc) headers['X-Curbsy-DC'] = dc;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {

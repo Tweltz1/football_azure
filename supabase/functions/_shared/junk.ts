@@ -17,6 +17,7 @@ import {
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
 import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
+import type { DeviceChecker } from './junkDeviceCheck.ts';
 
 export const JUNK_CATEGORIES = [
   'furniture', 'appliances', 'electronics', 'home', 'kids', 'clothing', 'books', 'sports', 'tools', 'garden',
@@ -134,8 +135,10 @@ export interface JunkStore extends ClaimStore, PlusStore {
   addReview(r: JunkReview): Promise<boolean>;
   /** The pickups (claim ids) this person already rated or skipped. */
   reviewedClaims(reviewerId: string): Promise<string[]>;
-  /** Star ratings others left about this person (skips not counted). */
-  ratingFor(subjectId: string): Promise<{ total: number; count: number }>;
+  /** Star ratings others left about this person (skips not counted), newest first. */
+  reviewsAbout(subjectId: string): Promise<{ reviewerId: string; stars: number }[]>;
+  /** The phones (X-Curbsy-Device ids) this account has used. */
+  devicesOf(userId: string): Promise<string[]>;
   addFeedback(f: { id: string; userId: string; userName: string; body: string; createdAt: string; kind?: 'contact' | 'appeal'; itemId?: string | null }): Promise<void>;
   countFeedbackSince(userId: string, since: string): Promise<number>;
   /** Learning loop: a fix to the name or category the phone guessed (see addLabelFix in the handler). */
@@ -224,6 +227,8 @@ export interface JunkDeps extends PlusDeps {
   phone?: PhoneVerifier | null;
   /** Secret salt for phone-number hashes. */
   phonePepper?: string;
+  /** Apple DeviceCheck (junkDeviceCheck.ts); null keeps it off. */
+  deviceCheck?: DeviceChecker | null;
 }
 
 type Body = Record<string, unknown>;
@@ -378,7 +383,7 @@ export interface OwnerCard {
   accountVerified: boolean;
   /** Confirmed a phone number by text code. */
   phoneVerified: boolean;
-  /** Finished pickups as giver or taker. */
+  /** Finished pickups as giver or taker, with real other people only (see ownerCard). */
   pickups: number;
   /** Average stars from other people (one decimal), null until someone rates them. */
   rating: number | null;
@@ -565,32 +570,67 @@ export async function junkRoute(
     if (claims.some((c) => c.claimerId === me)) return true;
     return (await store.messagesFor(me, 500)).some((m) => m.itemId === item.id && m.fromId === item.ownerId && m.toId === me);
   };
-  /** What others see about a member: when they joined, how they sign in, finished pickups, stars and badges. */
+  /** What others see about a member: when they joined, how they sign in, finished pickups, stars and badges.
+   *  Anti-faking (Tyler, 2026-12-02): pickups, stars and "given away" only count with a REAL other person: not banned,
+   *  never used the same phone, not the same confirmed number. Trusted neighbor also needs the member to be Verified
+   *  and 3+ of those people to be Verified themselves, so a ring of throwaway Gmail accounts can't vouch for each other.
+   *  Stars count once per person (their latest). */
+  const memberCache = new Map<string, Promise<{ m: JunkMember | null; devices: Set<string> }>>();
+  const memberInfo = (id: string) => {
+    if (!memberCache.has(id)) memberCache.set(id, Promise.all([store.member(id), store.devicesOf(id)]).then(([m, d]) => ({ m, devices: new Set(d) })));
+    return memberCache.get(id)!;
+  };
+  const isVerified = (m: JunkMember | null) => !!m && !m.bannedAt && (VERIFIED_PROVIDERS.includes(m.provider ?? '') || !!m.phoneAt);
+  const realPartner = async (userId: string, otherId: string) => {
+    if (otherId === userId) return null;
+    const [mine, theirs] = await Promise.all([memberInfo(userId), memberInfo(otherId)]);
+    if (!theirs.m || theirs.m.bannedAt) return null;
+    for (const d of theirs.devices) if (mine.devices.has(d)) return null;
+    if (mine.m?.phoneHash && mine.m.phoneHash === theirs.m.phoneHash) return null;
+    return theirs.m;
+  };
   const ownerCard = async (userId: string): Promise<OwnerCard> => {
-    const [m, theirs, pickups, stars] = await Promise.all([
-      store.member(userId), store.byOwner(userId), store.finishedPickups(userId), store.ratingFor(userId),
-    ]);
+    const [{ m }, allPickups, stars] = await Promise.all([memberInfo(userId), store.finishedPickups(userId), store.reviewsAbout(userId)]);
     const since = m?.joinedAt ?? null;
-    const partners = new Set(pickups.map((c) => (c.ownerId === userId ? c.claimerId : c.ownerId)));
+    const partnerOf = (c: JunkClaim) => (c.ownerId === userId ? c.claimerId : c.ownerId);
+    const real = new Map<string, JunkMember>();
+    for (const id of new Set(allPickups.map(partnerOf))) {
+      const p = await realPartner(userId, id);
+      if (p) real.set(id, p);
+    }
+    const pickups = allPickups.filter((c) => real.has(partnerOf(c)));
+    const verifiedPartners = [...real.values()].filter(isVerified).length;
+    const accountVerified = isVerified(m);
+    const latest = new Map<string, number>();
+    for (const r of stars) if (real.has(r.reviewerId) && !latest.has(r.reviewerId)) latest.set(r.reviewerId, r.stars);
+    const counted = [...latest.values()];
     return {
       since,
       provider: m?.provider ?? null,
-      given: theirs.filter((x) => x.status === 'gone').length,
+      given: pickups.filter((c) => c.ownerId === userId).length,
       isNew: !since || now.getTime() - Date.parse(since) < NEW_MEMBER_DAYS * 86_400_000,
-      verified: partners.size >= VERIFIED_PICKUPS,
-      accountVerified: VERIFIED_PROVIDERS.includes(m?.provider ?? '') || !!m?.phoneAt,
+      verified: accountVerified && verifiedPartners >= VERIFIED_PICKUPS,
+      accountVerified,
       phoneVerified: !!m?.phoneAt,
       pickups: pickups.length,
-      rating: stars.count ? Math.round((stars.total / stars.count) * 10) / 10 : null,
-      ratings: stars.count,
+      rating: counted.length ? Math.round((counted.reduce((a, n) => a + n, 0) / counted.length) * 10) / 10 : null,
+      ratings: counted.length,
     };
   };
   /** Member cards for everyone on the way to the poster's item. */
   const claimerCards = async (claims: JunkClaim[]) =>
     new Map(await Promise.all([...new Set(claims.map((c) => c.claimerId))].map(async (id) => [id, await ownerCard(id)] as const)));
-  // Curbsy signs in with Apple or Google. Older GitHub sign-ins keep new-account limits. A confirmed phone lifts them
-  // (but not the crowded-phone limit).
-  const newAccount = () => crowdedDevice || (!myMember?.phoneAt && (ctx.userProvider === 'github' || (!!ctx.userCreatedAt && now.getTime() - Date.parse(ctx.userCreatedAt) < NEW_ACCOUNT_HOURS * 3_600_000)));
+  // New-account limits (fewer posts, trips and chats a day) apply to: a phone crowded with accounts; the first 48 hours
+  // (a confirmed phone skips that); old GitHub sign-ins; and anyone not Verified until their first real pickup.
+  // A DeviceCheck-capable request that Apple refused also counts as new (set in gate()).
+  let unprovenDevice = false;
+  const newAccount = async () => {
+    if (crowdedDevice || unprovenDevice) return true;
+    const young = !!ctx.userCreatedAt && now.getTime() - Date.parse(ctx.userCreatedAt) < NEW_ACCOUNT_HOURS * 3_600_000;
+    if (!myMember?.phoneAt && (young || ctx.userProvider === 'github')) return true;
+    const card = await ownerCard(me);
+    return !card.accountVerified && card.pickups === 0;
+  };
 
   // ---- Browse (no sign-in needed) ----
   if (section === 'items' && !a && method === 'GET') {
@@ -665,13 +705,28 @@ export async function junkRoute(
   const myName = myMember?.name || publicName(ctx.displayName) || 'Neighbor';
   // Contact messages and appeals are private to the person running Curbsy, so they keep the full sign-in name.
   const contactName = str(ctx.displayName, 80) || myName;
+  /** Apple DeviceCheck: whether Apple has this iPhone marked as a banned account's (survives erasing the phone). When
+   *  this account is banned, marks the iPhone. A token Apple refuses means a faked request: new-account limits. */
+  const appleBanned = async (bannedHere: boolean) => {
+    if (!deps.deviceCheck || !ctx.deviceToken) return false;
+    try {
+      if (bannedHere) { await deps.deviceCheck.markBanned(ctx.deviceToken); return true; }
+      const flagged = await deps.deviceCheck.banned(ctx.deviceToken);
+      if (flagged === null) unprovenDevice = true;
+      return flagged === true;
+    } catch (err) {
+      ctx.log.warn('junk: DeviceCheck failed', err);
+      return false;
+    }
+  };
   /** Posting and messaging need the Terms agreed to (App Store guideline 1.2), and no ban. */
   let crowdedDevice = false;
   const gate = async (): Promise<Res | null> => {
     const m = await store.member(me);
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
     crowdedDevice = !!phone && phone.accounts > ACCOUNTS_PER_DEVICE;
-    if (m?.bannedAt || phone?.banned) return { status: 403, body: 'Your account can\'t post or send messages on Curbsy after repeated or serious rule breaks. If that\'s a mistake, tap Appeal in the Me tab.' };
+    const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
+    if (m?.bannedAt || phone?.banned || dcBanned) return { status: 403, body: 'Your account can\'t post or send messages on Curbsy after repeated or serious rule breaks. If that\'s a mistake, tap Appeal in the Me tab.' };
     if (!m?.termsAt) return { status: 428, body: 'Please agree to the Curbsy Terms first.' };
     if (ctx.userCreatedAt && (m.joinedAt !== ctx.userCreatedAt || (m.provider ?? null) !== (ctx.userProvider ?? null))) {
       await store.touchMember(me, ctx.userCreatedAt, ctx.userProvider ?? null);
@@ -683,8 +738,9 @@ export async function junkRoute(
     const m = await store.member(me);
     // A ban that came from a banned phone (another account) shows as banned too.
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
+    const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
     return ok({
-      terms: !!m?.termsAt, banned: !!m?.bannedAt || !!phone?.banned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
+      terms: !!m?.termsAt, banned: !!m?.bannedAt || !!phone?.banned || dcBanned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
       ...(m?.banReason ? { reason: m.banReason } : {}),
       // What neighbors see about you (Me tab).
       card: await ownerCard(me),
@@ -731,6 +787,7 @@ export async function junkRoute(
     }
     if (!right) return bad('That code didn\'t match or has expired. Send a new one.');
     await store.setPhone(me, hash, phone.slice(-4), nowIso);
+    memberCache.delete(me);
     return ok({ verified: true, phone: phone.slice(-4), card: await ownerCard(me) });
   }
   // "Your name on Curbsy": what neighbors see on listings, messages and trips. Empty goes back to the sign-in first name.
@@ -859,7 +916,7 @@ export async function junkRoute(
   if (section === 'items' && !a && method === 'POST') {
     const stop = await gate();
     if (stop) return stop;
-    if (await store.countItemsSince(me, daysAgo(now, 1)) >= (newAccount() ? NEW_ITEMS_PER_DAY : ITEMS_PER_DAY)) {
+    if (await store.countItemsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_ITEMS_PER_DAY : ITEMS_PER_DAY)) {
       return { status: 429, body: 'You\'ve posted a lot today. Try again tomorrow.' };
     }
     const read = readFields(body, me, null);
@@ -969,7 +1026,7 @@ export async function junkRoute(
     if (last && last.status !== 'cancelled' && last.endedAt && now.getTime() - Date.parse(last.endedAt) < RECLAIM_COOLDOWN_MIN * 60_000) {
       return { status: 429, body: 'Your last claim on this was released. Give others a chance for a bit, or message the poster.' };
     }
-    if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (newAccount() ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
+    if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
       return { status: 429, body: 'That\'s a lot of trips today. Try again tomorrow.' };
     }
     const claim = newClaim({ id: ctx.newId(), itemId: item.id, ownerId: item.ownerId, claimerId: me, claimerName: myName, km, now, shared: !!item.firstCome || bundle, pieceIds });
@@ -1200,7 +1257,7 @@ export async function junkRoute(
         const firsts = new Map<string, JunkMessage>();
         for (const m of mine) firsts.set(`${m.itemId}/${m.fromId === me ? m.toId : m.fromId}`, m); // oldest wins (list is newest first)
         for (const [k, m] of firsts) if (m.fromId === me && m.createdAt >= since) started.add(k);
-        if (started.size >= (newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
+        if (started.size >= (await newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
           return { status: 429, body: 'That\'s a lot of new conversations today. Try again tomorrow.' };
         }
       }

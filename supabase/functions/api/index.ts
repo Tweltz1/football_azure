@@ -11,6 +11,7 @@ import { cardsRoute } from '../_shared/cards.ts';
 import { geminiJunkDetector, junkRoute, type JunkDeps } from '../_shared/junk.ts';
 import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
+import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
 import { applePushSender } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
@@ -92,6 +93,12 @@ const junk: JunkDeps = {
   },
   // Phone check by text code: off until the Twilio Verify secrets are set (Tyler chose Apple-only for now, 2026-12-02).
   phone: twilioVerifier(Deno.env.get('CURBSY_TWILIO_ACCOUNT_SID'), Deno.env.get('CURBSY_TWILIO_AUTH_TOKEN'), Deno.env.get('CURBSY_TWILIO_VERIFY_SID')),
+  // Apple DeviceCheck (a key with DeviceCheck ticked; falls back to the APNs key in case that one has it too).
+  deviceCheck: appleDeviceChecker({
+    keyId: Deno.env.get('CURBSY_DEVICECHECK_KEY_ID') ?? Deno.env.get('APNS_KEY_ID'),
+    teamId: Deno.env.get('APNS_TEAM_ID'),
+    privateKey: Deno.env.get('CURBSY_DEVICECHECK_KEY') ?? Deno.env.get('APNS_PRIVATE_KEY'),
+  }),
   phonePepper: Deno.env.get('CURBSY_PHONE_PEPPER') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
 };
 const dnd = {
@@ -113,7 +120,7 @@ const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device, x-curbsy-dc',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
 };
 
@@ -316,6 +323,7 @@ Deno.serve(async (req) => {
       userCreatedAt: user?.createdAt ?? null,
       userProvider: user?.provider ?? null,
       deviceId: /^[0-9A-Fa-f-]{36}$/.test(req.headers.get('X-Curbsy-Device') ?? '') ? req.headers.get('X-Curbsy-Device')!.toLowerCase() : null,
+      deviceToken: /^[A-Za-z0-9+/=]{20,6000}$/.test(req.headers.get('X-Curbsy-DC') ?? '') ? req.headers.get('X-Curbsy-DC') : null,
     };
 
     const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));

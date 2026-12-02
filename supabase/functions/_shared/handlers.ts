@@ -57,6 +57,8 @@ export interface Ctx {
   userProvider?: string | null;
   /** The phone's lasting id from the Curbsy app (X-Curbsy-Device header), used to keep banned people off that phone. */
   deviceId?: string | null;
+  /** Apple DeviceCheck token from the Curbsy iPhone app (X-Curbsy-DC header). */
+  deviceToken?: string | null;
 }
 
 export interface Res {

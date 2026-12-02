@@ -238,10 +238,14 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       const data = must(await db.from('junk_reviews').select('claim_id').eq('reviewer_id', reviewerId).limit(1000)) as { claim_id: string }[] | null;
       return (data ?? []).map((r) => r.claim_id);
     },
-    async ratingFor(subjectId) {
-      const data = must(await db.from('junk_reviews').select('stars').eq('subject_id', subjectId).gt('stars', 0).limit(2000)) as { stars: number }[] | null;
-      const rows = data ?? [];
-      return { total: rows.reduce((n, r) => n + r.stars, 0), count: rows.length };
+    async reviewsAbout(subjectId) {
+      const data = must(await db.from('junk_reviews').select('reviewer_id, stars').eq('subject_id', subjectId).gt('stars', 0)
+        .order('created_at', { ascending: false }).limit(2000)) as { reviewer_id: string; stars: number }[] | null;
+      return (data ?? []).map((r) => ({ reviewerId: r.reviewer_id, stars: r.stars }));
+    },
+    async devicesOf(userId) {
+      const data = must(await db.from('junk_devices').select('device_id').eq('user_id', userId).limit(50)) as { device_id: string }[] | null;
+      return (data ?? []).map((r) => r.device_id);
     },
     async touchMember(userId, joinedAt, provider) {
       must(await db.from('junk_members').upsert({ user_id: userId, joined_at: joinedAt, provider }, { onConflict: 'user_id' }));

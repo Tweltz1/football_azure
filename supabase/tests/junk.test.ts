@@ -122,10 +122,10 @@ function world(detection: JunkDetection | null = null) {
       return true;
     },
     async reviewedClaims(reviewerId) { return reviews.filter((r) => r.reviewerId === reviewerId).map((r) => r.claimId); },
-    async ratingFor(subjectId) {
-      const rows = reviews.filter((r) => r.subjectId === subjectId && r.stars > 0);
-      return { total: rows.reduce((n, r) => n + r.stars, 0), count: rows.length };
+    async reviewsAbout(subjectId) {
+      return reviews.filter((r) => r.subjectId === subjectId && r.stars > 0).reverse().map((r) => ({ reviewerId: r.reviewerId, stars: r.stars }));
     },
+    async devicesOf(userId) { return [...devices.keys()].filter((k) => k.endsWith(`/${userId}`)).map((k) => k.split('/')[0]); },
     async countPhoneSendsSince(q, since) {
       return phoneSends.filter((x) => x.at >= since && (!q.userId || x.userId === q.userId) && (!q.phoneHash || x.hash === q.phoneHash)).length;
     },
@@ -1146,4 +1146,69 @@ test('phone check: code by text earns Verified, one number per account, caps and
   for (const n of ['7158320001', '7158320002']) assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: n }))?.status, 200);
   assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320003' }))?.status, 200);
   assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320004' }))?.status, 429);
+});
+
+// Anti-faking: pickups, stars and Trusted neighbor only count with real, separate, Verified people.
+const D1 = 'aaaaaaaa-0000-4000-8000-000000000001';
+const D2 = 'aaaaaaaa-0000-4000-8000-000000000002';
+const pickup = async (w: ReturnType<typeof world>, giver: string, taker: string, giverPhone: string | null, takerPhone: string | null, stars = 5) => {
+  w.usePhone(giverPhone);
+  const item = await w.post(giver, { title: `Thing ${Math.random()}` });
+  w.usePhone(takerPhone);
+  assert.equal((await w.call(taker, 'POST', `junk/items/${item.id}/claim`, north(0.1)))?.status, 200);
+  assert.equal((await w.call(taker, 'POST', 'junk/claim/done'))?.status, 200);
+  const claimId = w.claims[w.claims.length - 1].id;
+  assert.equal((await w.call(taker, 'POST', 'junk/reviews', { claimId, stars }))?.status, 200);
+  w.usePhone(null);
+};
+const cardOf = async (w: ReturnType<typeof world>, who: string) =>
+  ((await w.call(CARL, 'GET', `junk/items/${(await w.post(who, { title: 'Peek' })).id}`))?.body as { owner: Record<string, unknown> }).owner;
+
+test('pickups and stars between two accounts on the same phone do not count', async () => {
+  const w = world();
+  await pickup(w, ALICE, BOB, D1, D1);
+  const card = await cardOf(w, ALICE);
+  assert.deepEqual([card.pickups, card.ratings, card.rating, card.given], [0, 0, null, 0]);
+});
+
+test('a real pickup counts; several ratings from one person count once', async () => {
+  const w = world();
+  await pickup(w, ALICE, BOB, D1, D2, 5);
+  await pickup(w, ALICE, BOB, D1, D2, 1);
+  const card = await cardOf(w, ALICE);
+  assert.deepEqual([card.pickups, card.ratings, card.rating, card.given], [2, 1, 1, 2]);
+  // Banned partners stop counting.
+  w.members.get(BOB)!.bannedAt = w.now();
+  assert.equal((await cardOf(w, ALICE)).pickups, 0);
+});
+
+test('Trusted neighbor needs Verified partners: a ring of Gmail accounts gets nothing', async () => {
+  const w = world();
+  const ids = ['44444444-4444-4444-8444-444444444441', '44444444-4444-4444-8444-444444444442', '44444444-4444-4444-8444-444444444443'];
+  ids.forEach((id) => w.members.set(id, { termsAt: '2026-11-01T00:00:00Z', bannedAt: null }));
+  ids.forEach((id) => w.providers.set(id, 'google'));
+  for (const [k, id] of ids.entries()) await pickup(w, ALICE, id, D1, `bbbbbbbb-0000-4000-8000-00000000000${k}`);
+  let card = await cardOf(w, ALICE);
+  assert.equal(card.pickups, 3);
+  assert.equal(card.verified, false, 'partners are only Google sign-ins');
+  // Same three people signed in with Apple: now it counts.
+  ids.forEach((id) => w.providers.set(id, 'apple'));
+  w.usePhone('bbbbbbbb-0000-4000-8000-000000000000');
+  for (const id of ids) await w.post(id, { title: 'Refresh' });
+  w.usePhone(null);
+  card = await cardOf(w, ALICE);
+  assert.equal(card.verified, true);
+  // And a Google-only member never gets Trusted neighbor, however many pickups.
+  w.providers.set(ALICE, 'google');
+  assert.equal((await cardOf(w, ALICE)).verified, false);
+});
+
+test('not Verified: new-account limits stay until the first real pickup', async () => {
+  const w = world();
+  w.providers.set(BOB, 'google');
+  for (let k = 0; k < 3; k++) await w.post(BOB, { title: `Chair ${k}` });
+  const up = await w.call(BOB, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal((await w.call(BOB, 'POST', 'junk/items', { title: 'Chair 4', photos: [(up?.body as { path: string }).path], ...HOME }))?.status, 429);
+  // Apple sign-in (older than 48 hours) gets the normal limits.
+  for (let k = 0; k < 4; k++) await w.post(ALICE, { title: `Lamp ${k}` });
 });
