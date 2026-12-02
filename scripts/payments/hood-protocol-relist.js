@@ -24,16 +24,20 @@ HOW IT PLAYS
 - Each round the Host picks a Wingman and everyone votes.
 - Pass Chill house rules to save the night, or Chaos rules to wreck it.
 - Powers let the Host read someone's texts, check the group chat or kick someone out.
+- Some Crew have a secret move: the Hype Man's vote counts twice, the DJ can call off a vote, the Roommate peeks at the next rule.
+- Keep a private notebook of who you trust, and throw quick reactions at the table.
 
 THE BASEMENT
-- Hang out between rounds: video games, cup pong, cup flip, the couch.
+- Hang out between rounds: video games, cornhole, pool, the couch.
+- Win at cornhole or pool to earn a perk for the next vote.
+- The room dresses up for Halloween, the holidays, New Year's and more.
 - Unlock new looks for your character as you play and win.
 - Climb the leaderboard when you sign in.
 
 Free, no ads, no in-app purchases.`,
 };
 
-const NOTES = 'Hood Protocol 1.0 was rejected under 4.3(b) and 1.4.3. We agreed with the feedback and reworked the theme: all drinking and drug content is gone (no alcohol, bong, keg or drinking games anywhere in the app, icon or screenshots). It is now a hidden-role social deduction game set at a basement game night, with its own rules engine, bots, nearby play without internet, online rooms and unlockable characters. '
+const NOTES = 'Hood Protocol 1.0 was rejected under 4.3(b) and 1.4.3. We agreed with the feedback and reworked the theme: all drinking and drug content is gone (no alcohol, bong, keg, cup games or drinking games anywhere in the app, icon or screenshots; the basement activities are video games, cornhole and pool). It is now a hidden-role social deduction game set at a basement game night, with its own rules (16-card deck, Crew specialties such as Hype Man, DJ and Roommate, basement perks earned by winning cornhole or pool), a private suspicion notebook, quick reactions, themed nights, bots, nearby play without internet, online rooms and unlockable characters. '
   + 'To try it: tap Play vs bots on the home screen to play a full game alone; no account needed. Nearby play needs two devices on the same Wi-Fi/Bluetooth; Online uses a 4-letter room code. Sign-in (Apple, Google or email) is optional and only saves wins/unlocks: person icon at the top right. Delete account is on the same screen. Free, no in-app purchases.';
 
 // Everything not listed stays as answered; this only clears the drug/alcohol answer.
