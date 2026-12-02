@@ -1,0 +1,230 @@
+/* Looks for the shop app, picked by look.js (html[data-look]). Loaded last, so each look restyles
+   the whole shop app without touching layout code in the pages. "classic" adds nothing. */
+
+/* =====================================================================
+   Shared by the new looks: stage strip, Bay as grouped lists, step-by-step check-in
+   ===================================================================== */
+html:is([data-look="floor"],[data-look="bright"]) .age-key{display:none}
+.look-stage{display:none}
+html:is([data-look="floor"],[data-look="bright"]) .look-pipe{display:flex;gap:0;margin:6px 0 22px;overflow-x:auto;scrollbar-width:none}
+html:is([data-look="floor"],[data-look="bright"]) .look-pipe::-webkit-scrollbar{display:none}
+html:is([data-look="floor"],[data-look="bright"]) .look-step{position:relative;flex:1 1 0;min-width:108px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:inherit}
+html:is([data-look="floor"],[data-look="bright"]) .look-step-n{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+html:is([data-look="floor"],[data-look="bright"]) .look-step-l{font-size:12.5px;font-weight:600;white-space:nowrap}
+html:is([data-look="floor"],[data-look="bright"]) .look-step.empty .look-step-n{opacity:.35}
+html:is([data-look="floor"],[data-look="bright"]) .col.look-flash{animation:lookFlash 1.2s ease}
+@keyframes lookFlash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* Bay: one stage after another, top to bottom, instead of seven narrow columns. */
+html:is([data-look="floor"],[data-look="bright"]) .board-wrap{overflow:visible}
+html:is([data-look="floor"],[data-look="bright"]) .board-wrap .board{display:flex;flex-direction:column;gap:22px;min-width:0}
+html:is([data-look="floor"],[data-look="bright"]) .board .col{min-height:0;padding:0;border:0;background:transparent;box-shadow:none;scroll-margin-top:90px;border-radius:14px}
+html:is([data-look="floor"],[data-look="bright"]) .board .col-h{padding:0 2px 4px}
+html:is([data-look="floor"],[data-look="bright"]) .board .col-h h3{font-size:15px;margin:0}
+html:is([data-look="floor"],[data-look="bright"]) .board .stage-pill{display:none}
+html:is([data-look="floor"],[data-look="bright"]) .board .card .c-stagetime{display:none}
+
+/* Check-in: numbered steps. */
+html:is([data-look="floor"],[data-look="bright"]) #checkinForm{counter-reset:step}
+html:is([data-look="floor"],[data-look="bright"]) #checkinForm h3.form-sec{counter-increment:step;display:flex;align-items:center;gap:12px;
+  font-size:17px;letter-spacing:-.01em;text-transform:none;color:var(--fg);margin:18px 0 4px;padding-top:18px;border-top:1px solid var(--line)}
+html:is([data-look="floor"],[data-look="bright"]) #checkinForm h3.form-sec:first-of-type{border-top:0;padding-top:4px}
+html:is([data-look="floor"],[data-look="bright"]) #checkinForm h3.form-sec::before{content:counter(step);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:15px;font-weight:700;flex:none}
+
+/* =====================================================================
+   Look 1: "Shop Floor" — dark side rail, stage strip, Bay as wide rows
+   ===================================================================== */
+html[data-look="floor"]{
+  --rail:#0d1322; --rail-2:#161e31; --rail-fg:#c3cada; --rail-muted:#7f8aa3;
+  --bg:#f2f4f7;
+}
+@media (prefers-color-scheme:dark){html[data-look="floor"]:not([data-theme="light"]){--bg:#0b0e14;--rail:#070a12;--rail-2:#121827}}
+html[data-look="floor"] body{background:var(--bg)}
+
+/* Rail (computers and tablets) */
+@media (min-width:761px){
+  html[data-look="floor"]{--side-w:236px}
+  html[data-look="floor"] .topbar{position:fixed;left:0;top:0;bottom:0;width:var(--side-w);background:var(--rail);border:0;z-index:20;padding:0}
+  html[data-look="floor"] .topbar-in{flex-direction:column;align-items:stretch;height:100%;padding:18px 14px;gap:18px;max-width:none}
+  html[data-look="floor"] .topbar .brand{flex:none;padding:2px 6px 10px;border-bottom:1px solid rgba(255,255,255,.07)}
+  html[data-look="floor"] .topbar .brand h1,html[data-look="floor"] .topbar .brand b,html[data-look="floor"] .topbar .brand strong{color:#fff}
+  html[data-look="floor"] .topbar .brand *{color:#fff}
+  html[data-look="floor"] .topbar .brand small,html[data-look="floor"] .topbar .brand p,html[data-look="floor"] .topbar .brand span{color:var(--rail-muted)}
+  html[data-look="floor"] .topbar .tabs.has-icons{position:static;flex:1 1 auto;width:auto;background:transparent;border:0;padding:0;gap:3px}
+  html[data-look="floor"] .topbar .tabs.has-icons .tab{color:var(--rail-fg);font-size:14.5px;padding:11px 12px;border-radius:10px}
+  html[data-look="floor"] .topbar .tabs.has-icons .tab:hover{background:var(--rail-2);color:#fff}
+  html[data-look="floor"] .topbar .tabs.has-icons .tab[aria-current="page"]{background:var(--rail-2);color:#fff;box-shadow:inset 3px 0 0 #7c8cff}
+  html[data-look="floor"] .topbar .tabs.has-icons .tab[aria-current="page"] .tab-i{color:#9aa8ff}
+  html[data-look="floor"] .topbar .signout{background:transparent !important;border-color:rgba(255,255,255,.14) !important;color:var(--rail-fg) !important;display:flex !important;justify-content:center;align-items:center;gap:8px}
+html[data-look="floor"] .topbar .signout *{color:inherit !important}
+  html[data-look="floor"] .topbar .signout:hover{background:var(--rail-2);color:#fff}
+  html[data-look="floor"] body:has(#shopChrome:not([hidden])) main{margin-left:var(--side-w);padding-top:26px;padding-inline:34px;max-width:none}
+  html[data-look="floor"] body:has(#shopChrome:not([hidden])) .demo-note{margin-left:var(--side-w)}
+  html[data-look="floor"] .sheet{top:0}
+}
+@media (min-width:761px) and (max-width:1099px){
+  html[data-look="floor"]{--side-w:92px}
+  html[data-look="floor"] .topbar .brand{display:flex;justify-content:center}
+  html[data-look="floor"] .topbar .brand :is(div,span,p,small,h1){display:none}
+}
+
+/* Page heading */
+html[data-look="floor"] .board-top h2{font-size:28px;letter-spacing:-.03em}
+html[data-look="floor"] .plan-banner{background:var(--surface);border:1px solid var(--line);box-shadow:none;border-radius:12px;padding:8px 10px 8px 16px}
+
+/* Stage strip: one connected bar */
+html[data-look="floor"] .look-pipe{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+html[data-look="floor"] .look-step{padding:10px 18px 10px 16px;border-radius:11px}
+html[data-look="floor"] .look-step:hover{background:var(--surface-2)}
+html[data-look="floor"] .look-step-l{color:var(--muted)}
+html[data-look="floor"] .look-step.warn{background:var(--warn-bg)}
+html[data-look="floor"] .look-step.warn .look-step-n{color:var(--warn)}
+html[data-look="floor"] .look-step.ok{background:var(--ok-bg)}
+html[data-look="floor"] .look-step.ok .look-step-n{color:var(--ok)}
+html[data-look="floor"] .look-step-arrow{position:absolute;right:-5px;top:50%;width:10px;height:10px;border-top:2px solid var(--line-strong);border-right:2px solid var(--line-strong);transform:translateY(-50%) rotate(45deg);z-index:1}
+
+/* Stage groups with wide rows */
+html[data-look="floor"] .board .col{background:var(--surface);border:1px solid var(--line);overflow:hidden;gap:0}
+html[data-look="floor"] .board .col-h{padding:12px 18px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+html[data-look="floor"] .board .col.is-approval .col-h{background:var(--warn-bg)}
+html[data-look="floor"] .board .col.is-ready .col-h{background:var(--ok-bg)}
+html[data-look="floor"] .board .stage-controls:not([hidden]){padding:8px 18px}
+html[data-look="floor"] .board .card{margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);box-shadow:none;transform:none !important;padding:14px 18px 14px 22px}
+html[data-look="floor"] .board .card:last-child{border-bottom:0}
+html[data-look="floor"] .board .card:hover{background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+@media (min-width:1000px){
+  html[data-look="floor"] .board .card{display:grid;grid-template-columns:minmax(200px,1.1fr) minmax(200px,1.6fr) minmax(170px,auto) 140px;grid-template-areas:"veh concern bits foot" "cust concern bits foot";
+    align-items:center;column-gap:22px;row-gap:2px}
+  html[data-look="floor"] .board .card .c-veh{grid-area:veh;font-size:15.5px}
+  html[data-look="floor"] .board .card .c-cust{grid-area:cust}
+  html[data-look="floor"] .board .card .c-concern{grid-area:concern;color:var(--fg);font-size:14px}
+  html[data-look="floor"] .board .card .c-extra{grid-area:concern;align-self:end}
+  html[data-look="floor"] .board .card .c-bits{grid-area:bits;margin:0}
+  html[data-look="floor"] .board .card .c-foot{grid-area:foot;margin:0;justify-content:flex-end}
+  html[data-look="floor"] .board .card .c-urg{position:static;grid-area:veh;justify-self:end;align-self:start}
+  html[data-look="floor"] .board .card .c-veh span{display:none}
+}
+html[data-look="floor"] .board .card::before{border-radius:0}
+
+/* Car screen: dark header, stage steps always in view */
+html[data-look="floor"] .sheet .sheet-h{background:var(--rail);color:#fff;border-bottom:0}
+html[data-look="floor"] .sheet .sheet-h *{color:inherit}
+html[data-look="floor"] .sheet .sheet-h h2{color:#fff}
+html[data-look="floor"] .sheet .sheet-h .muted{color:var(--rail-muted)}
+html[data-look="floor"] .sheet .sheet-h a,html[data-look="floor"] .sheet .sheet-h .linkbtn{color:#a9b5ff}
+html[data-look="floor"] .sheet .x{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);color:#fff}
+
+/* Check-in as a wide card with steps */
+html[data-look="floor"] #checkinForm{max-width:880px;padding:30px 34px}
+
+/* Phone */
+@media (max-width:760px){
+  html[data-look="floor"] .topbar{background:var(--rail) !important;border:0}
+  html[data-look="floor"] .topbar .brand *{color:#fff}
+  html[data-look="floor"] .topbar .brand small,html[data-look="floor"] .topbar .brand p{color:var(--rail-muted)}
+  html[data-look="floor"] .topbar .signout{background:transparent;border-color:rgba(255,255,255,.18);color:#fff}
+  html[data-look="floor"] .tabs.has-icons{background:var(--rail) !important;border-top:0 !important}
+  html[data-look="floor"] .tabs.has-icons .tab{color:var(--rail-muted)}
+  html[data-look="floor"] .tabs.has-icons .tab[aria-current="page"],html[data-look="floor"] .tabs.has-icons .tab.more-on{color:#fff}
+  html[data-look="floor"] .tabs.has-icons .tab[aria-current="page"] .tab-i,html[data-look="floor"] .tabs.has-icons .tab.more-on .tab-i{background:rgba(124,140,255,.22) !important;color:#b8c2ff}
+  html[data-look="floor"] .look-pipe{margin:2px 0 16px}
+  html[data-look="floor"] .look-step{min-width:92px;padding:8px 12px}
+  html[data-look="floor"] .look-step-n{font-size:22px}
+  html[data-look="floor"] .look-step-l{font-size:11.5px}
+  html[data-look="floor"] .board .card{padding:13px 14px 13px 18px}
+}
+
+/* =====================================================================
+   Look 2: "Bright" — warm and friendly, tabs across the top, Bay as big tiles
+   ===================================================================== */
+html[data-look="bright"]{
+  --bg:#fbf6ef; --surface:#ffffff; --surface-2:#f7f0e6; --fg:#1d1813; --muted:#6f655b; --line:#ecdfcf; --line-strong:#dfcdb7;
+  --accent:#f0561d; --accent-2:#ff8a3d; --accent-fg:#ffffff; --accent-soft:#ffeadf; --accent-ink:#c8410f;
+  --grad:linear-gradient(135deg,#f0561d 0%,#ff7a2f 100%);
+  --bubble-out:#f0561d;
+  --r:14px; --r-lg:20px;
+  --f-display:"Plus Jakarta Sans","Geist",system-ui,sans-serif; --f-body:"Plus Jakarta Sans","Geist",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){html[data-look="bright"]:not([data-theme="light"]){
+  --bg:#17120e; --surface:#221b15; --surface-2:#2a221b; --fg:#f6efe7; --muted:#b4a797; --line:#3a2f25; --line-strong:#4a3d30;
+  --accent:#ff7a3d; --accent-soft:#3a2518; --accent-ink:#ffab7d; --bubble-out:#e0581f}}
+html[data-look="bright"] body{background:var(--bg);font-family:var(--f-body);font-size:15.5px}
+html[data-look="bright"] :is(h1,h2,h3,button,input,select,textarea){font-family:var(--f-body)}
+html[data-look="bright"] .btn.primary{box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+html[data-look="bright"] .btn{border-radius:12px}
+html[data-look="bright"] .brand-mark{background:var(--grad);border-radius:12px}
+
+/* Tabs across the top on computers */
+@media (min-width:761px){
+  html[data-look="bright"] .topbar{background:var(--surface);border-bottom:1px solid var(--line)}
+  html[data-look="bright"] .topbar-in{max-width:1320px;margin:0 auto;padding:10px 28px;gap:24px}
+  html[data-look="bright"] .topbar .brand{flex:none}
+  html[data-look="bright"] .topbar .tabs.has-icons{position:static;flex:1 1 auto;flex-direction:row;width:auto;justify-content:center;background:transparent;border:0;padding:0;gap:4px;overflow:visible}
+  html[data-look="bright"] .topbar .tabs.has-icons .tab{padding:9px 14px;border-radius:999px;font-size:14px;color:var(--muted);gap:7px}
+  html[data-look="bright"] .topbar .tabs.has-icons .tab[data-view="settings"]{margin-top:0;margin-left:10px}
+  html[data-look="bright"] .topbar .tabs.has-icons .tab[aria-current="page"]{background:var(--fg);color:var(--surface)}
+  html[data-look="bright"] .topbar .tabs.has-icons .tab[aria-current="page"] .tab-i{color:var(--surface)}
+  html[data-look="bright"] body:has(#shopChrome:not([hidden])) main{margin-left:auto;margin-right:auto;max-width:1320px;padding:26px 28px}
+  html[data-look="bright"] body:has(#shopChrome:not([hidden])) .demo-note{margin-left:0}
+}
+@media (min-width:761px) and (max-width:1180px){
+  html[data-look="bright"] .topbar .tabs.has-icons .tab-l{display:none}
+  html[data-look="bright"] .topbar .tabs.has-icons .tab[aria-current="page"] .tab-l{display:inline}
+}
+
+html[data-look="bright"] .board-top h2{font-size:30px;letter-spacing:-.03em}
+html[data-look="bright"] .plan-banner{background:#fff3d6;border:0;border-radius:16px;box-shadow:none}
+html[data-look="bright"] .qf{border-radius:999px}
+html[data-look="bright"] .qf[aria-pressed="true"],html[data-look="bright"] .qf.on{background:var(--fg);color:var(--surface)}
+
+/* Stage strip: big friendly pills */
+html[data-look="bright"] .look-pipe{gap:10px}
+html[data-look="bright"] .look-step{flex:0 0 auto;min-width:0;flex-direction:row;align-items:center;gap:9px;padding:9px 16px 9px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+html[data-look="bright"] .look-step:hover{border-color:var(--accent)}
+html[data-look="bright"] .look-step-n{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--surface-2);font-size:15px}
+html[data-look="bright"] .look-step-l{font-size:14px}
+html[data-look="bright"] .look-step.warn .look-step-n{background:#ffe1b3;color:#8a4b00}
+html[data-look="bright"] .look-step.ok .look-step-n{background:#d5f2e2;color:#0b6b46}
+html[data-look="bright"] .look-step-arrow{display:none}
+
+/* Bay: one wall of big tiles, each marked with its stage */
+html[data-look="bright"] .board-wrap .board{display:grid;align-content:start;grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:auto;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;align-items:stretch}
+html[data-look="bright"] .board .col{display:contents}
+html[data-look="bright"] .board .col > :not(.card){display:none !important}
+html[data-look="bright"] .board .card{margin:0;padding:16px 18px 14px;border-radius:18px;border:1px solid var(--line);box-shadow:0 1px 0 var(--line);gap:6px;height:auto;min-height:0}
+html[data-look="bright"] .board .card:hover{transform:translateY(-3px);box-shadow:0 12px 24px -12px rgba(60,30,0,.25)}
+html[data-look="bright"] .board .card.look-flash{animation:lookFlash 1.2s ease}
+html[data-look="bright"] .board .card .c-veh{font-size:18px;font-weight:700;letter-spacing:-.02em}
+html[data-look="bright"] .board .card .c-concern{color:var(--fg);font-size:14px}
+html[data-look="bright"] .board .card .c-foot{margin-top:auto;padding-top:8px;border-top:1px dashed var(--line)}
+html[data-look="bright"] .board .card .look-stage{display:inline-flex;align-self:flex-start;margin:0 0 2px;padding:3px 10px;border-radius:999px;background:var(--surface-2);color:var(--fg);font-weight:700;font-size:12px}
+html[data-look="bright"] .board .col.is-approval .card .look-stage{background:#ffe1b3;color:#8a4b00}
+html[data-look="bright"] .board .col.is-ready .card .look-stage{background:#d5f2e2;color:#0b6b46}
+html[data-look="bright"] .board .card .c-urg{position:absolute;top:14px;right:14px}
+html[data-look="bright"] .board .card{position:relative}
+html[data-look="bright"] .board .card::before{display:none}
+html[data-look="bright"] .board .card.age-ok{box-shadow:inset 0 4px 0 #2fb67c}
+html[data-look="bright"] .board .card.age-mid{box-shadow:inset 0 4px 0 #f0a020}
+html[data-look="bright"] .board .card.age-old{box-shadow:inset 0 4px 0 #e5484d}
+
+/* Car screen: warm header */
+html[data-look="bright"] .sheet{border-radius:22px 0 0 22px}
+html[data-look="bright"] .sheet .sheet-h{background:linear-gradient(135deg,#fff1e6,#ffe3cf);border-bottom:1px solid var(--line)}
+html[data-look="bright"] .sheet-body > .sec{border-radius:18px}
+
+/* Check-in */
+html[data-look="bright"] #checkinForm{max-width:860px;border-radius:24px;padding:30px 34px}
+
+/* Phone */
+@media (max-width:760px){
+  html[data-look="bright"] .topbar{background:var(--surface) !important}
+  html[data-look="bright"] .tabs.has-icons{background:var(--surface) !important}
+  html[data-look="bright"] .tabs.has-icons .tab[aria-current="page"] .tab-i,html[data-look="bright"] .tabs.has-icons .tab.more-on .tab-i{background:var(--fg) !important;color:var(--surface)}
+  html[data-look="bright"] .tabs.has-icons .tab[aria-current="page"]{color:var(--fg)}
+  html[data-look="bright"] .board-wrap .board{grid-template-columns:1fr}
+  html[data-look="bright"] .sheet{border-radius:0}
+  html[data-look="bright"] .look-step{padding:7px 13px 7px 8px}
+  html[data-look="bright"] .look-step-l{font-size:13px}
+}
