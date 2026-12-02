@@ -1,5 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { Settings } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../lib/auth';
 import { DEMO, DEMO_DWELL_MS, DEMO_TOUR } from '../lib/demo';
@@ -29,6 +30,22 @@ function DemoTour() {
   return null;
 }
 
+/** Build screenshots only: `simctl launch <app> -startRoute /cook` opens that screen (launch arguments land in Settings). */
+function StartRoute() {
+  const { ready } = useData();
+  useEffect(() => {
+    if (!ready) return;
+    let route: unknown;
+    try {
+      route = Settings.get('startRoute');
+    } catch {
+      return;
+    }
+    if (typeof route === 'string' && route.startsWith('/')) setTimeout(() => router.push(route as never), 800);
+  }, [ready]);
+  return null;
+}
+
 export default function RootLayout() {
   const t = useTheme();
   return (
@@ -39,7 +56,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <RecipeSync />
       <LovingPrompt />
-      {DEMO ? <DemoTour /> : null}
+      {DEMO ? <DemoTour /> : <StartRoute />}
       <Stack
         screenOptions={{
           headerTintColor: t.primary,
@@ -61,6 +78,7 @@ export default function RootLayout() {
         <Stack.Screen name="account" options={{ presentation: 'modal', title: 'Account' }} />
         <Stack.Screen name="share" options={{ presentation: 'modal', title: 'Share a recipe' }} />
         <Stack.Screen name="family" options={{ presentation: 'modal', title: 'Family list' }} />
+        <Stack.Screen name="cook" options={{ title: 'What can I make?' }} />
         <Stack.Screen name="plan-pick" options={{ presentation: 'modal', title: 'Add a meal' }} />
         <Stack.Screen name="deals" options={{ presentation: 'modal', title: 'Store deals' }} />
         <Stack.Screen name="manager" options={{ title: 'For store managers' }} />

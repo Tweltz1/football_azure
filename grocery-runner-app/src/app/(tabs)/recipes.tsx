@@ -117,6 +117,22 @@ export default function RecipesScreen() {
           </View>
         </View>
 
+        <View style={styles.pad}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="What can I make? Snap your fridge or type what you have."
+            onPress={() => router.push('/cook')}
+            style={({ pressed }) => [styles.cook, { backgroundColor: t.primary, opacity: pressed ? 0.9 : 1 }]}
+          >
+            <Text style={{ fontSize: 28 }}>🧊</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 16 }}>What can I make?</Text>
+              <Text style={{ color: t.onPrimary, opacity: 0.9, fontSize: 13 }}>Snap your fridge or type what you have</Text>
+            </View>
+            <Ionicons name="camera" size={22} color={t.onPrimary} />
+          </Pressable>
+        </View>
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {FILTERS.filter((f) => RECIPE_CHIPS.includes(f.key)).map((f) => (
             <Chip key={f.key} label={f.label} selected={on.includes(f.key)} onPress={() => toggle(f.key)} />
@@ -205,4 +221,5 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 999 },
   more: { marginTop: 12, paddingVertical: 12, alignItems: 'center', borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
+  cook: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.lg },
 });

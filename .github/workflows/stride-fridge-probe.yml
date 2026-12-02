@@ -1,0 +1,50 @@
+# Shop Stride "What can I make?" photo check: downloads free Wikimedia Commons photos of fridges and
+# pantries, runs Apple Vision on them the way the app does (grocery-runner-app/tools/fridge/probe.swift)
+# and prints what it saw. Photos + results are pushed to branch stride-fridge-photos for review.
+# Runs on pushes that touch tools/fridge/ (or by hand). Free: no API keys.
+name: Shop Stride fridge photo check
+
+on:
+  push:
+    paths:
+      - 'grocery-runner-app/tools/fridge/**'
+      - 'grocery-runner-app/src/lib/pantry.ts'
+      - '.github/workflows/stride-fridge-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: grocery-runner-app/tools/fridge
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free photos
+        run: python3 fetch_photos.py
+      - name: Apple Vision
+        run: |
+          swift probe.swift --labels photos/*.jpg > vision.txt
+          grep '^LABELS ' vision.txt | cut -c8- | tr ',' '\n' > photos/vision-labels.txt
+          grep -v '^LABELS ' vision.txt > photos/vision.json
+          echo "$(wc -l < photos/vision-labels.txt) Apple Vision labels"
+          cat photos/vision.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What the app would find (src/lib/pantry.ts)
+        working-directory: grocery-runner-app
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          npx tsx tools/fridge/score.mts tools/fridge/photos
+      - name: Save photos and results to stride-fridge-photos
+        run: |
+          cp -r photos "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          git init -q -b stride-fridge-photos
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A; git commit -qm "Fridge photo check $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" stride-fridge-photos
