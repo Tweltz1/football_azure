@@ -4,7 +4,7 @@ import { crewLook, isLookCode, lookCode, parseLook, randomLook } from '../party/
 import { cleanCode, netMode, newCid, openPhone } from '../party/net';
 import { currentUser, firstName, signInWithGoogle, signOutHere } from '../party/account';
 import AppleSignIn from '../party/AppleSignIn';
-import VoiceSafety, { toggleIn } from '../party/VoiceSafety';
+import VoiceSafety, { toggleIn, useBlocked, withBlocked } from '../party/VoiceSafety';
 import { PREFIX } from './constants';
 import { canTranscribe, useTranscriber, useVoice } from './voice';
 import PlayerGame from './PlayerGame';
@@ -103,6 +103,7 @@ export default function DndPlay() {
   const [muted, setMuted] = useState(false);
   const [transcribeOn, setTranscribeOn] = useState(Boolean(stored.transcribe));
   const [silenced, setSilenced] = useState([]);
+  const blocked = useBlocked();
   const [askAi, setAskAi] = useState(false);
   const phoneRef = useRef(null);
   const screenRef = useRef(null);
@@ -205,7 +206,7 @@ export default function DndPlay() {
   // Voice chat and speech to text. The TV learns who is on from every hello, so a refresh can't lose it.
   const live = joined && Boolean(screen) && !lost;
   const voicePeers = (screen?.voice || []).map((v) => v.cid).filter((id) => id !== cid);
-  const voice = useVoice({ code, cid, prefix: PREFIX, peers: voicePeers, active: live && voiceOn, mic: true, muted, silenced });
+  const voice = useVoice({ code, cid, prefix: PREFIX, peers: voicePeers, active: live && voiceOn, mic: true, muted, silenced: withBlocked(silenced, screen?.voice, blocked) });
   const transcriber = useTranscriber({
     enabled: live && transcribeOn,
     onLine: (text) => phoneRef.current?.send('act', { type: 'speech', text }),
@@ -467,8 +468,8 @@ export default function DndPlay() {
           </button>
         )}
       </div>
-      {voiceOn && <VoiceSafety people={others} silenced={silenced} onToggle={(id) => setSilenced((l) => toggleIn(l, id))} code={code} />}
-      {voiceOn && <div className="dqv-note">{voice.state === 'starting' ? 'Connecting voice…' : others.length ? `In voice: ${others.map((v) => `${v.name}${v.muted ? ' (muted)' : ''}`).join(', ')}` : 'Nobody else is on voice yet.'}</div>}
+      {voiceOn && <VoiceSafety people={others} silenced={silenced} onToggle={(id) => setSilenced((l) => toggleIn(l, id))} code={code} blocked={blocked} />}
+      {voiceOn && <div className="dqv-note">{voice.state === 'starting' ? 'Connecting voice…' : others.length ? `In voice: ${others.map((v) => (blocked.isBlocked(v.name) ? 'Blocked player' : `${v.name}${v.muted ? ' (muted)' : ''}`)).join(', ')}` : 'Nobody else is on voice yet.'}</div>}
       {voice.needsTap && <button type="button" className="dqv-btn is-on" onClick={voice.resume}>🔊 Tap to hear the others</button>}
       {(voice.error || transcriber.error) && <div className="dqv-note is-error">{voice.error || transcriber.error}</div>}
     </div>

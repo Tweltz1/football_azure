@@ -4,7 +4,7 @@ import { crewLook, isLookCode, lookCode } from '../party/look';
 import { cleanCode, newCid, newRoomCode, openHost, openPhone } from '../party/net';
 import { useVoice } from '../dnd/voice';
 import AppleSignIn from '../party/AppleSignIn';
-import VoiceSafety, { toggleIn } from '../party/VoiceSafety';
+import VoiceSafety, { toggleIn, useBlocked, withBlocked } from '../party/VoiceSafety';
 import {
   claimSeat, computeStats, GAMES, newGameId, setLook, summarize, wakeUp,
 } from './engines';
@@ -86,8 +86,9 @@ function VoiceBar({ code, me, players, send, onMedia }) {
   const [muted, setMuted] = useState(false);
   const [cam, setCam] = useState(false);
   const [silenced, setSilenced] = useState([]);
+  const blocked = useBlocked();
   const peers = players.filter((p) => p.voice && p.cid !== me).map((p) => p.cid);
-  const voice = useVoice({ code, cid: me, prefix: PREFIX, peers, active: on, mic: true, muted, video: cam, recvVideo: true, silenced });
+  const voice = useVoice({ code, cid: me, prefix: PREFIX, peers, active: on, mic: true, muted, video: cam, recvVideo: true, silenced: withBlocked(silenced, players, blocked) });
   useEffect(() => { send({ type: 'voice', on, muted, video: on && cam }); }, [on, muted, cam, send]);
   // Hand the camera streams to the table, which shows each one in place of that player's name card.
   useEffect(() => { onMedia({ videos: voice.videos, self: voice.local }); }, [voice.videos, voice.local, onMedia]);
@@ -100,9 +101,9 @@ function VoiceBar({ code, me, players, send, onMedia }) {
       {on && <button type="button" className="lt-voice-btn" onClick={() => setMuted(!muted)}>{muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
       {on && <button type="button" className={`lt-voice-btn${cam ? ' is-on' : ''}`} onClick={() => setCam(!cam)}>{cam ? '📷 Camera off' : '📹 Camera on'}</button>}
       <span className="lt-voice-who">
-        {inVoice.length ? inVoice.map((p) => `${p.muted ? '🔇' : '🎙️'}${p.name}`).join('  ') : 'Nobody on voice yet'}
+        {inVoice.length ? inVoice.map((p) => (blocked.isBlocked(p.name) ? '⛔Blocked player' : `${p.muted ? '🔇' : '🎙️'}${p.name}`)).join('  ') : 'Nobody on voice yet'}
       </span>
-      {on && <VoiceSafety people={inVoice.filter((p) => p.cid !== me)} silenced={silenced} onToggle={(cid) => setSilenced((l) => toggleIn(l, cid))} code={code} />}
+      {on && <VoiceSafety people={inVoice.filter((p) => p.cid !== me)} silenced={silenced} onToggle={(cid) => setSilenced((l) => toggleIn(l, cid))} code={code} blocked={blocked} />}
       {voice.needsTap && <button type="button" className="lt-voice-btn" onClick={voice.resume}>🔊 Tap to hear</button>}
       {voice.error && <small className="lt-voice-err">{voice.error}</small>}
       {on && voice.state === 'on' && peers.length > 0 && <small className="lt-voice-err">Connected to {voice.connected.length} of {peers.length}</small>}
