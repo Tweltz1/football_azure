@@ -1,1 +1,1 @@
-stork-status
+store-status
