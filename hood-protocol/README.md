@@ -8,6 +8,14 @@ A separate iPhone app from Hood League FF and Backseat View (same "Hood" family 
 
 The engine still uses its original internal names (crew, saboteur, rogueAI, scan...). All player-facing words live in `App/Words.swift`.
 
+## House rules (its own numbers, not any other game's)
+- 16 house rules: 6 Chill, 10 Chaos. Crew win at 5 Chill or by kicking out the Snitch; Crashers win at 5 Chaos or by getting the Snitch made Wingman after 3 Chaos.
+- Chaos powers: 2nd check the group chat (next 3), 3rd read someone's texts, 4th kick someone out. Veto unlocks after 4 Chaos.
+- Crew specialties (secret, once a night): Hype Man (vote counts twice), DJ (call off a vote, no Drama), Roommate (peek at the next rule). 1 at 5-6 players, 2 at 7-8, 3 at 9-10. Only Crew get them, so the DJ proves themself by using it.
+- Basement perks: a cornhole win during a night earns a Hype Man vote, a pool win earns a Roommate peek (one perk per player per night, logged for everyone).
+- Notebook (private trusted/unsure/sus marks, never leaves the phone) and quick reactions (emoji bubbles over your character, kept in the engine's last 12).
+- Themed nights by date (`App/Hangout/ThemeNight.swift`): New Year's, Valentine's, Summer, Halloween, Friendsgiving, Holidays. Force one for screenshots with `-theme halloween`.
+
 The rules, names, art and text are original to this project. Do not copy cards, art or rules text from any other game.
 
 ## Layout

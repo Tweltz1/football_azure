@@ -8,6 +8,8 @@ struct HangoutView: View {
     /// Your guest id, or nil when you only watch (the home screen crew).
     var me: Int? = nil
     var showButtons = true
+    /// Called for a basement win during a night. Return text to show instead of the usual cheer.
+    var onWin: ((BasementFeat) -> String?)? = nil
 
     @StateObject private var model = HangoutModel()
     @State private var toast: String?
@@ -66,7 +68,8 @@ struct HangoutView: View {
             model.onFeat = { feat in
                 Task { @MainActor in
                     let unlocked = Account.shared.record(feat)
-                    show(unlocked.isEmpty ? feat.cheer : "Unlocked: \(unlocked.joined(separator: ", "))!")
+                    let perk = onWin?(feat)
+                    show(unlocked.isEmpty ? (perk ?? feat.cheer) : "Unlocked: \(unlocked.joined(separator: ", "))!")
                 }
             }
         }
@@ -171,6 +174,16 @@ struct HangoutView: View {
                               width: badgeSize.width + 16, height: badgeSize.height + 4)
             ctx.fill(Path(roundedRect: pill, cornerRadius: pill.height / 2), with: .color(Theme.accent))
             ctx.draw(text, at: center)
+        }
+        if let reaction = guest.reaction {
+            let bubble = CGRect(x: rect.maxX + 2, y: rect.midY - 44, width: 46, height: 42)
+            ctx.fill(Path(roundedRect: bubble, cornerRadius: 14), with: .color(.white))
+            var tail = Path()
+            tail.move(to: CGPoint(x: bubble.minX + 6, y: bubble.maxY - 8))
+            tail.addLine(to: CGPoint(x: bubble.minX - 4, y: bubble.maxY + 6))
+            tail.addLine(to: CGPoint(x: bubble.minX + 18, y: bubble.maxY - 2))
+            ctx.fill(tail, with: .color(.white))
+            ctx.draw(ctx.resolve(Text(reaction).font(.system(size: 26))), at: CGPoint(x: bubble.midX, y: bubble.midY))
         }
     }
 }

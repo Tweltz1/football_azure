@@ -3,7 +3,7 @@ import SwiftUI
 /// The bright cartoon basement, in the Hood League art style: flat colors and thick ink outlines.
 /// Everything is drawn in the 1000 x 640 room space.
 enum RoomArt {
-    private static let ink = CartoonPerson.ink
+    static let ink = CartoonPerson.ink
     static let wallBottom: CGFloat = 430
 
     // MARK: Back of the room
@@ -23,7 +23,8 @@ enum RoomArt {
         ctx.fill(Path(CGRect(x: 0, y: 14, width: 1000, height: 10)), with: .color(Theme.accent))
 
         window(ctx, night: night, dark: dark, time: t)
-        stringLights(ctx, time: t)
+        let theme = ThemeNight.tonight
+        stringLights(ctx, time: t, colors: theme.lights)
         clock(ctx, night: night)
         poster(ctx)
         door(ctx)
@@ -36,6 +37,7 @@ enum RoomArt {
 
         tv(ctx, time: t, players: gamers)
         couch(ctx)
+        themeDecor(ctx, theme: theme, time: t)
 
         // A touch of evening blue that never makes the room dark
         ctx.fill(Path(CGRect(origin: .zero, size: HangoutModel.size)), with: .color(Color(hex: 0x1A1440).opacity(0.1 * dark)))
@@ -116,13 +118,12 @@ enum RoomArt {
                  Color(hex: 0xF4F1EA), width: 4)
     }
 
-    private static func stringLights(_ ctx: GraphicsContext, time t: Double) {
+    private static func stringLights(_ ctx: GraphicsContext, time t: Double, colors: [UInt32]) {
         var wire = Path()
         wire.move(to: CGPoint(x: 0, y: 44))
         wire.addQuadCurve(to: CGPoint(x: 500, y: 52), control: CGPoint(x: 250, y: 84))
         wire.addQuadCurve(to: CGPoint(x: 1000, y: 44), control: CGPoint(x: 750, y: 84))
         ctx.stroke(wire, with: .color(ink), lineWidth: 3)
-        let colors: [UInt32] = [0xFF6B6B, 0xF5B84A, 0x3DDC97, 0x2F80ED, 0xFF8BD0]
         for i in 0..<20 {
             let x = 25.0 + Double(i) * 50
             let half = x < 500 ? x / 500 : (x - 500) / 500
@@ -466,7 +467,7 @@ enum RoomArt {
         }
     }
 
-    private static func outlined(_ ctx: GraphicsContext, _ path: Path, _ fill: Color, width: CGFloat = 5) {
+    static func outlined(_ ctx: GraphicsContext, _ path: Path, _ fill: Color, width: CGFloat = 5) {
         ctx.fill(path, with: .color(fill))
         ctx.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }

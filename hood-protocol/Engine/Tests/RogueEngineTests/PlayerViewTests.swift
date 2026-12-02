@@ -53,4 +53,13 @@ final class PlayerViewTests: XCTestCase {
         }
         XCTAssertEqual(game.view(for: 0, seats: seats(5)).seats.compactMap(\.role).count, 5)
     }
+
+    func testReactionsReachEveryoneAndStayShort() throws {
+        var game = GameState(names: (0..<5).map { "P\($0)" }, seed: 19)
+        for _ in 0..<20 { try game.apply(.react(.sus), by: 2) }
+        let view = game.view(for: 4, seats: seats(5))
+        XCTAssertEqual(view.reactions.count, 12)
+        XCTAssertEqual(view.reactions.last, Reacted(id: 20, seat: 2, reaction: .sus))
+        XCTAssertEqual(game.phase, .nominate, "reactions never change the game")
+    }
 }

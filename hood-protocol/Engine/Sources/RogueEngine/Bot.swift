@@ -8,6 +8,7 @@ public enum Bot {
     public static func action(for seat: Int, in game: GameState, rng: inout SeededRNG) -> Action? {
         guard game.pendingActors.contains(seat) else { return nil }
         let mind = Mind(seat: seat, game: game)
+        if let ability = ability(mind, game) { return .useAbility(ability) }
         switch game.phase {
         case .nominate:
             return nominate(mind, game, &rng)
@@ -27,6 +28,22 @@ public enum Bot {
     }
 
     // MARK: - Decisions
+
+    /// Once-per-game abilities, spent at simple moments.
+    private static func ability(_ mind: Mind, _ game: GameState) -> Ability? {
+        let seat = mind.seat
+        if game.canUse(.peek, seat: seat), game.phase == .nominate, game.commander == seat { return .peek }
+        guard game.phase == .vote, let officer = game.nominee else { return nil }
+        let late = game.breachCount >= GameState.rogueElectionThreshold
+        if mind.isSaboteurSide {
+            if late, officer == mind.knownRogue, game.canUse(.doubleVote, seat: seat) { return .doubleVote }
+            return nil
+        }
+        let risky = mind.suspicion(officer) >= 2 || mind.suspicion(game.commander) >= 3
+        if risky, game.canUse(.cancelVote, seat: seat), late || mind.knownBad.contains(officer) { return .cancelVote }
+        if risky, late, game.canUse(.doubleVote, seat: seat) { return .doubleVote }
+        return nil
+    }
 
     private static func nominate(_ mind: Mind, _ game: GameState, _ rng: inout SeededRNG) -> Action? {
         let options = game.eligibleNominees
@@ -158,6 +175,11 @@ struct Mind {
             if case let .scan(target, team) = item {
                 if team == .saboteurs { bad.insert(target) } else { crew.insert(target) }
             }
+        }
+        // Only Crew can be the DJ, so cutting the music proves it.
+        for case let .abilityUsed(user, .cancelVote) in game.log where user != seat {
+            crew.insert(user)
+            bad.remove(user)
         }
         knownBad = bad
         knownCrew = crew

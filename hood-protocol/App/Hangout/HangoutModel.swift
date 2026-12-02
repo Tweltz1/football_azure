@@ -8,6 +8,8 @@ struct HangoutGuest: Equatable {
     var badge: String? = nil
     var dimmed = false
     var highlighted = false
+    /// A quick reaction to pop up beside the name for a moment.
+    var reaction: String? = nil
 }
 
 /// Things to do in the basement.

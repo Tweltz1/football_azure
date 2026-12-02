@@ -5,12 +5,14 @@ public struct GameState: Sendable {
     public static let minPlayers = 5
     public static let maxPlayers = 10
     public static let securesToWin = 5
-    public static let breachesToWin = 6
+    public static let breachesToWin = 5
     public static let unrestLimit = 3
     /// Electing the Rogue AI as first officer wins once this many breaches are in.
     public static let rogueElectionThreshold = 3
     /// Abort becomes available once this many breaches are in.
-    public static let abortThreshold = 5
+    public static let abortThreshold = 4
+    public static let chillCards = 6
+    public static let chaosCards = 10
 
     public private(set) var players: [Player]
     public private(set) var powers: [Power?]
@@ -30,6 +32,17 @@ public struct GameState: Sendable {
     public private(set) var scanned: Set<Int> = []
     public private(set) var intel: [Int: [Intel]] = [:]
     public private(set) var log: [Event] = []
+    /// Unused once-per-game abilities by seat.
+    public private(set) var abilities: [Int: [Ability]] = [:]
+    /// The Crew specialty each chosen seat started with.
+    public private(set) var specialties: [Int: Ability] = [:]
+    /// Seats that already claimed their basement perk this game.
+    public private(set) var perkEarned: Set<Int> = []
+    /// Seats whose vote counts twice in the current vote.
+    public private(set) var doubled: Set<Int> = []
+    /// The latest quick reactions, newest last.
+    public private(set) var reactions: [Reacted] = []
+    private var reactionCount = 0
 
     /// Seat the clockwise rotation continues from. An emergency commander does not move it.
     private var rotationBase: Int
@@ -46,7 +59,8 @@ public struct GameState: Sendable {
         roles.shuffle(using: &rng)
         players = names.enumerated().map { Player(id: $0.offset, name: $0.element, role: roles[$0.offset], isAlive: true) }
 
-        var deck = Array(repeating: ProtocolCard.secure, count: 6) + Array(repeating: ProtocolCard.breach, count: 11)
+        var deck = Array(repeating: ProtocolCard.secure, count: Self.chillCards)
+            + Array(repeating: ProtocolCard.breach, count: Self.chaosCards)
         deck.shuffle(using: &rng)
         self.deck = deck
         powers = Self.board(for: count, mode: boardMode, rng: &rng)
@@ -55,6 +69,12 @@ public struct GameState: Sendable {
         rotationBase = first
         commander = first
         self.rng = rng
+
+        let crewSeats = players.filter { $0.role == .crew }.map { $0.id }.shuffled(using: &self.rng)
+        for (seat, ability) in zip(crewSeats.prefix(Self.specialtyCount(for: count)), Ability.allCases) {
+            specialties[seat] = ability
+            abilities[seat] = [ability]
+        }
         log.append(.roundStarted(commander: first, emergency: false))
     }
 
@@ -64,9 +84,14 @@ public struct GameState: Sendable {
         [5: 3, 6: 4, 7: 4, 8: 5, 9: 5, 10: 6][players] ?? 3
     }
 
-    /// The house power order at every table size: 3rd Chaos rule a texts check, 4th a peek at the
-    /// next 3 rules, 5th kicks someone out. The 6th wins it for the Narcs.
-    public static let houseBoard: [Power?] = [nil, nil, .scan, .sensorSweep, .airlock]
+    /// Crew members who start with a specialty (Hype Man, DJ, Roommate in that order).
+    public static func specialtyCount(for players: Int) -> Int {
+        players <= 6 ? 1 : players <= 8 ? 2 : 3
+    }
+
+    /// The house power order at every table size: 2nd Chaos rule a peek at the group chat (next 3
+    /// rules), 3rd a texts check, 4th kicks someone out. The 5th wins it for the Crashers.
+    public static let houseBoard: [Power?] = [nil, .sensorSweep, .scan, .airlock]
 
     public static func classicBoard(for players: Int) -> [Power?] { houseBoard }
 
@@ -90,7 +115,7 @@ public struct GameState: Sendable {
         return nil
     }
 
-    /// Players who may act right now.
+    /// Players who may act right now. Abilities and perks can be used outside this list.
     public var pendingActors: [Int] {
         switch phase {
         case .nominate, .commanderDiscard, .abortResponse, .power: return [commander]
@@ -140,7 +165,17 @@ public struct GameState: Sendable {
 
     public mutating func apply(_ action: Action, by seat: Int) throws {
         if isOver { throw GameError.gameOver }
-        guard players.indices.contains(seat), players[seat].isAlive, pendingActors.contains(seat) else {
+        guard players.indices.contains(seat), players[seat].isAlive else { throw GameError.notYourTurn }
+        switch action {
+        case let .useAbility(ability): return try useAbility(ability, by: seat)
+        case let .earnPerk(ability): return try earnPerk(ability, by: seat)
+        case let .react(reaction):
+            reactionCount += 1
+            reactions = Array((reactions + [Reacted(id: reactionCount, seat: seat, reaction: reaction)]).suffix(12))
+            return
+        default: break
+        }
+        guard pendingActors.contains(seat) else {
             throw GameError.notYourTurn
         }
 
@@ -193,11 +228,50 @@ public struct GameState: Sendable {
         }
     }
 
+    // MARK: - Abilities
+
+    /// Whether this seat could spend the ability right now.
+    public func canUse(_ ability: Ability, seat: Int) -> Bool {
+        guard !isOver, players.indices.contains(seat), players[seat].isAlive,
+              abilities[seat]?.contains(ability) == true else { return false }
+        switch ability {
+        case .doubleVote: return phase == .vote && votes[seat] == nil && !doubled.contains(seat)
+        case .cancelVote: return phase == .vote
+        case .peek: return !deck.isEmpty
+        }
+    }
+
+    private mutating func useAbility(_ ability: Ability, by seat: Int) throws {
+        guard canUse(ability, seat: seat), let index = abilities[seat]?.firstIndex(of: ability) else {
+            throw GameError.invalidAction
+        }
+        abilities[seat]?.remove(at: index)
+        log.append(.abilityUsed(by: seat, ability))
+        switch ability {
+        case .doubleVote:
+            doubled.insert(seat)
+        case .cancelVote:
+            nextRound()
+        case .peek:
+            addIntel(.sweep(Array(deck.prefix(1))), for: seat)
+        }
+    }
+
+    private mutating func earnPerk(_ ability: Ability, by seat: Int) throws {
+        guard Ability.perks.contains(ability), !perkEarned.contains(seat) else { throw GameError.invalidAction }
+        perkEarned.insert(seat)
+        abilities[seat, default: []].append(ability)
+        log.append(.perkEarned(by: seat, ability))
+    }
+
     // MARK: - Flow
 
     private mutating func resolveVote() {
-        let yes = votes.values.filter { $0 }.count
-        let passed = yes * 2 > aliveCount
+        let doubled = self.doubled
+        let weight = { (seat: Int) -> Int in doubled.contains(seat) ? 2 : 1 }
+        let yes = votes.filter { $0.value }.keys.map(weight).reduce(0, +)
+        let total = votes.keys.map(weight).reduce(0, +)
+        let passed = yes * 2 > total
         log.append(.voteResult(votes: votes, passed: passed))
         guard passed, let officer = nominee else {
             advanceUnrest()
@@ -294,6 +368,7 @@ public struct GameState: Sendable {
         commander = seat
         nominee = nil
         votes = [:]
+        doubled = []
         hand = []
         abortRequested = false
         phase = .nominate
