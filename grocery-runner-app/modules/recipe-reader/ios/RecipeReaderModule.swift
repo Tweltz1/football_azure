@@ -139,6 +139,8 @@ final class FoodNamer {
     dims = w.count / labels.count - 1
   }
   func name(_ image: CGImage, _ orientation: CGImagePropertyOrientation, _ rect: CGRect?) -> (String, Float)? {
+    // The namer was trained on revision 2 feature prints (iOS 17+); older phones just skip it.
+    guard #available(iOS 17.0, *) else { return nil }
     let req = VNGenerateImageFeaturePrintRequest()
     req.revision = VNGenerateImageFeaturePrintRequestRevision2
     req.imageCropAndScaleOption = .scaleFill
