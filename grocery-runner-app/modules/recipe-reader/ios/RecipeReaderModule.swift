@@ -65,6 +65,15 @@ public class RecipeReaderModule: Module {
           hits[o.identifier, default: 0] += 1
         }
       }
+      // Our own food namer on the same looks: "fn:<ingredient>" (skips "_other", the not-food class).
+      if let namer = Self.namer {
+        for rect in rects {
+          guard let got = namer.name(cgImage, orientation, rect), got.0 != "_other", got.1 >= 0.3 else { continue }
+          let key = "fn:" + got.0
+          best[key] = max(best[key] ?? 0, got.1)
+          hits[key, default: 0] += 1
+        }
+      }
       let text = VNRecognizeTextRequest()
       text.recognitionLevel = .accurate
       text.usesLanguageCorrection = true
@@ -80,6 +89,8 @@ public class RecipeReaderModule: Module {
   // Fridge / pantry photo for "What can I make?": Apple's built-in image labels on the whole photo and on
   // overlapping tiles (so a carton in one corner still gets its own look), plus any text on labels.
   // Everything runs on the phone; nothing is uploaded.
+  private static let namer: FoodNamer? = FoodNamer()
+
   private static func tileRects() -> [CGRect?] {
     var t: [CGRect?] = [nil]
     for n in [2, 3, 4] {
@@ -107,5 +118,50 @@ public class RecipeReaderModule: Module {
     case .rightMirrored: return .rightMirrored
     @unknown default: return .up
     }
+  }
+}
+
+// Shop Stride's own food namer: a small softmax on top of Apple's image feature print, trained by
+// tools/food-namer on thousands of free labeled food photos (LVIS + Open Images). Runs on the phone.
+final class FoodNamer {
+  let labels: [String]
+  let w: [Float]  // (dims + 1) x kinds, last row is the bias
+  let dims: Int
+  init?() {
+    let bundles = [Bundle.main, Bundle(for: FoodNamer.self)]
+    guard let lu = bundles.lazy.compactMap({ $0.url(forResource: "labels", withExtension: "json") }).first,
+          let wu = bundles.lazy.compactMap({ $0.url(forResource: "namer", withExtension: "f32") }).first,
+          let l = try? JSONSerialization.jsonObject(with: Data(contentsOf: lu)) as? [[String: Any]],
+          let blob = try? Data(contentsOf: wu) else { return nil }
+    labels = l.compactMap { $0["label"] as? String }
+    w = blob.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    guard !labels.isEmpty, w.count % labels.count == 0 else { return nil }
+    dims = w.count / labels.count - 1
+  }
+  func name(_ image: CGImage, _ orientation: CGImagePropertyOrientation, _ rect: CGRect?) -> (String, Float)? {
+    // The namer was trained on revision 2 feature prints (iOS 17+); older phones just skip it.
+    guard #available(iOS 17.0, *) else { return nil }
+    let req = VNGenerateImageFeaturePrintRequest()
+    req.revision = VNGenerateImageFeaturePrintRequestRevision2
+    req.imageCropAndScaleOption = .scaleFill
+    if let r = rect { req.regionOfInterest = r }
+    try? VNImageRequestHandler(cgImage: image, orientation: orientation).perform([req])
+    guard let obs = req.results?.first as? VNFeaturePrintObservation, obs.elementCount == dims else { return nil }
+    var x = obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    let norm = sqrt(x.reduce(0) { $0 + $1 * $1 }) + 1e-8
+    x = x.map { $0 / norm }
+    let k = labels.count
+    var s = [Float](repeating: 0, count: k)
+    for j in 0..<k { s[j] = w[dims * k + j] }
+    for i in 0..<dims where x[i] != 0 {
+      let xi = x[i]
+      let row = i * k
+      for j in 0..<k { s[j] += xi * w[row + j] }
+    }
+    let m = s.max() ?? 0
+    let e = s.map { exp($0 - m) }
+    let sum = e.reduce(0, +)
+    guard let best = e.indices.max(by: { e[$0] < e[$1] }) else { return nil }
+    return (labels[best], e[best] / sum)
   }
 }
