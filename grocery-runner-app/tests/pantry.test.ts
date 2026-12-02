@@ -67,8 +67,10 @@ test('reads foods from Apple Vision labels and package text', () => {
       labels: [
         { label: 'bottle', conf: 0.9, tiles: 14 },
         { label: 'broccoli', conf: 0.7, tiles: 3 },
-        { label: 'lemon', conf: 0.3, tiles: 2 },
+        { label: 'lemon', conf: 0.31, tiles: 3 },
         { label: 'fish', conf: 0.4, tiles: 1 },
+        { label: 'zucchini', conf: 0.9, tiles: 8 },
+        { label: 'cucumber', conf: 0.5, tiles: 4 },
       ],
       text: ['FAT FREE', 'skim milk', 'PHILADELPHIA', 'Nutrition Facts Sodium 10mg', 'Butter', 'SALTED'],
     },
@@ -76,5 +78,6 @@ test('reads foods from Apple Vision labels and package text', () => {
   ).map((f) => coreName(f.name));
   for (const want of ['broccoli', 'lemon', 'milk', 'cream cheese', 'butter']) assert.ok(found.includes(want), want);
   assert.ok(!found.includes('fish'), 'unsure fish label is skipped');
+  assert.ok(found.includes('zucchini') && !found.includes('cucumber'), 'look-alike with less confidence is dropped');
   assert.ok(!found.includes('salt'), 'basics are not read from labels');
 });

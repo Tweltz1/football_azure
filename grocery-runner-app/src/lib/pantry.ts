@@ -238,6 +238,8 @@ export const VISION_FOODS: Record<string, string> = {
 /** Labels Apple Vision gives to a lot of non-food things too, so they need more confidence. */
 const SHAKY = new Set(['fish', 'poultry', 'beef', 'steak', 'pasta', 'rice', 'bean', 'butter', 'cheese', 'bread', 'egg', 'corn', 'jelly', 'honey', 'mustard', 'pumpkin', 'pea', 'nut', 'grape', 'melon', 'salad', 'cereal', 'cookie']);
 
+const LOOKALIKES = [['cucumber', 'zucchini'], ['oranges', 'grapefruit', 'mandarine'], ['mango', 'oranges', 'peach', 'nectarine'], ['bell_pepper', 'pepper_veggie', 'tomato']];
+
 /** Names found on product labels that mean an ingredient (brand -> what it is). */
 const BRANDS: [RegExp, string][] = [
   [/\bphiladelphia\b/, 'cream cheese'],
@@ -278,12 +280,16 @@ export function ingredientsFromScan(
     const cur = out.get(key);
     if (!cur || cur.sure < sure) out.set(key, { name, how, sure });
   };
+  // Look-alikes Apple Vision mixes up: keep the likelier one unless the other is clearly there too.
+  const conf = new Map(scan.labels.map((l) => [l.label, l.conf]));
+  const beaten = (label: string, c: number) =>
+    c < 0.6 && LOOKALIKES.some((grp) => grp.includes(label) && grp.some((o) => o !== label && (conf.get(o) ?? 0) > c));
   for (const l of scan.labels) {
     const name = VISION_FOODS[l.label];
-    if (!name) continue;
+    if (!name || beaten(l.label, l.conf)) continue;
     const need = SHAKY.has(l.label) ? 0.6 : 0.35;
     // Seen in two tiles at a lower confidence counts too.
-    if (l.conf >= need || (l.tiles >= 2 && l.conf >= need - 0.1)) add(name, 'photo', l.conf);
+    if (l.conf >= need || (l.tiles >= 3 && l.conf >= need - 0.05)) add(name, 'photo', l.conf);
   }
   // Label text: whole words, longest names first, so "cream cheese" wins over "cheese".
   const terms = [...new Set(vocab.map(coreName))]
