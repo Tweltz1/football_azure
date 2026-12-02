@@ -1,5 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { Settings } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../lib/auth';
 import { DEMO, DEMO_DWELL_MS, DEMO_TOUR } from '../lib/demo';
@@ -28,6 +29,22 @@ function DemoTour() {
   return null;
 }
 
+/** Build screenshots only: `simctl launch <app> -startRoute /cook` opens that screen (launch arguments land in Settings). */
+function StartRoute() {
+  const { ready } = useData();
+  useEffect(() => {
+    if (!ready) return;
+    let route: unknown;
+    try {
+      route = Settings.get('startRoute');
+    } catch {
+      return;
+    }
+    if (typeof route === 'string' && route.startsWith('/')) setTimeout(() => router.push(route as never), 800);
+  }, [ready]);
+  return null;
+}
+
 export default function RootLayout() {
   const t = useTheme();
   return (
@@ -37,7 +54,7 @@ export default function RootLayout() {
     <PlanProvider>
       <StatusBar style="auto" />
       <RecipeSync />
-      {DEMO ? <DemoTour /> : null}
+      {DEMO ? <DemoTour /> : <StartRoute />}
       <Stack
         screenOptions={{
           headerTintColor: t.primary,

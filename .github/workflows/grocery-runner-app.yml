@@ -249,16 +249,14 @@ jobs:
           xcrun simctl launch "$DEV" com.tweltz1.groceryrunner
           sleep 15
           xcrun simctl io "$DEV" screenshot "shots/$NAME-1-home.png"
-          # "What can I make?" with a few things in the kitchen.
-          # iOS asks "Open in Shop Stride?" for a link; Return presses Open.
-          xcrun simctl openurl "$DEV" "groceryrunner://recipes" || true
-          sleep 2; osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to key code 36' || true
-          sleep 4
-          xcrun simctl io "$DEV" screenshot "shots/$NAME-2-recipes.png" || true
-          xcrun simctl openurl "$DEV" "groceryrunner://cook?have=eggs,spinach,cheddar,tortillas,salsa,ground%20beef,tomatoes" || true
-          sleep 2; osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to key code 36' || true
-          sleep 5
-          xcrun simctl io "$DEV" screenshot "shots/$NAME-3-cook.png" || true
+          # Recipes tab and "What can I make?" with a few things in the kitchen. The app opens the screen named
+          # by the -startRoute launch argument (src/app/_layout.tsx), which avoids iOS's "Open in app?" prompt.
+          for R in "2-recipes|/recipes" "3-cook|/cook?have=eggs,spinach,cheddar,tortillas,salsa,ground beef,tomatoes"; do
+            xcrun simctl terminate "$DEV" com.tweltz1.groceryrunner || true
+            xcrun simctl launch "$DEV" com.tweltz1.groceryrunner -startRoute "${R#*|}"
+            sleep 12
+            xcrun simctl io "$DEV" screenshot "shots/$NAME-${R%%|*}.png" || true
+          done
           xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "ShopStride"' > "shots/app-log.txt" 2>&1 || true
           xcrun simctl shutdown "$DEV"
           cd shots
