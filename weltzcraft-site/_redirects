@@ -9,8 +9,8 @@
 /apps/hood-games /games/ 301
 /apps/weltzcraft-games /games/ 301
 /apps/hood-protocol /hoodprotocol/ 301
-/apps/backseat-view /storkview/privacy 301
-/apps/stork-view /storkview/privacy 301
+/apps/backseat-view /storkview/ 301
+/apps/stork-view /storkview/ 301
 /privacy/curbsy /curbsy/privacy 301
 /privacy/totetrack /totetrack/privacy 301
 /privacy/shop-stride /shopstride/privacy 301
@@ -24,7 +24,5 @@
 /support/hood-games /games/support 301
 /support/hood-protocol /hoodprotocol/support 301
 /terms/curbsy /curbsy/terms 301
-/backseatview /storkview/privacy 302
-/backseatview/ /storkview/privacy 302
-/storkview /storkview/support 302
-/storkview/ /storkview/support 302
+/backseatview /storkview/ 302
+/backseatview/ /storkview/ 302
