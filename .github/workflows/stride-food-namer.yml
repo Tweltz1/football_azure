@@ -13,7 +13,7 @@ on:
     inputs:
       per_class:
         description: Training photos per food
-        default: '400'
+        default: '1500'
 
 permissions:
   contents: write
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   train:
     runs-on: macos-26
-    timeout-minutes: 330
+    timeout-minutes: 350
     defaults:
       run:
         working-directory: grocery-runner-app/tools/food-namer
@@ -35,21 +35,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: grocery-runner-app/tools/food-namer/cache
-          key: stride-food-namer-cache-v1
+          key: stride-food-namer-cache-v2
           restore-keys: stride-food-namer-cache-
       - name: Free labeled food photos
         run: |
           python3 -m venv .venv
           . .venv/bin/activate
           pip install --quiet pillow ijson numpy
-          python prepare.py --out crops --cache cache --per-class "${{ inputs.per_class || '400' }}"
+          python prepare.py --out crops --cache cache --per-class "${{ inputs.per_class || '1500' }}"
           du -sh crops
       - name: Apple feature prints
         run: swift features.swift crops feats
       - name: Train
         run: |
           . .venv/bin/activate
-          python fit.py --feats feats --crops crops --out out
+          python fit.py --feats feats --crops crops --out out --old ../../modules/recipe-reader/ios/FoodNamer
           ls -la out
       - name: Check on free fridge and pantry photos
         working-directory: grocery-runner-app/tools/fridge

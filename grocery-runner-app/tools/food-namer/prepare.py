@@ -84,6 +84,11 @@ OPEN_IMAGES = {
     'Mixing bowl': OTHER, 'Container': OTHER, 'Shelf': OTHER, 'Refrigerator': OTHER, 'Mug': OTHER, 'Coffee cup': OTHER,
     'Pitcher (Container)': OTHER, 'Drawer': OTHER, 'Cupboard': OTHER, 'Spice rack': OTHER, 'Paper towel': OTHER,
     'Kitchen utensil': OTHER, 'Wine glass': OTHER, 'Countertop': OTHER, 'Cutting board': OTHER, 'Tableware': OTHER,
+    # More of what surrounds food in a kitchen photo, so the namer learns to say "not food" there.
+    'Kitchen appliance': OTHER, 'Cabinetry': OTHER, 'Sink': OTHER, 'Tap': OTHER, 'Oven': OTHER, 'Microwave oven': OTHER,
+    'Kettle': OTHER, 'Human hand': OTHER, 'Saucer': OTHER, 'Drinking straw': OTHER, 'Spoon': OTHER, 'Knife': OTHER,
+    'Frying pan': OTHER, 'Wok': OTHER, 'Coffeemaker': OTHER, 'Toaster': OTHER, 'Blender': OTHER, 'Picnic basket': OTHER,
+    'Beer': OTHER, 'Wine': OTHER, 'Cocktail': OTHER, 'Coffee': OTHER, 'Tea': OTHER,
 }
 OI_BOXES = {
     'validation': 'https://storage.googleapis.com/openimages/v5/validation-annotations-bbox.csv',
@@ -159,10 +164,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--out', default='crops')
     p.add_argument('--cache', default='cache')
-    p.add_argument('--per-class', type=int, default=400)
-    p.add_argument('--other', type=int, default=3000, help='crops of non-food things (bottles, jars, shelves)')
+    p.add_argument('--per-class', type=int, default=1500)
+    p.add_argument('--other', type=int, default=12000, help='crops of non-food things (bottles, jars, shelves)')
     p.add_argument('--min-class', type=int, default=30)
     p.add_argument('--size', type=int, default=299)
+    p.add_argument('--extra-under', type=int, default=600,
+                   help='foods with fewer training boxes than this also get a mirrored, differently framed copy of each')
     a = p.parse_args()
     random.seed(17)
     os.makedirs(a.cache, exist_ok=True)
@@ -207,7 +214,7 @@ def main():
         log(f'::warning::LVIS skipped: {e}')
 
     # Open Images
-    rows = open_images_rows(a.cache, max(a.per_class, a.other) * 3)
+    rows = open_images_rows(a.cache, max(a.per_class * 3, 5000))
     for name, lst in sorted(rows.items()):
         label = OPEN_IMAGES[name]
         cap = a.other * 2 if label == OTHER else a.per_class * 2
@@ -227,8 +234,12 @@ def main():
         random.shuffle(lst)
         lst = lst[: a.other if label == OTHER else a.per_class]
         n_test = max(3, len(lst) // 10)
+        thin = label != OTHER and len(lst) < a.extra_under
         for n, (k, x, y, w, h, norm) in enumerate(lst):
-            jobs[k].append(('test' if n < n_test else 'train', label, n, (x, y, w, h), norm))
+            split = 'test' if n < n_test else 'train'
+            jobs[k].append((split, label, n, (x, y, w, h), norm, False))
+            if thin and split == 'train':
+                jobs[k].append((split, label, n, (x, y, w, h), norm, True))
 
     def work(item):
         k, crops = item
@@ -239,12 +250,21 @@ def main():
             return 0
         made = 0
         W, H = img.size
-        for split, label, n, (x, y, w, h), norm in crops:
+        for split, label, n, (x, y, w, h), norm, extra in crops:
             if norm:
                 x, y, w, h = x * W, y * H, w * W, h * H
             pad = 0.12
+            if extra:  # a second look: framed looser or tighter and shifted a little, then mirrored
+                rnd = random.Random(f'{k}{n}')
+                pad = rnd.uniform(0.0, 0.35)
+                x += rnd.uniform(-0.1, 0.1) * w
+                y += rnd.uniform(-0.1, 0.1) * h
             box = (max(0, x - w * pad), max(0, y - h * pad), min(W, x + w * (1 + pad)), min(H, y + h * (1 + pad)))
+            if box[2] - box[0] < 16 or box[3] - box[1] < 16:
+                continue
             crop = img.crop(tuple(int(v) for v in box))
+            if extra:
+                crop = crop.transpose(Image.FLIP_LEFT_RIGHT)
             cw, ch = crop.size
             if cw < 16 or ch < 16:
                 continue
@@ -254,7 +274,7 @@ def main():
             crop.thumbnail((a.size, a.size))
             d = os.path.join(a.out, split, label)
             os.makedirs(d, exist_ok=True)
-            crop.save(os.path.join(d, f'{k}_{n}.jpg'), 'JPEG', quality=88)
+            crop.save(os.path.join(d, f'{k}_{n}{"m" if extra else ""}.jpg'), 'JPEG', quality=88)
             made += 1
         return made
 
