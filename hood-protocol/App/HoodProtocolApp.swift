@@ -16,6 +16,8 @@ struct RootView: View {
     /// App Store screenshots only: CI launches the simulator with `-shot role|game|looks|rewards|rules`.
     private let shot = UserDefaults.standard.string(forKey: "shot")
     @AppStorage("look") private var look = Look.starter().code
+    @AppStorage("name") private var name = ""
+    @AppStorage("fallbackName") private var fallbackName = Crew.names.randomElement() ?? "Guest"
 
     var body: some View {
         NavigationStack {
@@ -43,6 +45,16 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in
+            // An invite (com.tweltz1.hoodprotocol://join?code=ABCD from a text or a QR code) joins that online room.
+            if url.host == "join" {
+                let code = RoomCode.clean(URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first { $0.name == "code" }?.value ?? "")
+                guard code.count == 4, table == nil, OnlineTransport.isAvailable else { return }
+                let trimmed = name.trimmingCharacters(in: .whitespaces)
+                let who = trimmed.isEmpty ? (Account.shared.suggestedName ?? fallbackName) : trimmed
+                table = GuestTable.online(name: String(who.prefix(20)), look: look, room: code)
+                return
+            }
             // Links from sign-up confirmation and password emails.
             Task { try? await Account.shared.handle(url) }
         }

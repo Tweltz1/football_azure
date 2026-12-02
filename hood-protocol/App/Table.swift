@@ -11,6 +11,8 @@ class Table: ObservableObject {
     @Published var status = ""
     @Published var ended: String?
     @Published var hasSeenRole = false
+    /// Guided first game: coach tips over the action panel (HomeView's "Guided first game").
+    var guided = false
     /// Set once this phone has counted the finished game toward its stats.
     var resultRecorded = false
 

@@ -8,6 +8,7 @@ struct HomeView: View {
     @AppStorage("look") private var look = Look.starter().code
     @AppStorage("fallbackName") private var fallbackName = Crew.names.randomElement() ?? "Guest"
     @AppStorage("soloSeats") private var soloSeats = 7
+    @AppStorage("guidedDone") private var guidedDone = false
     @State private var joiningNearby = false
     @State private var joiningOnline = false
     @State private var editingLook = false
@@ -53,6 +54,12 @@ struct HomeView: View {
                         bigButton("Play vs bots", symbol: "person.3.fill") {
                             onTable(HostTable(name: displayName, look: look, mode: .solo, seats: soloSeats))
                         }
+                        bigButton(guidedDone ? "Guided game (with tips)" : "New here? Guided first game", symbol: "lightbulb.fill") {
+                            let table = HostTable(name: displayName, look: look, mode: .solo, seats: 6)
+                            table.guided = true
+                            guidedDone = true
+                            onTable(table)
+                        }
                     }
                     .padding()
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
@@ -80,6 +87,8 @@ struct HomeView: View {
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
 
                     NavigationLink("How to play") { RulesView() }
+
+                    MoreFromWeltzcraft()
 
                     StudioCredit()
                         .padding(.bottom, 24)
