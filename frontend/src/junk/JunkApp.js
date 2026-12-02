@@ -6,6 +6,7 @@ import { getPlus, inbox as fetchInbox, myClaim, pendingReviews } from './junkApi
 import { RateSheet } from './Safety';
 import { onAlertOpen, onStoreUpdates, refreshAlerts, syncPurchases } from './store';
 import { PlusSheet } from './Plus';
+import { LovingPrompt } from './loving';
 import { refreshTripToken, startTrip, stopTrip } from './trip';
 import { IconBack, IconCar, IconChat, IconClose, IconGrid, IconPlus, IconUser } from './icons';
 import Browse from './Browse';
@@ -287,6 +288,7 @@ function Shell() {
         {signInReason !== null && !me && <SignInSheet reason={signInReason} onClose={() => setSignInReason(null)} />}
         {plusReason !== null && <PlusSheet reason={plusReason} onClose={() => setPlusReason(null)} />}
         {legal && <LegalPanel src={legal} onClose={closeLegal} />}
+        <LovingPrompt blocked={signInReason !== null || plusReason !== null || !!legal || toRate.length > 0} />
         {me && toRate.length > 0 && !signInReason && plusReason === null && !legal && (
           <RatePrompt pickup={toRate[0]} onDone={(id) => setToRate((list) => list.filter((p) => p.claimId !== id))} />
         )}
