@@ -76,7 +76,7 @@ export const promptsFor = (theme = season()) => (THEME_SETS[theme]
   : { prompts: PROMPTS, finals: FINAL_PROMPTS });
 
 // Kept PG-13: a short list of words that get masked on the TV. Answers stay playful, not crude.
-const MASK = ['fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'asshole', 'bastard', 'slut', 'whore', 'nigg', 'fag', 'retard', 'beer', 'weed', 'vodka', 'whiskey', 'blunt', 'cigarette', 'vape'];
+export const MASK = ['fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'asshole', 'bastard', 'slut', 'whore', 'nigg', 'fag', 'retard', 'beer', 'weed', 'vodka', 'whiskey', 'blunt', 'cigarette', 'vape'];
 
 export const clean = (text) => {
   let out = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60);

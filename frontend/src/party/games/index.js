@@ -50,6 +50,7 @@ import FireworksStage from './FireworksStage';
 import FireworksPhone from './FireworksPhone';
 import FireworksHowTo, { HOWTO_MS as FIREWORKS_HOWTO_MS } from './FireworksHowTo';
 import { GAME_META, HOLIDAY_GAME, isPlayable, metaFor } from './meta';
+import { packFromLink } from '../pack';
 
 // The TV remembers which quiz questions it has shown, so the next game picks fresh ones first.
 const SEEN_KEY = 'lq-seen';
@@ -97,7 +98,7 @@ const ENGINES = {
   },
   quiz: {
     create(players, seed, now) {
-      const g = quiz.createQuiz(players, seed, now, Number(query().get('questions')) || quiz.QUESTION_COUNT, loadSeenQuestions());
+      const g = quiz.createQuiz(players, seed, now, Number(query().get('questions')) || quiz.QUESTION_COUNT, loadSeenQuestions(), packFromLink());
       saveSeenQuestions(g.questions.map((q) => q.text));
       return g;
     },

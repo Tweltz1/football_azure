@@ -965,3 +965,6 @@
 #lc-root .lq-demo-phone.fw-demo { display: flex; flex-direction: column; gap: 8px; }
 #lc-root .lq-demo-phone .fw-boom { min-height: 70px; font-size: 30px; border-width: 4px; }
 .vs-person.is-blocked { opacity: 0.7; }
+#lc-root .wg-more-ways a { color: inherit; font-weight: 700; }
+#lc-root .wg-share-bar { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); z-index: 20; display: flex; gap: 8px; }
+#lc-root .wg-share-bar .lc-btn { padding: 10px 16px; font-size: 16px; }

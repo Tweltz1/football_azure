@@ -364,5 +364,34 @@ export default function PartyPlay() {
       <div className="lcp">{header}<div className="lcp-wait"><Person look={look} pose="wave" /><p>A game is on. You'll jump in in a second…</p></div></div>
     );
   }
-  return <Phone screen={screen} send={send} look={look} header={header} />;
+  return (
+    <>
+      <Phone screen={screen} send={send} look={look} header={header} />
+      {screen.result && <ShareAfterGame gameId={screen.gameId} result={screen.result} />}
+    </>
+  );
+}
+
+const placeWord = (rank) => (rank === 1 ? 'won' : rank === 2 ? 'came 2nd' : rank === 3 ? 'came 3rd' : null);
+
+/** After a game, on each phone: share how it went and a link to play again next time. */
+function ShareAfterGame({ gameId, result }) {
+  const [note, setNote] = useState('');
+  const title = metaFor(gameId).title;
+  const placed = result.rank ? placeWord(result.rank) : null;
+  const text = `${placed ? `I ${placed} at` : 'We just played'} ${title} on Weltzcraft Games. Next game night? One TV, everyone on their phones: https://hood-league.com/games-night`;
+  const share = async () => {
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      setNote('Copied!');
+    } catch (error) {
+      if (error?.name !== 'AbortError') setNote('Could not share from here.');
+    }
+  };
+  return (
+    <div className="wg-share-bar">
+      <button type="button" className="lc-btn" onClick={share}>📣 {note || 'Share & plan the next one'}</button>
+    </div>
+  );
 }

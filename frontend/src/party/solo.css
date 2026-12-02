@@ -1,0 +1,28 @@
+/* Daily 5, Pass the phone and Make your own questions (SoloGames.js). */
+#lc-root .wg-solo { gap: 16px; padding-bottom: 40px; }
+#lc-root .wg-solo .lc-title { font-size: clamp(26px, 6vw, 44px); max-width: 640px; line-height: 1.15; }
+#lc-root .wg-solo .lcp-quiz-answers { width: 100%; max-width: 520px; grid-template-rows: none; flex: none; }
+#lc-root .wg-solo .lcp-quiz-answer.is-dim { opacity: 0.35; }
+#lc-root .wg-solo .lcp-quiz-answer.is-wrong { opacity: 0.55; text-decoration: line-through; }
+#lc-root .wg-solo .lcp-quiz-answer.is-right { outline: 4px solid #fff; }
+#lc-root .wg-solo .lcp-quiz-answer:disabled { cursor: default; }
+#lc-root .wg-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 520px; }
+#lc-root .wg-actions .lc-btn { width: 100%; text-align: center; text-decoration: none; box-sizing: border-box; }
+#lc-root .wg-squares { font-size: 34px; letter-spacing: 4px; margin: 0; }
+#lc-root .wg-stats { display: flex; gap: 22px; font-size: 18px; }
+#lc-root .wg-stats b { font-size: 28px; display: block; }
+#lc-root .wg-names, #lc-root .wg-qlist li { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 520px; }
+#lc-root .wg-names input, #lc-root .wg-qlist input, #lc-root .wg-field input, #lc-root .wg-rounds select {
+  font: 600 17px var(--lc-font); padding: 10px 12px; border-radius: 12px; border: 3px solid var(--lc-ink); background: #fff; color: #1b1030; box-sizing: border-box; width: 100%;
+}
+#lc-root .wg-rounds { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+#lc-root .wg-rounds select { width: auto; }
+#lc-root .wg-field { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 520px; text-align: left; font-weight: 700; }
+#lc-root .wg-qlist { list-style: decimal; padding-left: 24px; margin: 0; width: 100%; max-width: 544px; text-align: left; box-sizing: border-box; }
+#lc-root .wg-qlist li { margin-bottom: 18px; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); box-sizing: border-box; }
+#lc-root .wg-qlist li.is-ok { background: rgba(61, 220, 151, 0.14); }
+#lc-root .wg-qlist input.wg-right { border-color: #3ddc97; }
+#lc-root .wg-pack-out { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 520px; }
+#lc-root .wg-qr { width: 200px; background: #fff; padding: 8px; border-radius: 12px; }
+#lc-root .wg-standings { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 420px; }
+#lc-root .wg-standings li { display: flex; justify-content: space-between; padding: 10px 14px; font-size: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }

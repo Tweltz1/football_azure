@@ -46,6 +46,7 @@ export default function PartyHome() {
           <small>Type the room code from the TV and dress up your character.</small>
         </a>
       </div>
+      <p className="lch-sub wg-more-ways">No TV? Try the <a href="/daily">Daily 5</a>, <a href="/pass-play">pass the phone</a>, or <a href="/my-questions">make your own questions</a>.</p>
       {checked && (
         <div className="lch-account">
           {user ? (
