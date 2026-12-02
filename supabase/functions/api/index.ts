@@ -10,6 +10,7 @@ import { askRoute } from '../_shared/footballAsk.ts';
 import { cardsRoute } from '../_shared/cards.ts';
 import { geminiJunkDetector, junkRoute, type JunkDeps } from '../_shared/junk.ts';
 import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
+import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
 import { applePushSender } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
@@ -89,6 +90,9 @@ const junk: JunkDeps = {
     const { error } = await db.auth.admin.deleteUser(userId);
     if (error) throw error;
   },
+  // Phone check by text code: off until the Twilio Verify secrets are set (Tyler chose Apple-only for now, 2026-12-02).
+  phone: twilioVerifier(Deno.env.get('CURBSY_TWILIO_ACCOUNT_SID'), Deno.env.get('CURBSY_TWILIO_AUTH_TOKEN'), Deno.env.get('CURBSY_TWILIO_VERIFY_SID')),
+  phonePepper: Deno.env.get('CURBSY_PHONE_PEPPER') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
 };
 const dnd = {
   store: createDndStore(db),

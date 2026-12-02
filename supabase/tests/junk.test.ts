@@ -37,6 +37,9 @@ function world(detection: JunkDetection | null = null) {
   const wants: JunkWant[] = [];
   const labelFixes: JunkLabelFix[] = [];
   const devices = new Map<string, { banned: boolean; at: string }>();
+  const phoneSends: { userId: string; hash: string; at: string }[] = [];
+  const texted: { to: string; code: string }[] = [];
+  let phoneOn = false;
   const isOpen = (c: JunkClaim) => c.status === 'active' || c.status === 'arrived';
   const plusRows: JunkPlus[] = [];
   const tips: { transactionId: string; userId: string; productId: string }[] = [];
@@ -123,6 +126,14 @@ function world(detection: JunkDetection | null = null) {
       const rows = reviews.filter((r) => r.subjectId === subjectId && r.stars > 0);
       return { total: rows.reduce((n, r) => n + r.stars, 0), count: rows.length };
     },
+    async countPhoneSendsSince(q, since) {
+      return phoneSends.filter((x) => x.at >= since && (!q.userId || x.userId === q.userId) && (!q.phoneHash || x.hash === q.phoneHash)).length;
+    },
+    async logPhoneSend(userId, hash, at) { phoneSends.push({ userId, hash, at }); },
+    async phoneOwners(hash) {
+      return [...members].filter(([, m]) => (m as { phoneHash?: string }).phoneHash === hash).map(([userId, m]) => ({ userId, banned: !!m.bannedAt }));
+    },
+    async setPhone(userId, phoneHash, phoneTail, phoneAt) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), phoneHash, phoneTail, phoneAt } as never); },
     async touchMember(userId, joinedAt, provider) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), joinedAt, provider } as never); },
     async addFeedback(f) { feedback.push({ userId: f.userId, body: f.body, createdAt: f.createdAt, kind: f.kind ?? 'contact', itemId: f.itemId ?? null }); },
     async countFeedbackSince(userId, since) { return feedback.filter((f) => f.userId === userId && f.createdAt >= since).length; },
@@ -164,6 +175,14 @@ function world(detection: JunkDetection | null = null) {
     },
     detector: detection ? { async detect() { return detection; } } : null,
     deleteAccount: async (id) => { deletedAccounts.push(id); },
+    // Stand-in for Twilio Verify: the code is always the last 6 digits reversed.
+    get phone() {
+      return phoneOn ? {
+        async start(to: string) { texted.push({ to, code: to.slice(-6).split('').reverse().join('') }); },
+        async check(to: string, code: string) { return texted.some((t) => t.to === to && t.code === code); },
+      } : null;
+    },
+    phonePepper: 'test',
     // Stand-in for Apple's signature check: "signed.<base64 JSON>" passes, anything else is refused.
     verifyPurchase: async (jws) => {
       if (!jws.startsWith('signed.')) throw new Error('not signed by Apple');
@@ -206,7 +225,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -371,7 +390,7 @@ const north = (km: number) => ({ lat: HOME.lat + km / 111.2, lng: HOME.lng });
 type ClaimOut = { state: string; open: boolean; etaMin: number; mine: boolean; reason?: string; km?: number; claimerName?: string; trend?: string };
 const MIN = 60_000;
 /** The member answer without the member card (tested on its own). */
-const noCard = (b: unknown) => { const { card: _card, ...rest } = b as Record<string, unknown>; return rest; };
+const noCard = (b: unknown) => { const { card: _card, phoneCheck: _p, phone: _n, ...rest } = b as Record<string, unknown>; return rest; };
 
 test('claiming: the item shows as on the way, the poster gets a message, others cannot claim it', async () => {
   const w = world();
@@ -1060,7 +1079,7 @@ test('after a pickup both sides can rate each other once, and cards show stars, 
   assert.equal(card.rating, 4);
   assert.equal(card.ratings, 1);
   assert.equal(card.pickups, 1);
-  assert.equal(card.accountVerified, true);
+  assert.equal(card.accountVerified, true, 'Apple sign-in');
   const bobCard = ((await w.call(BOB, 'GET', 'junk/member'))?.body as { card: Record<string, unknown> }).card;
   assert.deepEqual([bobCard.rating, bobCard.ratings, bobCard.pickups], [null, 0, 1]);
 
@@ -1076,4 +1095,55 @@ test('after a pickup both sides can rate each other once, and cards show stars, 
   assert.equal(w.reviews.length, 2);
   await w.call(BOB, 'DELETE', 'junk/account');
   assert.equal(w.reviews.length, 0);
+});
+
+test('Verified badge: Apple sign-in counts, Google needs a confirmed phone', async () => {
+  const w = world();
+  w.providers.set(BOB, 'google');
+  // Saves how each signs in (done when they post).
+  await w.post(ALICE);
+  await w.post(BOB);
+  const card = async (who: string) => ((await w.call(who, 'GET', 'junk/member'))?.body as { card: Record<string, unknown> }).card;
+  assert.equal((await card(ALICE)).accountVerified, true);
+  assert.equal((await card(BOB)).accountVerified, false);
+  assert.equal((await card(BOB)).phoneVerified, false);
+});
+
+test('phone check: switched off until texting is set up', async () => {
+  const w = world();
+  const member = (await w.call(BOB, 'GET', 'junk/member'))?.body as { phoneCheck: boolean; phone: unknown };
+  assert.equal(member.phoneCheck, false);
+  assert.equal(member.phone, null);
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '715-555-2671' }))?.status, 503);
+});
+
+test('phone check: code by text earns Verified, one number per account, caps and bans', async () => {
+  const w = world();
+  w.textingOn(true);
+  w.providers.set(BOB, 'google');
+  w.providers.set(CARL, 'google');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '12345' }))?.status, 400);
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '+44 20 7946 0958' }))?.status, 400, 'US/Canada only');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(715) 832-4671' }))?.status, 200);
+  assert.equal(w.texted[0].to, '+17158324671');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: '000000' }))?.status, 400);
+  const done = await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: w.texted[0].code });
+  assert.equal(done?.status, 200, String(done?.body));
+  assert.equal((done?.body as { card: { accountVerified: boolean } }).card.accountVerified, true);
+  const member = (await w.call(BOB, 'GET', 'junk/member'))?.body as { phone: string; card: { phoneVerified: boolean } };
+  assert.equal(member.phone, '4671');
+  assert.equal(member.card.phoneVerified, true);
+  // Only a hash is stored, never the number.
+  assert.ok(!JSON.stringify([...w.members.values()]).includes('7158324671'));
+
+  // Same number on another account: refused.
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 832 4671' }))?.status, 409);
+  // A banned account's number can't be reused.
+  w.members.get(BOB)!.bannedAt = w.now();
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 832 4671' }))?.status, 403);
+
+  // Three texts a day per account.
+  for (const n of ['7158320001', '7158320002']) assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: n }))?.status, 200);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320003' }))?.status, 200);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320004' }))?.status, 429);
 });

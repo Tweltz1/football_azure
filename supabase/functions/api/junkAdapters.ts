@@ -179,15 +179,38 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       must(await db.from('junk_partner_taps').update({ user_id: null }).eq('user_id', userId));
       // Phones stay on record when banned, so a deleted-and-remade account can't come back on the same phone.
       must(await db.from('junk_devices').delete().eq('user_id', userId).eq('banned', false));
+      must(await db.from('junk_phone_sends').delete().eq('user_id', userId));
       // A ban outlives the account's data (a deleted account can't come back under the same id anyway).
       must(await db.from('junk_members').delete().eq('user_id', userId).is('banned_at', null));
       must(await db.from('junk_members').update({ name: '' }).eq('user_id', userId));
       return paths;
     },
     async member(userId) {
-      const r = must(await db.from('junk_members').select('terms_at, banned_at, joined_at, provider, strikes, ban_reason, name').eq('user_id', userId).maybeSingle()) as
-        { terms_at: string | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null } | null;
-      return r ? { termsAt: r.terms_at, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '' } : null;
+      const r = must(await db.from('junk_members').select('terms_at, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at').eq('user_id', userId).maybeSingle()) as
+        { terms_at: string | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null } | null;
+      return r ? {
+        termsAt: r.terms_at, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '',
+        phoneHash: r.phone_hash, phoneTail: r.phone_tail ?? '', phoneAt: r.phone_at,
+      } : null;
+    },
+    async countPhoneSendsSince(q, since) {
+      let query = db.from('junk_phone_sends').select('id', { count: 'exact', head: true }).gte('created_at', since);
+      if (q.userId) query = query.eq('user_id', q.userId);
+      if (q.phoneHash) query = query.eq('phone_hash', q.phoneHash);
+      const { count, error } = await query;
+      if (error) throw error;
+      return count ?? 0;
+    },
+    async logPhoneSend(userId, phoneHash, at) {
+      must(await db.from('junk_phone_sends').insert({ user_id: userId, phone_hash: phoneHash, created_at: at }));
+    },
+    async phoneOwners(phoneHash) {
+      const rows = must(await db.from('junk_members').select('user_id, banned_at').eq('phone_hash', phoneHash).limit(20)) as
+        { user_id: string; banned_at: string | null }[] | null;
+      return (rows ?? []).map((r) => ({ userId: r.user_id, banned: !!r.banned_at }));
+    },
+    async setPhone(userId, phoneHash, tail, at) {
+      must(await db.from('junk_members').upsert({ user_id: userId, phone_hash: phoneHash, phone_tail: tail, phone_at: at }, { onConflict: 'user_id' }));
     },
     async seeDevice(userId, deviceId, at, since) {
       must(await db.from('junk_devices').upsert({ device_id: deviceId, user_id: userId, seen_at: at }, { onConflict: 'device_id,user_id' }));

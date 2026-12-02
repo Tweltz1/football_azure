@@ -16,6 +16,7 @@ import {
 } from './junkClaims.ts';
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
+import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
 
 export const JUNK_CATEGORIES = [
   'furniture', 'appliances', 'electronics', 'home', 'kids', 'clothing', 'books', 'sports', 'tools', 'garden',
@@ -149,6 +150,12 @@ export interface JunkStore extends ClaimStore, PlusStore {
   wantsNear(lat: number, lng: number, km: number, limit: number): Promise<(JunkWant & { km: number })[]>;
   closeWant(id: string, at: string): Promise<void>;
   countWantsSince(ownerId: string, since: string): Promise<number>;
+  /** Phone check (junkPhone.ts): codes texted since a time, by this account or to this number (hash). */
+  countPhoneSendsSince(q: { userId?: string; phoneHash?: string }, since: string): Promise<number>;
+  logPhoneSend(userId: string, phoneHash: string, at: string): Promise<void>;
+  /** Other accounts that already confirmed this number (hash), and whether each is banned. */
+  phoneOwners(phoneHash: string): Promise<{ userId: string; banned: boolean }[]>;
+  setPhone(userId: string, phoneHash: string, tail: string, at: string): Promise<void>;
 }
 
 /** Stars one side of a finished pickup left for the other (0: they skipped it, not counted in ratings). */
@@ -185,6 +192,8 @@ export interface JunkMember {
   strikes?: number; banReason?: string;
   /** The name they picked to show on Curbsy (empty: their sign-in first name). */
   name?: string;
+  /** When they confirmed a phone number by text code (see junkPhone.ts); only a salted hash of the number is kept. */
+  phoneAt?: string | null; phoneHash?: string | null; phoneTail?: string;
 }
 
 export interface JunkPhotos {
@@ -211,6 +220,10 @@ export interface JunkDeps extends PlusDeps {
   detector: JunkDetector | null;
   /** Deletes the sign-in account itself (the user's data is removed first). */
   deleteAccount: (userId: string) => Promise<void>;
+  /** Texts phone codes (Twilio Verify); null keeps the phone check switched off. */
+  phone?: PhoneVerifier | null;
+  /** Secret salt for phone-number hashes. */
+  phonePepper?: string;
 }
 
 type Body = Record<string, unknown>;
@@ -241,8 +254,13 @@ export const VERIFIED_PICKUPS = 3;
 export const NEW_MEMBER_DAYS = 14;
 /** How long after a pickup each side can rate the other. */
 export const REVIEW_DAYS = 14;
-/** Sign-ins that confirm a real account (Apple and Google both check a phone number): the "Verified" badge. */
-const VERIFIED_PROVIDERS = ['apple', 'google'];
+/** Sign-ins that earn the "✓ Verified" badge without a phone code. Apple IDs need a phone number and two-factor;
+ *  a Gmail is easy to make, so Google sign-ins need the phone check (Tyler, 2026-12-02). */
+const VERIFIED_PROVIDERS = ['apple'];
+/** Phone codes: texts a day per account, per number, and for all of Curbsy (each text costs money). */
+const PHONE_SENDS_PER_DAY = 3;
+const PHONE_SENDS_PER_NUMBER = 3;
+const PHONE_SENDS_ALL_PER_DAY = 40;
 
 // "Looking for" posts: how far they reach and how many a person can post a day.
 const WANT_KM = 16;
@@ -356,8 +374,10 @@ export interface OwnerCard {
   /** "Trusted neighbor": finished pickups with VERIFIED_PICKUPS different people (the iPhone app before 1.1 shows
    *  this as "Verified neighbor"). */
   verified: boolean;
-  /** Signed in with Apple or Google (both confirm a phone number): the "Verified" badge. */
+  /** The "✓ Verified" badge: signed in with Apple, or confirmed a phone number by text code. */
   accountVerified: boolean;
+  /** Confirmed a phone number by text code. */
+  phoneVerified: boolean;
   /** Finished pickups as giver or taker. */
   pickups: number;
   /** Average stars from other people (one decimal), null until someone rates them. */
@@ -558,7 +578,8 @@ export async function junkRoute(
       given: theirs.filter((x) => x.status === 'gone').length,
       isNew: !since || now.getTime() - Date.parse(since) < NEW_MEMBER_DAYS * 86_400_000,
       verified: partners.size >= VERIFIED_PICKUPS,
-      accountVerified: VERIFIED_PROVIDERS.includes(m?.provider ?? ''),
+      accountVerified: VERIFIED_PROVIDERS.includes(m?.provider ?? '') || !!m?.phoneAt,
+      phoneVerified: !!m?.phoneAt,
       pickups: pickups.length,
       rating: stars.count ? Math.round((stars.total / stars.count) * 10) / 10 : null,
       ratings: stars.count,
@@ -567,8 +588,9 @@ export async function junkRoute(
   /** Member cards for everyone on the way to the poster's item. */
   const claimerCards = async (claims: JunkClaim[]) =>
     new Map(await Promise.all([...new Set(claims.map((c) => c.claimerId))].map(async (id) => [id, await ownerCard(id)] as const)));
-  // Curbsy signs in with Apple or Google only (both check a phone number). Older GitHub sign-ins keep new-account limits.
-  const newAccount = () => crowdedDevice || ctx.userProvider === 'github' || (!!ctx.userCreatedAt && now.getTime() - Date.parse(ctx.userCreatedAt) < NEW_ACCOUNT_HOURS * 3_600_000);
+  // Curbsy signs in with Apple or Google. Older GitHub sign-ins keep new-account limits. A confirmed phone lifts them
+  // (but not the crowded-phone limit).
+  const newAccount = () => crowdedDevice || (!myMember?.phoneAt && (ctx.userProvider === 'github' || (!!ctx.userCreatedAt && now.getTime() - Date.parse(ctx.userCreatedAt) < NEW_ACCOUNT_HOURS * 3_600_000)));
 
   // ---- Browse (no sign-in needed) ----
   if (section === 'items' && !a && method === 'GET') {
@@ -666,7 +688,50 @@ export async function junkRoute(
       ...(m?.banReason ? { reason: m.banReason } : {}),
       // What neighbors see about you (Me tab).
       card: await ownerCard(me),
+      // Phone check: whether texting is switched on, and the last 4 digits of a confirmed number.
+      phoneCheck: !!deps.phone, phone: m?.phoneAt ? (m.phoneTail || 'confirmed') : null,
     });
+  }
+  // Phone check: text a code to a US/Canada number, then confirm it. One number backs one account.
+  if (section === 'phone' && (a === 'start' || a === 'check') && !b && method === 'POST') {
+    if (!deps.phone) return { status: 503, body: 'Phone check is coming soon.' };
+    const phone = usPhone(body.phone);
+    if (!phone) return bad('Enter a 10-digit US or Canada mobile number.');
+    const hash = await phoneHash(phone, deps.phonePepper ?? '');
+    const owners = (await store.phoneOwners(hash)).filter((o) => o.userId !== me);
+    if (owners.some((o) => o.banned)) return { status: 403, body: 'That number can\'t be used on Curbsy.' };
+    if (owners.length) return { status: 409, body: 'That number is already on another Curbsy account.' };
+    if (a === 'start') {
+      const day = daysAgo(now, 1);
+      if (await store.countPhoneSendsSince({ userId: me }, day) >= PHONE_SENDS_PER_DAY
+        || await store.countPhoneSendsSince({ phoneHash: hash }, day) >= PHONE_SENDS_PER_NUMBER) {
+        return { status: 429, body: 'Too many codes today. Try again tomorrow.' };
+      }
+      if (await store.countPhoneSendsSince({}, day) >= PHONE_SENDS_ALL_PER_DAY) {
+        ctx.log.warn('junk: phone codes hit the daily cap');
+        return { status: 429, body: 'Phone checks are busy today. Try again tomorrow.' };
+      }
+      await store.logPhoneSend(me, hash, nowIso);
+      try {
+        await deps.phone.start(phone);
+      } catch (err) {
+        ctx.log.warn('junk: phone code send failed', err);
+        return { status: 502, body: 'We couldn\'t text that number. Check it and try again.' };
+      }
+      return ok({ sent: true, to: phoneTail(phone) });
+    }
+    const code = typeof body.code === 'string' ? body.code.replace(/\D/g, '') : '';
+    if (code.length < 4 || code.length > 10) return bad('Enter the code from the text.');
+    let right = false;
+    try {
+      right = await deps.phone.check(phone, code);
+    } catch (err) {
+      ctx.log.warn('junk: phone code check failed', err);
+      return { status: 502, body: 'Something went wrong checking the code. Try again.' };
+    }
+    if (!right) return bad('That code didn\'t match or has expired. Send a new one.');
+    await store.setPhone(me, hash, phone.slice(-4), nowIso);
+    return ok({ verified: true, phone: phone.slice(-4), card: await ownerCard(me) });
   }
   // "Your name on Curbsy": what neighbors see on listings, messages and trips. Empty goes back to the sign-in first name.
   if (section === 'name' && !a && method === 'POST') {
