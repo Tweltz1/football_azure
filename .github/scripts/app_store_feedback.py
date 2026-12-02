@@ -1,4 +1,4 @@
-"""App Store reviews and TestFlight feedback for every app on the account, for the 5 AM Central review.
+"""App Store reviews, TestFlight feedback and review status of each version for every app on the account, for the 5 AM Central review.
 
 Prints a readable list, then one line starting APPSTORE_REVIEW_JSON that Claude reads from the job log.
 Reads only; replying to reviews happens separately, after Tyler approves each reply.
@@ -41,6 +41,13 @@ for app in apps:
     a = app["attributes"]
     entry = {"app": a["name"], "bundle_id": a["bundleId"], "app_id": app["id"], "new_reviews": [], "unanswered_reviews": 0,
              "testflight_feedback": []}
+    try:  # where each version stands with Apple (waiting for review, in review, rejected, live)
+        res = get(f"/v1/apps/{app['id']}/appStoreVersions",
+                  {"limit": 5, "fields[appStoreVersions]": "versionString,appStoreState,platform,createdDate"})
+        entry["versions"] = [{"version": d["attributes"].get("versionString"), "state": d["attributes"].get("appStoreState"),
+                              "platform": d["attributes"].get("platform")} for d in res["data"]]
+    except urllib.error.HTTPError as e:
+        out["errors"].append(f"{a['name']} versions: HTTP {e.code}")
     try:
         res = get(f"/v1/apps/{app['id']}/customerReviews",
                   {"sort": "-createdDate", "limit": 100, "include": "response"})
@@ -74,6 +81,8 @@ for app in apps:
 for e in out["apps"]:
     print(f"== {e['app']} ({e['bundle_id']}): {len(e['new_reviews'])} new review(s), {e['unanswered_reviews']} unanswered in 14 days, "
           f"{len(e['testflight_feedback'])} TestFlight feedback")
+    for v in e.get("versions", []):
+        print(f"  version {v['version']} ({v['platform']}): {v['state']}")
     for r in e["new_reviews"]:
         print(f"  {r['rating']}* {r['title']!r} by {r['reviewer']} ({r['territory']}): {r['body'][:300]}")
     for f in e["testflight_feedback"]:
