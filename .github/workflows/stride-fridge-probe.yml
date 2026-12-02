@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'grocery-runner-app/tools/fridge/**'
+      - 'grocery-runner-app/src/lib/pantry.ts'
       - '.github/workflows/stride-fridge-probe.yml'
   workflow_dispatch:
 
@@ -31,6 +32,14 @@ jobs:
           grep -v '^LABELS ' vision.txt > photos/vision.json
           echo "$(wc -l < photos/vision-labels.txt) Apple Vision labels"
           cat photos/vision.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What the app would find (src/lib/pantry.ts)
+        working-directory: grocery-runner-app
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          npx tsx tools/fridge/score.mts tools/fridge/photos
       - name: Save photos and results to stride-fridge-photos
         run: |
           cp -r photos "$RUNNER_TEMP/out"

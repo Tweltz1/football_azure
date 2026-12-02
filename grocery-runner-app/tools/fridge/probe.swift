@@ -17,7 +17,7 @@ func classify(_ image: CGImage, _ rect: CGRect?) -> [String: Float] {
 
 func tiles() -> [CGRect?] {
   var t: [CGRect?] = [nil]
-  for n in [2, 3] {
+  for n in [2, 3, 4] {
     let size = 1.0 / Double(n) * 1.3
     for i in 0..<n { for j in 0..<n {
       let x = min(max(0, Double(i) / Double(n) - 0.15 / Double(n)), 1 - size)
@@ -40,7 +40,15 @@ for path in args {
         let cg = CIContext().createCGImage(ci, from: ci.extent) else { continue }
   var best: [String: Float] = [:]
   var hits: [String: Int] = [:]
-  for r in tiles() {
+  var rects = tiles()
+  let objects = VNGenerateObjectnessBasedSaliencyImageRequest()
+  try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([objects])
+  for o in ((objects.results?.first as? VNSaliencyImageObservation)?.salientObjects ?? []).prefix(12) {
+    let b = o.boundingBox.insetBy(dx: -o.boundingBox.width * 0.15, dy: -o.boundingBox.height * 0.15)
+      .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    if b.width > 0.05 && b.height > 0.05 { rects.append(b) }
+  }
+  for r in rects {
     for (k, v) in classify(cg, r) { best[k] = max(best[k] ?? 0, v); hits[k, default: 0] += 1 }
   }
   let text = VNRecognizeTextRequest()
