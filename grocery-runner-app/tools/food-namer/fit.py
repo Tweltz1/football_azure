@@ -23,7 +23,7 @@ def main():
     p.add_argument('--out', default='out')
     p.add_argument('--epochs', type=int, default=400)
     p.add_argument('--decays', default='0.001,0.003,0.01,0.03,0.1', help='weight decays to try; the best on validation wins')
-    p.add_argument('--hidden', default='512,1024', help='small neural net sizes to try against the plain softmax ("" = none)')
+    p.add_argument('--hidden', default='512,1024,2048', help='small neural net sizes to try against the plain softmax ("" = none)')
     p.add_argument('--old', default='', help='folder with the namer the app ships now, to score on the same test pictures')
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)

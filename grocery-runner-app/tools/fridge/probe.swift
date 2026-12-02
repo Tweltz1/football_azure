@@ -44,9 +44,11 @@ struct Namer {
           let ww = floats("namer.f32") else { return nil }
     labels = l.compactMap { $0["label"] as? String }
     w = ww
-    inputs = w.count / labels.count - 1
-    hidden = floats("hidden.f32")
-    dims = hidden.map { $0.count / inputs - 1 } ?? inputs
+    let n = ww.count / labels.count - 1
+    let h = floats("hidden.f32")
+    inputs = n
+    hidden = h
+    dims = h.map { $0.count / n - 1 } ?? n
   }
   func name(_ image: CGImage, _ rect: CGRect?) -> (String, Float)? {
     let req = VNGenerateImageFeaturePrintRequest()
