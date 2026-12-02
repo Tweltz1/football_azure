@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { api, step } = require('./asc');
 const DIR = path.join(__dirname, 'hood-games');
-const MIN_BUILD = 69;
+const MIN_BUILD = 73;
 const NAME = 'Weltzcraft Games';
 const one = (type, id) => ({ data: { type, id } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
