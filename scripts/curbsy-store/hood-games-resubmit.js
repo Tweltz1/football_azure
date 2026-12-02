@@ -40,7 +40,9 @@ const must = async (n, fn) => { if (!(await step(n, fn))) failed = true; };
   if (!build) { console.log(`No VALID build >= ${MIN_BUILD} yet. Nothing changed.`); return; }
   console.log(`build ${build.attributes.version} ready`);
   if (!VIDEO_URL) { console.log('No video yet (hood-games/video-url.txt). Nothing changed.'); return; }
-  const video = Buffer.from(await (await fetch(VIDEO_URL)).arrayBuffer());
+  // A draft-release asset (private to the repo's writers), read with the workflow token.
+  const vres = await fetch(VIDEO_URL, { headers: VIDEO_URL.includes('api.github.com') ? { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: 'application/octet-stream' } : {} });
+  const video = Buffer.from(await vres.arrayBuffer());
   if (video.length < 100000) throw new Error(`video download too small (${video.length} bytes)`);
   console.log(`video ${(video.length / 1e6).toFixed(1)} MB`);
 
@@ -87,7 +89,7 @@ const must = async (n, fn) => { if (!(await step(n, fn))) failed = true; };
   await must(`review notes (${NOTES.length} chars)`, () => api(`/v1/appStoreReviewDetails/${detail.id}`, { method: 'PATCH', body: { data: { type: 'appStoreReviewDetails', id: detail.id, attributes: { notes: NOTES } } } }));
   await must('screen recording as App Review attachment', async () => {
     for (const a of (await api(`/v1/appStoreReviewDetails/${detail.id}/appStoreReviewAttachments`)).data) await api(`/v1/appStoreReviewAttachments/${a.id}`, { method: 'DELETE' });
-    const ext = /\.mov(\?|$)/i.test(VIDEO_URL) ? 'mov' : 'mp4';
+    const ext = (process.env.VIDEO_EXT || (fs.existsSync(path.join(DIR, 'video-ext.txt')) ? fs.readFileSync(path.join(DIR, 'video-ext.txt'), 'utf8').trim() : 'mov'));
     const id = await upload('appStoreReviewAttachments', { fileName: `weltzcraft-games-recording.${ext}` }, { appStoreReviewDetail: one('appStoreReviewDetails', detail.id) }, video);
     for (let i = 0; i < 40; i++) {
       const st = (await api(`/v1/appStoreReviewAttachments/${id}`)).data.attributes.assetDeliveryState?.state;
