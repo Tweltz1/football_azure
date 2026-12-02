@@ -251,6 +251,7 @@ jobs:
           xcrun simctl io "$DEV" screenshot "shots/$NAME-1-home.png"
           # Recipes tab and "What can I make?" with a few things in the kitchen. The app opens the screen named
           # by the -startRoute launch argument (src/app/_layout.tsx), which avoids iOS's "Open in app?" prompt.
+          xcrun simctl privacy "$DEV" grant location com.tweltz1.groceryrunner || true
           for R in "2-recipes|/recipes" "3-cook|/cook?have=eggs,spinach,cheddar,tortillas,salsa,ground beef,tomatoes"; do
             xcrun simctl terminate "$DEV" com.tweltz1.groceryrunner || true
             xcrun simctl launch "$DEV" com.tweltz1.groceryrunner -startRoute "${R#*|}"
