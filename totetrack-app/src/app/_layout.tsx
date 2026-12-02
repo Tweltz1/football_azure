@@ -6,6 +6,7 @@ import { AuthProvider } from '../lib/auth';
 import { HouseholdProvider } from '../lib/household';
 import { DEMO, DEMO_DWELL_MS, DEMO_TOUR } from '../lib/demo';
 import { ListsProvider } from '../lib/lists';
+import { LovingPrompt } from '../lib/loving';
 import { NativeBridge } from '../lib/native';
 import { ProProvider } from '../lib/pro';
 import { ToteProvider, useTotes } from '../lib/store';
@@ -45,6 +46,7 @@ export default function RootLayout() {
     <SyncProvider>
       <StatusBar style="auto" />
       <NativeBridge />
+      <LovingPrompt />
       {DEMO ? <DemoTour /> : null}
       <SignInGate>
       <Stack
