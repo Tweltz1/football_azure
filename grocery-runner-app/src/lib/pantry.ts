@@ -239,7 +239,7 @@ export const VISION_FOODS: Record<string, string> = {
 const SHAKY = new Set(['fish', 'poultry', 'beef', 'steak', 'pasta', 'rice', 'bean', 'butter', 'cheese', 'bread', 'egg', 'corn', 'jelly', 'honey', 'mustard', 'pumpkin', 'pea', 'nut', 'grape', 'melon', 'salad', 'cereal', 'cookie']);
 
 /** How sure our food namer must be (one look), from its test photos: see tools/food-namer metrics.json. */
-export const NAMER_SURE = 0.6;
+export const NAMER_SURE = 0.75;
 
 const LOOKALIKES = [['cucumber', 'zucchini'], ['oranges', 'grapefruit', 'mandarine'], ['mango', 'oranges', 'peach', 'nectarine'], ['bell_pepper', 'pepper_veggie', 'tomato']];
 

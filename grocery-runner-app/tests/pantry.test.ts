@@ -81,3 +81,21 @@ test('reads foods from Apple Vision labels and package text', () => {
   assert.ok(found.includes('zucchini') && !found.includes('cucumber'), 'look-alike with less confidence is dropped');
   assert.ok(!found.includes('salt'), 'basics are not read from labels');
 });
+
+test('uses our own food namer only when it is sure', () => {
+  const found = ingredientsFromScan(
+    {
+      labels: [
+        { label: 'fn:eggs', conf: 0.9, tiles: 1 },
+        { label: 'fn:carrots', conf: 0.65, tiles: 3 },
+        { label: 'fn:steak', conf: 0.67, tiles: 1 },
+        { label: 'fn:milk', conf: 0.5, tiles: 4 },
+      ],
+      text: [],
+    },
+    labelVocab(POOL),
+  ).map((f) => coreName(f.name));
+  assert.ok(found.includes('egg'), 'sure namer label is used');
+  assert.ok(found.includes('carrot'), 'seen in several spots counts at a little less');
+  assert.ok(!found.includes('steak') && !found.includes('milk'), 'unsure namer labels are skipped');
+});
