@@ -9,14 +9,12 @@ enum CartoonPerson {
         case walk(Double)
         case sit
         case game
-        case pongThrow(Double, CGFloat)   // 0...1 through the throw, facing right (1) or left (-1)
+        case pongThrow(Double, CGFloat)   // 0...1 through a cornhole toss, facing right (1) or left (-1)
         case wave(Double)
-        case flick(Double, CGFloat)       // 0...1 through one cup flip try
+        case cue(Double, CGFloat)         // 0...1 through one pool shot, facing right (1) or left (-1)
         case cheer(Double)
     }
 
-    /// The face someone is making.
-    enum Face { case smile, sip, puffed, cough }
 
     static let ink = Color(hex: 0x16122B)
 
@@ -269,8 +267,6 @@ enum CartoonPerson {
         var left = CGPoint(x: -44, y: -70)
         var right = CGPoint(x: 44, y: -70)
         var holding: (() -> Void)?
-        let front: (() -> Void)? = nil
-        let face = Face.smile
         switch pose {
         case let .walk(phase):
             left = CGPoint(x: -44 - 6 * sin(phase), y: -72)
@@ -283,7 +279,7 @@ enum CartoonPerson {
                 body.fill(Path(ellipseIn: CGRect(x: 12, y: -103, width: 7, height: 7)), with: .color(Color(hex: 0x3DDC97)))
             }
         case let .pongThrow(k, facing):
-            // Wind up low, then flick the ball out in an arc
+            // Swing low, then loft the bean bag out in an arc
             let windUp = k < 0.3 ? sin(k / 0.3 * .pi / 2) : 1
             let release = k < 0.3 ? 0 : sin(min(1, (k - 0.3) / 0.4) * .pi / 2)
             let back = k > 0.75 ? (k - 0.75) / 0.25 : 0
@@ -292,15 +288,25 @@ enum CartoonPerson {
             if facing > 0 { right = hand } else { left = CGPoint(x: -hand.x, y: hand.y) }
             if k < 0.32 {
                 let ball = facing > 0 ? right : left
-                holding = { outlined(body, Path(ellipseIn: CGRect(x: ball.x - 7, y: ball.y - 16, width: 14, height: 14)), .white, width: 2.5) }
+                let bag = facing > 0 ? Color(hex: 0xD33B3B) : Color(hex: 0x2F80ED)
+                holding = { outlined(body, Path(roundedRect: CGRect(x: ball.x - 9, y: ball.y - 16, width: 18, height: 14), cornerRadius: 4), bag, width: 2.5) }
             }
-        case let .flick(k, facing):
-            // Reach under the lip of the cup hanging off the table edge, then flick it up
-            let reach = smooth(min(1, k / 0.3))
-            let flick = k < 0.3 ? 0 : k < 0.42 ? (k - 0.3) / 0.12 : max(0, 1 - (k - 0.42) / 0.4)
-            let hand = CGPoint(x: 44 + 22 * reach + 4 * flick, y: -70 + 18 * reach - 40 * flick)
-            if facing > 0 { right = hand } else { left = CGPoint(x: -hand.x, y: hand.y) }
-            if facing > 0 { left = CGPoint(x: -30, y: -84) } else { right = CGPoint(x: 30, y: -84) }
+        case let .cue(k, facing):
+            // Lean over the pool table, draw the cue back, then stroke it through
+            let stroke = k < 0.5 ? -smooth(k / 0.5) * 14 : -14 + smooth(min(1, (k - 0.5) / 0.15)) * 34
+            let back = CGPoint(x: 14 + stroke, y: -96)
+            let bridge = CGPoint(x: 70, y: -104)
+            if facing > 0 { right = back; left = CGPoint(x: bridge.x - 30, y: bridge.y) } else {
+                left = CGPoint(x: -back.x, y: back.y); right = CGPoint(x: -bridge.x + 30, y: bridge.y)
+            }
+            let f = CGFloat(facing)
+            holding = {
+                var stick = Path()
+                stick.move(to: CGPoint(x: f * (back.x - 16), y: back.y + 6))
+                stick.addLine(to: CGPoint(x: f * (back.x + 96), y: back.y - 10))
+                body.stroke(stick, with: .color(ink), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                body.stroke(stick, with: .color(Color(hex: 0xD9A866)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            }
         case let .cheer(clock):
             left = CGPoint(x: -58, y: -214 - 12 * sin(clock * 12))
             right = CGPoint(x: 58, y: -214 - 12 * sin(clock * 12 + 1.5))
@@ -313,8 +319,7 @@ enum CartoonPerson {
         arm(body, from: CGPoint(x: 36, y: -128), to: right, side: 1, sleeve: sleeve, skin: skin)
         holding?()
 
-        head(body, look: look, skin: skin, shirt: shirt, blink: (time + seed).truncatingRemainder(dividingBy: 4.3) < 0.13, face: face, time: time)
-        front?()
+        head(body, look: look, skin: skin, shirt: shirt, blink: (time + seed).truncatingRemainder(dividingBy: 4.3) < 0.13, time: time)
     }
 
     private static func smooth(_ x: Double) -> Double { HangoutModel.smooth(max(0, min(1, x))) }
@@ -560,7 +565,7 @@ enum CartoonPerson {
         }
     }
 
-    private static func head(_ ctx: GraphicsContext, look: Look, skin: Color, shirt: Color, blink: Bool, face: Face, time: Double) {
+    private static func head(_ ctx: GraphicsContext, look: Look, skin: Color, shirt: Color, blink: Bool, time: Double) {
         let hair = Color(hex: Look.hairColors[look.hairColor])
         let hatColor = Color(hex: Look.clothes[look.hatColor])
 
@@ -652,12 +657,7 @@ enum CartoonPerson {
         if look.shades {
             outlined(ctx, Path(roundedRect: CGRect(x: -30, y: -194, width: 24, height: 16), cornerRadius: 6), Color(hex: 0x111111))
             outlined(ctx, Path(roundedRect: CGRect(x: 6, y: -194, width: 24, height: 16), cornerRadius: 6), Color(hex: 0x111111))
-        } else if face == .cough {
-            // Eyes squeezed shut
-            var squint = Path()
-            squint.move(to: CGPoint(x: -22, y: -190)); squint.addLine(to: CGPoint(x: -10, y: -184)); squint.addLine(to: CGPoint(x: -22, y: -178))
-            squint.move(to: CGPoint(x: 22, y: -190)); squint.addLine(to: CGPoint(x: 10, y: -184)); squint.addLine(to: CGPoint(x: 22, y: -178))
-            ctx.stroke(squint, with: .color(ink), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+
         } else if blink {
             var lids = Path()
             lids.move(to: CGPoint(x: -21, y: -184)); lids.addLine(to: CGPoint(x: -9, y: -184))
@@ -673,9 +673,9 @@ enum CartoonPerson {
             ctx.stroke(Path(ellipseIn: CGRect(x: -27, y: -196, width: 24, height: 24)), with: .color(ink), lineWidth: 3)
             ctx.stroke(Path(ellipseIn: CGRect(x: 3, y: -196, width: 24, height: 24)), with: .color(ink), lineWidth: 3)
         }
-        // Cheeks, blown out while holding a hit in
-        let cheek: CGFloat = face == .puffed ? 24 : 14
-        let cheekColor = Color(hex: 0xFF7F8F).opacity(face == .puffed ? 0.6 : 0.45)
+        // Rosy cheeks
+        let cheek: CGFloat = 14
+        let cheekColor = Color(hex: 0xFF7F8F).opacity(0.45)
         ctx.fill(Path(ellipseIn: CGRect(x: -26 - cheek / 2, y: -168 - cheek / 2, width: cheek, height: cheek)), with: .color(cheekColor))
         ctx.fill(Path(ellipseIn: CGRect(x: 26 - cheek / 2, y: -168 - cheek / 2, width: cheek, height: cheek)), with: .color(cheekColor))
         if look.facial == 2 {
@@ -688,16 +688,7 @@ enum CartoonPerson {
             outlined(ctx, stache, Color(hex: 0x3A2418), width: 2)
         }
         // Mouth
-        switch face {
-        case .sip:
-            outlined(ctx, Path(ellipseIn: CGRect(x: -7, y: -162, width: 14, height: 12)), Color(hex: 0x5A2030), width: 3)
-        case .puffed:
-            var lips = Path()
-            lips.move(to: CGPoint(x: -6, y: -156)); lips.addLine(to: CGPoint(x: 6, y: -156))
-            ctx.stroke(lips, with: .color(ink), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-        case .cough:
-            outlined(ctx, Path(ellipseIn: CGRect(x: -11, y: -166, width: 22, height: 20)), Color(hex: 0x5A2030), width: 4)
-        case .smile:
+        do {
             var smile = Path()
             smile.move(to: CGPoint(x: -15, y: -160))
             smile.addQuadCurve(to: CGPoint(x: 15, y: -160), control: CGPoint(x: 0, y: -144))
@@ -737,7 +728,7 @@ enum CartoonPerson {
                 ctx.fill(Path(ellipseIn: CGRect(x: x - 1.6, y: y - 1.6, width: 3.2, height: 3.2)), with: .color(Color(hex: 0x9A5A3A).opacity(0.8)))
             }
         case 10: // Fangs
-            if face == .smile {
+            do {
                 for x in [-9.0, 9] {
                     var fang = Path()
                     fang.move(to: CGPoint(x: x - 3, y: -160)); fang.addLine(to: CGPoint(x: x + 3, y: -160)); fang.addLine(to: CGPoint(x: x, y: -152)); fang.closeSubpath()
@@ -748,7 +739,7 @@ enum CartoonPerson {
             ctx.stroke(Path(ellipseIn: CGRect(x: 1, y: -170, width: 7, height: 7)), with: .color(Color(hex: 0xF5C542)), lineWidth: 2)
         case 12: // Bubblegum, blowing a bubble now and then
             let k = (time * 0.5).truncatingRemainder(dividingBy: 1)
-            if face == .smile && k < 0.6 {
+            if k < 0.6 {
                 let r = 4 + 12 * sin(k / 0.6 * .pi)
                 outlined(ctx, Path(ellipseIn: CGRect(x: -r, y: -156 - r, width: 2 * r, height: 2 * r)), Color(hex: 0xFF8BD0), width: 2)
             }

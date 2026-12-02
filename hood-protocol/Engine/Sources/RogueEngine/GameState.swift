@@ -64,7 +64,7 @@ public struct GameState: Sendable {
         [5: 3, 6: 4, 7: 4, 8: 5, 9: 5, 10: 6][players] ?? 3
     }
 
-    /// The house power order at every table size: 3rd Busted a bong rip, 4th a peek at the
+    /// The house power order at every table size: 3rd Chaos rule a texts check, 4th a peek at the
     /// next 3 rules, 5th kicks someone out. The 6th wins it for the Narcs.
     public static let houseBoard: [Power?] = [nil, nil, .scan, .sensorSweep, .airlock]
 

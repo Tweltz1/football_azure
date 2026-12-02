@@ -373,8 +373,8 @@ enum RoomArt {
             (605, { beanbag($0, center: CGPoint(x: 78, y: 612), color: Color(hex: 0x3DDC97)) }),
             (623, { beanbag($0, center: CGPoint(x: 190, y: 632), color: Color(hex: 0xF5B84A)) }),
             (540, { coffeeTable($0) }),
-            (545, { pongTable($0, cups: model.pongCups) }),
-            (626, { flipTable($0, model: model, time: t) }),
+            (586, { cornhole($0, model: model) }),
+            (626, { poolTable($0, model: model, time: t) }),
         ]
     }
 
@@ -401,69 +401,69 @@ enum RoomArt {
         outlined(ctx, Path(roundedRect: CGRect(x: 530, y: 503, width: 14, height: 10), cornerRadius: 2), Color(hex: 0xF4F1EA), width: 2)
     }
 
-    /// Where a pong cup sits: side 0 is the left end, index 0...5 in a 3-2-1 pyramid.
-    static func pongCup(side: Int, index: Int) -> CGPoint {
-        let (row, place) = index < 3 ? (0, index) : index < 5 ? (1, index - 3) : (2, 0)
-        let start: CGFloat = side == 0 ? 772 : 918
-        let step: CGFloat = side == 0 ? 1 : -1
-        return CGPoint(x: start + step * (CGFloat(place) * 16 + CGFloat(row) * 8), y: 457 - CGFloat(row) * 6)
+    // MARK: Cornhole
+
+    /// The board lies on the floor between the two throwers, seen at an angle: back edge up the room.
+    static let cornholeBack: (CGFloat, CGFloat, CGFloat) = (812, 884, 552)    // left x, right x, y
+    static let cornholeFront: (CGFloat, CGFloat, CGFloat) = (800, 896, 586)
+    static let cornholeHole = CGPoint(x: 848, y: 562)
+
+    /// A point on the board: u across (0 left, 1 right), v down the board (0 back, 1 front).
+    static func cornholeBoardPoint(_ u: CGFloat, _ v: CGFloat) -> CGPoint {
+        let left = cornholeBack.0 + (cornholeFront.0 - cornholeBack.0) * v
+        let right = cornholeBack.1 + (cornholeFront.1 - cornholeBack.1) * v
+        return CGPoint(x: left + (right - left) * u, y: cornholeBack.2 + (cornholeFront.2 - cornholeBack.2) * v)
     }
 
-    private static func pongTable(_ ctx: GraphicsContext, cups: [[Bool]]) {
-        for x in [774.0, 906] {
-            outlined(ctx, Path(roundedRect: CGRect(x: x, y: 468, width: 10, height: 76), cornerRadius: 3), Color(hex: 0x44444C), width: 3)
-        }
-        outlined(ctx, Path(roundedRect: CGRect(x: 758, y: 456, width: 174, height: 16), cornerRadius: 5), Color(hex: 0x2F80ED))
-        var line = Path()
-        line.move(to: CGPoint(x: 845, y: 458)); line.addLine(to: CGPoint(x: 845, y: 470))
-        ctx.stroke(line, with: .color(.white), lineWidth: 3)
-        // Back cups first so the front ones overlap them
-        for side in 0..<2 {
-            for index in [5, 3, 4, 0, 1, 2] where cups[side][index] {
-                cup(ctx, at: pongCup(side: side, index: index), size: 0.8)
-            }
-        }
+    static func bagColor(_ side: Int) -> Color { side == 0 ? Color(hex: 0xD33B3B) : Color(hex: 0x2F80ED) }
+
+    static func bag(_ ctx: GraphicsContext, at point: CGPoint, side: Int) {
+        outlined(ctx, Path(roundedRect: CGRect(x: point.x - 8, y: point.y - 5, width: 16, height: 10), cornerRadius: 3), bagColor(side), width: 2.5)
     }
 
-    /// The cup flip table, a bowl of popcorn in the middle and each side's cup at the edge.
-    private static func flipTable(_ ctx: GraphicsContext, model: HangoutModel, time t: Double) {
-        for x in [444.0, 626] {
-            outlined(ctx, Path(roundedRect: CGRect(x: x, y: 590, width: 10, height: 36), cornerRadius: 3), Color(hex: 0x44444C), width: 3)
-        }
-        outlined(ctx, Path(roundedRect: CGRect(x: 430, y: 578, width: 220, height: 14), cornerRadius: 5), Color(hex: 0xF4F1EA))
-        // Bowl of popcorn
-        for (x, y) in [(530.0, 566.0), (538, 561), (546, 563), (554, 566), (542, 568)] {
-            outlined(ctx, Path(ellipseIn: CGRect(x: x - 6, y: y - 5, width: 12, height: 10)), Color(hex: 0xFFF6D8), width: 2)
-        }
-        var bowl = Path()
-        bowl.move(to: CGPoint(x: 522, y: 568))
-        bowl.addQuadCurve(to: CGPoint(x: 562, y: 568), control: CGPoint(x: 542, y: 590))
-        bowl.closeSubpath()
-        outlined(ctx, bowl, Color(hex: 0xD33B3B), width: 3)
-        for lane in 0..<2 {
-            guard let state = model.flipCup(lane: lane, at: t) else { continue }
-            let x: CGFloat = lane == 0 ? 448 : 632
-            let dir: Double = lane == 0 ? 1 : -1
-            var g = ctx
-            // Spins around its middle while it's in the air
-            g.translateBy(x: x, y: 578 - 11 - state.lift)
-            g.rotate(by: .degrees(state.angle * dir))
-            cup(g, at: CGPoint(x: 0, y: 11), size: 1)
-        }
+    private static func cornhole(_ ctx: GraphicsContext, model: HangoutModel) {
+        var board = Path()
+        board.move(to: CGPoint(x: cornholeBack.0, y: cornholeBack.2))
+        board.addLine(to: CGPoint(x: cornholeBack.1, y: cornholeBack.2))
+        board.addLine(to: CGPoint(x: cornholeFront.1, y: cornholeFront.2))
+        board.addLine(to: CGPoint(x: cornholeFront.0, y: cornholeFront.2))
+        board.closeSubpath()
+        // Front edge of the plank so it reads as a raised board
+        outlined(ctx, Path(CGRect(x: cornholeFront.0, y: cornholeFront.2, width: cornholeFront.1 - cornholeFront.0, height: 7)), Color(hex: 0x9A6B44), width: 3)
+        outlined(ctx, board, Color(hex: 0xE2C08E), width: 4)
+        // A purple stripe and the hole
+        var stripe = Path()
+        let a = cornholeBoardPoint(0, 0.62), b = cornholeBoardPoint(1, 0.62), c = cornholeBoardPoint(1, 0.74), d = cornholeBoardPoint(0, 0.74)
+        stripe.move(to: a); stripe.addLine(to: b); stripe.addLine(to: c); stripe.addLine(to: d); stripe.closeSubpath()
+        ctx.fill(stripe, with: .color(Color(hex: 0x8B6CFF)))
+        outlined(ctx, Path(ellipseIn: CGRect(x: cornholeHole.x - 11, y: cornholeHole.y - 5, width: 22, height: 10)), Color(hex: 0x2A1E14), width: 3)
+        for bag in model.bags { Self.bag(ctx, at: bag.point, side: bag.side) }
+        // Score, left player first
+        let score = ctx.resolve(Text("\(model.holeScores[0])  –  \(model.holeScores[1])").font(.system(size: 15, weight: .black)).foregroundColor(.white))
+        let size = score.measure(in: CGSize(width: 200, height: 40))
+        let pill = CGRect(x: 848 - size.width / 2 - 10, y: 520 - size.height / 2 - 3, width: size.width + 20, height: size.height + 6)
+        ctx.fill(Path(roundedRect: pill, cornerRadius: pill.height / 2), with: .color(.black.opacity(0.5)))
+        ctx.draw(score, at: CGPoint(x: 848, y: 520))
     }
 
-    private static func cup(_ ctx: GraphicsContext, at bottom: CGPoint, size: CGFloat) {
-        var path = Path()
-        path.move(to: CGPoint(x: bottom.x - 8 * size, y: bottom.y - 22 * size))
-        path.addLine(to: CGPoint(x: bottom.x + 8 * size, y: bottom.y - 22 * size))
-        path.addLine(to: CGPoint(x: bottom.x + 6 * size, y: bottom.y))
-        path.addLine(to: CGPoint(x: bottom.x - 6 * size, y: bottom.y))
-        path.closeSubpath()
-        outlined(ctx, path, Color(hex: 0x3DDC97), width: 2.5)
-        var rim = Path()
-        rim.move(to: CGPoint(x: bottom.x - 8 * size, y: bottom.y - 21 * size))
-        rim.addLine(to: CGPoint(x: bottom.x + 8 * size, y: bottom.y - 21 * size))
-        ctx.stroke(rim, with: .color(.white), lineWidth: 3 * size)
+    // MARK: Pool
+
+    /// A small pool table: green felt, wood rails, six pockets, and whatever balls are still up.
+    private static func poolTable(_ ctx: GraphicsContext, model: HangoutModel, time t: Double) {
+        for x in [450.0, 622] {
+            outlined(ctx, Path(roundedRect: CGRect(x: x, y: 596, width: 12, height: 30), cornerRadius: 3), Color(hex: 0x6B4A30), width: 3)
+        }
+        outlined(ctx, Path(roundedRect: CGRect(x: 432, y: 548, width: 216, height: 56), cornerRadius: 10), Color(hex: 0x8A5A34))
+        outlined(ctx, Path(roundedRect: CGRect(x: 444, y: 558, width: 192, height: 38), cornerRadius: 4), Color(hex: 0x2E9E5B), width: 3)
+        for pocket in HangoutModel.pockets {
+            ctx.fill(Path(ellipseIn: CGRect(x: pocket.x - 6, y: pocket.y - 5, width: 12, height: 10)), with: .color(Color(hex: 0x15151A)))
+        }
+        for ball in model.poolBalls where !ball.gone(at: t) {
+            let p = ball.position(at: t)
+            let color: Color = ball.owner == -1 ? .white : ball.owner == 0 ? Color(hex: 0xF5B84A) : Color(hex: 0x8B6CFF)
+            outlined(ctx, Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), color, width: 2)
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 4, width: 3, height: 3)), with: .color(.white.opacity(0.7)))
+        }
     }
 
     private static func outlined(_ ctx: GraphicsContext, _ path: Path, _ fill: Color, width: CGFloat = 5) {

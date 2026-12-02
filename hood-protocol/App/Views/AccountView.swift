@@ -88,8 +88,8 @@ struct AccountView: View {
                 stat("As Crew", stats.crewWins)
                 stat("As a Crasher", stats.narcWins)
                 stat("As the Snitch", stats.snitchWins)
-                stat("Pong wins", stats.pongWins)
-                stat("Cup flip wins", stats.flipWins)
+                stat("Cornhole wins", stats.pongWins)
+                stat("Pool wins", stats.flipWins)
                 stat("Video game wins", stats.gameWins)
             }
             .padding(.vertical, 6)

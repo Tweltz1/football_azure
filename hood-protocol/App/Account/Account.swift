@@ -12,9 +12,7 @@ struct Stats: Codable, Equatable {
     var crewWins = 0
     var narcWins = 0
     var snitchWins = 0
-    // Basement counts, kept on this phone (the two old counts are no longer earned or shown)
-    var bongRips = 0
-    var kegStands = 0
+    // Basement counts, kept on this phone (pong = cornhole, flip = pool)
     var pongWins = 0
     var gameWins = 0
     var flipWins = 0
@@ -33,15 +31,13 @@ struct Stats: Codable, Equatable {
         func value(_ key: CodingKeys) -> Int { (try? c.decodeIfPresent(Int.self, forKey: key)) ?? 0 }
         games = value(.games); wins = value(.wins)
         crewWins = value(.crewWins); narcWins = value(.narcWins); snitchWins = value(.snitchWins)
-        bongRips = value(.bongRips); kegStands = value(.kegStands); pongWins = value(.pongWins)
+        pongWins = value(.pongWins)
         gameWins = value(.gameWins); flipWins = value(.flipWins)
     }
 
     func merged(with other: Stats) -> Stats {
         var both = Stats(games: max(games, other.games), wins: max(wins, other.wins), crewWins: max(crewWins, other.crewWins),
                          narcWins: max(narcWins, other.narcWins), snitchWins: max(snitchWins, other.snitchWins))
-        both.bongRips = max(bongRips, other.bongRips)
-        both.kegStands = max(kegStands, other.kegStands)
         both.pongWins = max(pongWins, other.pongWins)
         both.gameWins = max(gameWins, other.gameWins)
         both.flipWins = max(flipWins, other.flipWins)
