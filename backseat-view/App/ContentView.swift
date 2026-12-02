@@ -151,6 +151,7 @@ struct StartScreen: View {
             ModeExample(mode: key.mode) { chosen in example = nil; pick(chosen) }
         }
         .onAppear { snap = LastSnapshot.load() }
+        .modifier(LovingPromptModifier())
     }
 
     private struct ModeGroup<Content: View>: View {
