@@ -16,6 +16,8 @@ import {
 } from './junkClaims.ts';
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
+import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
+import type { DeviceChecker } from './junkDeviceCheck.ts';
 
 export const JUNK_CATEGORIES = [
   'furniture', 'appliances', 'electronics', 'home', 'kids', 'clothing', 'books', 'sports', 'tools', 'garden',
@@ -133,8 +135,10 @@ export interface JunkStore extends ClaimStore, PlusStore {
   addReview(r: JunkReview): Promise<boolean>;
   /** The pickups (claim ids) this person already rated or skipped. */
   reviewedClaims(reviewerId: string): Promise<string[]>;
-  /** Star ratings others left about this person (skips not counted). */
-  ratingFor(subjectId: string): Promise<{ total: number; count: number }>;
+  /** Star ratings others left about this person (skips not counted), newest first. */
+  reviewsAbout(subjectId: string): Promise<{ reviewerId: string; stars: number }[]>;
+  /** The phones (X-Curbsy-Device ids) this account has used. */
+  devicesOf(userId: string): Promise<string[]>;
   addFeedback(f: { id: string; userId: string; userName: string; body: string; createdAt: string; kind?: 'contact' | 'appeal'; itemId?: string | null }): Promise<void>;
   countFeedbackSince(userId: string, since: string): Promise<number>;
   /** Learning loop: a fix to the name or category the phone guessed (see addLabelFix in the handler). */
@@ -149,6 +153,12 @@ export interface JunkStore extends ClaimStore, PlusStore {
   wantsNear(lat: number, lng: number, km: number, limit: number): Promise<(JunkWant & { km: number })[]>;
   closeWant(id: string, at: string): Promise<void>;
   countWantsSince(ownerId: string, since: string): Promise<number>;
+  /** Phone check (junkPhone.ts): codes texted since a time, by this account or to this number (hash). */
+  countPhoneSendsSince(q: { userId?: string; phoneHash?: string }, since: string): Promise<number>;
+  logPhoneSend(userId: string, phoneHash: string, at: string): Promise<void>;
+  /** Other accounts that already confirmed this number (hash), and whether each is banned. */
+  phoneOwners(phoneHash: string): Promise<{ userId: string; banned: boolean }[]>;
+  setPhone(userId: string, phoneHash: string, tail: string, at: string): Promise<void>;
 }
 
 /** Stars one side of a finished pickup left for the other (0: they skipped it, not counted in ratings). */
@@ -185,6 +195,8 @@ export interface JunkMember {
   strikes?: number; banReason?: string;
   /** The name they picked to show on Curbsy (empty: their sign-in first name). */
   name?: string;
+  /** When they confirmed a phone number by text code (see junkPhone.ts); only a salted hash of the number is kept. */
+  phoneAt?: string | null; phoneHash?: string | null; phoneTail?: string;
 }
 
 export interface JunkPhotos {
@@ -211,6 +223,12 @@ export interface JunkDeps extends PlusDeps {
   detector: JunkDetector | null;
   /** Deletes the sign-in account itself (the user's data is removed first). */
   deleteAccount: (userId: string) => Promise<void>;
+  /** Texts phone codes (Twilio Verify); null keeps the phone check switched off. */
+  phone?: PhoneVerifier | null;
+  /** Secret salt for phone-number hashes. */
+  phonePepper?: string;
+  /** Apple DeviceCheck (junkDeviceCheck.ts); null keeps it off. */
+  deviceCheck?: DeviceChecker | null;
 }
 
 type Body = Record<string, unknown>;
@@ -241,8 +259,13 @@ export const VERIFIED_PICKUPS = 3;
 export const NEW_MEMBER_DAYS = 14;
 /** How long after a pickup each side can rate the other. */
 export const REVIEW_DAYS = 14;
-/** Sign-ins that confirm a real account (Apple and Google both check a phone number): the "Verified" badge. */
-const VERIFIED_PROVIDERS = ['apple', 'google'];
+/** Sign-ins that earn the "✓ Verified" badge without a phone code. Apple IDs need a phone number and two-factor;
+ *  a Gmail is easy to make, so Google sign-ins need the phone check (Tyler, 2026-12-02). */
+const VERIFIED_PROVIDERS = ['apple'];
+/** Phone codes: texts a day per account, per number, and for all of Curbsy (each text costs money). */
+const PHONE_SENDS_PER_DAY = 3;
+const PHONE_SENDS_PER_NUMBER = 3;
+const PHONE_SENDS_ALL_PER_DAY = 40;
 
 // "Looking for" posts: how far they reach and how many a person can post a day.
 const WANT_KM = 16;
@@ -356,9 +379,11 @@ export interface OwnerCard {
   /** "Trusted neighbor": finished pickups with VERIFIED_PICKUPS different people (the iPhone app before 1.1 shows
    *  this as "Verified neighbor"). */
   verified: boolean;
-  /** Signed in with Apple or Google (both confirm a phone number): the "Verified" badge. */
+  /** The "✓ Verified" badge: signed in with Apple, or confirmed a phone number by text code. */
   accountVerified: boolean;
-  /** Finished pickups as giver or taker. */
+  /** Confirmed a phone number by text code. */
+  phoneVerified: boolean;
+  /** Finished pickups as giver or taker, with real other people only (see ownerCard). */
   pickups: number;
   /** Average stars from other people (one decimal), null until someone rates them. */
   rating: number | null;
@@ -545,30 +570,67 @@ export async function junkRoute(
     if (claims.some((c) => c.claimerId === me)) return true;
     return (await store.messagesFor(me, 500)).some((m) => m.itemId === item.id && m.fromId === item.ownerId && m.toId === me);
   };
-  /** What others see about a member: when they joined, how they sign in, finished pickups, stars and badges. */
+  /** What others see about a member: when they joined, how they sign in, finished pickups, stars and badges.
+   *  Anti-faking (Tyler, 2026-12-02): pickups, stars and "given away" only count with a REAL other person: not banned,
+   *  never used the same phone, not the same confirmed number. Trusted neighbor also needs the member to be Verified
+   *  and 3+ of those people to be Verified themselves, so a ring of throwaway Gmail accounts can't vouch for each other.
+   *  Stars count once per person (their latest). */
+  const memberCache = new Map<string, Promise<{ m: JunkMember | null; devices: Set<string> }>>();
+  const memberInfo = (id: string) => {
+    if (!memberCache.has(id)) memberCache.set(id, Promise.all([store.member(id), store.devicesOf(id)]).then(([m, d]) => ({ m, devices: new Set(d) })));
+    return memberCache.get(id)!;
+  };
+  const isVerified = (m: JunkMember | null) => !!m && !m.bannedAt && (VERIFIED_PROVIDERS.includes(m.provider ?? '') || !!m.phoneAt);
+  const realPartner = async (userId: string, otherId: string) => {
+    if (otherId === userId) return null;
+    const [mine, theirs] = await Promise.all([memberInfo(userId), memberInfo(otherId)]);
+    if (!theirs.m || theirs.m.bannedAt) return null;
+    for (const d of theirs.devices) if (mine.devices.has(d)) return null;
+    if (mine.m?.phoneHash && mine.m.phoneHash === theirs.m.phoneHash) return null;
+    return theirs.m;
+  };
   const ownerCard = async (userId: string): Promise<OwnerCard> => {
-    const [m, theirs, pickups, stars] = await Promise.all([
-      store.member(userId), store.byOwner(userId), store.finishedPickups(userId), store.ratingFor(userId),
-    ]);
+    const [{ m }, allPickups, stars] = await Promise.all([memberInfo(userId), store.finishedPickups(userId), store.reviewsAbout(userId)]);
     const since = m?.joinedAt ?? null;
-    const partners = new Set(pickups.map((c) => (c.ownerId === userId ? c.claimerId : c.ownerId)));
+    const partnerOf = (c: JunkClaim) => (c.ownerId === userId ? c.claimerId : c.ownerId);
+    const real = new Map<string, JunkMember>();
+    for (const id of new Set(allPickups.map(partnerOf))) {
+      const p = await realPartner(userId, id);
+      if (p) real.set(id, p);
+    }
+    const pickups = allPickups.filter((c) => real.has(partnerOf(c)));
+    const verifiedPartners = [...real.values()].filter(isVerified).length;
+    const accountVerified = isVerified(m);
+    const latest = new Map<string, number>();
+    for (const r of stars) if (real.has(r.reviewerId) && !latest.has(r.reviewerId)) latest.set(r.reviewerId, r.stars);
+    const counted = [...latest.values()];
     return {
       since,
       provider: m?.provider ?? null,
-      given: theirs.filter((x) => x.status === 'gone').length,
+      given: pickups.filter((c) => c.ownerId === userId).length,
       isNew: !since || now.getTime() - Date.parse(since) < NEW_MEMBER_DAYS * 86_400_000,
-      verified: partners.size >= VERIFIED_PICKUPS,
-      accountVerified: VERIFIED_PROVIDERS.includes(m?.provider ?? ''),
+      verified: accountVerified && verifiedPartners >= VERIFIED_PICKUPS,
+      accountVerified,
+      phoneVerified: !!m?.phoneAt,
       pickups: pickups.length,
-      rating: stars.count ? Math.round((stars.total / stars.count) * 10) / 10 : null,
-      ratings: stars.count,
+      rating: counted.length ? Math.round((counted.reduce((a, n) => a + n, 0) / counted.length) * 10) / 10 : null,
+      ratings: counted.length,
     };
   };
   /** Member cards for everyone on the way to the poster's item. */
   const claimerCards = async (claims: JunkClaim[]) =>
     new Map(await Promise.all([...new Set(claims.map((c) => c.claimerId))].map(async (id) => [id, await ownerCard(id)] as const)));
-  // Curbsy signs in with Apple or Google only (both check a phone number). Older GitHub sign-ins keep new-account limits.
-  const newAccount = () => crowdedDevice || ctx.userProvider === 'github' || (!!ctx.userCreatedAt && now.getTime() - Date.parse(ctx.userCreatedAt) < NEW_ACCOUNT_HOURS * 3_600_000);
+  // New-account limits (fewer posts, trips and chats a day) apply to: a phone crowded with accounts; the first 48 hours
+  // (a confirmed phone skips that); old GitHub sign-ins; and anyone not Verified until their first real pickup.
+  // A DeviceCheck-capable request that Apple refused also counts as new (set in gate()).
+  let unprovenDevice = false;
+  const newAccount = async () => {
+    if (crowdedDevice || unprovenDevice) return true;
+    const young = !!ctx.userCreatedAt && now.getTime() - Date.parse(ctx.userCreatedAt) < NEW_ACCOUNT_HOURS * 3_600_000;
+    if (!myMember?.phoneAt && (young || ctx.userProvider === 'github')) return true;
+    const card = await ownerCard(me);
+    return !card.accountVerified && card.pickups === 0;
+  };
 
   // ---- Browse (no sign-in needed) ----
   if (section === 'items' && !a && method === 'GET') {
@@ -643,13 +705,28 @@ export async function junkRoute(
   const myName = myMember?.name || publicName(ctx.displayName) || 'Neighbor';
   // Contact messages and appeals are private to the person running Curbsy, so they keep the full sign-in name.
   const contactName = str(ctx.displayName, 80) || myName;
+  /** Apple DeviceCheck: whether Apple has this iPhone marked as a banned account's (survives erasing the phone). When
+   *  this account is banned, marks the iPhone. A token Apple refuses means a faked request: new-account limits. */
+  const appleBanned = async (bannedHere: boolean) => {
+    if (!deps.deviceCheck || !ctx.deviceToken) return false;
+    try {
+      if (bannedHere) { await deps.deviceCheck.markBanned(ctx.deviceToken); return true; }
+      const flagged = await deps.deviceCheck.banned(ctx.deviceToken);
+      if (flagged === null) unprovenDevice = true;
+      return flagged === true;
+    } catch (err) {
+      ctx.log.warn('junk: DeviceCheck failed', err);
+      return false;
+    }
+  };
   /** Posting and messaging need the Terms agreed to (App Store guideline 1.2), and no ban. */
   let crowdedDevice = false;
   const gate = async (): Promise<Res | null> => {
     const m = await store.member(me);
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
     crowdedDevice = !!phone && phone.accounts > ACCOUNTS_PER_DEVICE;
-    if (m?.bannedAt || phone?.banned) return { status: 403, body: 'Your account can\'t post or send messages on Curbsy after repeated or serious rule breaks. If that\'s a mistake, tap Appeal in the Me tab.' };
+    const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
+    if (m?.bannedAt || phone?.banned || dcBanned) return { status: 403, body: 'Your account can\'t post or send messages on Curbsy after repeated or serious rule breaks. If that\'s a mistake, tap Appeal in the Me tab.' };
     if (!m?.termsAt) return { status: 428, body: 'Please agree to the Curbsy Terms first.' };
     if (ctx.userCreatedAt && (m.joinedAt !== ctx.userCreatedAt || (m.provider ?? null) !== (ctx.userProvider ?? null))) {
       await store.touchMember(me, ctx.userCreatedAt, ctx.userProvider ?? null);
@@ -661,12 +738,57 @@ export async function junkRoute(
     const m = await store.member(me);
     // A ban that came from a banned phone (another account) shows as banned too.
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
+    const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
     return ok({
-      terms: !!m?.termsAt, banned: !!m?.bannedAt || !!phone?.banned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
+      terms: !!m?.termsAt, banned: !!m?.bannedAt || !!phone?.banned || dcBanned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
       ...(m?.banReason ? { reason: m.banReason } : {}),
       // What neighbors see about you (Me tab).
       card: await ownerCard(me),
+      // Phone check: whether texting is switched on, and the last 4 digits of a confirmed number.
+      phoneCheck: !!deps.phone, phone: m?.phoneAt ? (m.phoneTail || 'confirmed') : null,
     });
+  }
+  // Phone check: text a code to a US/Canada number, then confirm it. One number backs one account.
+  if (section === 'phone' && (a === 'start' || a === 'check') && !b && method === 'POST') {
+    if (!deps.phone) return { status: 503, body: 'Phone check is coming soon.' };
+    const phone = usPhone(body.phone);
+    if (!phone) return bad('Enter a 10-digit US or Canada mobile number.');
+    const hash = await phoneHash(phone, deps.phonePepper ?? '');
+    const owners = (await store.phoneOwners(hash)).filter((o) => o.userId !== me);
+    if (owners.some((o) => o.banned)) return { status: 403, body: 'That number can\'t be used on Curbsy.' };
+    if (owners.length) return { status: 409, body: 'That number is already on another Curbsy account.' };
+    if (a === 'start') {
+      const day = daysAgo(now, 1);
+      if (await store.countPhoneSendsSince({ userId: me }, day) >= PHONE_SENDS_PER_DAY
+        || await store.countPhoneSendsSince({ phoneHash: hash }, day) >= PHONE_SENDS_PER_NUMBER) {
+        return { status: 429, body: 'Too many codes today. Try again tomorrow.' };
+      }
+      if (await store.countPhoneSendsSince({}, day) >= PHONE_SENDS_ALL_PER_DAY) {
+        ctx.log.warn('junk: phone codes hit the daily cap');
+        return { status: 429, body: 'Phone checks are busy today. Try again tomorrow.' };
+      }
+      await store.logPhoneSend(me, hash, nowIso);
+      try {
+        await deps.phone.start(phone);
+      } catch (err) {
+        ctx.log.warn('junk: phone code send failed', err);
+        return { status: 502, body: 'We couldn\'t text that number. Check it and try again.' };
+      }
+      return ok({ sent: true, to: phoneTail(phone) });
+    }
+    const code = typeof body.code === 'string' ? body.code.replace(/\D/g, '') : '';
+    if (code.length < 4 || code.length > 10) return bad('Enter the code from the text.');
+    let right = false;
+    try {
+      right = await deps.phone.check(phone, code);
+    } catch (err) {
+      ctx.log.warn('junk: phone code check failed', err);
+      return { status: 502, body: 'Something went wrong checking the code. Try again.' };
+    }
+    if (!right) return bad('That code didn\'t match or has expired. Send a new one.');
+    await store.setPhone(me, hash, phone.slice(-4), nowIso);
+    memberCache.delete(me);
+    return ok({ verified: true, phone: phone.slice(-4), card: await ownerCard(me) });
   }
   // "Your name on Curbsy": what neighbors see on listings, messages and trips. Empty goes back to the sign-in first name.
   if (section === 'name' && !a && method === 'POST') {
@@ -794,7 +916,7 @@ export async function junkRoute(
   if (section === 'items' && !a && method === 'POST') {
     const stop = await gate();
     if (stop) return stop;
-    if (await store.countItemsSince(me, daysAgo(now, 1)) >= (newAccount() ? NEW_ITEMS_PER_DAY : ITEMS_PER_DAY)) {
+    if (await store.countItemsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_ITEMS_PER_DAY : ITEMS_PER_DAY)) {
       return { status: 429, body: 'You\'ve posted a lot today. Try again tomorrow.' };
     }
     const read = readFields(body, me, null);
@@ -904,7 +1026,7 @@ export async function junkRoute(
     if (last && last.status !== 'cancelled' && last.endedAt && now.getTime() - Date.parse(last.endedAt) < RECLAIM_COOLDOWN_MIN * 60_000) {
       return { status: 429, body: 'Your last claim on this was released. Give others a chance for a bit, or message the poster.' };
     }
-    if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (newAccount() ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
+    if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
       return { status: 429, body: 'That\'s a lot of trips today. Try again tomorrow.' };
     }
     const claim = newClaim({ id: ctx.newId(), itemId: item.id, ownerId: item.ownerId, claimerId: me, claimerName: myName, km, now, shared: !!item.firstCome || bundle, pieceIds });
@@ -1135,7 +1257,7 @@ export async function junkRoute(
         const firsts = new Map<string, JunkMessage>();
         for (const m of mine) firsts.set(`${m.itemId}/${m.fromId === me ? m.toId : m.fromId}`, m); // oldest wins (list is newest first)
         for (const [k, m] of firsts) if (m.fromId === me && m.createdAt >= since) started.add(k);
-        if (started.size >= (newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
+        if (started.size >= (await newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
           return { status: 429, body: 'That\'s a lot of new conversations today. Try again tomorrow.' };
         }
       }

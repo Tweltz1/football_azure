@@ -42,12 +42,26 @@ const deviceId = () => {
   return deviceIdPromise;
 };
 
+// Apple DeviceCheck token from the iPhone app, made once per launch (see junkDeviceCheck.ts on the server).
+let dcPromise = null;
+const deviceCheckToken = () => {
+  if (!dcPromise) {
+    const plugin = typeof window !== 'undefined' && window.Capacitor?.Plugins?.DeviceTrust;
+    dcPromise = plugin && plugin.deviceCheckToken
+      ? Promise.race([plugin.deviceCheckToken().then((r) => (r && r.token) || null), new Promise((resolve) => { setTimeout(() => resolve(null), 3000); })]).catch(() => null)
+      : Promise.resolve(null);
+  }
+  return dcPromise;
+};
+
 const call = async (method, path, body) => {
   const headers = {};
   const t = await token();
   if (t) headers.Authorization = `Bearer ${t}`;
   const device = await deviceId();
   if (device) headers['X-Curbsy-Device'] = device;
+  const dc = method !== 'GET' || path === 'member' ? await deviceCheckToken() : null;
+  if (dc) headers['X-Curbsy-DC'] = dc;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {
@@ -110,6 +124,9 @@ export const getMember = () => call('GET', 'member');
 export const agreeToTerms = () => call('POST', 'terms', { agree: true });
 // The name neighbors see ('' goes back to the sign-in first name).
 export const setCurbsyName = (name) => call('POST', 'name', { name });
+// Phone check: text a code to a US/Canada number, then confirm it (earns ✓ Verified). Off until texting is set up.
+export const sendPhoneCode = (phone) => call('POST', 'phone/start', { phone });
+export const checkPhoneCode = (phone, code) => call('POST', 'phone/check', { phone, code });
 export const contactCurbsy = (body) => call('POST', 'contact', { body });
 // Appeal a ban, a strike, or (with itemId) a listing hidden after reports.
 export const appealCurbsy = (body, itemId) => call('POST', 'appeal', itemId ? { body, itemId } : { body });

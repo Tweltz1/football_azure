@@ -201,12 +201,12 @@ export const starsLabel = (card) => (card && card.ratings > 0 && typeof card.rat
   ? `★ ${card.rating.toFixed(1)} (${card.ratings})` : 'No ratings yet');
 const pickupsLabel = (n) => `${n} ${n === 1 ? 'pickup' : 'pickups'}`;
 
-/** The badges on a member: Verified (Apple or Google sign-in), Trusted neighbor (3+ pickups), New member. */
+/** The badges on a member: Verified (Apple sign-in or a confirmed phone number), Trusted neighbor (3+ pickups), New member. */
 export function MemberBadges({ card }) {
   if (!card) return null;
   return (
     <>
-      {card.accountVerified && <span className="jk-pill jk-pill-verified" title="Signed in with Apple or Google, which confirm a phone number">✓ Verified</span>}
+      {card.accountVerified && <span className="jk-pill jk-pill-verified" title={card.phoneVerified ? 'Confirmed a phone number' : 'Signed in with Apple, which needs a phone number and two-step login'}>✓ Verified</span>}
       {card.verified && <span className="jk-pill jk-pill-trusted">Trusted neighbor</span>}
       {card.isNew && !card.verified && <span className="jk-pill jk-pill-warn">New member</span>}
     </>

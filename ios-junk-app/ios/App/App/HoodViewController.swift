@@ -7,6 +7,7 @@ import CoreML
 import CryptoKit
 import StoreKit
 import UserNotifications
+import DeviceCheck
 
 // Registers the app's own native plugins with the web view.
 class HoodViewController: CAPBridgeViewController {
@@ -646,6 +647,7 @@ public class DeviceTrustPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "DeviceTrust"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "deviceId", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deviceCheckToken", returnType: CAPPluginReturnPromise),
     ]
 
     private static let service = "com.hoodleague.junk.device"
@@ -683,6 +685,15 @@ public class DeviceTrustPlugin: CAPPlugin, CAPBridgedPlugin {
         let fresh = UUID().uuidString.lowercased()
         DeviceTrustPlugin.save(fresh)
         call.resolve(["id": DeviceTrustPlugin.read() ?? fresh])
+    }
+
+    // Apple DeviceCheck token: lets the server ask Apple whether this iPhone belongs to a banned account, even after
+    // the phone is erased, and proves the request came from Curbsy on a real iPhone. Empty on the simulator.
+    @objc func deviceCheckToken(_ call: CAPPluginCall) {
+        guard DCDevice.current.isSupported else { call.resolve(["token": ""]); return }
+        DCDevice.current.generateToken { data, _ in
+            call.resolve(["token": data?.base64EncodedString() ?? ""])
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SignInPrompt, useJunk } from './JunkApp';
-import { deleteAccount, deleteSavedSearch, getMember, junkSignOut as signOut, myContactMessages, myItems, savedSearches, setCurbsyName } from './junkApi';
+import { deleteAccount, deleteSavedSearch, getMember, junkSignOut as signOut, myContactMessages, myItems, savedSearches, setCurbsyName, sendPhoneCode, checkPhoneCode } from './junkApi';
 import { ItemCard } from './Browse';
 import { IconBox, IconClose, IconPlus } from './icons';
 import { ContactSheet, MemberBadges, StandingNotice, starsLabel } from './Safety';
@@ -111,9 +111,55 @@ function NameSheet({ current, onSaved, onClose }) {
   );
 }
 
+/** "Verify your phone": a code by text earns ✓ Verified. Only a scrambled copy of the number is kept. */
+function PhoneSheet({ onDone, onClose }) {
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const run = async (fn) => {
+    setBusy(true);
+    setError('');
+    try { await fn(); } catch (err) { setError(err.message); }
+    setBusy(false);
+  };
+  const send = () => run(async () => { const r = await sendPhoneCode(phone); setSentTo(r.to || ''); });
+  const check = () => run(async () => { onDone(await checkPhoneCode(phone, code)); });
+  return (
+    <div className="jk-sheet-backdrop" role="presentation" onClick={onClose}>
+      <form className="jk-sheet" role="dialog" aria-modal="true" aria-label="Verify your phone" onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => { e.preventDefault(); if (sentTo) check(); else send(); }}>
+        <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onClose} aria-label="Close"><IconClose /></button>
+        <h2>Verify your phone</h2>
+        <p className="jk-muted">
+          We text you a code. Neighbors see a ✓ Verified badge, never your number. Curbsy keeps only a scrambled copy of it,
+          so one number works for one account.
+        </p>
+        {!sentTo ? (
+          <input className="jk-input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
+            placeholder="Mobile number" aria-label="Mobile number" autoFocus />
+        ) : (
+          <>
+            <p className="jk-muted">Code sent to {sentTo}.</p>
+            <input className="jk-input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)}
+              placeholder="6-digit code" aria-label="Code" maxLength={10} autoFocus />
+          </>
+        )}
+        {error && <p className="jk-error">{error}</p>}
+        <button type="submit" className="jk-btn jk-btn-primary jk-full" disabled={busy || (sentTo ? code.trim().length < 4 : phone.replace(/\D/g, '').length < 10)}>
+          {busy ? 'One moment…' : sentTo ? 'Confirm' : 'Text me a code'}
+        </button>
+        {sentTo && <button type="button" className="jk-btn jk-full" disabled={busy} onClick={() => { setSentTo(''); setCode(''); }}>Use a different number</button>}
+      </form>
+    </div>
+  );
+}
+
 export default function Me() {
   const { me, authLoading, setPlus, plus } = useJunk();
   const [naming, setNaming] = useState(false);
+  const [phoneSheet, setPhoneSheet] = useState(false);
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -173,6 +219,9 @@ export default function Me() {
             <p className="jk-muted jk-me-card">
               <MemberBadges card={member.card} /> {starsLabel(member.card)} · {member.card.pickups} {member.card.pickups === 1 ? 'pickup' : 'pickups'}
             </p>
+          )}
+          {member && member.phoneCheck && member.card && !member.card.accountVerified && (
+            <button type="button" className="jk-link" onClick={() => setPhoneSheet(true)}>Get ✓ Verified: confirm your phone</button>
           )}
         </div>
       </header>
@@ -249,6 +298,12 @@ export default function Me() {
           current={member && member.customName ? member.name : ''}
           onSaved={(r) => { setMember((m) => ({ ...(m || {}), name: r.name, customName: r.customName })); setNaming(false); }}
           onClose={() => setNaming(false)}
+        />
+      )}
+      {phoneSheet && (
+        <PhoneSheet
+          onDone={(r) => { setMember((m) => ({ ...(m || {}), phone: r.phone, card: r.card })); setPhoneSheet(false); }}
+          onClose={() => setPhoneSheet(false)}
         />
       )}
       {contact && <ContactSheet onClose={() => setContact(false)} />}
