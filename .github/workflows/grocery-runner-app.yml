@@ -249,6 +249,13 @@ jobs:
           xcrun simctl launch "$DEV" com.tweltz1.groceryrunner
           sleep 15
           xcrun simctl io "$DEV" screenshot "shots/$NAME-1-home.png"
+          # "What can I make?" with a few things in the kitchen.
+          xcrun simctl openurl "$DEV" "groceryrunner://recipes" || true
+          sleep 4
+          xcrun simctl io "$DEV" screenshot "shots/$NAME-2-recipes.png" || true
+          xcrun simctl openurl "$DEV" "groceryrunner://cook?have=eggs,spinach,cheddar,tortillas,salsa,ground%20beef,tomatoes" || true
+          sleep 5
+          xcrun simctl io "$DEV" screenshot "shots/$NAME-3-cook.png" || true
           xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "ShopStride"' > "shots/app-log.txt" 2>&1 || true
           xcrun simctl shutdown "$DEV"
           cd shots

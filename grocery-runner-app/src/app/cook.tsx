@@ -3,7 +3,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { findFood, photoReadingAvailable } from '../../modules/recipe-reader';
@@ -23,6 +23,20 @@ const KEY = 'shopstride.kitchen.v1';
 type Have = { name: string; fromPhoto?: boolean };
 type Saved = { have: Have[]; basics: boolean };
 
+/** Adds names to the kitchen list, skipping ones already there (by core name: "Eggs" = "2 large eggs"). */
+function mergeHave(cur: Have[], names: string[], fromPhoto: boolean): Have[] {
+  const keys = new Set(cur.map((h) => coreName(h.name)));
+  const next = [...cur];
+  for (const raw of names) {
+    const name = raw.trim();
+    const key = coreName(name);
+    if (!name || !key || keys.has(key)) continue;
+    keys.add(key);
+    next.push({ name: capFirst(name.toLowerCase()), ...(fromPhoto ? { fromPhoto } : {}) });
+  }
+  return next;
+}
+
 export default function CookScreen() {
   const t = useTheme();
   const { myRecipes, items, addItems } = useData();
@@ -34,6 +48,8 @@ export default function CookScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [added, setAdded] = useState<string[]>([]);
+  // groceryrunner://cook?have=eggs,spinach,rice opens with those already added (links, and the build's screenshots).
+  const { have: givenHave } = useLocalSearchParams<{ have?: string }>();
 
   // What's in your kitchen is remembered on this phone until you clear it.
   useEffect(() => {
@@ -45,7 +61,11 @@ export default function CookScreen() {
         if (typeof saved.basics === 'boolean') setBasics(saved.basics);
       })
       .catch(() => {})
-      .finally(() => setReady(true));
+      .finally(() => {
+        if (givenHave) setHave((cur) => mergeHave(cur, givenHave.split(','), false));
+        setReady(true);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (ready) AsyncStorage.setItem(KEY, JSON.stringify({ have, basics } satisfies Saved)).catch(() => {});
@@ -60,20 +80,7 @@ export default function CookScreen() {
   const vocab = useMemo(() => labelVocab([...SUGGESTED, ...LIBRARY]), []);
   const matches = useMemo(() => whatCanIMake(pool, have.map((h) => h.name), { assumeBasics: basics }), [pool, have, basics]);
 
-  const addNames = (names: string[], fromPhoto = false) => {
-    setHave((cur) => {
-      const keys = new Set(cur.map((h) => coreName(h.name)));
-      const next = [...cur];
-      for (const raw of names) {
-        const name = raw.trim();
-        const key = coreName(name);
-        if (!name || !key || keys.has(key)) continue;
-        keys.add(key);
-        next.push({ name: capFirst(name.toLowerCase()), ...(fromPhoto ? { fromPhoto } : {}) });
-      }
-      return next;
-    });
-  };
+  const addNames = (names: string[], fromPhoto = false) => setHave((cur) => mergeHave(cur, names, fromPhoto));
 
   const submit = () => {
     const names = text.split(/,|\n| and /).map((s) => s.trim()).filter(Boolean);
