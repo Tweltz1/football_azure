@@ -238,6 +238,9 @@ export const VISION_FOODS: Record<string, string> = {
 /** Labels Apple Vision gives to a lot of non-food things too, so they need more confidence. */
 const SHAKY = new Set(['fish', 'poultry', 'beef', 'steak', 'pasta', 'rice', 'bean', 'butter', 'cheese', 'bread', 'egg', 'corn', 'jelly', 'honey', 'mustard', 'pumpkin', 'pea', 'nut', 'grape', 'melon', 'salad', 'cereal', 'cookie']);
 
+/** How sure our food namer must be (one look), from its test photos: see tools/food-namer metrics.json. */
+export const NAMER_SURE = 0.6;
+
 const LOOKALIKES = [['cucumber', 'zucchini'], ['oranges', 'grapefruit', 'mandarine'], ['mango', 'oranges', 'peach', 'nectarine'], ['bell_pepper', 'pepper_veggie', 'tomato']];
 
 /** Names found on product labels that mean an ingredient (brand -> what it is). */
@@ -285,6 +288,11 @@ export function ingredientsFromScan(
   const beaten = (label: string, c: number) =>
     c < 0.6 && LOOKALIKES.some((grp) => grp.includes(label) && grp.some((o) => o !== label && (conf.get(o) ?? 0) > c));
   for (const l of scan.labels) {
+    // Our own food namer (tools/food-namer), trained on thousands of free food photos: "fn:<ingredient>".
+    if (l.label.startsWith('fn:')) {
+      if (l.conf >= NAMER_SURE || (l.tiles >= 2 && l.conf >= NAMER_SURE - 0.15)) add(l.label.slice(3), 'photo', l.conf);
+      continue;
+    }
     const name = VISION_FOODS[l.label];
     if (!name || beaten(l.label, l.conf)) continue;
     const need = SHAKY.has(l.label) ? 0.6 : 0.35;

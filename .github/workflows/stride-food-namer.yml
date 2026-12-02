@@ -1,0 +1,76 @@
+# Trains Shop Stride's food namer for "What can I make?" photos (grocery-runner-app/tools/food-namer):
+# thousands of free labeled food photos (LVIS + Open Images, CC BY) -> Apple feature prints -> softmax weights.
+# Then checks it on free Wikimedia fridge/pantry photos next to Apple's own labels, and pushes the weights,
+# scores and results to branch stride-food-namer. Free: no API keys.
+name: Shop Stride food namer
+
+on:
+  push:
+    paths:
+      - 'grocery-runner-app/tools/food-namer/**'
+      - '.github/workflows/stride-food-namer.yml'
+  workflow_dispatch:
+    inputs:
+      per_class:
+        description: Training photos per food
+        default: '400'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stride-food-namer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  train:
+    runs-on: macos-15
+    timeout-minutes: 330
+    defaults:
+      run:
+        working-directory: grocery-runner-app/tools/food-namer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep downloaded annotation files between runs
+        uses: actions/cache@v4
+        with:
+          path: grocery-runner-app/tools/food-namer/cache
+          key: stride-food-namer-cache-v1
+          restore-keys: stride-food-namer-cache-
+      - name: Free labeled food photos
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install --quiet pillow ijson numpy
+          python prepare.py --out crops --cache cache --per-class "${{ inputs.per_class || '400' }}"
+          du -sh crops
+      - name: Apple feature prints
+        run: swift features.swift crops feats
+      - name: Train
+        run: |
+          . .venv/bin/activate
+          python fit.py --feats feats --crops crops --out out
+          ls -la out
+      - name: Check on free fridge and pantry photos
+        working-directory: grocery-runner-app/tools/fridge
+        run: |
+          python3 fetch_photos.py
+          swift probe.swift --namer ../food-namer/out photos/*.jpg > photos/vision.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What the app would find, with and without the namer
+        working-directory: grocery-runner-app
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          npx tsx tools/fridge/score.mts tools/fridge/photos
+      - name: Save to stride-food-namer
+        run: |
+          mkdir -p "$RUNNER_TEMP/save/photos"
+          cp out/* "$RUNNER_TEMP/save/"
+          cp ../fridge/photos/* "$RUNNER_TEMP/save/photos/"
+          cd "$RUNNER_TEMP/save"
+          git init -q -b stride-food-namer
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A; git commit -qm "Food namer $(date -u +%FT%TZ) from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" stride-food-namer

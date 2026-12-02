@@ -1,6 +1,7 @@
 // Runs Apple Vision on fridge / pantry photos the same way the app does (whole photo + overlapping tiles,
 // plus text on labels) and prints JSON, so the label map in src/lib/pantry.ts can be checked on real photos.
-// Usage: swift probe.swift [--labels] photo1.jpg photo2.jpg ...
+// Usage: swift probe.swift [--labels] [--namer dir] photo1.jpg photo2.jpg ...
+// --namer dir: also our trained food namer (namer.f32 + labels.json from tools/food-namer), as labels "fn:<food>".
 import Foundation
 import Vision
 import CoreImage
@@ -28,7 +29,47 @@ func tiles() -> [CGRect?] {
   return t
 }
 
+// Our food namer: softmax over Apple's feature print (revision 2) of each part of the photo.
+struct Namer {
+  let labels: [String]
+  let w: [Float]  // (dims + 1) x kinds, last row bias
+  let dims: Int
+  init?(dir: String) {
+    guard let l = try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: dir + "/labels.json"))) as? [[String: Any]],
+          let blob = try? Data(contentsOf: URL(fileURLWithPath: dir + "/namer.f32")) else { return nil }
+    labels = l.compactMap { $0["label"] as? String }
+    w = blob.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    dims = w.count / labels.count - 1
+  }
+  func name(_ image: CGImage, _ rect: CGRect?) -> (String, Float)? {
+    let req = VNGenerateImageFeaturePrintRequest()
+    req.revision = VNGenerateImageFeaturePrintRequestRevision2
+    req.imageCropAndScaleOption = .scaleFill
+    if let r = rect { req.regionOfInterest = r }
+    try? VNImageRequestHandler(cgImage: image, options: [:]).perform([req])
+    guard let obs = req.results?.first as? VNFeaturePrintObservation, obs.elementCount == dims else { return nil }
+    var x = obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    let norm = sqrt(x.reduce(0) { $0 + $1 * $1 }) + 1e-8
+    x = x.map { $0 / norm }
+    let k = labels.count
+    var s = [Float](repeating: 0, count: k)
+    for j in 0..<k { s[j] = w[dims * k + j] }
+    for i in 0..<dims where x[i] != 0 { let xi = x[i]; let row = i * k; for j in 0..<k { s[j] += xi * w[row + j] } }
+    let m = s.max() ?? 0
+    let e = s.map { exp($0 - m) }
+    let sum = e.reduce(0, +)
+    guard let best = e.indices.max(by: { e[$0] < e[$1] }) else { return nil }
+    return (labels[best], e[best] / sum)
+  }
+}
+
 var args = Array(CommandLine.arguments.dropFirst())
+var namer: Namer? = nil
+if let i = args.firstIndex(of: "--namer"), i + 1 < args.count {
+  namer = Namer(dir: args[i + 1])
+  args.removeSubrange(i...(i + 1))
+  FileHandle.standardError.write((namer == nil ? "namer missing\n" : "namer: \(namer!.labels.count) labels\n").data(using: .utf8)!)
+}
 if args.first == "--labels" {
   args.removeFirst()
   let ids = (try? VNClassifyImageRequest().supportedIdentifiers()) ?? []
@@ -50,12 +91,16 @@ for path in args {
   }
   for r in rects {
     for (k, v) in classify(cg, r) { best[k] = max(best[k] ?? 0, v); hits[k, default: 0] += 1 }
+    if let n = namer, let got = n.name(cg, r), got.0 != "_other", got.1 >= 0.3 {
+      let k = "fn:" + got.0
+      best[k] = max(best[k] ?? 0, got.1); hits[k, default: 0] += 1
+    }
   }
   let text = VNRecognizeTextRequest()
   text.recognitionLevel = .accurate
   try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([text])
   let lines = (text.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-  let labels = best.sorted { $0.value > $1.value }.prefix(40).map { ["label": $0.key, "conf": Double($0.value), "tiles": hits[$0.key] ?? 0] }
+  let labels = best.sorted { $0.value > $1.value }.prefix(80).map { ["label": $0.key, "conf": Double($0.value), "tiles": hits[$0.key] ?? 0] }
   results.append(["file": (path as NSString).lastPathComponent, "labels": labels, "text": lines])
 }
 let data = try! JSONSerialization.data(withJSONObject: results, options: [.prettyPrinted, .sortedKeys])
