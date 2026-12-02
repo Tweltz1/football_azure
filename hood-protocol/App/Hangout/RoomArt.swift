@@ -404,16 +404,24 @@ enum RoomArt {
 
     // MARK: Cornhole
 
-    /// The board lies on the floor between the two throwers, seen at an angle: back edge up the room.
-    static let cornholeBack: (CGFloat, CGFloat, CGFloat) = (812, 884, 552)    // left x, right x, y
-    static let cornholeFront: (CGFloat, CGFloat, CGFloat) = (800, 896, 586)
-    static let cornholeHole = CGPoint(x: 848, y: 562)
+    /// Two boards on the floor, one by each thrower, seen at an angle: back edge up the room.
+    /// Each player stands behind their own board and throws at the other one.
+    static let cornholeBoards: [(back: (CGFloat, CGFloat, CGFloat), front: (CGFloat, CGFloat, CGFloat))] = [
+        ((722, 786, 556), (712, 796, 590)),
+        ((902, 966, 556), (892, 976, 590)),
+    ]
 
-    /// A point on the board: u across (0 left, 1 right), v down the board (0 back, 1 front).
-    static func cornholeBoardPoint(_ u: CGFloat, _ v: CGFloat) -> CGPoint {
-        let left = cornholeBack.0 + (cornholeFront.0 - cornholeBack.0) * v
-        let right = cornholeBack.1 + (cornholeFront.1 - cornholeBack.1) * v
-        return CGPoint(x: left + (right - left) * u, y: cornholeBack.2 + (cornholeFront.2 - cornholeBack.2) * v)
+    /// The hole sits at the end of each board farthest from the player throwing at it.
+    static func cornholeHole(_ board: Int) -> CGPoint {
+        cornholeBoardPoint(board, board == 0 ? 0.24 : 0.76, 0.32)
+    }
+
+    /// A point on a board: u across (0 left, 1 right), v down the board (0 back, 1 front).
+    static func cornholeBoardPoint(_ board: Int, _ u: CGFloat, _ v: CGFloat) -> CGPoint {
+        let (back, front) = cornholeBoards[board]
+        let left = back.0 + (front.0 - back.0) * v
+        let right = back.1 + (front.1 - back.1) * v
+        return CGPoint(x: left + (right - left) * u, y: back.2 + (front.2 - back.2) * v)
     }
 
     static func bagColor(_ side: Int) -> Color { side == 0 ? Color(hex: 0xD33B3B) : Color(hex: 0x2F80ED) }
@@ -423,28 +431,35 @@ enum RoomArt {
     }
 
     private static func cornhole(_ ctx: GraphicsContext, model: HangoutModel) {
-        var board = Path()
-        board.move(to: CGPoint(x: cornholeBack.0, y: cornholeBack.2))
-        board.addLine(to: CGPoint(x: cornholeBack.1, y: cornholeBack.2))
-        board.addLine(to: CGPoint(x: cornholeFront.1, y: cornholeFront.2))
-        board.addLine(to: CGPoint(x: cornholeFront.0, y: cornholeFront.2))
-        board.closeSubpath()
-        // Front edge of the plank so it reads as a raised board
-        outlined(ctx, Path(CGRect(x: cornholeFront.0, y: cornholeFront.2, width: cornholeFront.1 - cornholeFront.0, height: 7)), Color(hex: 0x9A6B44), width: 3)
-        outlined(ctx, board, Color(hex: 0xE2C08E), width: 4)
-        // A purple stripe and the hole
-        var stripe = Path()
-        let a = cornholeBoardPoint(0, 0.62), b = cornholeBoardPoint(1, 0.62), c = cornholeBoardPoint(1, 0.74), d = cornholeBoardPoint(0, 0.74)
-        stripe.move(to: a); stripe.addLine(to: b); stripe.addLine(to: c); stripe.addLine(to: d); stripe.closeSubpath()
-        ctx.fill(stripe, with: .color(Color(hex: 0x8B6CFF)))
-        outlined(ctx, Path(ellipseIn: CGRect(x: cornholeHole.x - 11, y: cornholeHole.y - 5, width: 22, height: 10)), Color(hex: 0x2A1E14), width: 3)
+        for board in cornholeBoards.indices {
+            let (back, front) = cornholeBoards[board]
+            var top = Path()
+            top.move(to: CGPoint(x: back.0, y: back.2))
+            top.addLine(to: CGPoint(x: back.1, y: back.2))
+            top.addLine(to: CGPoint(x: front.1, y: front.2))
+            top.addLine(to: CGPoint(x: front.0, y: front.2))
+            top.closeSubpath()
+            // Front edge of the plank so it reads as a raised board
+            outlined(ctx, Path(CGRect(x: front.0, y: front.2, width: front.1 - front.0, height: 7)), Color(hex: 0x9A6B44), width: 3)
+            outlined(ctx, top, Color(hex: 0xE2C08E), width: 4)
+            // A purple stripe across the middle, then the hole
+            let u0: CGFloat = board == 0 ? 0.55 : 0.33, u1 = u0 + 0.12
+            var stripe = Path()
+            stripe.move(to: cornholeBoardPoint(board, u0, 0)); stripe.addLine(to: cornholeBoardPoint(board, u1, 0))
+            stripe.addLine(to: cornholeBoardPoint(board, u1, 1)); stripe.addLine(to: cornholeBoardPoint(board, u0, 1))
+            stripe.closeSubpath()
+            ctx.fill(stripe, with: .color(Color(hex: 0x8B6CFF)))
+            let hole = cornholeHole(board)
+            outlined(ctx, Path(ellipseIn: CGRect(x: hole.x - 10, y: hole.y - 5, width: 20, height: 10)), Color(hex: 0x2A1E14), width: 3)
+        }
         for bag in model.bags { Self.bag(ctx, at: bag.point, side: bag.side) }
-        // Score, left player first
+        // Score between the boards, left player first
         let score = ctx.resolve(Text("\(model.holeScores[0])  –  \(model.holeScores[1])").font(.system(size: 15, weight: .black)).foregroundColor(.white))
         let size = score.measure(in: CGSize(width: 200, height: 40))
-        let pill = CGRect(x: 848 - size.width / 2 - 10, y: 520 - size.height / 2 - 3, width: size.width + 20, height: size.height + 6)
+        let center = CGPoint(x: 844, y: 600)
+        let pill = CGRect(x: center.x - size.width / 2 - 10, y: center.y - size.height / 2 - 3, width: size.width + 20, height: size.height + 6)
         ctx.fill(Path(roundedRect: pill, cornerRadius: pill.height / 2), with: .color(.black.opacity(0.5)))
-        ctx.draw(score, at: CGPoint(x: 848, y: 520))
+        ctx.draw(score, at: center)
     }
 
     // MARK: Pool
@@ -453,6 +468,19 @@ enum RoomArt {
     private static func poolTable(_ ctx: GraphicsContext, model: HangoutModel, time t: Double) {
         for x in [450.0, 622] {
             outlined(ctx, Path(roundedRect: CGRect(x: x, y: 596, width: 12, height: 30), cornerRadius: 3), Color(hex: 0x6B4A30), width: 3)
+        }
+        // Cues lean on the table ends until someone picks one up
+        for lane in 0..<2 where !model.poolPlayerAt(lane, t) {
+            let f: CGFloat = lane == 0 ? 1 : -1
+            let foot = CGPoint(x: lane == 0 ? 418 : 662, y: 628)
+            let top = CGPoint(x: foot.x + f * 26, y: 486)
+            var stick = Path()
+            stick.move(to: foot); stick.addLine(to: top)
+            ctx.stroke(stick, with: .color(ink), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            ctx.stroke(stick, with: .color(Color(hex: 0xD9A866)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            var butt = Path()
+            butt.move(to: foot); butt.addLine(to: CGPoint(x: foot.x + f * 7, y: foot.y - 38))
+            ctx.stroke(butt, with: .color(Color(hex: 0x5A3A22)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
         }
         outlined(ctx, Path(roundedRect: CGRect(x: 432, y: 548, width: 216, height: 56), cornerRadius: 10), Color(hex: 0x8A5A34))
         outlined(ctx, Path(roundedRect: CGRect(x: 444, y: 558, width: 192, height: 38), cornerRadius: 4), Color(hex: 0x2E9E5B), width: 3)

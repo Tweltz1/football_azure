@@ -12,6 +12,7 @@ enum CartoonPerson {
         case pongThrow(Double, CGFloat)   // 0...1 through a cornhole toss, facing right (1) or left (-1)
         case wave(Double)
         case cue(Double, CGFloat)         // 0...1 through one pool shot, facing right (1) or left (-1)
+        case holdCue(CGFloat)             // standing at the pool table with a cue upright, table to the right (1) or left (-1)
         case cheer(Double)
     }
 
@@ -303,9 +304,26 @@ enum CartoonPerson {
             holding = {
                 var stick = Path()
                 stick.move(to: CGPoint(x: f * (back.x - 16), y: back.y + 6))
-                stick.addLine(to: CGPoint(x: f * (back.x + 96), y: back.y - 10))
+                stick.addLine(to: CGPoint(x: f * (back.x + 150), y: back.y - 14))
                 body.stroke(stick, with: .color(ink), style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 body.stroke(stick, with: .color(Color(hex: 0xD9A866)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            }
+        case let .holdCue(facing):
+            let f = CGFloat(facing)
+            let grip = CGPoint(x: f * 50, y: -96)
+            if facing > 0 { right = grip } else { left = grip }
+            holding = {
+                var stick = Path()
+                stick.move(to: CGPoint(x: f * 56, y: 4))
+                stick.addLine(to: CGPoint(x: f * 62, y: -236))
+                body.stroke(stick, with: .color(ink), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                body.stroke(stick, with: .color(Color(hex: 0xD9A866)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                var tip = Path()
+                tip.move(to: CGPoint(x: f * 61.6, y: -226)); tip.addLine(to: CGPoint(x: f * 62, y: -236))
+                body.stroke(tip, with: .color(Color(hex: 0x4FA3FF)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                var butt = Path()
+                butt.move(to: CGPoint(x: f * 56, y: 4)); butt.addLine(to: CGPoint(x: f * 57.5, y: -56))
+                body.stroke(butt, with: .color(Color(hex: 0x5A3A22)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
             }
         case let .cheer(clock):
             left = CGPoint(x: -58, y: -214 - 12 * sin(clock * 12))

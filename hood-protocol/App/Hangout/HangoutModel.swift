@@ -57,8 +57,8 @@ final class HangoutModel: ObservableObject {
         Spot(uses: [.couch], point: CGPoint(x: 440, y: 482)),
         Spot(uses: [.couch], point: CGPoint(x: 530, y: 482)),
         Spot(uses: [.couch], point: CGPoint(x: 620, y: 482)),
-        Spot(uses: [.pong], point: CGPoint(x: 735, y: 590)),
-        Spot(uses: [.pong], point: CGPoint(x: 958, y: 590)),
+        Spot(uses: [.pong], point: CGPoint(x: 754, y: 548)),
+        Spot(uses: [.pong], point: CGPoint(x: 934, y: 548)),
         Spot(uses: [.flip], point: CGPoint(x: 398, y: 622)),
         Spot(uses: [.flip], point: CGPoint(x: 682, y: 622)),
         Spot(uses: [.games], point: CGPoint(x: 78, y: 610)),
@@ -292,6 +292,9 @@ final class HangoutModel: ObservableObject {
         later.append((Self.now + delay, action))
     }
 
+    /// Whether someone is standing at this end of the pool table (their cue is in their hands).
+    func poolPlayerAt(_ lane: Int, _ now: Double) -> Bool { occupant(Self.flipSpots[lane], now) != nil }
+
     /// Whoever has arrived at a spot.
     private func occupant(_ spot: Int, _ now: Double) -> Int? {
         people.first { $0.value.spot == spot && !$0.value.guest.dimmed && !$0.value.isWalking(at: now) }?.key
@@ -328,16 +331,17 @@ final class HangoutModel: ObservableObject {
         let scale = Self.scale(at: from.y)
         let dir: CGFloat = side == 0 ? 1 : -1
         let hand = CGPoint(x: from.x + dir * 50 * scale, y: from.y - 210 * scale)
+        let target = 1 - side
         let roll = Double.random(in: 0...1)
         let hit = roll < 0.35
         let onBoard = roll < 0.8
         let to: CGPoint
         if hit {
-            to = RoomArt.cornholeHole
+            to = RoomArt.cornholeHole(target)
         } else if onBoard {
-            to = RoomArt.cornholeBoardPoint(CGFloat.random(in: 0.1...0.9), CGFloat.random(in: 0.15...0.85))
+            to = RoomArt.cornholeBoardPoint(target, CGFloat.random(in: 0.1...0.9), CGFloat.random(in: 0.15...0.85))
         } else {
-            to = CGPoint(x: RoomArt.cornholeHole.x + dir * CGFloat.random(in: 50...80), y: CGFloat.random(in: 588...604))
+            to = CGPoint(x: RoomArt.cornholeHole(target).x + dir * CGFloat.random(in: 30...44), y: CGFloat.random(in: 576...604))
         }
         let bounce = hit ? to : CGPoint(x: to.x + dir * CGFloat.random(in: 4...12), y: to.y + 2)
         balls.append(Ball(from: hand, to: to, start: now + 0.3, hit: hit, bounce: bounce, side: side))
@@ -510,7 +514,7 @@ final class HangoutModel: ObservableObject {
                 let lane = Self.flipSpots.firstIndex(of: spot) ?? 0
                 if flipWinner == lane && t - flipWonAt < 2.8 { return .cheer(t + person.seed) }
                 let k = (t - person.actionStart) / Self.cueLength
-                return k >= 0 && k <= 1 ? .cue(k, lane == 0 ? 1 : -1) : .stand
+                return k >= 0 && k <= 1 ? .cue(k, lane == 0 ? 1 : -1) : .holdCue(lane == 0 ? 1 : -1)
             }
         }
         if person.guest.highlighted {
