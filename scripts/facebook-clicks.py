@@ -164,5 +164,36 @@ def main():
             print(f"  {v}: first {t0:%a %m-%d %I:%M %p}, {sum(r['_n'] for r in rs)} req, kinds={ks}, "
                   f"net={nets.get(rs[0]['clientIP'],'?')}, {rs[0].get('clientCountryName','')}, ua={fam(rs[0]['userAgent'])}, pages={pages}")
 
+def pages():
+    """Every HTML page view by a real-looking browser since SINCE_DAYS ago (Facebook or not)."""
+    now = dt.datetime.now(dt.timezone.utc)
+    start0 = now - dt.timedelta(days=float(os.environ.get("SINCE_DAYS", "3")))
+    for site in ["talkshops.app", "weltzcraft.com"]:
+        z = cf(f"https://api.cloudflare.com/client/v4/zones?name={site}")
+        zone = (z.get("result") or [{}])[0].get("id")
+        print(f"\n================ {site}: browser page views ================")
+        rows, t = [], start0
+        while t < now:
+            e = min(t + dt.timedelta(hours=12), now)
+            got, err = fetch(zone, BASE, 'edgeResponseContentTypeName:"html", clientRequestHTTPMethodName:"GET"', t, e)
+            if err: print("  err", err)
+            else:
+                for g in got: g["dimensions"]["_n"] = g["count"]; rows.append(g["dimensions"])
+            t = e
+        rows = [r for r in rows if kind(r["userAgent"]) in ("browser", "FACEBOOK-APP-BROWSER")]
+        nets = cymru([r["clientIP"] for r in rows])
+        labels = {}
+        rows.sort(key=lambda r: r["datetime"])
+        for r in rows:
+            net = nets.get(r["clientIP"], "?")
+            if re.search(r"google|amazon|microsoft|tencent|alibaba|ovh|digitalocean|hetzner|linode|akamai-as|oracle|facebook|"
+                         r"choopa|vultr|m247|leaseweb|datacamp|contabo|huawei|ucloud|scaleway|hostinger|zenlayer|chinanet|china", net, re.I):
+                continue
+            ip = r["clientIP"]
+            if ip not in labels: labels[ip] = f"P{len(labels)+1}"
+            tt = dt.datetime.fromisoformat(r["datetime"].replace("Z", "+00:00")).astimezone(CENTRAL)
+            print(f"  {tt:%a %m-%d %I:%M %p} {labels[ip]:>4} {kind(r['userAgent']):<20} {r['edgeResponseStatus']} {r['clientRequestPath'][:70]} x{r['_n']} | "
+                  f"{fam(r['userAgent'])} | {net} | {r.get('clientCountryName','')}")
+
 if __name__ == "__main__":
-    main()
+    pages() if os.environ.get("MODE") == "pages" else main()
