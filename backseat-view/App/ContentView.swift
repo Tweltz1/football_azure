@@ -98,7 +98,7 @@ struct StartScreen: View {
                 ModeGroup(title: "At home", symbol: "house.fill") {
                     TwoPhoneCard(detail: "One phone stays by the crib, the other is with you. Pick this phone's job:") {
                         ModeCard(symbol: "headphones", color: sky, title: "Two phones - Parent phone",
-                                 detail: "Hear and see the baby. Get alerts for crying, fussing and moving.",
+                                 detail: "Hear and see the baby. Get alerts for crying, fussing, and movement.",
                                  example: { example = .init(mode: "listen") }, boxed: false) { pick("listen") }
                         Divider().padding(.leading, 82)
                         ModeCard(symbol: "ear.fill", color: mint, title: "Two phones - Baby phone",
@@ -112,7 +112,7 @@ struct StartScreen: View {
 
                 ModeGroup(title: "Car with a Tesla screen", symbol: "bolt.car.fill") {
                     ModeCard(symbol: "video.fill", color: peach, title: "Tesla camera",
-                             detail: "This iPhone is the camera, facing the baby. The Tesla's own screen shows it. Only one phone needed.",
+                             detail: "This iPhone is the camera, facing the baby. The Tesla screen shows it. Only one phone needed.",
                              example: { example = .init(mode: "tesla") }) { pick("tesla") }
                 }
 
@@ -260,13 +260,13 @@ struct ModeExample: View {
     private var info: (title: String, blurb: String, topic: GuideTopic) {
         switch mode {
         case "babyphone": return ("Baby phone", "This phone stays by the crib. Its screen can go dark while it listens and films.", .babyPhone)
-        case "watch": return ("This phone + Apple Watch", "Leave this iPhone by the crib. Your Apple Watch shows the baby, plays the sound and taps your wrist when they cry.", .babyPhone)
-        case "listen": return ("Parent phone", "Your phone shows the baby and plays the sound. You get alerts for crying, fussing and moving.", .parentPhone)
-        case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla's own screen shows the picture and whether the baby is sleeping, moving or crying.", .tesla)
+        case "watch": return ("This phone + Apple Watch", "Leave this iPhone by the crib. Your Apple Watch shows the baby, lets you hear them, and taps your wrist when they cry.", .babyPhone)
+        case "listen": return ("Parent phone", "Your phone shows the baby and lets you hear them. You get alerts for crying, fussing, and movement.", .parentPhone)
+        case "tesla": return ("Tesla camera", "This iPhone faces the baby. The Tesla screen shows the picture and whether the baby is sleeping, moving, or crying.", .tesla)
         case "camera": return ("Car seat phone", "This phone faces the baby and sends to your Parent phone up front, which shows the baby card on CarPlay.", .carPlay)
         case "driver": return ("Parent phone (CarPlay)", "Your phone up front, on CarPlay. The Car seat phone faces the baby and sends to it.", .carPlay)
         case "solo": return ("Car-seat watcher", "One iPhone above the car seat that dings by itself.", .solo)
-        default: return ("One-phone CarPlay", "Your phone faces the baby and shows this baby card on the CarPlay Dashboard by itself.", .oneCarPlay)
+        default: return ("One-phone CarPlay", "Your phone faces the baby and shows this baby card on the CarPlay Dashboard.", .oneCarPlay)
         }
     }
 
@@ -300,13 +300,13 @@ struct ModeExample: View {
         ]
         case "listen": return [
             ("video.fill", "Live picture and sound from the baby phone"),
-            ("bell.badge.fill", "Alerts for crying, fussing and moving, also when locked"),
+            ("bell.badge.fill", "Alerts for crying, fussing, and movement, also when locked"),
             ("mic.fill", "Talk to the baby with the microphone button"),
             ("music.note", "Start soothing sounds or the night light on the baby phone"),
             ("slider.horizontal.3", "Volume and which alerts you get in Settings"),
         ]
         case "camera": return [
-            ("video.fill", "Faces the baby from the front headrest"),
+            ("video.fill", "Faces the baby from the back seat headrest"),
             ("waveform", "Hears crying and sees sleeping, moving and awake"),
             ("arrow.left.arrow.right", "Sends it all to the phone up front"),
         ]
@@ -317,18 +317,18 @@ struct ModeExample: View {
             ("exclamationmark.triangle.fill", "Back seat reminder when you turn the car off"),
         ]
         case "tesla": return [
-            ("video.fill", "Faces the baby from the front headrest"),
+            ("video.fill", "Faces the baby from the back seat headrest"),
             ("display", "Live video on the Tesla screen when parked, a fresh photo every 5 s while driving"),
             ("moon.zzz.fill", "Shows sleeping, moving or crying in big words"),
         ]
         case "solo": return [
-            ("video.fill", "Faces the baby from the front headrest"),
+            ("video.fill", "Faces the baby from the back seat headrest"),
             ("music.note", "A soft lullaby chime when the baby falls asleep"),
             ("bell.fill", "A different ping when they wake up"),
             ("moon.fill", "Dark screen keeps it watching with the screen black"),
         ]
         default: return [
-            ("video.fill", "Faces the baby from the front headrest, connected to CarPlay"),
+            ("video.fill", "Faces the baby from the back seat headrest, connected to CarPlay"),
             ("rectangle.on.rectangle", "Baby card on the CarPlay Dashboard"),
             ("bell.badge.fill", "A ding when the baby cries"),
         ]
@@ -1203,7 +1203,7 @@ struct CameraScreen: View {
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Set up").font(.headline)
-                        StepRow(number: 1, text: "Mount this phone on the back of a front headrest, camera facing the baby. Plug it in.")
+                        StepRow(number: 1, text: "Mount this phone on the back seat headrest, camera facing the baby (for a forward-facing seat, use the back of a front headrest). Plug it in.")
                         StepRow(number: 2, text: "Check the picture above. Use Rotate if it's sideways, Flip to switch cameras.")
                         if carPlay {
                             StepRow(number: 3, text: "Keep this phone connected to CarPlay: wireless CarPlay, or a USB cable long enough to reach the headrest. The baby card shows on the CarPlay Dashboard (swipe to the screen with the widgets and cards). If it's missing: turn on Settings > Stork View > Live Activities, and check Live Activities are allowed in Settings > General > CarPlay > your car.")

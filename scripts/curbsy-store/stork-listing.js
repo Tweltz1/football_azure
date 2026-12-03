@@ -30,7 +30,7 @@ const DESCRIPTION = `Stork View turns the iPhones you already have into a baby m
 AT HOME
 - Baby phone: leave a spare iPhone by the crib. It listens, and can show the baby on camera.
 - Parent phone: hear and see the baby from your own iPhone, even with it locked.
-- Alerts for crying, fussing, moving or any sound, with a Lock Screen card that shows what the baby is doing.
+- Alerts for crying, fussing, movement, or any sound, with a Lock Screen card that shows what the baby is doing.
 - Sleeping or awake: the camera notices when the baby's eyes are closed or open.
 - Talk to the baby, play soothing sounds (lullaby, ocean, white noise, fireplace or your own recording), and turn on a soft night light on the baby phone.
 - Auto-soothe: start a soothing sound by itself when the baby cries.
@@ -42,7 +42,7 @@ APPLE WATCH
 
 IN THE CAR
 - CarPlay: a baby card with a fresh picture on your CarPlay Dashboard, with one iPhone or two.
-- Tesla: show the back seat on the Tesla's own screen. Live while parked, a photo every 5 seconds while driving.
+- Tesla: show the back seat on the Tesla screen. Live while parked, a photo every 5 seconds while driving.
 - Car-seat watcher: one iPhone that plays a soft lullaby chime when the baby falls asleep and a ping when they wake up.
 - A reminder to check the back seat when CarPlay disconnects.
 
