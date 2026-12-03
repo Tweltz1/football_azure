@@ -54,6 +54,31 @@ jobs:
             '$ARGS.named')
           echo "DAILY_STATS_JSON $out"
 
+      - name: Where new accounts signed up
+        # For accounts made in the last 3 days: how they signed in and which app tables hold rows for them.
+        # Table names and counts only: no names, emails or ids (this repo's logs are public).
+        run: |
+          q() {
+            curl --fail --silent --show-error --max-time 60 \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              -d "$(jq -n --arg q "$1" '{query: $q}')" \
+              "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" 2>/dev/null || echo null
+          }
+          new="select id from auth.users where created_at > now() - interval '3 days'"
+          accounts=$(q "select to_char(created_at at time zone 'America/Chicago', 'Mon DD HH24:00') as made_central,
+              coalesce(raw_app_meta_data->>'provider', 'unknown') as sign_in,
+              coalesce(is_anonymous, false) as anonymous,
+              (last_sign_in_at > created_at + interval '1 hour') as came_back,
+              (select coalesce(array_agg(k order by k), '{}') from jsonb_object_keys(coalesce(raw_user_meta_data, '{}'::jsonb)) k
+                where k not in ('email', 'sub', 'name', 'full_name', 'phone', 'email_verified', 'phone_verified', 'iss', 'provider_id', 'custom_claims')) as extra_fields
+            from auth.users where created_at > now() - interval '3 days' order by created_at")
+          tables=$(q "select * from (select c.table_name, c.column_name,
+              (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I where %I in ($new)', c.table_name, c.column_name), false, true, '')))[1]::text::int as rows
+            from information_schema.columns c join information_schema.tables t
+              on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
+            where c.table_schema = 'public' and c.data_type = 'uuid') x where rows > 0 order by rows desc, table_name")
+          echo "NEW_ACCOUNTS_JSON $(jq -c -n --argjson accounts "${accounts:-null}" --argjson tables "${tables:-null}" '$ARGS.named')"
+
       - name: Talk Shops usage
         # Read-only counts from Talk Shops' own Supabase project (Tyler OK'd, 2026-11-18). Counts only.
         env:
