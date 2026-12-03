@@ -1,0 +1,36 @@
+{
+ "kinds": 87,
+ "trainingPictures": 71717,
+ "testPictures": 7680,
+ "validationAccuracy": 81.2,
+ "model": {
+  "kind": "net",
+  "hidden": 2048,
+  "temperature": 1.7
+ },
+ "testAccuracy": 78.4,
+ "testTop3Accuracy": 92.4,
+ "whenSure": {
+  "0.3": {
+   "share": 94.4,
+   "accuracy": 81.7
+  },
+  "0.5": {
+   "share": 83.3,
+   "accuracy": 87.0
+  },
+  "0.6": {
+   "share": 76.5,
+   "accuracy": 89.7
+  },
+  "0.75": {
+   "share": 66.7,
+   "accuracy": 93.1
+  },
+  "0.9": {
+   "share": 54.5,
+   "accuracy": 96.4
+  }
+ },
+ "features": "VNGenerateImageFeaturePrintRequest revision 2, L2-normalized"
+}
