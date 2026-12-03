@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import CoreML
 import UIKit
 import Vision
 
@@ -148,9 +149,25 @@ final class FoodNamer {
     } else {
       dims = inputs
     }
+    // TinyCLIP image encoder (MIT license), added by the app build from the newest stride-food-namer release.
+    // Without it the namer runs on Apple's feature print (the weights bundled in the repo).
+    let config = MLModelConfiguration()
+    config.computeUnits = .all
+    encoder = bundles.lazy.compactMap { $0.url(forResource: "FoodEncoder", withExtension: "mlmodelc") }.first
+      .flatMap { try? VNCoreMLModel(for: MLModel(contentsOf: $0, configuration: config)) }
   }
-  func name(_ image: CGImage, _ orientation: CGImagePropertyOrientation, _ rect: CGRect?) -> (String, Float)? {
-    // The namer was trained on revision 2 feature prints (iOS 17+); older phones just skip it.
+  let encoder: VNCoreMLModel?
+
+  private func features(_ image: CGImage, _ orientation: CGImagePropertyOrientation, _ rect: CGRect?) -> [Float]? {
+    if let encoder {
+      let req = VNCoreMLRequest(model: encoder)
+      req.imageCropAndScaleOption = .scaleFill
+      if let r = rect { req.regionOfInterest = r }
+      try? VNImageRequestHandler(cgImage: image, orientation: orientation).perform([req])
+      guard let a = (req.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == dims else { return nil }
+      return (0..<dims).map { a[$0].floatValue }
+    }
+    // The bundled weights were trained on revision 2 feature prints (iOS 17+); older phones just skip it.
     guard #available(iOS 17.0, *) else { return nil }
     let req = VNGenerateImageFeaturePrintRequest()
     req.revision = VNGenerateImageFeaturePrintRequestRevision2
@@ -158,7 +175,11 @@ final class FoodNamer {
     if let r = rect { req.regionOfInterest = r }
     try? VNImageRequestHandler(cgImage: image, orientation: orientation).perform([req])
     guard let obs = req.results?.first as? VNFeaturePrintObservation, obs.elementCount == dims else { return nil }
-    var x = obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    return obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+  }
+
+  func name(_ image: CGImage, _ orientation: CGImagePropertyOrientation, _ rect: CGRect?) -> (String, Float)? {
+    guard var x = features(image, orientation, rect) else { return nil }
     let norm = sqrt(x.reduce(0) { $0 + $1 * $1 }) + 1e-8
     x = x.map { $0 / norm }
     if let h = hidden {

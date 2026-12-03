@@ -2,9 +2,13 @@
 // plus text on labels) and prints JSON, so the label map in src/lib/pantry.ts can be checked on real photos.
 // Usage: swift probe.swift [--labels] [--namer dir] photo1.jpg photo2.jpg ...
 // --namer dir: also our trained food namer (namer.f32 + labels.json from tools/food-namer), as labels "fn:<food>".
+//   With FoodEncoder.mlmodelc in that folder, the namer reads TinyCLIP embeddings from it instead of Apple's feature print.
+// --eval dir: instead of photos, name every picture in dir/<label>/*.jpg (the namer's test crops) and print accuracy,
+//   to check that the phone's Core ML path scores like the Python training did.
 import Foundation
 import Vision
 import CoreImage
+import CoreML
 
 func classify(_ image: CGImage, _ rect: CGRect?) -> [String: Float] {
   let req = VNClassifyImageRequest()
@@ -49,15 +53,29 @@ struct Namer {
     inputs = n
     hidden = h
     dims = h.map { $0.count / n - 1 } ?? n
+    let enc = URL(fileURLWithPath: dir + "/FoodEncoder.mlmodelc")
+    encoder = FileManager.default.fileExists(atPath: enc.path) ? (try? VNCoreMLModel(for: MLModel(contentsOf: enc))) : nil
   }
-  func name(_ image: CGImage, _ rect: CGRect?) -> (String, Float)? {
+  let encoder: VNCoreMLModel?
+  func features(_ image: CGImage, _ rect: CGRect?) -> [Float]? {
+    if let encoder {
+      let req = VNCoreMLRequest(model: encoder)
+      req.imageCropAndScaleOption = .scaleFill
+      if let r = rect { req.regionOfInterest = r }
+      try? VNImageRequestHandler(cgImage: image, options: [:]).perform([req])
+      guard let a = (req.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == dims else { return nil }
+      return (0..<dims).map { a[$0].floatValue }
+    }
     let req = VNGenerateImageFeaturePrintRequest()
     req.revision = VNGenerateImageFeaturePrintRequestRevision2
     req.imageCropAndScaleOption = .scaleFill
     if let r = rect { req.regionOfInterest = r }
     try? VNImageRequestHandler(cgImage: image, options: [:]).perform([req])
     guard let obs = req.results?.first as? VNFeaturePrintObservation, obs.elementCount == dims else { return nil }
-    var x = obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    return obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+  }
+  func name(_ image: CGImage, _ rect: CGRect?) -> (String, Float)? {
+    guard var x = features(image, rect) else { return nil }
     let norm = sqrt(x.reduce(0) { $0 + $1 * $1 }) + 1e-8
     x = x.map { $0 / norm }
     if let h = hidden {
@@ -83,7 +101,23 @@ var namer: Namer? = nil
 if let i = args.firstIndex(of: "--namer"), i + 1 < args.count {
   namer = Namer(dir: args[i + 1])
   args.removeSubrange(i...(i + 1))
-  FileHandle.standardError.write((namer == nil ? "namer missing\n" : "namer: \(namer!.labels.count) labels\n").data(using: .utf8)!)
+  FileHandle.standardError.write((namer == nil ? "namer missing\n" : "namer: \(namer!.labels.count) labels, encoder: \(namer!.encoder != nil)\n").data(using: .utf8)!)
+}
+if let i = args.firstIndex(of: "--eval"), i + 1 < args.count, let n = namer {
+  let dir = args[i + 1]
+  var right = 0, total = 0, sure = 0, sureRight = 0
+  for label in ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).sorted() where !label.hasPrefix(".") {
+    for f in (try? FileManager.default.contentsOfDirectory(atPath: dir + "/" + label)) ?? [] where f.hasSuffix(".jpg") {
+      guard let ci = CIImage(contentsOf: URL(fileURLWithPath: dir + "/" + label + "/" + f)),
+            let cg = CIContext().createCGImage(ci, from: ci.extent), let got = n.name(cg, nil) else { continue }
+      total += 1
+      if got.0 == label { right += 1 }
+      if got.1 >= 0.75 { sure += 1; if got.0 == label { sureRight += 1 } }
+    }
+  }
+  let pct = { (a: Int, b: Int) in b == 0 ? 0 : Double(a) * 100 / Double(b) }
+  print(String(format: "phone path on %d test pictures: top-1 %.1f%%; at 0.75 sure: %.1f%% named, %.1f%% right", total, pct(right, total), pct(sure, total), pct(sureRight, sure)))
+  exit(0)
 }
 if args.first == "--labels" {
   args.removeFirst()
