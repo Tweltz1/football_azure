@@ -217,6 +217,23 @@ jobs:
           echo "EXPO_PUBLIC_SUPABASE_URL=https://$SUPABASE_PROJECT_ID.supabase.co" >> "$GITHUB_ENV"
           echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$KEY" >> "$GITHUB_ENV"
 
+      # "What can I make?" food namer: the TinyCLIP image encoder (MIT) + weights from the stride-food-namer
+      # release named in FoodNamer/release.txt (checked before it's pinned; see stride-food-namer.yml).
+      # Without it the app keeps the namer bundled in the repo (Apple feature print).
+      - name: Add the food namer image model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D=modules/recipe-reader/ios/FoodNamer
+          TAG=$(grep -v '^#' "$D/release.txt" 2>/dev/null | head -1 | tr -d '[:space:]' || true)
+          if [ -z "$TAG" ]; then echo "No food namer release pinned; using the bundled namer"; exit 0; fi
+          N="$RUNNER_TEMP/food-namer"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$N"
+          (cd "$N" && unzip -q FoodEncoder.mlpackage.zip)
+          xcrun coremlc compile "$N/FoodEncoder.mlpackage" "$D"
+          cp "$N/namer.f32" "$N/hidden.f32" "$N/labels.json" "$D/"
+          ls -la "$D"
+
       - name: Generate the Xcode project
         run: npx expo prebuild --platform ios --clean
 

@@ -24,6 +24,7 @@ def main():
     p.add_argument('--epochs', type=int, default=400)
     p.add_argument('--decays', default='0.001,0.003,0.01,0.03,0.1', help='weight decays to try; the best on validation wins')
     p.add_argument('--hidden', default='512,1024,2048', help='small neural net sizes to try against the plain softmax ("" = none)')
+    p.add_argument('--features', default='VNGenerateImageFeaturePrintRequest revision 2', help='what made the features (for metrics.json)')
     p.add_argument('--old', default='', help='folder with the namer the app ships now, to score on the same test pictures')
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -185,7 +186,7 @@ def main():
         'validationAccuracy': round(best_val * 100, 1),
         'model': model,
         **report(score(test_idx), y[test_idx]),
-        'features': 'VNGenerateImageFeaturePrintRequest revision 2, L2-normalized',
+        'features': a.features + ', L2-normalized',
     }
     # The namer the app ships now, on these same test pictures (its labels matched by name; unknown = wrong).
     if a.old and os.path.exists(os.path.join(a.old, 'namer.f32')):

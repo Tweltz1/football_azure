@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Food namer trial: the same training crops as tools/food-namer, but with TinyCLIP image embeddings (MIT
+"""Food namer, step 2: image embeddings for every training crop from TinyCLIP image embeddings (MIT
 license, github.com/wkcn/TinyCLIP; ToteTrack's namer already ships one on the phone) instead of Apple's
 feature print. Writes the same files as features.swift so fit.py trains on them unchanged:
 <out>/features.f32 (float32 rows) and <out>/index.json ([split, label, key] per row).

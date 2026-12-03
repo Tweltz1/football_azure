@@ -12,10 +12,10 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'Vision'
+  s.frameworks = 'Vision', 'CoreML'
 
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.source_files = '**/*.{h,m,swift}'
   # Our own food namer weights (trained by tools/food-namer on free labeled food photos).
-  s.resources = ['FoodNamer/*.f32', 'FoodNamer/labels.json']
+  s.resources = ['FoodNamer/*.f32', 'FoodNamer/labels.json', 'FoodNamer/*.mlmodelc']
 end
