@@ -1,13 +1,22 @@
 // Item namer, step 1: Apple's image feature print (Vision, built into iOS 17+ and macOS 14+) for every
 // training crop. A picture Vision can't read is skipped and counted instead of crashing the whole run
 // (Create ML's own image classifier crashed twice on this data set with a 0x0 picture error).
-//   swift features.swift <crops dir> <out dir>
+//   swift features.swift <crops dir> <out dir> [--encoder FoodEncoder.mlmodelc]
+// With --encoder, the features come from that Core ML image encoder through Vision, exactly as the phone runs it
+// (so the namer is trained on what the phone will see), instead of Apple's feature print.
 // Writes <out>/features.f32 (float32, one row per picture) and <out>/index.json ([split, label] per row).
+import CoreML
 import Foundation
 import Vision
 
-let args = CommandLine.arguments
-guard args.count >= 3 else { print("usage: swift features.swift <crops dir> <out dir>"); exit(2) }
+var args = CommandLine.arguments
+var encoder: VNCoreMLModel? = nil
+if let i = args.firstIndex(of: "--encoder"), i + 1 < args.count {
+    encoder = try VNCoreMLModel(for: MLModel(contentsOf: URL(fileURLWithPath: args[i + 1])))
+    args.removeSubrange(i...(i + 1))
+    print("features from the Core ML encoder"); fflush(stdout)
+}
+guard args.count >= 3 else { print("usage: swift features.swift <crops dir> <out dir> [--encoder model.mlmodelc]"); exit(2) }
 let crops = URL(fileURLWithPath: args[1])
 let out = URL(fileURLWithPath: args[2])
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -53,6 +62,23 @@ DispatchQueue.concurrentPerform(iterations: workers) { w in
         }
         autoreleasepool {
             var row: [Float]? = nil
+            if let encoder {
+                let req = VNCoreMLRequest(model: encoder)
+                req.imageCropAndScaleOption = .scaleFill
+                try? VNImageRequestHandler(url: files[k].2, options: [:]).perform([req])
+                if let a = (req.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue {
+                    row = (0..<a.count).map { a[$0].floatValue }
+                }
+                lock.lock()
+                rows[k] = row
+                done += 1
+                if row == nil { failed += 1 }
+                if done % 2000 == 0 {
+                    print("  \(done)/\(files.count) (\(Int(Date().timeIntervalSince(started)))s, \(failed) skipped)"); fflush(stdout)
+                }
+                lock.unlock()
+                return
+            }
             let req = VNGenerateImageFeaturePrintRequest()
             req.revision = VNGenerateImageFeaturePrintRequestRevision2
             req.imageCropAndScaleOption = .scaleFill
