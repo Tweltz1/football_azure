@@ -125,18 +125,29 @@ public class RecipeReaderModule: Module {
 // tools/food-namer on thousands of free labeled food photos (LVIS + Open Images). Runs on the phone.
 final class FoodNamer {
   let labels: [String]
-  let w: [Float]  // (dims + 1) x kinds, last row is the bias
+  let w: [Float]  // (inputs + 1) x kinds, last row is the bias
+  let inputs: Int
+  let hidden: [Float]?  // optional small net in front: (dims + 1) x inputs, ReLU
   let dims: Int
   init?() {
     let bundles = [Bundle.main, Bundle(for: FoodNamer.self)]
-    guard let lu = bundles.lazy.compactMap({ $0.url(forResource: "labels", withExtension: "json") }).first,
-          let wu = bundles.lazy.compactMap({ $0.url(forResource: "namer", withExtension: "f32") }).first,
-          let l = try? JSONSerialization.jsonObject(with: Data(contentsOf: lu)) as? [[String: Any]],
-          let blob = try? Data(contentsOf: wu) else { return nil }
+    func file(_ name: String, _ ext: String) -> Data? {
+      bundles.lazy.compactMap { $0.url(forResource: name, withExtension: ext) }.first.flatMap { try? Data(contentsOf: $0) }
+    }
+    func floats(_ d: Data) -> [Float] { d.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } }
+    guard let ld = file("labels", "json"), let blob = file("namer", "f32"),
+          let l = try? JSONSerialization.jsonObject(with: ld) as? [[String: Any]] else { return nil }
     labels = l.compactMap { $0["label"] as? String }
-    w = blob.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    w = floats(blob)
     guard !labels.isEmpty, w.count % labels.count == 0 else { return nil }
-    dims = w.count / labels.count - 1
+    inputs = w.count / labels.count - 1
+    hidden = file("hidden", "f32").map(floats)
+    if let h = hidden {
+      guard inputs > 0, h.count % inputs == 0 else { return nil }
+      dims = h.count / inputs - 1
+    } else {
+      dims = inputs
+    }
   }
   func name(_ image: CGImage, _ orientation: CGImagePropertyOrientation, _ rect: CGRect?) -> (String, Float)? {
     // The namer was trained on revision 2 feature prints (iOS 17+); older phones just skip it.
@@ -150,10 +161,20 @@ final class FoodNamer {
     var x = obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
     let norm = sqrt(x.reduce(0) { $0 + $1 * $1 }) + 1e-8
     x = x.map { $0 / norm }
+    if let h = hidden {
+      var z = [Float](repeating: 0, count: inputs)
+      for j in 0..<inputs { z[j] = h[dims * inputs + j] }
+      for i in 0..<dims where x[i] != 0 {
+        let xi = x[i]
+        let row = i * inputs
+        for j in 0..<inputs { z[j] += xi * h[row + j] }
+      }
+      x = z.map { max($0, 0) }
+    }
     let k = labels.count
     var s = [Float](repeating: 0, count: k)
-    for j in 0..<k { s[j] = w[dims * k + j] }
-    for i in 0..<dims where x[i] != 0 {
+    for j in 0..<k { s[j] = w[inputs * k + j] }
+    for i in 0..<inputs where x[i] != 0 {
       let xi = x[i]
       let row = i * k
       for j in 0..<k { s[j] += xi * w[row + j] }

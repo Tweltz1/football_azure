@@ -32,14 +32,23 @@ func tiles() -> [CGRect?] {
 // Our food namer: softmax over Apple's feature print (revision 2) of each part of the photo.
 struct Namer {
   let labels: [String]
-  let w: [Float]  // (dims + 1) x kinds, last row bias
+  let w: [Float]  // (inputs + 1) x kinds, last row bias
+  let inputs: Int
+  let hidden: [Float]?  // optional small net: (dims + 1) x inputs, ReLU
   let dims: Int
   init?(dir: String) {
+    func floats(_ name: String) -> [Float]? {
+      (try? Data(contentsOf: URL(fileURLWithPath: dir + "/" + name))).map { d in d.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } }
+    }
     guard let l = try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: dir + "/labels.json"))) as? [[String: Any]],
-          let blob = try? Data(contentsOf: URL(fileURLWithPath: dir + "/namer.f32")) else { return nil }
+          let ww = floats("namer.f32") else { return nil }
     labels = l.compactMap { $0["label"] as? String }
-    w = blob.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-    dims = w.count / labels.count - 1
+    w = ww
+    let n = ww.count / labels.count - 1
+    let h = floats("hidden.f32")
+    inputs = n
+    hidden = h
+    dims = h.map { $0.count / n - 1 } ?? n
   }
   func name(_ image: CGImage, _ rect: CGRect?) -> (String, Float)? {
     let req = VNGenerateImageFeaturePrintRequest()
@@ -51,10 +60,16 @@ struct Namer {
     var x = obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
     let norm = sqrt(x.reduce(0) { $0 + $1 * $1 }) + 1e-8
     x = x.map { $0 / norm }
+    if let h = hidden {
+      var z = [Float](repeating: 0, count: inputs)
+      for j in 0..<inputs { z[j] = h[dims * inputs + j] }
+      for i in 0..<dims where x[i] != 0 { let xi = x[i]; let row = i * inputs; for j in 0..<inputs { z[j] += xi * h[row + j] } }
+      x = z.map { max($0, 0) }
+    }
     let k = labels.count
     var s = [Float](repeating: 0, count: k)
-    for j in 0..<k { s[j] = w[dims * k + j] }
-    for i in 0..<dims where x[i] != 0 { let xi = x[i]; let row = i * k; for j in 0..<k { s[j] += xi * w[row + j] } }
+    for j in 0..<k { s[j] = w[inputs * k + j] }
+    for i in 0..<inputs where x[i] != 0 { let xi = x[i]; let row = i * k; for j in 0..<k { s[j] += xi * w[row + j] } }
     let m = s.max() ?? 0
     let e = s.map { exp($0 - m) }
     let sum = e.reduce(0, +)

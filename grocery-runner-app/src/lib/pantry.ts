@@ -241,6 +241,10 @@ const SHAKY = new Set(['fish', 'poultry', 'beef', 'steak', 'pasta', 'rice', 'bea
 /** How sure our food namer must be (one look), from its test photos: see tools/food-namer metrics.json. */
 export const NAMER_SURE = 0.75;
 
+/** Apple labels that say the photo shows food or a fridge/pantry; without one, the namer's guesses are skipped
+ * (it was trained only on food and kitchen things, so on a wall or a yard it still names some food). */
+const KITCHEN_SCENE = new Set(['food', 'fruit', 'vegetable', 'refrigerator', 'container', 'jar', 'carton', 'bottle', 'berry', 'produce', 'grocery', 'interior_shop']);
+
 const LOOKALIKES = [['cucumber', 'zucchini'], ['oranges', 'grapefruit', 'mandarine'], ['mango', 'oranges', 'peach', 'nectarine'], ['bell_pepper', 'pepper_veggie', 'tomato']];
 
 /** Names found on product labels that mean an ingredient (brand -> what it is). */
@@ -287,10 +291,13 @@ export function ingredientsFromScan(
   const conf = new Map(scan.labels.map((l) => [l.label, l.conf]));
   const beaten = (label: string, c: number) =>
     c < 0.6 && LOOKALIKES.some((grp) => grp.includes(label) && grp.some((o) => o !== label && (conf.get(o) ?? 0) > c));
+  const kitchen = scan.labels.some(
+    (l) => !l.label.startsWith('fn:') && l.conf >= 0.3 && (KITCHEN_SCENE.has(l.label) || !!VISION_FOODS[l.label]),
+  );
   for (const l of scan.labels) {
     // Our own food namer (tools/food-namer), trained on thousands of free food photos: "fn:<ingredient>".
     if (l.label.startsWith('fn:')) {
-      if (l.conf >= NAMER_SURE || (l.tiles >= 2 && l.conf >= NAMER_SURE - 0.15)) add(l.label.slice(3), 'photo', l.conf);
+      if (kitchen && (l.conf >= NAMER_SURE || (l.tiles >= 2 && l.conf >= NAMER_SURE - 0.15))) add(l.label.slice(3), 'photo', l.conf);
       continue;
     }
     const name = VISION_FOODS[l.label];

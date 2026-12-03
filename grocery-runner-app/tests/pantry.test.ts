@@ -90,6 +90,7 @@ test('uses our own food namer only when it is sure', () => {
         { label: 'fn:carrots', conf: 0.65, tiles: 3 },
         { label: 'fn:steak', conf: 0.67, tiles: 1 },
         { label: 'fn:milk', conf: 0.5, tiles: 4 },
+        { label: 'refrigerator', conf: 0.6, tiles: 5 },
       ],
       text: [],
     },
@@ -98,4 +99,12 @@ test('uses our own food namer only when it is sure', () => {
   assert.ok(found.includes('egg'), 'sure namer label is used');
   assert.ok(found.includes('carrot'), 'seen in several spots counts at a little less');
   assert.ok(!found.includes('steak') && !found.includes('milk'), 'unsure namer labels are skipped');
+});
+
+test('skips our namer on photos that are not of food or a kitchen', () => {
+  const found = ingredientsFromScan(
+    { labels: [{ label: 'moss', conf: 0.9, tiles: 18 }, { label: 'fn:steak', conf: 0.99, tiles: 3 }], text: [] },
+    labelVocab(POOL),
+  );
+  assert.equal(found.length, 0);
 });

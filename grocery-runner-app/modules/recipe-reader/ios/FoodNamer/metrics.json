@@ -1,0 +1,53 @@
+{
+ "kinds": 87,
+ "trainingPictures": 71718,
+ "testPictures": 7681,
+ "validationAccuracy": 75.0,
+ "model": {
+  "kind": "net",
+  "hidden": 2048,
+  "temperature": 1.9
+ },
+ "testAccuracy": 70.5,
+ "testTop3Accuracy": 87.7,
+ "whenSure": {
+  "0.3": {
+   "share": 88.6,
+   "accuracy": 76.3
+  },
+  "0.5": {
+   "share": 73.7,
+   "accuracy": 83.0
+  },
+  "0.6": {
+   "share": 66.6,
+   "accuracy": 86.4
+  },
+  "0.75": {
+   "share": 56.6,
+   "accuracy": 90.3
+  },
+  "0.9": {
+   "share": 44.8,
+   "accuracy": 94.3
+  }
+ },
+ "features": "VNGenerateImageFeaturePrintRequest revision 2, L2-normalized",
+ "oldNamerOnSameTest": {
+  "testAccuracy": 62.0,
+  "whenSure": {
+   "0.6": {
+    "share": 48.9,
+    "accuracy": 86.4
+   },
+   "0.75": {
+    "share": 37.1,
+    "accuracy": 91.0
+   },
+   "0.9": {
+    "share": 24.9,
+    "accuracy": 95.5
+   }
+  }
+ }
+}
