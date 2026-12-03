@@ -64,7 +64,7 @@ struct GuidePage: View {
                      "On your phone pick Parent phone and tap the baby phone's name.",
                      "Tap Allow on the baby phone. Only the first time.",
                      "Allow notifications so crying and fussing alerts come through.",
-                     "Use the gear for alert choices: crying, fussing, moving, any sound, and the Beta breathing alert.",
+                     "Use the gear for alert choices: crying, fussing, movement, any sound, and the Beta breathing alert.",
                      "Lock your phone any time. The Baby's room card stays on your Lock Screen."],
                     ["Both phones on the same Wi-Fi works best. Close by, they can also connect phone to phone.",
                      "After connecting once at home, you can listen away from home over the internet.",
@@ -84,7 +84,7 @@ struct GuidePage: View {
             return ("Tesla screen",
                     "One iPhone with cell data or Wi-Fi, a headrest mount and a charging cable.",
                     ["Pick Tesla camera on the iPhone.",
-                     "Mount it on the back of a front headrest, facing the baby, and plug it in. Make sure the mount is tight so it can't fly loose.",
+                     "Mount it on the back seat headrest, facing the baby (for a forward-facing seat, use the back of a front headrest), and plug it in. Make sure the mount is tight so it can't fly loose.",
                      "In the Tesla, open the browser and go to weltzcraft.com/storkview/car.",
                      "Type the 6-digit code the iPhone shows and tap Connect, then tap Allow on the iPhone.",
                      "Tap \"Tap to start\" on the Tesla and bookmark the page. Next time it connects by itself.",
@@ -96,7 +96,7 @@ struct GuidePage: View {
             return ("CarPlay with one phone",
                     "One iPhone, a mount facing the car seat, and CarPlay (wireless, or a cable long enough to reach the mount).",
                     ["Open Stork View and pick One-phone CarPlay. Allow the camera and microphone.",
-                     "Mount the phone on a front headrest facing the baby and plug it in.",
+                     "Mount the phone on the back seat headrest, facing the baby (for a forward-facing seat, use the back of a front headrest), and plug it in.",
                      "Connect the phone to CarPlay. The baby card shows on the CarPlay Dashboard with a fresh picture every few seconds and Sleeping / Moving / Crying written across it.",
                      "Use Rotate and Flip under the picture until the baby is the right way up. The card turns the same way.",
                      "Tap Dark screen on the phone. Don't lock it or swipe Stork View closed."],
@@ -107,7 +107,7 @@ struct GuidePage: View {
         case .carPlay:
             return ("CarPlay with two devices",
                     "Two devices: a second iPhone or iPad as the Car seat phone, and your phone connected to CarPlay as the Car parent phone.",
-                    ["On the second iPhone or iPad pick Two phones - Car seat phone (under Car with Apple CarPlay). Mount it on a front headrest facing the baby and plug it in.",
+                    ["On the second iPhone or iPad pick Two phones - Car seat phone (under Car with Apple CarPlay). Mount it on the back seat headrest, facing the baby, and plug it in.",
                      "On your phone pick Two phones - Parent phone and tap the camera's name. Tap Allow on the camera (first time only).",
                      "Connect the driver's phone to CarPlay. The baby card with a snapshot every few seconds shows on the CarPlay Dashboard and Lock Screen.",
                      "Tap Dark screen on the camera phone."],
@@ -214,14 +214,14 @@ struct GuideArt: View {
                 CarScene(screen: "CarPlay screen shows the baby card", link: "wireless or cable")
             case .carPlay:
                 CarPlayScreenMock(mood: .moving)
-                CarScene(screen: "CarPlay screen shows the baby card", link: "wireless or cable", phone: "Car seat phone on the front headrest, facing the baby", parentPhone: true)
+                CarScene(screen: "CarPlay screen shows the baby card", link: "wireless or cable", phone: "Car seat phone on the back seat headrest, facing the baby", parentPhone: true)
             case .solo:
                 PhoneFrame {
                     ExampleScreen(title: "Car-seat watcher", style: .car, mood: "Moving",
                                   status: "Watching and listening", button: "Dark screen",
                                   banner: ("Ping! Baby woke up", "This phone chimes by itself."))
                 }
-                CarScene(screen: nil, link: "", phone: "iPhone on the front headrest, facing the baby. It dings by itself.")
+                CarScene(screen: nil, link: "", phone: "iPhone on the back seat headrest, facing the baby. It dings on its own.")
             case .general:
                 Placement(items: [("mic.fill", "Microphone"), ("video.fill", "Camera"), ("bell.badge.fill", "Notifications"), ("bolt.fill", "Plug in")], gaps: ["", "", ""])
             case .trouble:
@@ -556,13 +556,13 @@ struct MapMock: View {
     }
 }
 
-/// Side view of the car showing where everything goes: baby in the back, the phone on the front
-/// headrest between the baby and the screen, and the car's screen up front.
+/// Side view of the car showing where everything goes: baby in a rear-facing seat in the back, the phone
+/// on the back seat headrest facing the baby, and the car's screen up front.
 struct CarScene: View {
     /// What the car's screen does (nil: no screen in this setup).
     let screen: String?
     let link: String
-    var phone = "Phone on the front headrest, facing the baby"
+    var phone = "Phone on the back seat headrest, facing the baby"
     var parentPhone = false
 
     var body: some View {
@@ -623,37 +623,40 @@ struct CarScene: View {
                         .rotationEffect(.degrees(8)).position(pt(0.53, 0.48))
                     RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.6))
                         .frame(width: w * 0.035, height: h * 0.11).position(pt(0.515, 0.25))
-                    // What the phone sees
-                    Path { p in
-                        p.move(to: pt(0.553, 0.27)); p.addLine(to: pt(0.74, 0.3)); p.addLine(to: pt(0.7, 0.62)); p.closeSubpath()
-                    }
-                    .fill(Color.yellow.opacity(0.28))
-                    // Phone on the back of the headrest
-                    RoundedRectangle(cornerRadius: 2).fill(Color.accentColor)
-                        .frame(width: w * 0.016, height: h * 0.14).position(pt(0.545, 0.26))
-                    // Rear-facing car seat with the baby, on the back seat
+                    // Back seat: base, back, headrest
                     RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.6))
                         .frame(width: w * 0.2, height: h * 0.07).position(pt(0.76, 0.67))
                     RoundedRectangle(cornerRadius: 5).fill(Color.gray.opacity(0.6))
                         .frame(width: w * 0.035, height: h * 0.36)
                         .rotationEffect(.degrees(12)).position(pt(0.865, 0.47))
+                    RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.6))
+                        .frame(width: w * 0.035, height: h * 0.11).position(pt(0.83, 0.24))
+                    // What the phone sees: down and forward, onto the baby's face
                     Path { p in
-                        p.move(to: pt(0.66, 0.6))
-                        p.addQuadCurve(to: pt(0.8, 0.3), control: pt(0.83, 0.64))
+                        p.move(to: pt(0.805, 0.25)); p.addLine(to: pt(0.62, 0.3)); p.addLine(to: pt(0.7, 0.6)); p.closeSubpath()
+                    }
+                    .fill(Color.yellow.opacity(0.28))
+                    // Phone on the front of the back seat headrest, facing the baby
+                    RoundedRectangle(cornerRadius: 2).fill(Color.accentColor)
+                        .frame(width: w * 0.016, height: h * 0.14).position(pt(0.807, 0.25))
+                    // Rear-facing car seat: the shell's back is toward the front of the car, the baby faces the back
+                    Path { p in
+                        p.move(to: pt(0.82, 0.62))
+                        p.addQuadCurve(to: pt(0.63, 0.32), control: pt(0.6, 0.66))
                     }
                     .stroke(Color(red: 1.0, green: 0.62, blue: 0.52), style: StrokeStyle(lineWidth: w * 0.022, lineCap: .round))
                     Image(systemName: "figure.child").font(.system(size: h * 0.2))
-                        .foregroundStyle(.primary).rotationEffect(.degrees(-20)).position(pt(0.725, 0.45))
+                        .foregroundStyle(.primary).scaleEffect(x: -1, y: 1).rotationEffect(.degrees(-35)).position(pt(0.71, 0.47))
                     // Number badges
-                    Badge(n: 1).position(pt(0.74, 0.22))
-                    Badge(n: 2).position(pt(0.56, 0.08))
+                    Badge(n: 1).position(pt(0.66, 0.2))
+                    Badge(n: 2).position(pt(0.8, 0.07))
                     if screen != nil { Badge(n: 3).position(pt(0.31, 0.3)) }
                     if parentPhone { Badge(n: 4).position(pt(0.43, 0.52)) }
                 }
             }
             .aspectRatio(2.0, contentMode: .fit)
             VStack(alignment: .leading, spacing: 5) {
-                Row(n: 1, text: "Baby in the car seat, in the back")
+                Row(n: 1, text: "Baby in a rear-facing car seat, in the back")
                 Row(n: 2, text: phone)
                 if let screen { Row(n: 3, text: link.isEmpty ? screen : "\(screen) (\(link))") }
                 if parentPhone { Row(n: 4, text: "Car parent phone up front, connected to CarPlay") }
