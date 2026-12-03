@@ -45,6 +45,10 @@ jobs:
           path: grocery-runner-app/tools/food-namer/cache
           key: stride-food-namer-linux-cache-v1
           restore-keys: stride-food-namer-trial-cache-
+      # Same Python and torch as ToteTrack's namer build, which coremltools converts cleanly.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Install
         run: |
           python3 -m venv .venv
