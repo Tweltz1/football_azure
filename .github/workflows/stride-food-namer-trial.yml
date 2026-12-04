@@ -1,0 +1,68 @@
+# Trial for Shop Stride's food namer: same free food crops as stride-food-namer.yml, other free CLIP image
+# models (MIT license), scored in Python like the 2026-12-03 TinyCLIP trial (61M: 78.4% top-1).
+# Publishes nothing to the app: scores only, pushed to branches stride-food-namer-trial-<model>.
+name: Shop Stride food namer trial
+
+on:
+  push:
+    paths:
+      - 'grocery-runner-app/tools/food-namer-trial/**'
+      - '.github/workflows/stride-food-namer-trial.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stride-food-namer-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - laion/CLIP-ViT-B-16-laion2B-s34B-b88K
+          - laion/CLIP-ViT-B-32-laion2B-s34B-b79K
+    defaults:
+      run:
+        working-directory: grocery-runner-app/tools/food-namer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep downloaded annotation files between runs
+        uses: actions/cache@v4
+        with:
+          path: grocery-runner-app/tools/food-namer/cache
+          key: stride-food-namer-linux-cache-v1
+          restore-keys: stride-food-namer-trial-cache-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and gather photos
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install --quiet pillow ijson numpy
+          pip install --quiet torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet 'transformers>=4.40'
+          python prepare.py --out crops --cache cache --whole 0
+      - name: Embeddings
+        run: |
+          . .venv/bin/activate
+          python clip_features.py crops feats --model "${{ matrix.model }}"
+      - name: Train and score
+        run: |
+          . .venv/bin/activate
+          python fit.py --feats feats --crops crops --out out --features "${{ matrix.model }}"
+      - name: Save scores
+        run: |
+          name=$(basename "${{ matrix.model }}")
+          mkdir -p "$RUNNER_TEMP/save" && cp out/metrics.json "$RUNNER_TEMP/save/"
+          cd "$RUNNER_TEMP/save"
+          git init -q -b trial
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A; git commit -qm "Food namer trial $name"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "trial:stride-food-namer-trial-$name"

@@ -230,7 +230,7 @@ def main():
     p.add_argument('--size', type=int, default=299)
     p.add_argument('--extra-under', type=int, default=600,
                    help='foods with fewer training boxes than this also get a mirrored, differently framed copy of each')
-    p.add_argument('--whole', type=int, default=800, help='most whole tagged photos added to a food with few boxes')
+    p.add_argument('--whole', type=int, default=0, help='most whole tagged photos added to a food with few boxes (2026-12-04 trial with 800: no gain, off)')
     a = p.parse_args()
     random.seed(17)
     os.makedirs(a.cache, exist_ok=True)
