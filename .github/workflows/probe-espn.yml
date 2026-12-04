@@ -15,23 +15,11 @@ jobs:
         with: { name: playoffPlayers, path: supabase/functions/_shared/playoffPlayers.ts }
       - name: Fetch
         run: |
-          set +e
-          curl -s -m 30 "https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=2026" > st.json
-          python3 -c "
-          import json;d=json.load(open('st.json'))
-          for conf in d['children']:
-            print(conf['abbreviation'])
-            for e in conf['standings']['entries'][:16]:
-              s={x['name']:x.get('displayValue') for x in e['stats']}
-              print(e['team']['abbreviation'], s.get('overall'), 'seed',s.get('playoffSeed'),'clincher',s.get('clincher'), 'div', s.get('divisionRecord'))
-          e=d['children'][0]['standings']['entries'][0];print(sorted(x['name'] for x in e['stats']))
-          print(json.dumps(e['team'])[:400])
-          "
           curl -s -m 30 "https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en&season=2026" > fpi.json
           python3 -c "
           import json;d=json.load(open('fpi.json'))
-          print(list(d.keys()))
-          print(json.dumps(d.get('categories'))[:3000])
-          t=d['teams'][0];print(json.dumps(t)[:2500])
+          for c in d['categories']: print(c['name'], list(zip(c['names'], c.get('labels') or [])))
+          t=d['teams'][0];print(t['team']['abbreviation']);
+          for c in t['categories']: print(c['name'], c.get('values'), c.get('totals'))
+          print(json.dumps(d.get('currentValues'))[:300]);print(d.get('lastUpdated'))
           "
-          curl -s -m 30 "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=14&dates=2026" | python3 -c "import json,sys;d=json.load(sys.stdin);e=d['events'][0];c=e['competitions'][0];print(e['date'],e['shortName'],e['status']['type'],[ (x['team']['abbreviation'],x.get('score'),x.get('homeAway')) for x in c['competitors']])"
