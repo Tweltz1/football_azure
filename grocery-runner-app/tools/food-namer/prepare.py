@@ -96,6 +96,35 @@ OI_BOXES = {
     'train': 'https://storage.googleapis.com/openimages/v6/oidv6-train-annotations-bbox.csv',
 }
 OI_CLASSES = 'https://storage.googleapis.com/openimages/v7/oidv7-class-descriptions-boxable.csv'
+# Whole photos that people tagged with a food (Open Images V7 human-verified image labels, CC BY 4.0 labels,
+# CC BY 2.0 photos). No box, so the whole photo is the crop: used to top up foods with few boxes, training only
+# (test pictures stay boxes, so scores compare with earlier runs) unless a food has too few boxes to test at all.
+OI_WHOLE_CLASSES = 'https://storage.googleapis.com/openimages/v7/oidv7-class-descriptions.csv'
+OI_WHOLE_LABELS = {
+    'validation': 'https://storage.googleapis.com/openimages/v7/oidv7-val-annotations-human-imagelabels.csv',
+    'test': 'https://storage.googleapis.com/openimages/v7/oidv7-test-annotations-human-imagelabels.csv',
+    'train': 'https://storage.googleapis.com/openimages/v7/oidv7-train-annotations-human-imagelabels.csv',
+}
+OI_WHOLE = {
+    'Ginger': 'ginger', 'Apricot': 'apricots', 'Pita': 'pita bread', 'Fig': 'figs', 'Turnip': 'turnips',
+    'Turkey meat': 'turkey', 'Yogurt': 'yogurt', 'Tortilla': 'tortillas', 'Salami': 'salami',
+    'Sweet potato': 'sweet potatoes', 'Papaya': 'papaya', 'Jalapeño': 'jalapenos', 'Chickpea': 'chickpeas',
+    'Chocolate': 'chocolate', 'Honey': 'honey', 'Steak': 'steak', 'Tofu': 'tofu', 'Salmon (Food)': 'salmon',
+    'Cracker': 'crackers', 'Peanut butter': 'peanut butter', 'Meatball': 'meatballs', 'Butter': 'butter',
+    'Garlic': 'garlic', 'Eggplant': 'eggplant', 'Kiwifruit': 'kiwi', 'Lime (Fruit)': 'limes',
+    'Raspberry': 'raspberries', 'Cherry': 'cherries', 'Celery': 'celery', 'Bacon': 'bacon', 'Ham': 'ham',
+    'Sausage': 'sausage', 'Spinach': 'spinach', 'Peas': 'peas', 'Avocado': 'avocados', 'Plum (Fruit)': 'plums',
+    'Coconut': 'coconut', 'Breakfast cereal': 'cereal', 'Kale': 'kale', 'Leek': 'leeks', 'Beetroot': 'beets',
+    'Radish': 'radishes', 'Asparagus': 'asparagus', 'Cauliflower': 'cauliflower', 'Brussels sprout': 'brussels sprouts',
+    'Blueberry': 'blueberries', 'Cranberry': 'cranberries', 'Green bean': 'green beans', 'Scallion': 'green onions',
+    'Basil': 'basil', 'Parsley': 'parsley', 'Coriander': 'cilantro', 'Tuna': 'tuna', 'Shrimp': 'shrimp',
+    'Rice': 'rice', 'Ketchup': 'ketchup', 'Mayonnaise': 'mayonnaise', 'Olive': 'olives', 'Pickled cucumber': 'pickles',
+    'Walnut': 'walnuts', 'Almond': 'almonds', 'Peanut': 'peanuts', 'Pistachio': 'pistachios', 'Cashew': 'cashews',
+    'Pecan': 'pecans', 'Orange juice': 'orange juice', 'English muffin': 'english muffins', 'Chicken meat': 'chicken',
+    'Cabbage': 'cabbage', 'Sweet corn': 'corn', 'Spaghetti': 'pasta', 'Noodle': 'pasta', 'Mozzarella': 'mozzarella',
+    'Cheese': 'cheese', 'Milk': 'milk', 'Egg': 'eggs', 'Mushroom': 'mushrooms', 'Pomegranate': 'pomegranate',
+    'Mango': 'mangoes', 'Pear': 'pears', 'Peach': 'peaches', 'Winter squash': 'squash', 'Guacamole': 'guacamole',
+}
 OI_MIN_BOX = 0.04
 MIN_SIDE = 96
 
@@ -160,6 +189,37 @@ def open_images_rows(cache, keep_per_class):
     return rows
 
 
+def open_images_whole(cache, keep_per_class):
+    """{app label: [[split, image id]]} from human-verified positive image labels, cached (the training list is a
+    2.7 GB download)."""
+    store = os.path.join(cache, 'oi_whole_food.json')
+    sig = [f'{k}={v}' for k, v in sorted(OI_WHOLE.items())] + [str(keep_per_class)]
+    data = json.load(open(store)) if os.path.exists(store) else None
+    if data and data.get('sig') == sig:
+        return data['rows']
+    mids = {}
+    with urllib.request.urlopen(OI_WHOLE_CLASSES, timeout=120) as r:
+        for row in csv.reader(io.TextIOWrapper(r, encoding='utf-8')):
+            if len(row) == 2 and row[1].strip() in OI_WHOLE:
+                mids[row[0]] = OI_WHOLE[row[1].strip()]
+    log(f'Open Images whole-photo classes found: {len(mids)} of {len(OI_WHOLE)}')
+    rows = defaultdict(list)
+    for split, url in OI_WHOLE_LABELS.items():
+        n = 0
+        with urllib.request.urlopen(url, timeout=900) as r:
+            reader = csv.reader(io.TextIOWrapper(r, encoding='utf-8'))
+            h = next(reader)
+            ci, cl, cc = h.index('ImageID'), h.index('LabelName'), h.index('Confidence')
+            for row in reader:
+                label = mids.get(row[cl])
+                if label and row[cc] == '1' and len(rows[label]) < keep_per_class:
+                    rows[label].append([split, row[ci]])
+                    n += 1
+        log(f'Open Images whole photos {split}: {n} kept')
+    json.dump({'sig': sig, 'rows': rows}, open(store, 'w'))
+    return rows
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--out', default='crops')
@@ -170,6 +230,7 @@ def main():
     p.add_argument('--size', type=int, default=299)
     p.add_argument('--extra-under', type=int, default=600,
                    help='foods with fewer training boxes than this also get a mirrored, differently framed copy of each')
+    p.add_argument('--whole', type=int, default=800, help='most whole tagged photos added to a food with few boxes')
     a = p.parse_args()
     random.seed(17)
     os.makedirs(a.cache, exist_ok=True)
@@ -226,6 +287,23 @@ def main():
             images[k] = f'https://open-images-dataset.s3.amazonaws.com/{split}/{image}.jpg'
     log('boxes per food: ' + ', '.join(f'{l} {len(v)}' for l, v in sorted(boxes.items(), key=lambda kv: len(kv[1]))))
 
+    # Whole tagged photos for foods short of boxes (training only, see OI_WHOLE).
+    whole = {}
+    if a.whole > 0:
+        try:
+            rows = open_images_whole(a.cache, a.whole * 3)
+            for label, lst in sorted(rows.items()):
+                room = min(a.whole, a.per_class - len(boxes.get(label, [])))
+                if room <= 0:
+                    continue
+                random.Random(label).shuffle(lst)
+                whole[label] = lst[:room]
+                for split, image in whole[label]:
+                    images[f'oi-{split}-{image}'] = f'https://open-images-dataset.s3.amazonaws.com/{split}/{image}.jpg'
+            log('whole photos added: ' + ', '.join(f'{l} {len(v)}' for l, v in sorted(whole.items())))
+        except Exception as e:  # noqa: BLE001
+            log(f'::warning::whole photos skipped: {e}')
+
     usable = {k: v for k, v in boxes.items() if len(v) >= a.min_class}
     log(f'foods with at least {a.min_class} boxes: {len(usable) - (OTHER in usable)} (+ {OTHER})')
 
@@ -240,6 +318,16 @@ def main():
             jobs[k].append((split, label, n, (x, y, w, h), norm, False))
             if thin and split == 'train':
                 jobs[k].append((split, label, n, (x, y, w, h), norm, True))
+    for label, lst in whole.items():
+        few = label not in usable  # too few boxes to test on: test on some whole photos instead
+        if few and len(lst) + len(boxes.get(label, [])) < a.min_class:
+            continue
+        if few:
+            for n, (k, x, y, w, h, norm) in enumerate(boxes.get(label, [])):
+                jobs[k].append(('train', label, n, (x, y, w, h), norm, False))
+        n_test = max(3, len(lst) // 10) if few else 0
+        for n, (split, image) in enumerate(lst):
+            jobs[f'oi-{split}-{image}'].append(('test' if n < n_test else 'train', label, 100000 + n, (0.0, 0.0, 1.0, 1.0), True, False))
 
     def work(item):
         k, crops = item
