@@ -40,11 +40,25 @@ export const DEFAULT_BOWLS = [
   'Rose Bowl', 'Independence Bowl', 'Cotton Bowl', 'Liberty Bowl', 'Sun Bowl', 'Holiday Bowl', 'Orange Bowl',
 ];
 
+export interface BowlGame {
+  id: string;
+  name: string;
+  date: string;
+  matchup: string;
+  state: 'pre' | 'in' | 'post';
+  total: number | null;
+  high: number | null;
+  /** Both teams' total offense, once the game is final (from the box score). */
+  yards: number | null;
+}
+
 export interface BowlOffer { id: string; fromTeam: string; toTeam: string; at: string }
 
 export interface PlayoffTeamSeed { team: string; seed: number; conf: 'AFC' | 'NFC' }
 export interface PickedPlayer { id: string; name: string; position: string; team: string }
-export interface Pick { n: number; round: number; teamId: string; player: PickedPlayer; slot: string; at: string; by: string }
+export interface Pick { n: number; round: number; teamId: string; player: PickedPlayer; slot: string; at: string; by: string; auto?: boolean }
+export interface ChatLine { id: string; userId: string; name: string; text: string; at: string }
+export const MAX_TEAMS = 40;
 export interface FantasyTeam {
   id: string;
   name: string;
@@ -55,6 +69,8 @@ export interface FantasyTeam {
   bowlDrawn?: string;
   bowlPoints: number | null;
   bowlHigh: number | null;
+  /** Total offensive yards in the bowl game (third tiebreak). */
+  bowlYards?: number | null;
   paid: 'no' | 'marked' | 'yes';
   paidAt: string | null;
   prediction: { winner: string; winnerScore: number; loserScore: number } | null;
@@ -74,18 +90,29 @@ export interface Settings {
   bowls: string[];
   /** Members may offer and accept bowl swaps (organizer closes it once the games start). */
   bowlTradesOpen: boolean;
+  /** Seconds per pick in the live draft (0 = no clock). When it runs out, the best player left is picked. */
+  pickSeconds: number;
 }
 export interface PlayoffLeague {
   id: string;
   name: string;
   season: number;
+  /** Short code people type (or open as hood-league.com/playoffs/join/CODE) to join. */
+  joinCode?: string;
   commissionerId: string;
   commissionerName: string;
   createdAt: string;
   updatedAt: string;
   settings: Settings;
   teams: FantasyTeam[];
-  draft: { status: 'setup' | 'live' | 'done'; order: string[]; picks: Pick[]; startedAt: string | null; doneAt: string | null };
+  draft: {
+    status: 'setup' | 'live' | 'done'; order: string[]; picks: Pick[]; startedAt: string | null; doneAt: string | null;
+    /** When the team on the clock went on it; null while paused. */
+    clockAt?: string | null;
+    /** Seconds left on a paused clock. */
+    pausedLeft?: number | null;
+  };
+  chat?: ChatLine[];
   eliminated: string[];
   /** Fantasy points by player id and round, from Sleeper's playoff stats. */
   points: Record<string, Partial<Record<Round, number>>>;
@@ -97,6 +124,12 @@ export interface PlayoffLeague {
   challenges: Record<string, { winners: string[] }>;
   finalScore: { winner: string; winnerScore: number; loserScore: number } | null;
   bowlOffers: BowlOffer[];
+  /** The last bowl games of the college season, pulled from ESPN's public scoreboard (names, dates, final scores). */
+  bowlGames?: BowlGame[];
+  bowlsCheckedAt?: string | null;
+  bowlsTriedAt?: string | null;
+  /** How the draft order was last set; bowl scores only re-sort it automatically when it wasn't set by hand. */
+  orderSetBy?: 'bowl' | 'manual' | 'random' | null;
   /** Everyone who opened the league's link (so it shows in their list). */
   viewers: string[];
 }
@@ -106,6 +139,7 @@ export interface PlayoffStore {
   /** Saves when the stored version still matches; false means someone else saved first. */
   put(league: PlayoffLeague, version: number | null, members: string[]): Promise<boolean>;
   listFor(userId: string): Promise<PlayoffLeague[]>;
+  findByCode(code: string): Promise<{ league: PlayoffLeague; version: number } | null>;
   remove(id: string): Promise<void>;
 }
 
@@ -130,7 +164,7 @@ export function newLeague(id: string, name: string, season: number, userId: stri
     settings: {
       draftAt: '', slots: [...DEFAULT_SLOTS], scoring: 'half', buyIn: 30, payouts: [250, 60, 30], challengePrize: 10, venmo: '',
       playoffTeams: [], sleeperWeeks: { WC: 1, DIV: 2, CONF: 3, SB: 4 }, challenges: clone(DEFAULT_CHALLENGES), notes: '',
-      bowls: [...DEFAULT_BOWLS], bowlTradesOpen: true,
+      bowls: [...DEFAULT_BOWLS], bowlTradesOpen: true, pickSeconds: 90,
     },
     teams: [],
     draft: { status: 'setup', order: [], picks: [], startedAt: null, doneAt: null },
@@ -139,6 +173,99 @@ export function newLeague(id: string, name: string, season: number, userId: stri
 }
 
 const membersOf = (l: PlayoffLeague) => [...new Set([l.commissionerId, ...l.teams.map((t) => t.ownerId).filter(Boolean) as string[], ...l.viewers])];
+
+// ---- Bowl games ----------------------------------------------------------------
+
+const ESPN_CFB = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football';
+const BOWL_CHECK_MS = 30 * 60 * 1000;
+export const BOWL_COUNT = 14;
+
+/** "Rose Bowl Game Presented by Prudential" -> "Rose Bowl Game"; sponsor tails are dropped. */
+export const cleanBowlName = (raw: string) => raw.replace(/\s+(presented|powered)\s+by\b.*$/i, '').replace(/\s+/g, ' ').trim();
+
+/** Every FBS postseason game on ESPN's scoreboard, oldest first. */
+export function parseBowlBoard(board: unknown): BowlGame[] {
+  const root = (board && typeof board === 'object' ? board : {}) as Record<string, unknown>;
+  const events = Array.isArray(root.events) ? root.events : [];
+  const games: BowlGame[] = [];
+  for (const raw of events) {
+    const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const comp = ((Array.isArray(e.competitions) ? e.competitions[0] : null) ?? {}) as Record<string, unknown>;
+    const notes = Array.isArray(comp.notes) ? comp.notes : [];
+    const headline = String(((notes[0] ?? {}) as Record<string, unknown>).headline ?? '');
+    const name = cleanBowlName(headline || String(e.name ?? ''));
+    const id = String(e.id ?? '');
+    if (!id || !name) continue;
+    const teams = (Array.isArray(comp.competitors) ? comp.competitors : []) as Record<string, unknown>[];
+    const abbr = (c: Record<string, unknown>) => String(((c.team ?? {}) as Record<string, unknown>).abbreviation ?? 'TBD');
+    const away = teams.find((c) => c.homeAway === 'away') ?? teams[1];
+    const home = teams.find((c) => c.homeAway === 'home') ?? teams[0];
+    const status = ((e.status ?? comp.status ?? {}) as Record<string, unknown>).type as Record<string, unknown> | undefined;
+    const state = status?.completed === true || status?.state === 'post' ? 'post' : status?.state === 'in' ? 'in' : 'pre';
+    const scores = teams.map((c) => Number(c.score)).filter((n) => Number.isFinite(n));
+    const final = state === 'post' && scores.length === 2;
+    games.push({
+      id, name, date: String(e.date ?? comp.date ?? ''), state,
+      matchup: away && home ? `${abbr(away)} vs ${abbr(home)}` : String(e.shortName ?? ''),
+      total: final ? scores[0] + scores[1] : null, high: final ? Math.max(...scores) : null, yards: null,
+    });
+  }
+  return games.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+}
+
+/** Both teams' total offense from ESPN's game summary, or null. */
+export function parseTotalYards(summary: unknown): number | null {
+  const box = ((summary && typeof summary === 'object' ? (summary as Record<string, unknown>).boxscore : null) ?? {}) as Record<string, unknown>;
+  const teams = Array.isArray(box.teams) ? box.teams : [];
+  let total = 0; let found = 0;
+  for (const t of teams) {
+    const stats = Array.isArray((t as Record<string, unknown>).statistics) ? (t as Record<string, unknown>).statistics as Record<string, unknown>[] : [];
+    const row = stats.find((x) => x.name === 'totalYards');
+    const n = Number(row?.displayValue ?? row?.value);
+    if (Number.isFinite(n)) { total += n; found++; }
+  }
+  return found === 2 ? total : null;
+}
+
+export const bowlOrder = (l: PlayoffLeague) => [...l.teams].sort((a, b) =>
+  (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1)).map((t) => t.id);
+
+/**
+ * Pulls the last bowl games of the season (the draw list) and fills in each team's bowl score once its game
+ * is final. When every team's game is done and the organizer didn't set the order by hand, the draft order
+ * follows the bowl scores. Returns false when ESPN couldn't be reached.
+ */
+export async function syncBowls(l: PlayoffLeague, fetchJson: FetchJson): Promise<boolean> {
+  let games: BowlGame[];
+  try {
+    games = parseBowlBoard(await fetchJson(`${ESPN_CFB}/scoreboard?seasontype=3&dates=${l.season}&groups=80&limit=300`));
+  } catch { return false; }
+  if (!games.length) return true;
+  const count = Math.max(BOWL_COUNT, l.teams.length);
+  const last = games.slice(-count);
+  const known = new Map((l.bowlGames ?? []).map((g) => [g.id, g]));
+  for (const g of last) {
+    const before = known.get(g.id);
+    if (before?.yards != null) g.yards = before.yards;
+    else if (g.state === 'post') {
+      try { g.yards = parseTotalYards(await fetchJson(`${ESPN_CFB}/summary?event=${g.id}`)); } catch { /* next time */ }
+    }
+  }
+  l.bowlGames = last;
+  // The draw list follows ESPN until the bowls are handed out.
+  if (!l.teams.some((t) => t.bowl)) l.settings.bowls = last.map((g) => g.name);
+  for (const t of l.teams) {
+    const g = last.find((x) => x.name === t.bowl);
+    if (!g || g.state !== 'post' || g.total == null) continue;
+    t.bowlPoints = g.total; t.bowlHigh = g.high; t.bowlYards = g.yards;
+  }
+  const allDone = l.teams.length > 1 && l.teams.every((t) => t.bowl && t.bowlPoints != null);
+  if (allDone && l.draft.status === 'setup' && l.orderSetBy !== 'manual' && l.orderSetBy !== 'random') {
+    l.draft.order = bowlOrder(l);
+    l.orderSetBy = 'bowl';
+  }
+  return true;
+}
 
 // ---- Draft logic ---------------------------------------------------------------
 
@@ -154,6 +281,41 @@ export function teamOnClock(l: PlayoffLeague, n = l.draft.picks.length): string 
 }
 
 const slotPos = (position: string) => (position === 'DST' ? 'DEF' : position);
+
+/** Seconds left for the team on the clock, or null when there's no clock (or it's paused). */
+export function clockLeft(l: PlayoffLeague, nowMs: number): number | null {
+  const secs = l.settings.pickSeconds ?? 0;
+  if (l.draft.status !== 'live' || !secs || !l.draft.clockAt) return null;
+  return Math.max(0, secs - Math.floor((nowMs - Date.parse(l.draft.clockAt)) / 1000));
+}
+
+/** The best-ranked player left that fits one of the team's open spots (players from playoff teams only). */
+export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]): Player | null {
+  const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
+  const taken = new Set(l.draft.picks.map((p) => p.player.id));
+  return [...pool].sort((a, b) => a.rank - b.rank)
+    .find((p) => teams.has(p.team) && !taken.has(p.id) && openSlotFor(l, teamId, p.position)) ?? null;
+}
+
+function addPick(l: PlayoffLeague, teamId: string, player: PickedPlayer, slot: string, at: string, by: string, auto = false) {
+  const n = l.draft.picks.length;
+  l.draft.picks.push({ n, round: Math.floor(n / l.draft.order.length) + 1, teamId, player, slot, at, by, ...(auto ? { auto: true } : {}) });
+  l.draft.clockAt = at;
+  l.draft.pausedLeft = null;
+  if (l.draft.picks.length >= totalPicks(l)) { l.draft.status = 'done'; l.draft.doneAt = at; l.draft.clockAt = null; l.pointsUpdatedAt = null; }
+}
+
+/** Makes the pick for a team whose time ran out. True when it picked. */
+export function autoPickIfExpired(l: PlayoffLeague, pool: Player[], now: Date): boolean {
+  if (clockLeft(l, now.getTime()) !== 0) return false;
+  const teamId = teamOnClock(l);
+  if (!teamId) return false;
+  const p = bestAvailable(l, teamId, pool);
+  if (!p) return false;
+  const pos = slotPos(p.position);
+  addPick(l, teamId, { id: p.id, name: p.name, position: pos, team: p.team }, openSlotFor(l, teamId, pos)!, now.toISOString(), 'clock', true);
+  return true;
+}
 
 /** The roster spot a player fills: his own position first, then a flex spot (RB/WR/TE). */
 export function openSlotFor(l: PlayoffLeague, teamId: string, position: string): string | null {
@@ -274,6 +436,9 @@ export function view(l: PlayoffLeague, userId: string) {
     isCommissioner: l.commissionerId === userId,
     myTeamId: myTeam?.id ?? null,
     onClock: teamOnClock(l),
+    clockLeft: clockLeft(l, Date.now()),
+    paused: l.draft.status === 'live' && !l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0,
+    chat: (l.chat ?? []).slice(-100),
     totalPicks: totalPicks(l),
     standings: standings(l),
     suggestions: challengeSuggestions(l),
@@ -289,7 +454,13 @@ const summary = (l: PlayoffLeague, userId: string) => ({
 
 // ---- Routes --------------------------------------------------------------------
 
-export interface PlayoffDeps { store: PlayoffStore; newShortId?: () => string }
+export interface PlayoffDeps { store: PlayoffStore; newShortId?: () => string; newJoinCode?: () => string }
+
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function newJoinCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+}
+export const cleanCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 
 function shortId() {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -354,6 +525,7 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
     const w = body.sleeperWeeks as Body;
     for (const r of ROUNDS) if (r in w) { const n = Math.trunc(Number(w[r])); if (n >= 1 && n <= 6) s.sleeperWeeks[r] = n; }
   }
+  if ('pickSeconds' in body) { const n = Math.trunc(Number(body.pickSeconds)); if (!(n >= 0 && n <= 3600)) return 'Pick time must be 0 to 3600 seconds.'; s.pickSeconds = n; }
   if ('bowlTradesOpen' in body) s.bowlTradesOpen = body.bowlTradesOpen === true;
   if ('bowls' in body) {
     if (!Array.isArray(body.bowls) || body.bowls.length > 60) return 'Up to 60 bowl games.';
@@ -389,8 +561,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!name) return bad('Give the league a name.');
     const season = Math.trunc(Number(body.season)) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
     const league = newLeague((deps.newShortId ?? shortId)(), name, season, userId, me, ctx.now().toISOString());
+    league.joinCode = (deps.newJoinCode ?? newJoinCode)();
     await deps.store.put(league, null, membersOf(league));
     return ok(view(league, userId));
+  }
+  if (id === 'code' && method === 'GET') {
+    const code = cleanCode(parts[2] ?? '');
+    if (code.length < 4) return bad('Type the league code.');
+    const found = await deps.store.findByCode(code);
+    if (!found) return { status: 404, body: 'No playoff league has that code. Check it with your organizer.' };
+    const l = found.league;
+    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: l.commissionerName, teams: l.teams.length });
   }
   if (!/^[a-z0-9-]{6,40}$/.test(id)) return bad('Bad league id.');
 
@@ -401,7 +582,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     let dirty = false;
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
+    if (league.draft.status === 'live' && autoPickIfExpired(league, ctx.playerPool(), ctx.now())) dirty = true;
+    if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
     const stale = !league.pointsUpdatedAt || ctx.now().getTime() - Date.parse(league.pointsUpdatedAt) > REFRESH_MS;
+    const month = ctx.now().getUTCMonth();
+    const bowlSeason = month === 11 || month === 0 || month === 10;
+    const bowlsStale = !league.bowlsTriedAt || ctx.now().getTime() - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS;
+    if (league.draft.status === 'setup' && bowlSeason && bowlsStale) {
+      if (await syncBowls(league, ctx.fetchJson).catch(() => false)) league.bowlsCheckedAt = ctx.now().toISOString();
+      league.bowlsTriedAt = ctx.now().toISOString();
+      dirty = true;
+    }
     if (league.draft.status === 'done' && stale) {
       await refreshPoints(league, ctx.fetchJson).catch(() => false);
       league.pointsUpdatedAt = ctx.now().toISOString();
@@ -450,7 +641,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       // Organizer adds, renames and removes fantasy teams, with each team's bowl game for the draft order.
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
-        if (!Array.isArray(body.teams) || body.teams.length > 32) return bad('Up to 32 teams.');
+        if (!Array.isArray(body.teams) || body.teams.length > MAX_TEAMS) return bad(`Up to ${MAX_TEAMS} teams.`);
         const next: FantasyTeam[] = [];
         for (const raw of body.teams) {
           const t = (raw && typeof raw === 'object' ? raw : {}) as Body;
@@ -478,6 +669,25 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (l.teams.some((t) => t.ownerId === userId && t.id !== team.id)) return bad('You already have a team in this league.');
         team.ownerId = userId; team.ownerName = me;
       });
+    case 'join':
+      // Join from the link or code: adds a new team for you (or takes the unclaimed team you pick).
+      return mutate(ctx, deps, id, (l) => {
+        if (l.teams.some((t) => t.ownerId === userId)) return;
+        if (l.draft.status !== 'setup') return bad('The draft already started. Ask the organizer to add you.');
+        const pickId = str(body.teamId);
+        if (pickId) {
+          const team = l.teams.find((t) => t.id === pickId);
+          if (!team || team.ownerId) return bad('That team is taken. Pick another or join as a new team.');
+          team.ownerId = userId; team.ownerName = me;
+          return;
+        }
+        if (l.teams.length >= MAX_TEAMS) return bad('This league is full.');
+        const name = str(body.name, 60) || me;
+        if (l.teams.some((t) => t.name.toLowerCase() === name.toLowerCase())) return bad(`There's already a team called ${name}. If that's you, pick it from the list; otherwise use another name.`);
+        const team: FantasyTeam = { id: shortId(), name, ownerId: userId, ownerName: me, bowl: '', bowlPoints: null, bowlHigh: null, paid: 'no', paidAt: null, prediction: null };
+        l.teams.push(team);
+        l.draft.order.push(team.id);
+      });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));
@@ -492,15 +702,18 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const mode = str(body.mode);
         if (mode === 'bowl') {
           // Rules sheet: highest bowl total picks first; ties go to the higher single-team score.
-          l.draft.order = [...l.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1)).map((t) => t.id);
+          l.draft.order = bowlOrder(l);
+          l.orderSetBy = 'bowl';
         } else if (mode === 'random') {
           const order = l.teams.map((t) => t.id);
           for (let i = order.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
           l.draft.order = order;
+          l.orderSetBy = 'random';
         } else {
           const order = Array.isArray(body.order) ? body.order.map((x) => str(x)) : [];
           if (order.length !== l.teams.length || new Set(order).size !== order.length || order.some((tid) => !l.teams.some((t) => t.id === tid))) return bad('The order must list every team once.');
           l.draft.order = order;
+          l.orderSetBy = 'manual';
         }
       });
     case 'start':
@@ -511,7 +724,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!l.settings.playoffTeams.length) return bad('Pick the NFL playoff teams first.');
         l.draft.order = [...l.draft.order.filter((tid) => l.teams.some((t) => t.id === tid))];
         if (l.draft.order.length !== l.teams.length) l.draft.order = l.teams.map((t) => t.id);
-        l.draft.status = 'live'; l.draft.startedAt = now();
+        l.draft.status = 'live'; l.draft.startedAt = now(); l.draft.clockAt = now(); l.draft.pausedLeft = null;
       });
     case 'pick':
       return mutate(ctx, deps, id, (l) => {
@@ -538,9 +751,31 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (l.draft.picks.some((p) => p.player.id === player!.id)) return bad(`${player.name} was already drafted.`);
         const slot = openSlotFor(l, team.id, player.position);
         if (!slot) return bad(`${team.name} has no open spot for a ${player.position}.`);
-        const n = l.draft.picks.length;
-        l.draft.picks.push({ n, round: Math.floor(n / l.draft.order.length) + 1, teamId: team.id, player, slot, at: now(), by: userId });
-        if (l.draft.picks.length >= totalPicks(l)) { l.draft.status = 'done'; l.draft.doneAt = now(); l.pointsUpdatedAt = null; }
+        addPick(l, team.id, player, slot, now(), userId);
+      });
+    case 'pause':
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        if (l.draft.status !== 'live') return bad('The draft is not running.');
+        if (!l.settings.pickSeconds) return bad('Turn on a pick timer first.');
+        if (body.resume === true) {
+          const left = l.draft.pausedLeft ?? l.settings.pickSeconds;
+          l.draft.clockAt = new Date(ctx.now().getTime() - (l.settings.pickSeconds - left) * 1000).toISOString();
+          l.draft.pausedLeft = null;
+        } else if (l.draft.clockAt) {
+          l.draft.pausedLeft = clockLeft(l, ctx.now().getTime());
+          l.draft.clockAt = null;
+        }
+      });
+    case 'chat':
+      return mutate(ctx, deps, id, (l) => {
+        const text = str(body.text, 300);
+        if (!text) return bad('Type a message.');
+        const mine = (l.chat ?? []).filter((c) => c.userId === userId);
+        const last = mine[mine.length - 1];
+        if (last && ctx.now().getTime() - Date.parse(last.at) < 1000) return bad('Slow down a little.');
+        const team = l.teams.find((t) => t.ownerId === userId);
+        l.chat = [...(l.chat ?? []), { id: shortId(), userId, name: team?.name ?? me, text, at: now() }].slice(-200);
       });
     case 'undo':
       return mutate(ctx, deps, id, (l) => {
@@ -549,11 +784,12 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const last = l.draft.picks.pop()!;
         delete l.points[last.player.id]; delete l.yards[last.player.id];
         if (l.draft.status === 'done') { l.draft.status = 'live'; l.draft.doneAt = null; }
+        l.draft.clockAt = now(); l.draft.pausedLeft = null;
       });
     case 'reset':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
-        l.draft = { status: 'setup', order: l.draft.order, picks: [], startedAt: null, doneAt: null };
+        l.draft = { status: 'setup', order: l.draft.order, picks: [], startedAt: null, doneAt: null, clockAt: null, pausedLeft: null };
         l.points = {}; l.yards = {}; l.pointsUpdatedAt = null;
       });
     case 'paid':
@@ -627,19 +863,36 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         l.finalScore = { winner, winnerScore: ws, loserScore: ls };
       });
     case 'bowls': {
-      // bowls/random, bowls/offer, bowls/answer, bowls/swap
+      // bowls/refresh, bowls/random, bowls/offer, bowls/answer, bowls/swap
       const sub = parts[3];
+      let fresh: PlayoffLeague | null = null;
+      if (sub === 'refresh') {
+        const found = await deps.store.get(id);
+        if (found && isComm(found.league)) {
+          const copy = clone(found.league);
+          if (await syncBowls(copy, ctx.fetchJson)) fresh = copy;
+        }
+      }
       const swapBowls = (l: PlayoffLeague, a: FantasyTeam, b: FantasyTeam) => {
         for (const t of [a, b]) t.bowlDrawn ??= t.bowl;
         [a.bowl, b.bowl] = [b.bowl, a.bowl];
         [a.bowlPoints, b.bowlPoints] = [b.bowlPoints, a.bowlPoints];
         [a.bowlHigh, b.bowlHigh] = [b.bowlHigh, a.bowlHigh];
+        [a.bowlYards, b.bowlYards] = [b.bowlYards, a.bowlYards];
         for (const t of [a, b]) if (t.bowlDrawn === t.bowl) delete t.bowlDrawn;
         // Other offers involving either team were for the old bowls.
         l.bowlOffers = l.bowlOffers.filter((o) => ![a.id, b.id].includes(o.fromTeam) && ![a.id, b.id].includes(o.toTeam));
       };
       return mutate(ctx, deps, id, (l) => {
         l.bowlOffers ??= [];
+        if (sub === 'refresh') {
+          if (!isComm(l)) return forbidden();
+          if (!fresh) return bad("Couldn't reach ESPN for bowl games. Try again in a bit.");
+          l.bowlGames = fresh.bowlGames; l.settings.bowls = fresh.settings.bowls; l.bowlsCheckedAt = now();
+          for (const t of l.teams) { const f = fresh.teams.find((x) => x.id === t.id); if (f && f.bowl === t.bowl) { t.bowlPoints = f.bowlPoints; t.bowlHigh = f.bowlHigh; t.bowlYards = f.bowlYards; } }
+          if (fresh.orderSetBy === 'bowl' && l.draft.status === 'setup' && l.orderSetBy !== 'manual' && l.orderSetBy !== 'random') { l.draft.order = bowlOrder(l); l.orderSetBy = 'bowl'; }
+          return;
+        }
         if (sub === 'random') {
           if (!isComm(l)) return forbidden();
           if (l.draft.status !== 'setup') return bad('Bowl games are locked once the draft starts.');
@@ -647,7 +900,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           const bowls = [...(l.settings.bowls ?? [])];
           if (bowls.length < l.teams.length) return bad(`Add at least ${l.teams.length} bowl games (one per team).`);
           for (let i = bowls.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [bowls[i], bowls[j]] = [bowls[j], bowls[i]]; }
-          l.teams.forEach((t, i) => { t.bowl = bowls[i]; delete t.bowlDrawn; t.bowlPoints = null; t.bowlHigh = null; });
+          l.teams.forEach((t, i) => { t.bowl = bowls[i]; delete t.bowlDrawn; t.bowlPoints = null; t.bowlHigh = null; t.bowlYards = null; });
+          // Scores for games already played come straight in.
+          for (const t of l.teams) { const g = (l.bowlGames ?? []).find((x) => x.name === t.bowl && x.state === 'post'); if (g) { t.bowlPoints = g.total; t.bowlHigh = g.high; t.bowlYards = g.yards; } }
           l.bowlOffers = [];
           return;
         }

@@ -5,7 +5,8 @@
 // Inside the iPhone app the money parts (buy-in, payouts, prizes, Venmo) are left out: real-money pools are
 // a gambling risk at App Review. They stay on the website.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { signOut, useAuth } from '../AuthContext';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { inApp } from '../native/authSession';
@@ -27,6 +28,35 @@ const api = (path) => `${API_BASE_URL}/playoff${path}`;
 const showMoney = () => !inApp();
 
 export const venmoLink = (handle, amount, note) => `https://venmo.com/${encodeURIComponent(handle)}?txn=pay&amount=${encodeURIComponent(amount)}&note=${encodeURIComponent(note)}`;
+
+// ---- Stand-alone shell: hood-league.com/playoffs opens as its own simple page ----
+
+export const isPlayoffPath = (path) => /^\/playoffs(\/|$)/.test(path || '');
+
+export function PlayoffsApp() {
+  const { user } = useAuth() || {};
+  return (
+    <div className="playoff-shell">
+      <header className="playoff-bar">
+        <Link to="/playoffs" className="playoff-brand" aria-label="Playoff leagues">
+          <span className="playoff-brand-mark" aria-hidden="true">🏆</span>
+          <span><strong>Playoff League</strong><small>by Hood League</small></span>
+        </Link>
+        <div className="playoff-bar-right">
+          <a href="/" className="playoff-back">Hood League</a>
+          {user && <button type="button" className="playoff-link" onClick={signOut}>Log out</button>}
+        </div>
+      </header>
+      <main className="playoff-main">
+        <Routes>
+          <Route path="/playoffs" element={<PlayoffsHome />} />
+          <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
+          <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
 
 // ---- League list ---------------------------------------------------------------
 
@@ -52,18 +82,20 @@ export function PlayoffsHome() {
     } catch (e) { setError(errText(e)); setBusy(false); }
   };
 
-  const open = (event) => {
+  const open = async (event) => {
     event.preventDefault();
-    const match = /([a-z0-9]{6,40})\/?\s*$/i.exec(link.trim());
-    if (match) navigate(`/playoffs/${match[1].toLowerCase()}`);
+    const text = link.trim();
+    const byLink = /\/playoffs\/([a-z0-9]{6,40})\/?(?:[?#].*)?$/i.exec(text);
+    if (byLink && byLink[1].toLowerCase() !== 'join') { navigate(`/playoffs/${byLink[1].toLowerCase()}?join=1`); return; }
+    const code = (/\/join\/([a-z0-9-]+)/i.exec(text) || [null, text])[1];
+    navigate(`/playoffs/join/${encodeURIComponent(code.replace(/[^a-z0-9]/gi, ''))}`);
   };
 
   return (
-    <div className="page-shell playoff-page">
-      <section className="page-hero">
-        <p className="page-kicker">NFL playoffs</p>
+    <div className="playoff-page">
+      <section className="playoff-intro">
         <h1>Playoff league</h1>
-        <p>One snake draft of players from playoff teams, no bench and no waivers. Points add up every round through the Super Bowl.</p>
+        <p className="playoff-muted">Draft one team of players from NFL playoff teams. No bench, no waivers. Points add up every round through the Super Bowl.</p>
       </section>
 
       {error && <p className="playoff-error">{error}</p>}
@@ -71,7 +103,7 @@ export function PlayoffsHome() {
       <section className="playoff-card">
         <h2>Your playoff leagues</h2>
         {leagues === null && <p className="playoff-muted">Loading...</p>}
-        {leagues && !leagues.length && <p className="playoff-muted">None yet. Open a link from your league's organizer, or start one below.</p>}
+        {leagues && !leagues.length && <p className="playoff-muted">None yet. Join with your organizer's code, or start one below.</p>}
         <ul className="playoff-list">
           {(leagues || []).map((l) => (
             <li key={l.id}>
@@ -87,11 +119,11 @@ export function PlayoffsHome() {
 
       <div className="playoff-two">
         <form className="playoff-card" onSubmit={open}>
-          <h2>Open a league link</h2>
-          <p className="playoff-muted">Paste the link your organizer sent.</p>
+          <h2>Join a league</h2>
+          <p className="playoff-muted">Type the code from your organizer (or paste their link).</p>
           <div className="playoff-row">
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://hood-league.com/playoffs/..." aria-label="League link" />
-            <button type="submit" disabled={!link.trim()}>Open</button>
+            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="League code, like K7QP3M" aria-label="League code or link" autoCapitalize="characters" autoCorrect="off" />
+            <button type="submit" className="playoff-primary" disabled={!link.trim()}>Join</button>
           </div>
         </form>
         <form className="playoff-card" onSubmit={create}>
@@ -107,6 +139,24 @@ export function PlayoffsHome() {
   );
 }
 
+// ---- Join link: hood-league.com/playoffs/join/CODE ----------------------------
+
+export function PlayoffJoinCode() {
+  const { code } = useParams();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    axios.get(api(`/code/${encodeURIComponent(code)}`))
+      .then((r) => navigate(`/playoffs/${r.data.id}?join=1`, { replace: true }))
+      .catch((e) => setError(errText(e)));
+  }, [code, navigate]);
+  return (
+    <div className="page-shell playoff-page">
+      {error ? <p className="playoff-error">{error} <Link to="/playoffs">Try another code</Link></p> : <p className="playoff-muted">Finding the league...</p>}
+    </div>
+  );
+}
+
 // ---- One league ----------------------------------------------------------------
 
 export function PlayoffLeaguePage() {
@@ -115,21 +165,22 @@ export function PlayoffLeaguePage() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
   const [notice, setNotice] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const r = await axios.get(api(`/${leagueId}`));
-      setLeague(r.data);
+      setLeague({ ...r.data, loadedAt: Date.now() });
       setError('');
     } catch (e) { setError(errText(e)); }
   }, [leagueId]);
 
   useEffect(() => { load(); }, [load]);
 
-  // Live draft: check for new picks every few seconds while the page is open.
+  // Live draft: check for new picks and chat every few seconds while the page is open.
   const live = league?.draft?.status === 'live';
   useEffect(() => {
-    const ms = live ? 3000 : 60000;
+    const ms = live ? 2500 : 60000;
     const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, ms);
     return () => clearInterval(timer);
   }, [live, load]);
@@ -137,7 +188,7 @@ export function PlayoffLeaguePage() {
   const act = useCallback(async (action, body, done) => {
     try {
       const r = await axios.post(api(`/${leagueId}/${action}`), body || {});
-      setLeague(r.data);
+      setLeague({ ...r.data, loadedAt: Date.now() });
       setError('');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
       return true;
@@ -146,77 +197,231 @@ export function PlayoffLeaguePage() {
 
   if (!league) {
     return (
-      <div className="page-shell playoff-page">
+      <div className="playoff-page">
         {error ? <p className="playoff-error">{error} <Link to="/playoffs">Back to playoff leagues</Link></p> : <p className="playoff-muted">Loading playoff league...</p>}
       </div>
     );
   }
 
-  const tabs = [
-    ['standings', 'Standings'],
-    ['draft', 'Draft'],
-    ['rosters', 'Rosters'],
-    ['challenges', 'Challenges'],
+  const main = [['home', 'Home', '🏠'], ['draft', 'Draft', '📋'], ['standings', 'Standings', '🏆'], ['rosters', 'Teams', '👥']];
+  const more = [
+    ['challenges', 'Weekly challenges'],
     ['bowls', 'Bowl games'],
     ...(showMoney() ? [['pay', 'Buy-in']] : []),
     ...(league.isCommissioner ? [['setup', 'Setup']] : []),
   ];
-  const defaultTab = league.draft.status === 'live' ? 'draft'
-    : league.draft.status === 'setup' ? (league.isCommissioner ? 'setup' : 'draft') : 'standings';
-  const current = tabs.some(([k]) => k === tab) ? tab : defaultTab;
+  const all = [...main.map(([k]) => k), ...more.map(([k]) => k)];
+  const current = all.includes(tab) ? tab : (league.draft.status === 'live' ? 'draft' : 'home');
+  const go = (key) => { setTab(key); setMoreOpen(false); window.scrollTo(0, 0); };
   const teamName = (id) => league.teams.find((t) => t.id === id)?.name || '?';
-  const props = { league, act, teamName };
+  const props = { league, act, teamName, go, reload: load };
+  const inMore = more.some(([k]) => k === current);
 
   return (
-    <div className="page-shell playoff-page">
-      <section className="page-hero playoff-hero">
-        <p className="page-kicker">{league.season} season playoffs (Jan {league.season + 1})</p>
-        <h1>{league.name}</h1>
-        <p>
-          Organizer: {league.commissionerName}
-          {league.settings.draftAt ? ` · Draft: ${league.settings.draftAt}` : ''}
-          {league.myTeamId ? ` · Your team: ${teamName(league.myTeamId)}` : ''}
-        </p>
-        {league.draft.status === 'live' && (
-          <p className="playoff-live">Drafting now: pick {league.draft.picks.length + 1} of {league.totalPicks}, {teamName(league.onClock)} is up</p>
+    <div className="playoff-page playoff-league">
+      <header className="playoff-top">
+        <div>
+          <h1>{league.name}</h1>
+          <p className="playoff-muted">{league.season}-{String(league.season + 1).slice(2)} NFL playoffs · {league.teams.length} teams{league.myTeamId ? ` · You: ${teamName(league.myTeamId)}` : ''}</p>
+        </div>
+        {league.draft.status === 'live' && current !== 'draft' && (
+          <button type="button" className="playoff-live-pill" onClick={() => go('draft')}>● Draft is live</button>
         )}
-      </section>
-
-      <div className="rank-segmented playoff-tabs" role="tablist" aria-label="Playoff league sections">
-        {tabs.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={current === key} className={current === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
-        ))}
-      </div>
+      </header>
 
       {error && <p className="playoff-error" role="alert">{error}</p>}
       {notice && <p className="playoff-notice" role="status">{notice}</p>}
 
-      {!league.myTeamId && league.draft.status !== 'done' && league.teams.some((t) => !t.ownerId) && <ClaimTeam {...props} />}
-
-      {current === 'standings' && <Standings {...props} />}
+      {current === 'home' && <Overview {...props} />}
       {current === 'draft' && <DraftRoom {...props} />}
+      {current === 'standings' && <Standings {...props} />}
       {current === 'rosters' && <Rosters {...props} />}
       {current === 'challenges' && <Challenges {...props} />}
       {current === 'bowls' && <Bowls {...props} />}
       {current === 'pay' && <BuyIn {...props} />}
-      {current === 'setup' && <Setup {...props} reload={load} />}
+      {current === 'setup' && <Setup {...props} />}
+
+      {moreOpen && (
+        <div className="playoff-more-sheet" role="menu">
+          {more.map(([key, label]) => (
+            <button key={key} type="button" role="menuitem" className={current === key ? 'active' : ''} onClick={() => go(key)}>{label}</button>
+          ))}
+        </div>
+      )}
+      <nav className="playoff-tabbar" aria-label="Playoff league sections">
+        {main.map(([key, label, icon]) => (
+          <button key={key} type="button" className={current === key ? 'active' : ''} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
+            <span aria-hidden="true">{icon}</span>{label}
+          </button>
+        ))}
+        <button type="button" className={inMore || moreOpen ? 'active' : ''} aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
+          <span aria-hidden="true">☰</span>More
+        </button>
+      </nav>
     </div>
   );
 }
 
+// ---- Home: what's next, my team, how I'm doing --------------------------------
+
+function Overview({ league, act, teamName, go }) {
+  const s = league.settings;
+  const myTeam = league.teams.find((t) => t.id === league.myTeamId);
+  const status = league.draft.status;
+  const needsJoin = !league.myTeamId && (status === 'setup' || (status === 'live' && league.teams.some((t) => !t.ownerId)));
+  const bowlsDrawn = league.teams.length > 0 && league.teams.every((t) => t.bowl);
+  const bowlsScored = bowlsDrawn && league.teams.every((t) => t.bowlPoints != null);
+  const steps = [
+    { done: league.teams.length >= 2, label: `Invite everyone (${league.teams.length} joined)`, tab: 'setup' },
+    { done: s.playoffTeams.length >= 12, label: 'Pick the NFL playoff teams', tab: 'setup' },
+    { done: bowlsDrawn, label: 'Hand out bowl games', tab: 'bowls' },
+    { done: bowlsScored, label: 'Bowl games played (scores fill in on their own)', tab: 'bowls' },
+    { done: status !== 'setup', label: 'Start the draft', tab: 'setup' },
+  ];
+  const row = league.standings.find((r) => r.teamId === league.myTeamId);
+  const leader = league.standings[0];
+  const won = Object.entries(league.challenges || {}).flatMap(([key, v]) => (v.winners || []).map((w) => ({ key, w })));
+  const title = (key) => s.challenges.find((c) => c.key === key)?.title || key;
+
+  return (
+    <>
+      {needsJoin && <ClaimTeam league={league} act={act} />}
+
+      {status === 'setup' && league.joinCode && (
+        <section className="playoff-card playoff-invite">
+          <div>
+            <p className="section-kicker">Join code</p>
+            <p className="playoff-code"><strong>{league.joinCode}</strong></p>
+          </div>
+          <InviteButtons league={league} />
+        </section>
+      )}
+
+      {status === 'live' && (
+        <section className="playoff-card playoff-clock">
+          <div>
+            <p className="section-kicker">Draft is live · pick {league.draft.picks.length + 1} of {league.totalPicks}</p>
+            <h2>{teamName(league.onClock)} is up{league.onClock === league.myTeamId ? ' (you!)' : ''}</h2>
+          </div>
+          <button type="button" className="playoff-primary" onClick={() => go('draft')}>Go to the draft</button>
+        </section>
+      )}
+
+      {league.isCommissioner && status === 'setup' && (
+        <section className="playoff-card">
+          <h2>Get ready</h2>
+          <ol className="playoff-steps">
+            {steps.map((step) => (
+              <li key={step.label} className={step.done ? 'is-done' : ''}>
+                <span className="playoff-step-mark" aria-hidden="true">{step.done ? '✓' : ''}</span>
+                <span>{step.label}</span>
+                {!step.done && <button type="button" onClick={() => go(step.tab)}>Go</button>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {status === 'setup' && !league.isCommissioner && (
+        <section className="playoff-card">
+          <h2>Draft {s.draftAt ? `on ${s.draftAt}` : 'coming up'}</h2>
+          <p className="playoff-muted">{s.slots.length}-round snake draft, one player for each spot: {s.slots.join(', ')}. Only players on NFL playoff teams.{s.pickSeconds ? ` ${s.pickSeconds} seconds per pick.` : ''}</p>
+          {myTeam?.bowl && <p>Your bowl game: <strong>{myTeam.bowl}</strong>{myTeam.bowlPoints != null ? ` (${myTeam.bowlPoints} pts)` : ''}</p>}
+        </section>
+      )}
+
+      {myTeam && status !== 'setup' && (
+        <section className="playoff-card playoff-myteam">
+          <div className="playoff-head">
+            <h2>{myTeam.name}</h2>
+            {row && <span className="playoff-place">{ordinal(row.place)} of {league.standings.length}</span>}
+          </div>
+          {row && (
+            <div className="playoff-stats">
+              <div><strong>{row.total}</strong><span>points</span></div>
+              <div><strong>{row === leader ? 'Leading' : `${Math.round((leader.total - row.total) * 10) / 10}`}</strong><span>{row === leader ? 'nice' : `behind ${leader.name}`}</span></div>
+              <div><strong>{row.alive}/{s.slots.length}</strong><span>players alive</span></div>
+            </div>
+          )}
+          <RosterTable league={league} teamId={myTeam.id} />
+        </section>
+      )}
+
+      {status !== 'setup' && (
+        <section className="playoff-card">
+          <div className="playoff-head"><h2>Top of the table</h2><button type="button" className="playoff-link" onClick={() => go('standings')}>All standings</button></div>
+          <ol className="playoff-top3">
+            {league.standings.slice(0, 5).map((r) => (
+              <li key={r.teamId} className={r.teamId === league.myTeamId ? 'mine' : ''}><span>{r.place}. {r.name}</span><strong>{r.total}</strong></li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {won.length > 0 && (
+        <section className="playoff-card">
+          <div className="playoff-head"><h2>Challenge winners</h2><button type="button" className="playoff-link" onClick={() => go('challenges')}>All challenges</button></div>
+          <ul className="playoff-plain">
+            {won.map(({ key, w }) => <li key={key + w}><strong>{teamName(w)}</strong> · {title(key)}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {s.notes && <section className="playoff-card"><h2>League notes</h2><p className="playoff-notes">{s.notes}</p></section>}
+    </>
+  );
+}
+
+const ordinal = (n) => {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'}`;
+};
+
+function InviteButtons({ league }) {
+  const [copied, setCopied] = useState(false);
+  const link = `${siteOrigin()}/playoffs/join/${league.joinCode}`;
+  const share = async () => {
+    const text = `Join ${league.name} on Hood League: ${link} (code ${league.joinCode})`;
+    try {
+      if (navigator.share) { await navigator.share({ title: league.name, text, url: link }); return; }
+      await navigator.clipboard.writeText(text);
+      setCopied(true); setTimeout(() => setCopied(false), 2000);
+    } catch (e) { /* closed the share sheet */ }
+  };
+  return <button type="button" className="playoff-primary" onClick={share}>{copied ? 'Link copied' : 'Share invite link'}</button>;
+}
+
 function ClaimTeam({ league, act }) {
+  const { user } = useAuth() || {};
   const [teamId, setTeamId] = useState('');
+  const [name, setName] = useState(() => (user?.userDetails || '').split('@')[0].slice(0, 60));
   const open = league.teams.filter((t) => !t.ownerId);
+  const canJoin = league.draft.status === 'setup';
   return (
     <section className="playoff-card playoff-claim">
-      <p>Are you in this league? Pick your team so you can make your own picks{showMoney() ? ' and mark your buy-in paid' : ''}.</p>
-      <div className="playoff-row">
-        <select value={teamId} onChange={(e) => setTeamId(e.target.value)} aria-label="Your team">
-          <option value="">Choose your team</option>
-          {open.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-        <button type="button" className="playoff-primary" disabled={!teamId} onClick={() => act('claim', { teamId }, 'That team is yours.')}>This is me</button>
-      </div>
+      {canJoin && (
+        <>
+          <h2>Join {league.name}</h2>
+          <p className="playoff-muted">Your team shows up in the league right away, so you can make your own picks{showMoney() ? ' and mark your buy-in paid' : ''}.</p>
+          <form className="playoff-row" onSubmit={(e) => { e.preventDefault(); act('join', { name: name.trim() }, "You're in!"); }}>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your team name" maxLength={60} aria-label="Your team name" />
+            <button type="submit" className="playoff-primary" disabled={!name.trim()}>Join league</button>
+          </form>
+        </>
+      )}
+      {open.length > 0 && (
+        <>
+          <p className={canJoin ? 'playoff-muted' : ''}>{canJoin ? 'Already on the list? Pick your name instead:' : 'Are you in this league? Pick your team so you can make your own picks.'}</p>
+          <div className="playoff-row">
+            <select value={teamId} onChange={(e) => setTeamId(e.target.value)} aria-label="Your team">
+              <option value="">Choose your team</option>
+              {open.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <button type="button" disabled={!teamId} onClick={() => act('claim', { teamId }, 'That team is yours.')}>This is me</button>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -225,6 +430,8 @@ function ClaimTeam({ league, act }) {
 
 function Standings({ league, act }) {
   const s = league.settings;
+  const [openId, setOpenId] = useState(league.myTeamId);
+  const lead = league.standings[0]?.total ?? 0;
   const payout = (place) => (showMoney() && s.payouts[place - 1] ? money(s.payouts[place - 1]) : '');
   if (!league.draft.picks.length) return <section className="playoff-card"><p className="playoff-muted">Standings show up once the draft starts.</p></section>;
   return (
@@ -239,22 +446,31 @@ function Standings({ league, act }) {
       <div className="rank-table-wrap">
         <table className="rank-table playoff-table">
           <thead>
-            <tr><th>#</th><th>Team</th>{ROUNDS.map((r) => <th key={r} className="num" title={ROUND_NAMES[r]}>{r}</th>)}<th className="num">Total</th><th className="num" title="Players whose NFL team is still alive">Alive</th></tr>
+            <tr><th>#</th><th>Team</th>{ROUNDS.map((r) => <th key={r} className="num playoff-hide-sm" title={ROUND_NAMES[r]}>{r}</th>)}<th className="num">Total</th><th className="num">Back</th><th className="num" title="Players whose NFL team is still alive">Alive</th></tr>
           </thead>
           <tbody>
             {league.standings.map((row) => (
-              <tr key={row.teamId} className={row.teamId === league.myTeamId ? 'mine' : ''}>
-                <td className="rank-num"><strong>{row.place}</strong></td>
-                <td>{row.name}{payout(row.place) && <span className="playoff-chip">{payout(row.place)}</span>}</td>
-                {ROUNDS.map((r) => <td key={r} className="num">{row.byRound[r] || '–'}</td>)}
-                <td className="num"><strong>{row.total}</strong></td>
-                <td className="num">{row.alive}/{league.settings.slots.length}</td>
-              </tr>
+              <React.Fragment key={row.teamId}>
+                <tr className={row.teamId === league.myTeamId ? 'mine' : ''}>
+                  <td className="rank-num"><strong>{row.place}</strong></td>
+                  <td>
+                    <button type="button" className="startsit-name" aria-expanded={openId === row.teamId} onClick={() => setOpenId(openId === row.teamId ? null : row.teamId)}>{row.name}</button>
+                    {payout(row.place) && <span className="playoff-chip">{payout(row.place)}</span>}
+                  </td>
+                  {ROUNDS.map((r) => <td key={r} className="num playoff-hide-sm">{row.byRound[r] || '–'}</td>)}
+                  <td className="num"><strong>{row.total}</strong></td>
+                  <td className="num">{row.total === lead ? '–' : Math.round((lead - row.total) * 10) / 10}</td>
+                  <td className="num">{row.alive}/{league.settings.slots.length}</td>
+                </tr>
+                {openId === row.teamId && (
+                  <tr className="playoff-expand"><td colSpan={ROUNDS.length + 5}><RosterTable league={league} teamId={row.teamId} /></td></tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
         </table>
       </div>
-      {league.eliminated.length > 0 && <p className="playoff-muted">Eliminated: {league.eliminated.join(', ')}</p>}
+      <p className="playoff-muted">Tap a team to see its players.{league.eliminated.length > 0 ? ` Eliminated: ${league.eliminated.join(', ')}` : ''}</p>
       {league.isCommissioner && <Eliminated league={league} act={act} />}
     </section>
   );
@@ -282,21 +498,43 @@ function Eliminated({ league, act }) {
 
 // ---- Draft ---------------------------------------------------------------------
 
-function DraftRoom({ league, act, teamName }) {
+function useCountdown(league) {
+  const [now, setNow] = useState(Date.now());
+  const ticking = league.draft.status === 'live' && league.clockLeft != null;
+  useEffect(() => {
+    if (!ticking) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [ticking]);
+  if (league.clockLeft == null) return null;
+  return Math.max(0, league.clockLeft - Math.floor((now - (league.loadedAt || now)) / 1000));
+}
+
+const mmss = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
+function DraftRoom({ league, act, teamName, reload }) {
   const [players, setPlayers] = useState([]);
   const [pos, setPos] = useState('ALL');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState({ name: '', position: 'QB', team: '' });
+  const [rosterOf, setRosterOf] = useState(league.myTeamId || league.onClock || league.draft.order[0] || '');
+  const [panel, setPanel] = useState('players');
   const { draft, settings } = league;
   const pickCount = draft.picks.length;
+  const left = useCountdown(league);
 
   useEffect(() => {
     if (draft.status === 'setup' && !settings.playoffTeams.length) return;
     axios.get(api(`/${league.id}/players`)).then((r) => setPlayers(r.data)).catch(() => {});
   }, [league.id, pickCount, draft.status, settings.playoffTeams.length]);
 
+  // When the clock runs out, ask the server (it makes the auto-pick).
+  useEffect(() => { if (left === 0) { const t = setTimeout(reload, 800); return () => clearTimeout(t); } return undefined; }, [left, reload]);
+
   const canPick = draft.status === 'live' && (league.isCommissioner || league.onClock === league.myTeamId);
+  const needs = draft.status === 'live' ? openSlots(league, league.onClock) : [];
+  const fits = (p) => needs.includes(p.position) || (['RB', 'WR', 'TE'].includes(p.position) && needs.includes('FLX'));
   const shown = useMemo(() => players
     .filter((p) => pos === 'ALL' || p.position === pos)
     .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()))
@@ -311,81 +549,114 @@ function DraftRoom({ league, act, teamName }) {
   const order = draft.order;
   const rounds = settings.slots.length;
   const cell = (round, team) => draft.picks.find((p) => p.round === round && p.teamId === team);
+  const last = draft.picks[draft.picks.length - 1];
+  const myTurn = draft.status === 'live' && league.onClock === league.myTeamId;
+
+  if (draft.status === 'setup') {
+    return (
+      <section className="playoff-card">
+        <h2>Draft hasn't started</h2>
+        <p className="playoff-muted">{settings.draftAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
+        {order.length > 0 && <><h3>Draft order</h3><ol className="playoff-order">{order.map((id) => <li key={id}>{teamName(id)}</li>)}</ol></>}
+        <DraftChat league={league} act={act} />
+      </section>
+    );
+  }
 
   return (
     <>
-      {draft.status === 'setup' && (
-        <section className="playoff-card">
-          <h2>Draft hasn't started</h2>
-          <p className="playoff-muted">{settings.draftAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.</p>
-          {order.length > 0 && <ol className="playoff-order">{order.map((id) => <li key={id}>{teamName(id)}</li>)}</ol>}
-        </section>
-      )}
-
       {draft.status === 'live' && (
-        <section className="playoff-card playoff-clock">
+        <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}`}>
           <div>
-            <p className="section-kicker">On the clock · round {Math.floor(pickCount / Math.max(1, order.length)) + 1}, pick {pickCount + 1}</p>
-            <h2>{teamName(league.onClock)}{league.onClock === league.myTeamId ? ' (you)' : ''}</h2>
-            <p className="playoff-muted">Needs: {openSlots(league, league.onClock).join(', ') || 'nothing'}</p>
+            <p className="section-kicker">Round {Math.floor(pickCount / Math.max(1, order.length)) + 1} · pick {pickCount + 1} of {league.totalPicks}</p>
+            <h2>{myTurn ? "You're up!" : `${teamName(league.onClock)} is up`}</h2>
+            <p className="playoff-muted">Needs {needs.join(', ') || 'nothing'}{last ? ` · Last pick: ${last.player.name} to ${teamName(last.teamId)}${last.auto ? ' (auto)' : ''}` : ''}</p>
           </div>
-          {league.isCommissioner && pickCount > 0 && (
-            <button type="button" onClick={() => act('undo', {}, 'Last pick undone.')}>Undo last pick</button>
-          )}
-        </section>
-      )}
-
-      {draft.status === 'live' && (
-        <section className="playoff-card">
-          <div className="playoff-head">
-            <h2>Available players</h2>
-            {!canPick && <span className="playoff-muted">You can pick when your team is up{league.myTeamId ? '' : ' (pick your team first)'}.</span>}
-          </div>
-          <div className="playoff-row playoff-filters">
-            <div className="rank-segmented" role="tablist" aria-label="Position">
-              {POSITIONS.map((p) => <button key={p} type="button" className={pos === p ? 'active' : ''} onClick={() => setPos(p)}>{p}</button>)}
-            </div>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search player or team" aria-label="Search players" />
-          </div>
-          <p className="playoff-muted">1 seeds have a bye on Wild Card weekend (marked BYE).</p>
-          <ul className="playoff-players">
-            {shown.map((p) => (
-              <li key={p.id}>
-                <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                <span className="playoff-pname">{p.name} <small>{p.team}{p.bye ? ' · BYE' : ''}</small></span>
-                <button type="button" disabled={!canPick || busy} onClick={() => pick({ playerId: p.id })}>Draft</button>
-              </li>
-            ))}
-            {!shown.length && <li className="playoff-muted">No players match.</li>}
-          </ul>
-          {league.isCommissioner && (
-            <details className="playoff-sub">
-              <summary>Player not on the list?</summary>
+          <div className="playoff-clock-side">
+            {left != null && <span className={`playoff-timer ${left <= 10 ? 'is-low' : ''}`} aria-live="polite">{mmss(left)}</span>}
+            {league.paused && <span className="playoff-timer">Paused</span>}
+            {league.isCommissioner && (
               <div className="playoff-row">
-                <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Name" aria-label="Player name" />
-                <select value={custom.position} onChange={(e) => setCustom({ ...custom, position: e.target.value })} aria-label="Position">
-                  {POSITIONS.slice(1).map((p) => <option key={p}>{p}</option>)}
-                </select>
-                <select value={custom.team} onChange={(e) => setCustom({ ...custom, team: e.target.value })} aria-label="NFL team">
-                  <option value="">Team</option>
-                  {settings.playoffTeams.map((t) => <option key={t.team}>{t.team}</option>)}
-                </select>
-                <button type="button" disabled={!canPick || busy || !custom.name || !custom.team} onClick={async () => { await pick({ custom }); setCustom({ name: '', position: 'QB', team: '' }); }}>Draft</button>
+                {settings.pickSeconds > 0 && (league.paused
+                  ? <button type="button" onClick={() => act('pause', { resume: true }, 'Clock running.')}>Resume</button>
+                  : <button type="button" onClick={() => act('pause', {}, 'Clock paused.')}>Pause</button>)}
+                {pickCount > 0 && <button type="button" onClick={() => act('undo', {}, 'Last pick undone.')}>Undo</button>}
               </div>
-              <p className="playoff-muted">Points for added players are entered by hand on the Rosters tab.</p>
-            </details>
-          )}
+            )}
+          </div>
         </section>
       )}
 
-      {draft.status === 'done' && <section className="playoff-card"><h2>Draft complete</h2><p className="playoff-muted">All {draft.picks.length} picks are in.{showMoney() && league.settings.venmo ? ' Buy-ins go to the organizer on the Buy-in tab.' : ''}</p></section>}
+      {draft.status === 'done' && <section className="playoff-card"><h2>Draft complete</h2><p className="playoff-muted">All {draft.picks.length} picks are in.{showMoney() && league.settings.venmo ? ' Buy-ins go to the organizer under More, Buy-in.' : ''}</p></section>}
 
-      {order.length > 0 && draft.status !== 'setup' && (
-        <section className="playoff-card">
+      <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
+        {[['players', 'Players'], ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
+          <button key={k} type="button" className={panel === k ? 'active' : ''} onClick={() => setPanel(k)}>{label}</button>
+        ))}
+      </div>
+
+      <div className="playoff-draft-grid" data-panel={panel}>
+        {draft.status === 'live' && (
+          <section className="playoff-card playoff-pane-players">
+            <div className="playoff-head">
+              <h2>Available</h2>
+              {!canPick && <span className="playoff-muted">{league.myTeamId ? 'Draft buttons turn on when you are up.' : 'Join the league to pick.'}</span>}
+            </div>
+            <div className="playoff-row playoff-filters">
+              <div className="rank-segmented" role="tablist" aria-label="Position">
+                {POSITIONS.map((p) => <button key={p} type="button" className={pos === p ? 'active' : ''} onClick={() => setPos(p)}>{p}</button>)}
+              </div>
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search player or team" aria-label="Search players" />
+            </div>
+            <ul className="playoff-players">
+              {shown.map((p) => (
+                <li key={p.id} className={canPick && !fits(p) ? 'no-fit' : ''}>
+                  <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
+                  <span className="playoff-pname">{p.name} <small>{p.team}{p.bye ? ' · BYE wk 1' : ''}</small></span>
+                  <button type="button" disabled={!canPick || busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>Draft</button>
+                </li>
+              ))}
+              {!shown.length && <li className="playoff-muted">No players match.</li>}
+            </ul>
+            {league.isCommissioner && (
+              <details className="playoff-sub">
+                <summary>Player not on the list?</summary>
+                <div className="playoff-row">
+                  <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Name" aria-label="Player name" />
+                  <select value={custom.position} onChange={(e) => setCustom({ ...custom, position: e.target.value })} aria-label="Position">
+                    {POSITIONS.slice(1).map((p) => <option key={p}>{p}</option>)}
+                  </select>
+                  <select value={custom.team} onChange={(e) => setCustom({ ...custom, team: e.target.value })} aria-label="NFL team">
+                    <option value="">Team</option>
+                    {settings.playoffTeams.map((t) => <option key={t.team}>{t.team}</option>)}
+                  </select>
+                  <button type="button" disabled={!canPick || busy || !custom.name || !custom.team} onClick={async () => { await pick({ custom }); setCustom({ name: '', position: 'QB', team: '' }); }}>Draft</button>
+                </div>
+                <p className="playoff-muted">Points for added players are entered by hand on the Teams tab.</p>
+              </details>
+            )}
+          </section>
+        )}
+
+        <section className="playoff-card playoff-pane-roster">
+          <div className="playoff-head">
+            <h2>Roster</h2>
+            <select value={rosterOf} onChange={(e) => setRosterOf(e.target.value)} aria-label="Whose roster">
+              {order.map((id) => <option key={id} value={id}>{teamName(id)}{id === league.myTeamId ? ' (you)' : ''}</option>)}
+            </select>
+          </div>
+          {rosterOf && <RosterTable league={league} teamId={rosterOf} compact={draft.status === 'live'} />}
+        </section>
+
+        <section className="playoff-card playoff-pane-chat">
+          <DraftChat league={league} act={act} />
+        </section>
+
+        <section className="playoff-card playoff-pane-board">
           <h2>Draft board</h2>
           <div className="playoff-board-wrap">
             <table className="playoff-board">
-              <thead><tr><th>Rd</th>{order.map((id) => <th key={id}>{teamName(id)}</th>)}</tr></thead>
+              <thead><tr><th>Rd</th>{order.map((id) => <th key={id} className={id === league.onClock ? 'on-clock' : ''}>{teamName(id)}</th>)}</tr></thead>
               <tbody>
                 {Array.from({ length: rounds }, (_, i) => i + 1).map((round) => (
                   <tr key={round}>
@@ -394,7 +665,7 @@ function DraftRoom({ league, act, teamName }) {
                       const p = cell(round, id);
                       return (
                         <td key={id} className={p ? `has-pick pos-${p.player.position.toLowerCase()}` : ''}>
-                          {p ? <><strong>{p.player.name}</strong><small>{p.player.position} · {p.player.team}</small></> : ''}
+                          {p ? <><strong>{p.player.name}</strong><small>{p.player.position} · {p.player.team}{p.auto ? ' · auto' : ''}</small></> : ''}
                         </td>
                       );
                     })}
@@ -404,8 +675,35 @@ function DraftRoom({ league, act, teamName }) {
             </table>
           </div>
         </section>
-      )}
+      </div>
     </>
+  );
+}
+
+function DraftChat({ league, act }) {
+  const [text, setText] = useState('');
+  const listRef = React.useRef(null);
+  const lines = league.chat || [];
+  useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [lines.length]);
+  const send = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    if (await act('chat', { text: text.trim() })) setText('');
+  };
+  return (
+    <div className="playoff-chat">
+      <h2>Chat</h2>
+      <ul ref={listRef} className="playoff-chat-list">
+        {lines.map((c) => (
+          <li key={c.id}><strong>{c.name}</strong> <span>{c.text}</span> <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></li>
+        ))}
+        {!lines.length && <li className="playoff-muted">No messages yet. Talk some trash.</li>}
+      </ul>
+      <form className="playoff-row" onSubmit={send}>
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="Say something" aria-label="Chat message" />
+        <button type="submit" disabled={!text.trim()}>Send</button>
+      </form>
+    </div>
   );
 }
 
@@ -415,17 +713,52 @@ function openSlots(league, teamId) {
   return left;
 }
 
-// ---- Rosters -------------------------------------------------------------------
+const playerPts = (league, id, r) => {
+  const manual = league.manualPoints[id]?.[r];
+  if (typeof manual === 'number') return manual;
+  const auto = league.points[id]?.[r];
+  return typeof auto === 'number' ? auto : null;
+};
+
+/** One team's roster spot by spot, with points per playoff round (organizer can type fixes). */
+function RosterTable({ league, teamId, compact = false, editing = false, act }) {
+  const picks = league.draft.picks.filter((p) => p.teamId === teamId);
+  return (
+    <table className="playoff-roster-table">
+      <thead><tr><th>Spot</th><th>Player</th>{!compact && ROUNDS.map((r) => <th key={r} className="num">{r}</th>)}{!compact && <th className="num">Tot</th>}</tr></thead>
+      <tbody>
+        {league.settings.slots.map((slot, i) => {
+          const sameBefore = league.settings.slots.slice(0, i).filter((s) => s === slot).length;
+          const p = picks.filter((x) => x.slot === slot)[sameBefore];
+          const out = p && league.eliminated.includes(p.player.team);
+          const total = p ? Math.round(ROUNDS.reduce((sum, r) => sum + (playerPts(league, p.player.id, r) || 0), 0) * 100) / 100 : null;
+          return (
+            <tr key={i} className={out ? 'is-out' : ''}>
+              <td className="playoff-slot">{slot}</td>
+              <td>{p ? <>{p.player.name} <small>{p.player.position} · {p.player.team}{out ? ' · out' : ''}</small></> : <span className="playoff-muted">–</span>}</td>
+              {!compact && ROUNDS.map((r) => (
+                <td key={r} className="num">
+                  {p && editing ? (
+                    <input className="playoff-pts-input" type="number" step="0.1" defaultValue={league.manualPoints[p.player.id]?.[r] ?? ''} placeholder={String(league.points[p.player.id]?.[r] ?? '')}
+                      aria-label={`${p.player.name} ${ROUND_NAMES[r]} points`}
+                      onBlur={(e) => act('points', { playerId: p.player.id, round: r, points: e.target.value === '' ? null : Number(e.target.value) })} />
+                  ) : (p && playerPts(league, p.player.id, r) != null ? playerPts(league, p.player.id, r) : '–')}
+                </td>
+              ))}
+              {!compact && <td className="num"><strong>{p ? total : ''}</strong></td>}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+// ---- Teams (every roster) -----------------------------------------------------
 
 function Rosters({ league, act }) {
   const [editing, setEditing] = useState(false);
-  const pts = (id, r) => {
-    const manual = league.manualPoints[id]?.[r];
-    if (typeof manual === 'number') return manual;
-    const auto = league.points[id]?.[r];
-    return typeof auto === 'number' ? auto : null;
-  };
-  const order = league.draft.order.length ? league.draft.order : league.teams.map((t) => t.id);
+  const order = [...league.standings.map((s) => s.teamId)];
   return (
     <>
       {league.isCommissioner && league.draft.picks.length > 0 && (
@@ -433,44 +766,20 @@ function Rosters({ league, act }) {
           <button type="button" onClick={() => setEditing(!editing)}>{editing ? 'Done fixing points' : 'Fix points by hand'}</button>
         </div>
       )}
+      {!league.draft.picks.length && <section className="playoff-card"><p className="playoff-muted">Rosters fill in during the draft. {league.teams.length} teams so far: {league.teams.map((t) => t.name).join(', ') || 'none yet'}.</p></section>}
       <div className="playoff-rosters">
-        {order.map((teamId) => {
+        {league.draft.picks.length > 0 && order.map((teamId) => {
           const team = league.teams.find((t) => t.id === teamId);
           if (!team) return null;
-          const picks = league.draft.picks.filter((p) => p.teamId === teamId);
           const row = league.standings.find((s) => s.teamId === teamId);
           return (
             <section key={teamId} className={`playoff-card playoff-roster ${teamId === league.myTeamId ? 'mine' : ''}`}>
               <div className="playoff-head">
-                <h3>{team.name}</h3>
+                <h3>{row?.place}. {team.name}</h3>
                 <strong>{row?.total ?? 0} pts</strong>
               </div>
-              <p className="playoff-muted">{team.ownerName ? `Signed in: ${team.ownerName}` : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''}</p>
-              <table className="playoff-roster-table">
-                <thead><tr><th>Spot</th><th>Player</th>{ROUNDS.map((r) => <th key={r} className="num">{r}</th>)}</tr></thead>
-                <tbody>
-                  {league.settings.slots.map((slot, i) => {
-                    const sameBefore = league.settings.slots.slice(0, i).filter((s) => s === slot).length;
-                    const p = picks.filter((x) => x.slot === slot)[sameBefore];
-                    const out = p && league.eliminated.includes(p.player.team);
-                    return (
-                      <tr key={i} className={out ? 'is-out' : ''}>
-                        <td className="playoff-slot">{slot}</td>
-                        <td>{p ? <>{p.player.name} <small>{p.player.position} · {p.player.team}</small></> : <span className="playoff-muted">–</span>}</td>
-                        {ROUNDS.map((r) => (
-                          <td key={r} className="num">
-                            {p && editing ? (
-                              <input className="playoff-pts-input" type="number" step="0.1" defaultValue={league.manualPoints[p.player.id]?.[r] ?? ''} placeholder={String(league.points[p.player.id]?.[r] ?? '')}
-                                aria-label={`${p.player.name} ${ROUND_NAMES[r]} points`}
-                                onBlur={(e) => act('points', { playerId: p.player.id, round: r, points: e.target.value === '' ? null : Number(e.target.value) })} />
-                            ) : (p && pts(p.player.id, r) != null ? pts(p.player.id, r) : '–')}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive</p>
+              <RosterTable league={league} teamId={teamId} editing={editing} act={act} />
             </section>
           );
         })}
@@ -576,7 +885,16 @@ function Bowls({ league, act, teamName }) {
   const [swap, setSwap] = useState({ a: '', b: '' });
   const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
   const assigned = league.teams.some((t) => t.bowl);
-  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1));
+  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
+  const games = league.bowlGames || [];
+  const gameOf = (name) => games.find((g) => g.name === name);
+  const when = (g) => {
+    if (!g) return '';
+    if (g.state === 'post') return 'Final';
+    if (g.state === 'in') return 'Playing now';
+    const d = new Date(g.date);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  };
   const draw = () => {
     if (assigned && !window.confirm('Draw new bowl games for every team? This replaces the current ones and any trades.')) return;
     act('bowls/random', {}, 'Bowl games drawn.');
@@ -588,26 +906,36 @@ function Bowls({ league, act, teamName }) {
           <h2>Bowl games</h2>
           <span className="playoff-muted">{open ? 'Trades open' : 'Trades closed'}</span>
         </div>
-        <p className="playoff-muted">Each team gets one bowl game. The highest total score picks first; ties go to the higher single-team score, then total offense. Bowl games can be traded before the games start.</p>
-        {!assigned && <p className="playoff-muted">No bowl games handed out yet.</p>}
+        <p className="playoff-muted">Each team gets one of the last {Math.max(14, league.teams.length)} college bowl games. The highest total score picks first; ties go to the higher single-team score, then total offense. Bowl games can be traded before the games start. Games and final scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
+        {!assigned && (
+          <>
+            <p><strong>Not handed out yet.</strong> The games in the draw:</p>
+            <ul className="playoff-plain playoff-bowl-list">
+              {(games.length ? games : (s.bowls || []).map((name) => ({ name }))).map((g) => (
+                <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small></li>
+              ))}
+            </ul>
+          </>
+        )}
         {assigned && (
           <div className="rank-table-wrap">
             <table className="rank-table playoff-table">
-              <thead><tr><th>Team</th><th>Bowl game</th><th className="num">Total</th><th className="num">High</th></tr></thead>
+              <thead><tr><th>Team</th><th>Bowl game</th><th className="num">Total</th><th className="num">High</th><th className="num playoff-hide-sm">Yds</th></tr></thead>
               <tbody>
                 {sorted.map((t) => (
                   <tr key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
                     <td>{t.name}</td>
-                    <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (traded for {t.bowlDrawn})</small>}</td>
+                    <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (traded for {t.bowlDrawn})</small>}<br /><small className="playoff-muted">{gameOf(t.bowl)?.matchup && gameOf(t.bowl).matchup !== 'TBD vs TBD' ? `${gameOf(t.bowl).matchup} · ` : ''}{when(gameOf(t.bowl))}</small></td>
                     <td className="num">{t.bowlPoints ?? '–'}</td>
                     <td className="num">{t.bowlHigh ?? '–'}</td>
+                    <td className="num playoff-hide-sm">{t.bowlYards ?? '–'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        {league.isCommissioner && <p className="playoff-muted">Enter each game's scores under Setup, Fantasy teams, then use "Order by bowl scores".</p>}
+        {league.isCommissioner && <p className="playoff-muted">When every team's game is final, the draft order sets itself from the bowl scores (unless you set it by hand). You can still type a score under Setup if one is missing.</p>}
       </section>
 
       {(offers.length > 0 || (myTeam && open && assigned)) && (
@@ -647,12 +975,9 @@ function Bowls({ league, act, teamName }) {
           <h2>Organizer</h2>
           {league.draft.status === 'setup' && (
             <>
-              <label className="playoff-block">Bowl games to draw from (one per line; you need at least one per team)
-                <textarea rows={6} value={list} onChange={(e) => setList(e.target.value)} />
-              </label>
               <div className="playoff-row">
-                <button type="button" onClick={() => act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')}>Save bowl list</button>
                 <button type="button" className="playoff-primary" disabled={!league.teams.length} onClick={draw}>Randomly assign bowl games</button>
+                <button type="button" onClick={() => act('bowls/refresh', {}, 'Bowl games updated.')}>Update from ESPN now</button>
                 <button type="button" onClick={() => act('settings', { bowlTradesOpen: !open }, open ? 'Trades closed.' : 'Trades open.')}>{open ? 'Close trades' : 'Open trades'}</button>
               </div>
               <div className="playoff-row">
@@ -665,6 +990,13 @@ function Bowls({ league, act, teamName }) {
                 ))}
                 <button type="button" disabled={!swap.a || !swap.b || swap.a === swap.b} onClick={async () => { if (await act('bowls/swap', swap, 'Swapped.')) setSwap({ a: '', b: '' }); }}>Swap</button>
               </div>
+              <details className="playoff-sub">
+                <summary>Change the list by hand</summary>
+                <label className="playoff-block">Bowl games to draw from (one per line, at least one per team)
+                  <textarea rows={6} value={list} onChange={(e) => setList(e.target.value)} />
+                </label>
+                <button type="button" onClick={() => act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')}>Save bowl list</button>
+              </details>
             </>
           )}
           {league.draft.status !== 'setup' && <p className="playoff-muted">Bowl games are locked now that the draft has started.</p>}
@@ -730,7 +1062,7 @@ function Setup({ league, act }) {
   const s = league.settings;
   const [basics, setBasics] = useState({
     name: league.name, season: league.season, draftAt: s.draftAt, scoring: s.scoring, venmo: s.venmo,
-    buyIn: s.buyIn, payouts: s.payouts.join(', '), challengePrize: s.challengePrize, notes: s.notes,
+    buyIn: s.buyIn, payouts: s.payouts.join(', '), challengePrize: s.challengePrize, notes: s.notes, pickSeconds: s.pickSeconds ?? 0,
   });
   const seeded = (conf) => Array.from({ length: 7 }, (_, i) => s.playoffTeams.find((t) => t.conf === conf && t.seed === i + 1)?.team || '');
   const [afc, setAfc] = useState(seeded('AFC'));
@@ -739,7 +1071,7 @@ function Setup({ league, act }) {
   const [weeks, setWeeks] = useState(s.sleeperWeeks);
   const [copied, setCopied] = useState(false);
   const started = league.draft.status !== 'setup';
-  const link = `${siteOrigin()}/playoffs/${league.id}`;
+  const link = league.joinCode ? `${siteOrigin()}/playoffs/join/${league.joinCode}` : `${siteOrigin()}/playoffs/${league.id}`;
 
   // Keep the team rows in step when the saved league changes (after a save, say).
   useEffect(() => {
@@ -749,7 +1081,7 @@ function Setup({ league, act }) {
   const saveBasics = (e) => {
     e.preventDefault();
     const body = {
-      name: basics.name, season: Number(basics.season), draftAt: basics.draftAt, scoring: basics.scoring, notes: basics.notes,
+      name: basics.name, season: Number(basics.season), draftAt: basics.draftAt, scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
       ...(showMoney() ? {
         venmo: basics.venmo, buyIn: Number(basics.buyIn) || 0, challengePrize: Number(basics.challengePrize) || 0,
         payouts: basics.payouts.split(/[,\s]+/).filter(Boolean).map((x) => Number(x.replace(/\$/g, ''))),
@@ -793,8 +1125,9 @@ function Setup({ league, act }) {
   return (
     <>
       <section className="playoff-card">
-        <h2>Share with the league</h2>
-        <p className="playoff-muted">Anyone who signs in with this link can follow the league and claim their team.</p>
+        <h2>Invite the league</h2>
+        {league.joinCode && <p className="playoff-code">Join code: <strong>{league.joinCode}</strong></p>}
+        <p className="playoff-muted">Send this link (or the code). They sign in, tap Join league, and their team is added. People you already typed in can pick their name instead.</p>
         <div className="playoff-row">
           <input readOnly value={link} aria-label="League link" onFocus={(e) => e.target.select()} />
           <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
@@ -807,6 +1140,9 @@ function Setup({ league, act }) {
           <label>League name<input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={80} /></label>
           <label>NFL season<input type="number" value={basics.season} onChange={(e) => setBasics({ ...basics, season: e.target.value })} /></label>
           <label>Draft date and time<input value={basics.draftAt} onChange={(e) => setBasics({ ...basics, draftAt: e.target.value })} placeholder="Thu Jan 8, 6 pm" /></label>
+          <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
+            {[[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select></label>
           <label>Scoring<select value={basics.scoring} onChange={(e) => setBasics({ ...basics, scoring: e.target.value })}>
             <option value="half">Half PPR</option><option value="ppr">PPR</option><option value="std">Standard (no PPR)</option>
           </select></label>
