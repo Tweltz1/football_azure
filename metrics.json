@@ -1,0 +1,36 @@
+{
+ "kinds": 87,
+ "trainingPictures": 71713,
+ "testPictures": 7682,
+ "validationAccuracy": 82.0,
+ "model": {
+  "kind": "net",
+  "hidden": 2048,
+  "temperature": 1.6
+ },
+ "testAccuracy": 79.0,
+ "testTop3Accuracy": 92.3,
+ "whenSure": {
+  "0.3": {
+   "share": 95.1,
+   "accuracy": 81.9
+  },
+  "0.5": {
+   "share": 85.3,
+   "accuracy": 86.4
+  },
+  "0.6": {
+   "share": 79.0,
+   "accuracy": 89.1
+  },
+  "0.75": {
+   "share": 69.6,
+   "accuracy": 92.9
+  },
+  "0.9": {
+   "share": 57.3,
+   "accuracy": 96.0
+  }
+ },
+ "features": "laion/CLIP-ViT-B-32-laion2B-s34B-b79K, L2-normalized"
+}
