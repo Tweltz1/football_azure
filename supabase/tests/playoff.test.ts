@@ -168,6 +168,8 @@ test('join by code: finds the league, adds a team for you, or takes a listed one
   const id = 'league123';
   await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'Pat' }] });
   assert.equal((await w.call('ann', 'GET', 'playoff/code/abc-234'))!.status, 200);
+  // Works signed out too (the join page shows the league name before sign-in).
+  assert.equal(((await w.call(null, 'GET', 'playoff/code/ABC234'))!.body as { name: string }).name, 'P');
   assert.equal(((await w.call('ann', 'GET', 'playoff/code/abc234'))!.body as { id: string }).id, id);
   assert.equal((await w.call('ann', 'GET', 'playoff/code/ZZZZZZ'))!.status, 404);
   let r = await w.call('ann', 'POST', `playoff/${id}/join`, {});
