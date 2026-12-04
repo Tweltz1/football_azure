@@ -1,1 +1,1 @@
-stork
+stork,stride,curbsy,totetrack

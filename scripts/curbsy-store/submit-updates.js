@@ -11,8 +11,17 @@ const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submi
 const PLAN = [
   { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.1', min: 140,
     whatsNew: 'Clearer wording throughout, and a new car seat picture that shows the rear-facing setup with the phone on the back seat headrest, facing your baby.' },
-  { key: 'stride', name: 'Shop Stride', app: 6832729509, version: '1.1.0', min: 1,
-    whatsNew: '' },
+  { key: 'stride', name: 'Shop Stride', app: 6832729509, version: '1.1.0', min: 171, replaceWhatsNew: true,
+    whatsNew: [
+      'A big update with a fresh new look.',
+      '- What can I make? Snap your fridge or pantry, or type what you have, and see dinners you can make now or with one or two more things. Photos stay on your phone.',
+      '- Weekly meal plan: pick dinners or let Shop Stride suggest them, set diet and allergy preferences, and get one shopping list plus a prep-day checklist.',
+      '- Paste a recipe link to add its ingredients to your list, and import several recipes at once.',
+      '- Household items: paper, cleaning, health and beauty, baby and pet items now sort into the right aisles too.',
+      '- Store maps and smarter walking routes for more stores, with cold and frozen food picked up last.',
+      '- Tell Shop Stride which aisle an item was in, and it learns your store.',
+      '- Swipe to delete, servings you can scale, and a new Profile tab.',
+    ].join('\n') },
   { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.1', min: 1,
     whatsNew: 'Verified badges now mean Apple sign-in or a confirmed phone, Curbsy is now for ages 18 and up with a quick age check at sign-in, and help and privacy pages have moved to weltzcraft.com. Plus small fixes.' },
   { key: 'totetrack', name: 'ToteTrack', app: 6832276011, version: '1.0.1', min: 1,
@@ -41,7 +50,7 @@ async function submitOne(p) {
   await api(`/v1/appStoreVersions/${v.id}/relationships/build`, { method: 'PATCH', body: one('builds', newest.id) });
   console.log(`  attached build ${newest.attributes.version}`);
   const loc = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === 'en-US');
-  if (loc && !loc.attributes.whatsNew) {
+  if (loc && (!loc.attributes.whatsNew || p.replaceWhatsNew)) {
     if (!p.whatsNew) throw new Error("What's New is empty and no text was given");
     await api(`/v1/appStoreVersionLocalizations/${loc.id}`, { method: 'PATCH', body: { data: { type: 'appStoreVersionLocalizations', id: loc.id, attributes: { whatsNew: p.whatsNew } } } });
     console.log("  What's New filled");
