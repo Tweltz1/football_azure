@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
-import { playoffRoute, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -27,21 +27,23 @@ function world() {
       rows.set(league.id, { league: clone(league), version: version + 1, members });
       return true;
     },
+    async findByCode(code) { const r = [...rows.values()].find((x) => x.league.joinCode === code); return r ? { league: clone(r.league), version: r.version } : null; },
     async listFor(userId) { return [...rows.values()].filter((r) => r.members.includes(userId)).map((r) => clone(r.league)); },
     async remove(id) { rows.delete(id); },
   };
   let stats: Record<number, unknown[]> = {};
-  const deps = { store, newShortId: () => 'league123' };
+  let clock = Date.parse('2027-01-08T23:00:00Z');
+  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234' };
   const call = async (user: string | null, method: string, path: string, body?: unknown) => {
     const ctx = {
-      userId: user, displayName: user ? `Name ${user}` : null, now: () => new Date('2027-01-08T23:00:00Z'),
+      userId: user, displayName: user ? `Name ${user}` : null, now: () => new Date(clock),
       playerPool: () => clone(POOL),
       fetchJson: async (url: string) => { const w = Number(/\/(\d)\?season_type=post/.exec(url)?.[1]); if (!stats[w]) throw new Error('no'); return stats[w]; },
       log: { info() {}, warn() {}, error() {} },
     } as unknown as Ctx;
     return playoffRoute(ctx, deps, method, path.split('/').filter(Boolean), body);
   };
-  return { call, rows, setStats: (s: typeof stats) => { stats = s; } };
+  return { call, rows, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; } };
 }
 
 test('needs sign-in and ignores other paths', async () => {
@@ -158,4 +160,99 @@ test('bowl games: random draw, member trade offers, organizer swap', async () =>
   // Closed trades stop members.
   await w.call('boss', 'POST', `playoff/${id}/settings`, { bowlTradesOpen: false });
   assert.equal((await w.call('ann', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: c.id }))!.status, 400);
+});
+
+test('join by code: finds the league, adds a team for you, or takes a listed one', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'Pat' }] });
+  assert.equal((await w.call('ann', 'GET', 'playoff/code/abc-234'))!.status, 200);
+  assert.equal(((await w.call('ann', 'GET', 'playoff/code/abc234'))!.body as { id: string }).id, id);
+  assert.equal((await w.call('ann', 'GET', 'playoff/code/ZZZZZZ'))!.status, 404);
+  let r = await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  let l = r!.body as PlayoffLeague & { myTeamId: string };
+  assert.equal(l.teams.length, 2);
+  assert.equal(l.teams.find((t) => t.id === l.myTeamId)!.name, 'Name ann');
+  assert.ok(l.draft.order.includes(l.myTeamId));
+  // Joining twice does nothing.
+  r = await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  assert.equal((r!.body as PlayoffLeague).teams.length, 2);
+  // Same name as a listed team is refused; picking it claims it.
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/join`, { name: 'pat' }))!.status, 400);
+  r = await w.call('pat', 'POST', `playoff/${id}/join`, { teamId: (l.teams.find((t) => t.name === 'Pat'))!.id });
+  assert.equal((r!.body as PlayoffLeague).teams.find((t) => t.name === 'Pat')!.ownerId, 'pat');
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  assert.equal((await w.call('zed', 'POST', `playoff/${id}/join`, {}))!.status, 400);
+});
+
+test('pick clock: auto-picks the best player left when time runs out; pause holds it; chat', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  w.tick(30_000);
+  let l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { clockLeft: number };
+  assert.equal(l.draft.picks.length, 0);
+  w.tick(31_000);
+  l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { clockLeft: number };
+  assert.equal(l.draft.picks.length, 1);
+  assert.equal(l.draft.picks[0].player.id, 'sleeper-1');
+  assert.equal(l.draft.picks[0].auto, true);
+  // Pause: time passes, nothing is picked; resume keeps the seconds that were left.
+  w.tick(20_000);
+  l = (await w.call('boss', 'POST', `playoff/${id}/pause`))!.body as PlayoffLeague & { paused: boolean };
+  assert.equal(l.paused, true);
+  w.tick(600_000);
+  l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks.length, 1);
+  await w.call('boss', 'POST', `playoff/${id}/pause`, { resume: true });
+  w.tick(39_000);
+  assert.equal(((await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague).draft.picks.length, 1);
+  w.tick(2_000);
+  l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks.length, 2);
+  // Team B's second pick (snake) must be a RB since QB is filled: auto-pick respects open spots.
+  w.tick(61_000);
+  l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks[2].player.position, 'RB');
+  // Chat
+  l = (await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'nice pick' }))!.body as PlayoffLeague;
+  assert.equal(l.chat!.at(-1)!.text, 'nice pick');
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'again' }))!.status, 400);
+});
+
+test('bowl games from ESPN: last games by date, finals fill scores, draft order follows', async () => {
+  const ev = (id: string, date: string, headline: string, scores: [number, number] | null) => ({
+    id, date, name: 'X at Y', competitions: [{ notes: [{ headline }], competitors: [
+      { homeAway: 'home', team: { abbreviation: 'HOM' }, score: scores ? String(scores[0]) : '0' },
+      { homeAway: 'away', team: { abbreviation: 'AWY' }, score: scores ? String(scores[1]) : '0' }] }],
+    status: { type: { completed: !!scores, state: scores ? 'post' : 'pre' } },
+  });
+  const board = { events: [
+    ev('1', '2026-12-20T18:00Z', 'Early Bowl', [10, 7]),
+    ev('3', '2027-01-01T18:00Z', 'Rose Bowl Game Presented by Prudential', [31, 24]),
+    ev('2', '2026-12-30T18:00Z', 'Sugar Bowl', [20, 17]),
+    ev('4', '2027-01-02T18:00Z', 'Orange Bowl', null),
+  ] };
+  const games = parseBowlBoard(board);
+  assert.deepEqual(games.map((g) => g.name), ['Early Bowl', 'Sugar Bowl', 'Rose Bowl Game', 'Orange Bowl']);
+  assert.equal(games[2].total, 55);
+  assert.equal(games[2].high, 31);
+  assert.equal(parseTotalYards({ boxscore: { teams: [{ statistics: [{ name: 'totalYards', displayValue: '400' }] }, { statistics: [{ name: 'totalYards', displayValue: '350' }] }] } }), 750);
+
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const league = (await w.call('boss', 'POST', 'playoff/league123/teams', { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  const fetchJson = async (url: string) => (url.includes('/summary') ? { boxscore: { teams: [] } } : board);
+  await syncBowls(league, fetchJson);
+  assert.equal(league.settings.bowls.length, 4);
+  league.teams[0].bowl = 'Sugar Bowl';
+  league.teams[1].bowl = 'Rose Bowl Game';
+  await syncBowls(league, fetchJson);
+  assert.equal(league.teams[1].bowlPoints, 55);
+  assert.deepEqual(league.draft.order, [league.teams[1].id, league.teams[0].id]);
 });
