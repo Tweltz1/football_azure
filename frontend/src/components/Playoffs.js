@@ -382,10 +382,10 @@ function InviteButtons({ league }) {
   const [copied, setCopied] = useState(false);
   const link = `${siteOrigin()}/playoffs/join/${league.joinCode}`;
   const share = async () => {
-    const text = `Join ${league.name} on Hood League: ${link} (code ${league.joinCode})`;
+    const text = `Join ${league.name}, our NFL playoff fantasy league (code ${league.joinCode}):`;
     try {
       if (navigator.share) { await navigator.share({ title: league.name, text, url: link }); return; }
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(`${text} ${link}`);
       setCopied(true); setTimeout(() => setCopied(false), 2000);
     } catch (e) { /* closed the share sheet */ }
   };

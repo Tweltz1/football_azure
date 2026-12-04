@@ -545,6 +545,15 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
 export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: string, parts: string[], data: unknown): Promise<Res | null> {
   if (parts[0] !== 'playoff') return null;
   if (!deps) return { status: 503, body: 'Playoff leagues are not available here.' };
+  // Join-code lookup works before sign-in, so the join page can show the league's name (nothing private).
+  if (parts[1] === 'code' && method === 'GET') {
+    const code = cleanCode(parts[2] ?? '');
+    if (code.length < 4) return bad('Type the league code.');
+    const found = await deps.store.findByCode(code);
+    if (!found) return { status: 404, body: 'No playoff league has that code. Check it with your organizer.' };
+    const l = found.league;
+    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: l.commissionerName, teams: l.teams.length });
+  }
   const userId = ctx.userId;
   if (!userId) return { status: 401, body: 'Sign in first.' };
   const body = (data && typeof data === 'object' ? data : {}) as Body;
@@ -564,14 +573,6 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     league.joinCode = (deps.newJoinCode ?? newJoinCode)();
     await deps.store.put(league, null, membersOf(league));
     return ok(view(league, userId));
-  }
-  if (id === 'code' && method === 'GET') {
-    const code = cleanCode(parts[2] ?? '');
-    if (code.length < 4) return bad('Type the league code.');
-    const found = await deps.store.findByCode(code);
-    if (!found) return { status: 404, body: 'No playoff league has that code. Check it with your organizer.' };
-    const l = found.league;
-    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: l.commissionerName, teams: l.teams.length });
   }
   if (!/^[a-z0-9-]{6,40}$/.test(id)) return bad('Bad league id.');
 

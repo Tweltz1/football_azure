@@ -12,6 +12,7 @@ import Profile from './components/Profile';
 import StartSit from './components/StartSit';
 import Rankings from './components/Rankings';
 import { PlayoffsApp, isPlayoffPath } from './components/Playoffs';
+import PlayoffLogin from './components/PlayoffLogin';
 import StudioCredit from './components/StudioCredit';
 import MoreFromWeltzcraft from './components/MoreFromWeltzcraft';
 import GamesPage from './games/GamesPage';
@@ -139,7 +140,8 @@ function App() {
   }
 
   if (!user) {
-    return <Login />;
+    // Playoff league links get their own neutral sign-in page.
+    return isPlayoffPath(window.location.pathname) ? <PlayoffLogin /> : <Login />;
   }
 
   // The playoff league opens as its own simpler page (no Hood League menu).
