@@ -1,0 +1,584 @@
+[
+ {
+  "label": "_other",
+  "title": "_other",
+  "category": "other",
+  "item": false
+ },
+ {
+  "label": "almonds",
+  "title": "almonds",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "apples",
+  "title": "apples",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "apricots",
+  "title": "apricots",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "artichokes",
+  "title": "artichokes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "asparagus",
+  "title": "asparagus",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "avocados",
+  "title": "avocados",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "bagels",
+  "title": "bagels",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "bananas",
+  "title": "bananas",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "beets",
+  "title": "beets",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "bell peppers",
+  "title": "bell peppers",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "blackberries",
+  "title": "blackberries",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "blueberries",
+  "title": "blueberries",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "bread",
+  "title": "bread",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "broccoli",
+  "title": "broccoli",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "brussels sprouts",
+  "title": "brussels sprouts",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "buns",
+  "title": "buns",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "butter",
+  "title": "butter",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cabbage",
+  "title": "cabbage",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cantaloupe",
+  "title": "cantaloupe",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "carrots",
+  "title": "carrots",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cauliflower",
+  "title": "cauliflower",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "celery",
+  "title": "celery",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cheese",
+  "title": "cheese",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cherries",
+  "title": "cherries",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "chicken",
+  "title": "chicken",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "chickpeas",
+  "title": "chickpeas",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "chocolate",
+  "title": "chocolate",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cilantro",
+  "title": "cilantro",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "coconut",
+  "title": "coconut",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "corn",
+  "title": "corn",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "crackers",
+  "title": "crackers",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "croissants",
+  "title": "croissants",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "cucumbers",
+  "title": "cucumbers",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "dates",
+  "title": "dates",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "eggplant",
+  "title": "eggplant",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "eggs",
+  "title": "eggs",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "figs",
+  "title": "figs",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "garlic",
+  "title": "garlic",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "ginger",
+  "title": "ginger",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "grapefruit",
+  "title": "grapefruit",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "grapes",
+  "title": "grapes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "green beans",
+  "title": "green beans",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "green onions",
+  "title": "green onions",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "guacamole",
+  "title": "guacamole",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "ham",
+  "title": "ham",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "honey",
+  "title": "honey",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "hot dogs",
+  "title": "hot dogs",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "jalapenos",
+  "title": "jalapenos",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "jam",
+  "title": "jam",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "juice",
+  "title": "juice",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "ketchup",
+  "title": "ketchup",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "kiwi",
+  "title": "kiwi",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "lemons",
+  "title": "lemons",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "lettuce",
+  "title": "lettuce",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "limes",
+  "title": "limes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "mangoes",
+  "title": "mangoes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "meatballs",
+  "title": "meatballs",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "milk",
+  "title": "milk",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "mushrooms",
+  "title": "mushrooms",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "olives",
+  "title": "olives",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "onions",
+  "title": "onions",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "orange juice",
+  "title": "orange juice",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "oranges",
+  "title": "oranges",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "papaya",
+  "title": "papaya",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pasta",
+  "title": "pasta",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "peaches",
+  "title": "peaches",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "peanut butter",
+  "title": "peanut butter",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "peanuts",
+  "title": "peanuts",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pears",
+  "title": "pears",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "peas",
+  "title": "peas",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pickles",
+  "title": "pickles",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pineapple",
+  "title": "pineapple",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pita bread",
+  "title": "pita bread",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pomegranate",
+  "title": "pomegranate",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "potatoes",
+  "title": "potatoes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "pumpkin",
+  "title": "pumpkin",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "radishes",
+  "title": "radishes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "raspberries",
+  "title": "raspberries",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "rice",
+  "title": "rice",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "salami",
+  "title": "salami",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "sausage",
+  "title": "sausage",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "shrimp",
+  "title": "shrimp",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "spinach",
+  "title": "spinach",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "squash",
+  "title": "squash",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "steak",
+  "title": "steak",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "strawberries",
+  "title": "strawberries",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "sweet potatoes",
+  "title": "sweet potatoes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "tofu",
+  "title": "tofu",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "tomatoes",
+  "title": "tomatoes",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "tortillas",
+  "title": "tortillas",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "turkey",
+  "title": "turkey",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "turnips",
+  "title": "turnips",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "walnuts",
+  "title": "walnuts",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "watermelon",
+  "title": "watermelon",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "yogurt",
+  "title": "yogurt",
+  "category": "food",
+  "item": true
+ },
+ {
+  "label": "zucchini",
+  "title": "zucchini",
+  "category": "food",
+  "item": true
+ }
+]
