@@ -1,3 +1,4 @@
 # stride-food-namer release the app build downloads (TinyCLIP 61M encoder + weights). Pin a new one only after its Mac check.
-# stride-food-namer-9 (2026-12-03): test top-1 78.2% in Python, 73.8% through the phone Core ML path (Apple feature print namer: 70.5%).
-stride-food-namer-9
+# stride-food-namer-11 (2026-12-04): trained on Core ML embeddings made like the phone: test top-1 76.3%; at 0.75 sure 64.3% named, 91.8% right.
+# (stride-food-namer-9: 73.8% through the phone path; Apple feature print namer: 70.5%.)
+stride-food-namer-11
