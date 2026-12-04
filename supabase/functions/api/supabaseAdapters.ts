@@ -10,6 +10,7 @@ import type { DraftHistoryEntry, League, UserProfile } from '../_shared/models.t
 import type { DndCampaignRow, DndCharacterRow, DndStore } from '../_shared/dnd.ts';
 import type { AskLogStore } from '../_shared/footballAsk.ts';
 import type { CardGameRow, CardGameStore } from '../_shared/cards.ts';
+import type { PlayoffLeague, PlayoffStore } from '../_shared/playoff.ts';
 import type { HowToLibrary, SavedAnswer } from '../_shared/shopHowTo.ts';
 import { archivedAt, nextFollowup, visitRow, type ArchiveRow, type Job, type JobData, type Shop, type ShopStore } from '../_shared/shop.ts';
 import type { Booking } from '../_shared/shopGrow.ts';
@@ -866,6 +867,39 @@ export function createHowToLibrary(db: SupabaseClient): HowToLibrary {
     },
     async addTip(answerId, shopId, text) {
       const { error } = await db.from('howto_tips').insert({ answer_id: answerId, shop_id: shopId, text });
+      if (error) throw error;
+    },
+  };
+}
+
+// Playoff leagues (supabase/functions/_shared/playoff.ts): saves only when the version still matches.
+export function createPlayoffStore(db: SupabaseClient): PlayoffStore {
+  return {
+    async get(id) {
+      const { data, error } = await db.from('playoff_leagues').select('data, version').eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data ? { league: data.data as PlayoffLeague, version: Number(data.version) } : null;
+    },
+    async put(league, version, members) {
+      const row = { data: league, members, updated_at: league.updatedAt };
+      if (version == null) {
+        const { error } = await db.from('playoff_leagues').insert({ ...row, id: league.id, commissioner_id: league.commissionerId, version: 1 });
+        if (error) throw error;
+        return true;
+      }
+      const { data, error } = await db.from('playoff_leagues').update({ ...row, version: version + 1 })
+        .eq('id', league.id).eq('version', version).select('id');
+      if (error) throw error;
+      return (data ?? []).length > 0;
+    },
+    async listFor(userId) {
+      const { data, error } = await db.from('playoff_leagues').select('data').contains('members', [userId])
+        .order('updated_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      return (data ?? []).map((r) => r.data as PlayoffLeague);
+    },
+    async remove(id) {
+      const { error } = await db.from('playoff_leagues').delete().eq('id', id);
       if (error) throw error;
     },
   };

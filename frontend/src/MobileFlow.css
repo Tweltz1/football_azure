@@ -210,7 +210,8 @@
 
   .nav-links {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* Five across keeps the nine Hood League tabs (ten in the Games app) to two rows. */
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     overflow: visible;
   }
 
