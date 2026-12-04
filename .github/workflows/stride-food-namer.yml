@@ -1,9 +1,10 @@
 # Trains Shop Stride's food namer for "What can I make?" photos (grocery-runner-app/tools/food-namer):
-# thousands of free labeled food photos (LVIS + Open Images, CC BY) -> TinyCLIP image embeddings (MIT) ->
-# small neural net. Publishes a release stride-food-namer-<run> with the Core ML image encoder and the namer
-# weights; the iPhone app build (grocery-runner-app.yml) takes the newest one. Then a Mac checks the phone's
-# Core ML path on the test pictures and on free Wikimedia fridge/pantry photos, and pushes what it found to
-# branch stride-food-namer. Free: no API keys.
+# thousands of free labeled food photos (LVIS + Open Images, CC BY) -> TinyCLIP image encoder (MIT) as Core ML
+# -> small neural net on its embeddings. The embeddings are made on a Mac through Vision + Core ML, exactly as
+# the phone makes them (Python's resizing/precision scored ~4 points better than the phone really got).
+# Publishes a release stride-food-namer-<run> with the encoder and weights; the app build takes the one pinned
+# in modules/recipe-reader/ios/FoodNamer/release.txt. Also checks free Wikimedia fridge/pantry photos and
+# pushes what it found to branch stride-food-namer. Free: no API keys.
 name: Shop Stride food namer
 
 on:
@@ -25,15 +26,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Hugging Face TinyCLIP (MIT). 2026-12-03 trial on the same crops: 61M-32 78.4% top-1 vs Apple feature print 70.5%.
+  # Hugging Face TinyCLIP (MIT). 2026-12-03 trial on the same crops: 61M-32 78.4% top-1, 39M-16 78.7%,
+  # Apple feature print 70.5%. 61M is what ToteTrack ships too.
   NAMER_MODEL: wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M
 
 jobs:
-  train:
+  photos:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    outputs:
-      tag: ${{ steps.release.outputs.tag }}
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: grocery-runner-app/tools/food-namer
@@ -61,68 +61,61 @@ jobs:
           . .venv/bin/activate
           python prepare.py --out crops --cache cache --per-class "${{ inputs.per_class || '1500' }}"
           du -sh crops
-      - name: TinyCLIP embeddings
-        run: |
-          . .venv/bin/activate
-          python clip_features.py crops feats --model "$NAMER_MODEL"
-      - name: Train
-        run: |
-          . .venv/bin/activate
-          python fit.py --feats feats --crops crops --out out --features "$NAMER_MODEL image embedding"
+          tar -cf "$RUNNER_TEMP/crops.tar" crops
       - name: Core ML image encoder
         run: |
           . .venv/bin/activate
-          python export_encoder.py out --model "$NAMER_MODEL"
-          cd out && zip -qr FoodEncoder.mlpackage.zip FoodEncoder.mlpackage && rm -rf FoodEncoder.mlpackage && ls -lh
-      - name: Keep the test pictures for the Mac check
-        uses: actions/upload-artifact@v4
+          python export_encoder.py "$RUNNER_TEMP/encoder" --model "$NAMER_MODEL"
+      - uses: actions/upload-artifact@v4
         with:
-          name: food-namer-test-crops
-          path: grocery-runner-app/tools/food-namer/crops/test
+          name: food-namer-crops
+          path: ${{ runner.temp }}/crops.tar
           retention-days: 3
-      - name: Publish release
-        id: release
-        if: github.ref == 'refs/heads/claude/grocery-runner-app' || startsWith(github.ref, 'refs/heads/claude/project-thread')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="stride-food-namer-${{ github.run_number }}"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Shop Stride food namer ${{ github.run_number }}" \
-            --notes "$(printf 'Image model: %s\n\n```\n%s\n```' "$NAMER_MODEL" "$(cat out/metrics.json)")" \
-            out/FoodEncoder.mlpackage.zip out/namer.f32 out/hidden.f32 out/labels.json out/metrics.json
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: food-namer-encoder
+          path: ${{ runner.temp }}/encoder
+          retention-days: 3
 
-  check:
-    needs: train
-    if: needs.train.outputs.tag != ''
+  train:
+    needs: photos
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 340
     defaults:
       run:
-        working-directory: grocery-runner-app/tools/fridge
+        working-directory: grocery-runner-app/tools/food-namer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: food-namer-test-crops
-          path: ${{ runner.temp }}/test-crops
-      - name: Namer from the release, compiled for Core ML
-        env:
-          GH_TOKEN: ${{ github.token }}
+          name: food-namer-crops
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: food-namer-encoder
+          path: ${{ runner.temp }}/encoder
+      - name: Unpack
         run: |
-          N="$RUNNER_TEMP/namer"
-          gh release download "${{ needs.train.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --dir "$N"
-          (cd "$N" && unzip -q FoodEncoder.mlpackage.zip)
-          xcrun coremlc compile "$N/FoodEncoder.mlpackage" "$N"
-          ls -la "$N"
-      - name: Phone path on the test pictures
-        run: swift probe.swift --namer "$RUNNER_TEMP/namer" --eval "$RUNNER_TEMP/test-crops" | tee "$RUNNER_TEMP/phone-eval.txt"
-      - name: Free fridge and pantry photos
+          tar -xf "$RUNNER_TEMP/crops.tar"
+          xcrun coremlc compile "$RUNNER_TEMP/encoder/FoodEncoder.mlpackage" "$RUNNER_TEMP/encoder"
+          du -sh crops "$RUNNER_TEMP/encoder"/*
+      - name: Embeddings the way the phone makes them
+        run: swift features.swift crops feats --encoder "$RUNNER_TEMP/encoder/FoodEncoder.mlmodelc"
+      - name: Train
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install --quiet numpy
+          mkdir -p out
+          python fit.py --feats feats --crops crops --out out --features "$NAMER_MODEL embedding via Core ML on macOS"
+      - name: Check on free fridge and pantry photos
         continue-on-error: true
+        working-directory: grocery-runner-app/tools/fridge
         run: |
+          cp -R "$RUNNER_TEMP/encoder/FoodEncoder.mlmodelc" ../food-namer/out/
           python3 fetch_photos.py
-          swift probe.swift --namer "$RUNNER_TEMP/namer" photos/*.jpg > photos/vision.json
+          swift probe.swift --namer ../food-namer/out photos/*.jpg > photos/vision.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -132,17 +125,27 @@ jobs:
         run: |
           npm ci --no-audit --no-fund --loglevel=error
           npx tsx tools/fridge/score.mts tools/fridge/photos
+      - name: Publish release
+        if: github.ref == 'refs/heads/claude/grocery-runner-app' || startsWith(github.ref, 'refs/heads/claude/project-thread')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="stride-food-namer-${{ github.run_number }}"
+          (cd "$RUNNER_TEMP/encoder" && zip -qr FoodEncoder.mlpackage.zip FoodEncoder.mlpackage)
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Shop Stride food namer ${{ github.run_number }}" \
+            --notes "$(printf 'Image model: %s\n\n```\n%s\n```' "$NAMER_MODEL" "$(cat out/metrics.json)")" \
+            "$RUNNER_TEMP/encoder/FoodEncoder.mlpackage.zip" out/namer.f32 out/hidden.f32 out/labels.json out/metrics.json
+          echo "$tag" > out/release.txt
       - name: Save to stride-food-namer
         if: always()
         run: |
           S="$RUNNER_TEMP/save"
           mkdir -p "$S/photos"
-          cp "$RUNNER_TEMP/namer/"*.json "$S/" || true
-          cp "$RUNNER_TEMP/phone-eval.txt" "$S/" || true
-          echo "${{ needs.train.outputs.tag }}" > "$S/release.txt"
-          cp photos/* "$S/photos/" || true
+          cp out/*.json out/release.txt "$S/" 2>/dev/null || true
+          cp ../fridge/photos/* "$S/photos/" 2>/dev/null || true
           cd "$S"
           git init -q -b stride-food-namer
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
-          git add -A; git commit -qm "Food namer ${{ needs.train.outputs.tag }} from ${GITHUB_SHA::7}"
+          git add -A; git commit -qm "Food namer run ${{ github.run_number }} from ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" stride-food-namer
