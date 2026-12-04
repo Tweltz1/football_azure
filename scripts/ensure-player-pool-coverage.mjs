@@ -294,3 +294,6 @@ function fail(message) {
   console.error(message);
   process.exit(1);
 }
+
+// The playoff league's full draft list (every active player on a roster) comes from the same Sleeper data.
+await import('./update-playoff-players.mjs');
