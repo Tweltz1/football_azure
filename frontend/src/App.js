@@ -11,6 +11,7 @@ import ClimbBackdrop from './components/ClimbBackdrop';
 import Profile from './components/Profile';
 import StartSit from './components/StartSit';
 import Rankings from './components/Rankings';
+import { PlayoffLeaguePage, PlayoffsHome } from './components/Playoffs';
 import StudioCredit from './components/StudioCredit';
 import MoreFromWeltzcraft from './components/MoreFromWeltzcraft';
 import GamesPage from './games/GamesPage';
@@ -162,6 +163,7 @@ function App() {
             <NavLink to="/create-league">Create</NavLink>
             <NavLink to="/start-sit"><span className="nav-long">Start/Sit &amp; Trades</span><span className="nav-short nav-two-line">Start/Sit &amp; Trade</span></NavLink>
             <NavLink to="/rankings">Rankings</NavLink>
+            <NavLink to="/playoffs">Playoffs</NavLink>
             <NavLink to="/games">Games</NavLink>
             {inGamesApp() && <a href={HOOD_GAMES_PATH}>Weltzcraft Games</a>}
             <NavLink to="/history">History</NavLink>
@@ -184,6 +186,8 @@ function App() {
             <Route path="/profile" element={<Profile userId={userId} />} />
             <Route path="/start-sit" element={<StartSit userId={userId} />} />
             <Route path="/rankings" element={<Rankings userId={userId} />} />
+            <Route path="/playoffs" element={<PlayoffsHome />} />
+            <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="/games/race" element={<RacePage />} />
             <Route path="/history" element={<DraftHistoryList userId={userId} />} />
