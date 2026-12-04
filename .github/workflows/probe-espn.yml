@@ -1,0 +1,24 @@
+name: Probe ESPN data (temporary)
+on:
+  push:
+    branches: [probe-espn-wuwybo]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch
+        run: |
+          set +e
+          E=https://site.api.espn.com/apis/site/v2/sports/football
+          p() { echo "=== $1"; curl -s -m 30 "$2" | python3 -c "$3"; }
+          p cfb2026 "$E/college-football/scoreboard?seasontype=3&dates=2026&groups=80&limit=300" "import json,sys;d=json.load(sys.stdin);ev=d.get('events',[]);print(len(ev));[print(e['date'],'|',(e['competitions'][0].get('notes') or [{}])[0].get('headline'),'|',e.get('shortName'),'|',e['status']['type'].get('state')) for e in ev]"
+          p cfb2025 "$E/college-football/scoreboard?seasontype=3&dates=2025&groups=80&limit=300" "import json,sys;d=json.load(sys.stdin);ev=d.get('events',[]);print(len(ev));[print(e['date'],'|',(e['competitions'][0].get('notes') or [{}])[0].get('headline'),'|',e.get('shortName'),'|',[c.get('score') for c in e['competitions'][0]['competitors']],e['status']['type'].get('completed')) for e in ev[-16:]]"
+          p cfbcal "$E/college-football/scoreboard?seasontype=3&dates=20261201-20270131&groups=80&limit=300" "import json,sys;d=json.load(sys.stdin);ev=d.get('events',[]);print(len(ev));[print(e['date'],(e['competitions'][0].get('notes') or [{}])[0].get('headline'),e.get('shortName')) for e in ev[:60]]"
+          p nflstand "https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=2026" "import json,sys;d=json.load(sys.stdin);ch=d.get('children',[]);print([c.get('name') for c in ch]);c=ch[0];e=c['standings']['entries'][0];print(e['team']['abbreviation']);print(json.dumps([(s.get('name'),s.get('displayValue')) for s in e['stats']]))"
+          p nflstand2 "https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=2026&level=3" "import json,sys;d=json.load(sys.stdin);print(json.dumps(d)[:1500])"
+          p nflsched "$E/nfl/scoreboard?seasontype=2&week=18&dates=2026" "import json,sys;d=json.load(sys.stdin);ev=d.get('events',[]);print(len(ev));[print(e['date'],e['shortName'],e['status']['type']['state']) for e in ev[:3]]"
+          p fpi "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/powerindex?limit=40" "import json,sys;d=json.load(sys.stdin);print(json.dumps(d)[:2500])"
+          p fpi2 "https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en&season=2026" "import json,sys;d=json.load(sys.stdin);print(json.dumps(d)[:3000])"
+          for w in 1 2 3 4 5; do p "sleeperpost2025w$w" "https://api.sleeper.com/stats/nfl/2025/$w?season_type=post&position[]=QB&position[]=DEF" "import json,sys;d=json.load(sys.stdin);print(len(d));[print(r.get('player_id'),r.get('team'),r.get('opponent'),r.get('date'),(r.get('stats') or {}).get('pts_ppr')) for r in d[:4]]"; done
+          p sleeperstate "https://api.sleeper.app/v1/state/nfl" "import sys;print(sys.stdin.read()[:500])"
+          p sleeperplayers "https://api.sleeper.app/v1/players/nfl" "import json,sys;d=json.load(sys.stdin);a=[p for p in d.values() if p.get('team') and p.get('active') and (p.get('position') in ('QB','RB','WR','TE','K','DEF'))];print(len(d),len(a));import collections;print(collections.Counter(p['position'] for p in a));x=[p for p in a if p['position']=='QB'][:2];print(json.dumps(x)[:1500])"
