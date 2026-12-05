@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
+import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { loadNflRace, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
@@ -17,25 +18,31 @@ const POOL = [
   { id: 'sleeper-BUF', name: 'Buffalo Bills', team: 'BUF', position: 'DST' },
 ].map((p, i) => ({ ...p, rank: i + 1, bye: 7, isDrafted: false, price: 0 }));
 
-function world() {
+function world(extra: Record<string, unknown> = {}) {
   const rows = new Map<string, { league: PlayoffLeague; version: number; members: string[] }>();
+  const saved: { id: number; savedAt: string; league: PlayoffLeague }[] = [];
+  let failRate = 0;
+  let rand = Math.random;
+  let clock = Date.parse('2027-01-08T23:00:00Z');
   const store: PlayoffStore = {
     async get(id) { const r = rows.get(id); return r ? { league: clone(r.league), version: r.version } : null; },
     async put(league, version, members) {
+      if (failRate && rand() < failRate) throw new Error('database hiccup');
       const r = rows.get(league.id);
       if (version == null) { rows.set(league.id, { league: clone(league), version: 1, members }); return true; }
       if (!r || r.version !== version) return false;
+      saved.push({ id: saved.length + 1, savedAt: new Date(clock).toISOString(), league: clone(r.league) });
       rows.set(league.id, { league: clone(league), version: version + 1, members });
       return true;
     },
     async findByCode(code) { const r = [...rows.values()].find((x) => x.league.joinCode === code); return r ? { league: clone(r.league), version: r.version } : null; },
     async listFor(userId) { return [...rows.values()].filter((r) => r.members.includes(userId)).map((r) => clone(r.league)); },
-    async remove(id) { rows.delete(id); },
+    async remove(id) { const r = rows.get(id); if (r) saved.push({ id: saved.length + 1, savedAt: new Date(clock).toISOString(), league: clone(r.league) }); rows.delete(id); },
+    async backups(id, limit) { return saved.filter((b) => b.league.id === id).reverse().slice(0, limit).map(clone); },
   };
   let stats: Record<number, unknown[]> = {};
-  let clock = Date.parse('2027-01-08T23:00:00Z');
   let race: NflRace | null = null;
-  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race };
+  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race, ...extra };
   const call = async (user: string | null, method: string, path: string, body?: unknown) => {
     const ctx = {
       userId: user, displayName: user ? `Name ${user}` : null, now: () => new Date(clock),
@@ -45,7 +52,7 @@ function world() {
     } as unknown as Ctx;
     return playoffRoute(ctx, deps, method, path.split('/').filter(Boolean), body);
   };
-  return { call, rows, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; } };
+  return { call, rows, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; }, crashes: (rate: number, rng: () => number) => { failRate = rate; rand = rng; } };
 }
 
 test('needs sign-in and ignores other paths', async () => {
@@ -358,4 +365,181 @@ test('mock draft still works when NFL standings are down; the race says why', as
   const r = await playoffRoute(ctx, { store: {} as PlayoffStore, nflRace: failing }, 'GET', ['playoff', 'nfl', '2026'], {});
   assert.equal(r!.status, 503);
   assert.match(String(r!.body), /ESPN 403/);
+});
+
+test('full 15-team league: join by code, bowls, timed draft with auto-picks, shared defenses, points, payments', async () => {
+  const w = world({ players: getPlayoffPlayers });
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'Hood Playoffs', season: 2026 });
+  const field = [['BUF', 1, 'AFC'], ['KC', 2, 'AFC'], ['JAX', 3, 'AFC'], ['CIN', 4, 'AFC'], ['DEN', 5, 'AFC'], ['PIT', 6, 'AFC'], ['NE', 7, 'AFC'],
+    ['SF', 1, 'NFC'], ['CHI', 2, 'NFC'], ['NYG', 3, 'NFC'], ['CAR', 4, 'NFC'], ['DET', 5, 'NFC'], ['MIN', 6, 'NFC'], ['LAR', 7, 'NFC']]
+    .map(([team, seed, conf]) => ({ team, seed, conf }));
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: field, pickSeconds: 60, buyIn: 30, venmo: 'Tyler-W' }))!.status, 200);
+  const users = ['boss', ...Array.from({ length: 14 }, (_, i) => `u${i + 1}`)];
+  for (const u of users) {
+    const found = (await w.call(u, 'GET', 'playoff/code/ABC234'))!.body as { id: string };
+    const r = await w.call(u, 'POST', `playoff/${found.id}/join`, { name: `Team ${u}` });
+    assert.equal(r!.status, 200, String(r!.body));
+  }
+  let l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.teams.length, 15);
+  // 15 bowls for 15 teams, random draw, one trade.
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { bowls: Array.from({ length: 15 }, (_, i) => `Bowl ${i + 1}`) });
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/random`))!.body as PlayoffLeague;
+  assert.equal(new Set(l.teams.map((t) => t.bowl)).size, 15);
+  const t1 = l.teams.find((t) => t.ownerId === 'u1')!, t2 = l.teams.find((t) => t.ownerId === 'u2')!;
+  l = (await w.call('u1', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: t2.id }))!.body as PlayoffLeague;
+  l = (await w.call('u2', 'POST', `playoff/${id}/bowls/answer`, { offerId: l.bowlOffers[0].id, accept: true }))!.body as PlayoffLeague;
+  assert.equal(l.teams.find((t) => t.id === t1.id)!.bowl, t2.bowl);
+  // Bowl scores in, order by bowl.
+  const teamsBody = l.teams.map((t, i) => ({ id: t.id, name: t.name, ownerId: t.ownerId, ownerName: t.ownerName, bowl: t.bowl, bowlPoints: 30 + i * 3, bowlHigh: 20 + i }));
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: teamsBody });
+  l = (await w.call('boss', 'POST', `playoff/${id}/order`, { mode: 'bowl' }))!.body as PlayoffLeague;
+  assert.equal(l.draft.order.length, 15);
+  // Payments.
+  for (const u of users.slice(1, 6)) {
+    const mine = l.teams.find((t) => t.ownerId === u)!;
+    assert.equal((await w.call(u, 'POST', `playoff/${id}/paid`, { teamId: mine.id, status: 'marked' }))!.status, 200);
+  }
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/start`))!.status, 200);
+  await w.call('u3', 'POST', `playoff/${id}/chat`, { text: 'good luck all' });
+
+  // Draft: owners pick their own best fit; every 10th pick the clock runs out instead (auto-pick).
+  const owner = (teamId: string) => l.teams.find((t) => t.id === teamId)!.ownerId!;
+  let autos = 0;
+  for (let n = 0; n < 15 * 9; n++) {
+    const v = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { onClock: string };
+    assert.equal(v.draft.status, 'live', `stopped at pick ${n + 1}`);
+    if (n % 10 === 9) {
+      w.tick(61_000);
+      const after = (await w.call(owner(v.onClock), 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+      assert.equal(after.draft.picks.length, n + 1, `auto-pick at ${n + 1}`);
+      assert.equal(after.draft.picks.at(-1)!.auto, true);
+      autos++;
+      continue;
+    }
+    const list = (await w.call(owner(v.onClock), 'GET', `playoff/${id}/players`))!.body as { id: string; position: string }[];
+    let ok = false;
+    for (const p of list) {
+      const r = await w.call(owner(v.onClock), 'POST', `playoff/${id}/pick`, { playerId: p.id });
+      if (r!.status === 200) { ok = true; break; }
+    }
+    assert.ok(ok, `no pick possible at ${n + 1}`);
+  }
+  l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.status, 'done');
+  assert.equal(l.draft.picks.length, 135);
+  assert.ok(autos >= 13);
+  for (const t of l.teams) {
+    const mine = l.draft.picks.filter((p) => p.teamId === t.id);
+    assert.deepEqual(mine.map((p) => p.slot).sort(), ['DEF', 'FLX', 'FLX', 'K', 'QB', 'RB', 'TE', 'WR', 'WR']);
+    assert.equal(new Set(mine.map((p) => p.player.id)).size, 9);
+  }
+  // 14 playoff defenses for 15 teams: one defense is shared.
+  const defs = l.draft.picks.filter((p) => p.slot === 'DEF').map((p) => p.player.id);
+  assert.equal(defs.length, 15);
+  assert.equal(new Set(defs).size, 14);
+  // Points for one player show in standings.
+  const first = l.draft.picks[0];
+  const r = await w.call('boss', 'POST', `playoff/${id}/points`, { playerId: first.player.id, round: 'WC', points: 25 });
+  const st = (r!.body as { standings: { teamId: string; total: number }[] }).standings;
+  assert.equal(st[0].teamId, first.teamId);
+  assert.equal(st[0].total, 25);
+  assert.equal(st.length, 15);
+});
+
+test('backups: every save keeps the old copy; organizer restores a draft after a mistake', async () => {
+  const w = world({ players: getPlayoffPlayers });
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  for (let i = 0; i < 3; i++) {
+    const list = (await w.call('boss', 'GET', `playoff/${id}/players`))!.body as { id: string }[];
+    assert.equal((await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: list[0].id }))!.status, 200);
+  }
+  // Oops: the draft gets cleared.
+  await w.call('boss', 'POST', `playoff/${id}/reset`);
+  assert.equal(((await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague).draft.picks.length, 0);
+  assert.equal((await w.call('pat', 'GET', `playoff/${id}/backups`))!.status, 403);
+  const backups = (await w.call('boss', 'GET', `playoff/${id}/backups`))!.body as { id: number; picks: number; status: string }[];
+  const before = backups.find((b) => b.picks === 3)!;
+  assert.ok(before);
+  w.tick(5 * 60_000);
+  const r = await w.call('boss', 'POST', `playoff/${id}/restore`, { backupId: before.id });
+  const l = r!.body as PlayoffLeague & { clockLeft: number | null };
+  assert.equal(l.draft.status, 'live');
+  assert.equal(l.draft.picks.length, 3);
+  assert.equal(l.joinCode, 'ABC234');
+  // The clock restarts instead of auto-picking for the team that's up.
+  assert.equal(((await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague).draft.picks.length, 3);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/restore`, { backupId: before.id }))!.status, 403);
+});
+
+test('draft simulations: 12 random drafts (8-20 teams) with crashes, clashing picks, undo, pause and the clock', async () => {
+  let seed = 12345;
+  const rng = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const field = [['BUF', 1, 'AFC'], ['KC', 2, 'AFC'], ['JAX', 3, 'AFC'], ['CIN', 4, 'AFC'], ['DEN', 5, 'AFC'], ['PIT', 6, 'AFC'], ['NE', 7, 'AFC'],
+    ['SF', 1, 'NFC'], ['CHI', 2, 'NFC'], ['NYG', 3, 'NFC'], ['CAR', 4, 'NFC'], ['DET', 5, 'NFC'], ['MIN', 6, 'NFC'], ['LAR', 7, 'NFC']]
+    .map(([team, seed, conf]) => ({ team, seed, conf }));
+  for (let sim = 0; sim < 12; sim++) {
+    const w = world({ players: getPlayoffPlayers });
+    const id = 'league123';
+    const size = 8 + Math.floor(rng() * 13);
+    // Retries like a phone would after an error (a crash mid-save loses nothing that was confirmed).
+    const call = async (u: string, m: string, path: string, body?: unknown) => {
+      for (let i = 0; i < 20; i++) {
+        try { return (await w.call(u, m, path, body))!; } catch { /* database hiccup: try again */ }
+      }
+      throw new Error('kept failing');
+    };
+    await call('boss', 'POST', 'playoff', { name: `Sim ${sim}`, season: 2026 });
+    await call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: field, pickSeconds: 45 });
+    const users = Array.from({ length: size }, (_, i) => (i === 0 ? 'boss' : `p${i}`));
+    for (const u of users) assert.equal((await call(u, 'POST', `playoff/${id}/join`, {})).status, 200);
+    await call('boss', 'POST', `playoff/${id}/order`, { mode: 'random' });
+    assert.equal((await call('boss', 'POST', `playoff/${id}/start`)).status, 200);
+    w.crashes(0.15, rng);
+    let steps = 0;
+    for (;;) {
+      if (++steps > size * 9 * 4) assert.fail(`sim ${sim}: draft never finished`);
+      const v = (await call('boss', 'GET', `playoff/${id}`)).body as PlayoffLeague & { onClock: string; paused: boolean };
+      if (v.draft.status === 'done') break;
+      const up = v.teams.find((t) => t.id === v.onClock)!.ownerId!;
+      const roll = rng();
+      if (v.paused) { await call('boss', 'POST', `playoff/${id}/pause`, { resume: true }); continue; }
+      if (roll < 0.05 && v.draft.picks.length) { await call('boss', 'POST', `playoff/${id}/undo`); continue; }
+      if (roll < 0.08) { await call('boss', 'POST', `playoff/${id}/pause`); continue; }
+      if (roll < 0.2) { w.tick(46_000); continue; } // clock runs out; next view auto-picks
+      if (roll < 0.25) { await call(up, 'POST', `playoff/${id}/chat`, { text: `pick ${v.draft.picks.length}` }); w.tick(1000); continue; }
+      const list = (await call(up, 'GET', `playoff/${id}/players`)).body as { id: string }[];
+      const choice = list[Math.floor(rng() * Math.min(6, list.length))];
+      // The owner and the organizer both press Draft at the same moment: exactly one pick lands.
+      const before = v.draft.picks.length;
+      const both = await Promise.all([call(up, 'POST', `playoff/${id}/pick`, { playerId: choice.id }), call('boss', 'POST', `playoff/${id}/pick`, { playerId: list.find((p) => p.id !== choice.id)?.id ?? choice.id })]);
+      const after = ((await call('boss', 'GET', `playoff/${id}`)).body as PlayoffLeague).draft.picks.length;
+      if (!both.some((r) => r.status === 200) && after === before) {
+        // Fine only when neither player fits an open spot; then make a real pick from the list.
+        assert.ok(both.every((r) => /no open spot|already has|already drafted/.test(String(r.body))), `sim ${sim}: ${both.map((r) => r.body).join(' | ')}`);
+        for (const p of list) if ((await call(up, 'POST', `playoff/${id}/pick`, { playerId: p.id })).status === 200) break;
+      }
+      w.tick(2000);
+    }
+    w.crashes(0, rng);
+    const l = (await call('boss', 'GET', `playoff/${id}`)).body as PlayoffLeague;
+    assert.equal(l.draft.picks.length, size * 9, `sim ${sim}`);
+    l.draft.picks.forEach((p, n) => assert.equal(p.n, n));
+    for (const t of l.teams) {
+      const mine = l.draft.picks.filter((p) => p.teamId === t.id);
+      assert.deepEqual(mine.map((p) => p.slot).sort(), ['DEF', 'FLX', 'FLX', 'K', 'QB', 'RB', 'TE', 'WR', 'WR'], `sim ${sim} ${t.name}`);
+      assert.equal(new Set(mine.map((p) => p.player.id)).size, 9);
+    }
+    const counts = new Map<string, number>();
+    for (const p of l.draft.picks) counts.set(p.player.id, (counts.get(p.player.id) ?? 0) + 1);
+    for (const p of l.draft.picks) if (counts.get(p.player.id)! > 1) assert.ok(['K', 'DEF'].includes(p.slot), `sim ${sim}: ${p.player.name} drafted twice`);
+    // Snake order held throughout.
+    const t = l.draft.order.length;
+    l.draft.picks.forEach((p, n) => { const r = Math.floor(n / t); const i = n % t; assert.equal(p.teamId, l.draft.order[r % 2 === 0 ? i : t - 1 - i]); });
+  }
 });

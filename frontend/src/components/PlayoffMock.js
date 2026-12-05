@@ -1,5 +1,5 @@
 // Practice mock draft for the Playoff League. Uses the league's NFL playoff teams once they're set, otherwise
-// the 14 teams in playoff position today. Runs on this device against computer drafters; nothing is saved.
+// the 14 teams in playoff position today. Runs on this device against computer drafters and is saved there.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
@@ -35,9 +35,15 @@ export function computerPick(available, slots, used, round, rand = Math.random) 
 export default function MockDraft({ league }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [teams, setTeams] = useState(Math.min(20, Math.max(4, league.teams.length || 10)));
-  const [mySpot, setMySpot] = useState(1);
-  const [picks, setPicks] = useState(null); // null = not started
+  // Saved on this device, so a refresh or a closed app picks up where you left off.
+  const saveKey = `playoff-mock-${league.id}`;
+  const saved = useMemo(() => { try { return JSON.parse(window.localStorage.getItem(saveKey) || 'null'); } catch (e) { return null; } }, [saveKey]);
+  const [teams, setTeams] = useState(saved?.teams || Math.min(20, Math.max(4, league.teams.length || 10)));
+  const [mySpot, setMySpot] = useState(saved?.mySpot || 1);
+  const [picks, setPicks] = useState(saved?.picks ?? null); // null = not started
+  useEffect(() => {
+    try { window.localStorage.setItem(saveKey, JSON.stringify({ teams, mySpot, picks, at: Date.now() })); } catch (e) { /* storage full or private mode */ }
+  }, [saveKey, teams, mySpot, picks]);
   const [pos, setPos] = useState('ALL');
   const [query, setQuery] = useState('');
   const [view, setView] = useState('players');
@@ -55,7 +61,13 @@ export default function MockDraft({ league }) {
   const done = picks && n >= total;
   const onClock = picks && !done ? snakeTeam(n, teams) : null;
   const taken = useMemo(() => new Set((picks || []).map((p) => p.player.id)), [picks]);
-  const available = useMemo(() => (data?.players || []).filter((p) => !taken.has(p.id)).sort((a, b) => a.rank - b.rank), [data, taken]);
+  // With more teams than playoff kickers or defenses, those can be taken twice once all are gone (same as the real draft).
+  const available = useMemo(() => {
+    const all = (data?.players || []).slice().sort((a, b) => a.rank - b.rank);
+    const left = all.filter((p) => !taken.has(p.id));
+    const shared = ['K', 'DEF'].filter((pos) => !left.some((p) => p.position === pos));
+    return shared.length ? [...left, ...all.filter((p) => taken.has(p.id) && shared.includes(p.position))] : left;
+  }, [data, taken]);
   const usedBy = (team) => (picks || []).filter((p) => p.team === team).map((p) => p.slot);
 
   // Computer teams pick on their own, a beat apart so you can follow along.
@@ -83,7 +95,7 @@ export default function MockDraft({ league }) {
     return (
       <section className="playoff-card mock-setup">
         <h2>Mock draft</h2>
-        <p>Practice the draft against the computer. Nothing is saved and nobody else sees it.</p>
+        <p>Practice the draft against the computer. It's saved on this device (pick up where you left off) and nobody else sees it.</p>
         <p className="playoff-muted">{fieldNote}</p>
         <div className="mock-fields">
           <label>Teams
@@ -108,10 +120,11 @@ export default function MockDraft({ league }) {
   const myPicks = picks.filter((p) => p.team === me);
   const myUsed = myPicks.map((p) => p.slot);
   const fits = (p) => mockSlotFor(slots, myUsed, p.position) >= 0;
-  const shown = available
+  const matching = available
     .filter((p) => pos === 'ALL' || p.position === pos)
-    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()))
-    .slice(0, 120);
+    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()));
+  // Players who fit one of your open spots come first.
+  const shown = [...matching.filter(fits), ...matching.filter((p) => !fits(p))].slice(0, 120);
   const myTurn = onClock === me;
   const draft = (p) => { if (myTurn && fits(p)) setPicks([...picks, { team: me, player: p, slot: mockSlotFor(slots, myUsed, p.position) }]); };
   const name = (t) => (t === me ? 'You' : `Team ${t + 1}`);
@@ -147,7 +160,7 @@ export default function MockDraft({ league }) {
           </div>
           <ul className="playoff-players">
             {shown.map((p) => (
-              <li key={p.id} className={fits(p) ? '' : 'no-fit'}>
+              <li key={`${p.id}${taken.has(p.id) ? '-again' : ''}`} className={fits(p) ? '' : 'no-fit'}>
                 <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
                 <span className="playoff-pname">{p.name} <small>{p.team}{p.injury ? <span className="playoff-injury"> · {p.injury}</span> : null}</small></span>
                 {myTurn && fits(p) && <button type="button" className="playoff-primary" onClick={() => draft(p)}>Draft</button>}

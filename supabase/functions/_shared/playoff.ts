@@ -146,6 +146,8 @@ export interface PlayoffStore {
   listFor(userId: string): Promise<PlayoffLeague[]>;
   findByCode(code: string): Promise<{ league: PlayoffLeague; version: number } | null>;
   remove(id: string): Promise<void>;
+  /** Earlier saved copies of the league, newest first (the database keeps one per save). */
+  backups?(id: string, limit: number): Promise<{ id: number; savedAt: string; league: PlayoffLeague }[]>;
 }
 
 type Body = Record<string, unknown>;
@@ -316,12 +318,32 @@ export function clockLeft(l: PlayoffLeague, nowMs: number): number | null {
   return Math.max(0, secs - Math.floor((nowMs - Date.parse(l.draft.clockAt)) / 1000));
 }
 
+/**
+ * Kickers and defenses can be drafted twice once every one on a playoff team is taken: with 15+ teams there are
+ * more fantasy teams than the 14 playoff defenses.
+ */
+export function sharedPositions(l: PlayoffLeague, pool: Player[]): Set<string> {
+  const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
+  const taken = new Set(l.draft.picks.map((p) => p.player.id));
+  const out = new Set<string>();
+  for (const pos of ['K', 'DEF']) {
+    const left = pool.some((p) => slotPos(p.position) === pos && teams.has(p.team) && !taken.has(p.id));
+    if (!left) out.add(pos);
+  }
+  return out;
+}
+
+/** True when this team already has this exact player (a shared kicker or defense can't go to the same team twice). */
+const hasPlayer = (l: PlayoffLeague, teamId: string, playerId: string) => l.draft.picks.some((p) => p.teamId === teamId && p.player.id === playerId);
+
 /** The best-ranked player left that fits one of the team's open spots (players from playoff teams only). */
 export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]): Player | null {
   const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
   const taken = new Set(l.draft.picks.map((p) => p.player.id));
+  const shared = sharedPositions(l, pool);
   return [...pool].sort((a, b) => a.rank - b.rank)
-    .find((p) => teams.has(p.team) && !taken.has(p.id) && openSlotFor(l, teamId, p.position)) ?? null;
+    .find((p) => teams.has(p.team) && (!taken.has(p.id) || (shared.has(slotPos(p.position)) && !hasPlayer(l, teamId, p.id)))
+      && openSlotFor(l, teamId, p.position)) ?? null;
 }
 
 function addPick(l: PlayoffLeague, teamId: string, player: PickedPlayer, slot: string, at: string, by: string, auto = false) {
@@ -673,8 +695,12 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       league.pointsUpdatedAt = ctx.now().toISOString();
       dirty = true;
     }
-    // A clash here only means someone else saved first; their copy is just as good to show.
-    if (dirty) await deps.store.put(league, found.version, membersOf(league)).catch(() => false);
+    // If this save doesn't land (someone else saved first, or the database hiccuped), show what is actually
+    // stored, never an auto-pick that wasn't saved.
+    if (dirty && !(await deps.store.put(league, found.version, membersOf(league)).catch(() => false))) {
+      const fresh = await deps.store.get(id);
+      if (fresh) return ok(view(fresh.league, userId));
+    }
     return ok(view(league, userId));
   }
   if (!action && method === 'DELETE') {
@@ -692,8 +718,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
     const taken = new Set(l.draft.picks.map((p) => p.player.id));
     const byes = new Set(l.settings.playoffTeams.filter((t) => t.seed === 1).map((t) => t.team));
+    const shared = sharedPositions(l, poolOf(ctx, deps));
     const pool = poolOf(ctx, deps)
-      .filter((p: Player) => teams.has(p.team) && !taken.has(p.id))
+      .filter((p: Player) => teams.has(p.team) && (!taken.has(p.id) || shared.has(slotPos(p.position))))
       .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(p.injury ? { injury: p.injury } : {}) }));
     return ok(pool);
   }
@@ -713,6 +740,18 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const players = poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team))
       .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}) }));
     return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
+  }
+
+  // Organizer: recent saved copies of the league, to roll back to after a mistake or a crash mid-draft.
+  if (action === 'backups' && method === 'GET') {
+    const found = await deps.store.get(id);
+    if (!found) return { status: 404, body: 'That playoff league was not found.' };
+    if (found.league.commissionerId !== userId) return forbidden();
+    const list = deps.store.backups ? await deps.store.backups(id, 150) : [];
+    return ok(list.map((b) => ({
+      id: b.id, savedAt: b.savedAt, status: b.league.draft?.status ?? 'setup', picks: b.league.draft?.picks?.length ?? 0,
+      teams: b.league.teams?.length ?? 0, lastPick: b.league.draft?.picks?.at(-1)?.player?.name ?? null,
+    })));
   }
 
   if (method !== 'POST') return { status: 404, body: 'Not found.' };
@@ -841,11 +880,29 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           player = { id: p.id, name: p.name, position: slotPos(p.position), team: p.team };
         }
         if (!l.settings.playoffTeams.some((t) => t.team === player!.team)) return bad(`${player.team} is not a playoff team.`);
-        if (l.draft.picks.some((p) => p.player.id === player!.id)) return bad(`${player.name} was already drafted.`);
+        if (l.draft.picks.some((p) => p.player.id === player!.id)) {
+          if (!sharedPositions(l, poolOf(ctx, deps)).has(player.position)) return bad(`${player.name} was already drafted.`);
+          if (hasPlayer(l, team.id, player.id)) return bad(`${team.name} already has ${player.name}.`);
+        }
         const slot = openSlotFor(l, team.id, player.position);
         if (!slot) return bad(`${team.name} has no open spot for a ${player.position}.`);
         addPick(l, team.id, player, slot, now(), userId);
       });
+    case 'restore': {
+      if (!deps.store.backups) return bad('Backups are not available here.');
+      const list = await deps.store.backups(id, 400);
+      const backup = list.find((b) => b.id === Number(body.backupId));
+      if (!backup) return bad('That backup was not found.');
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        if (backup.league.commissionerId !== l.commissionerId) return forbidden();
+        const keep = { viewers: l.viewers, joinCode: l.joinCode };
+        for (const k of Object.keys(l)) delete (l as unknown as Record<string, unknown>)[k];
+        Object.assign(l, clone(backup.league), keep);
+        // A live draft restarts the clock for the team that's up, so nobody gets auto-picked right away.
+        if (l.draft.status === 'live') { l.draft.clockAt = now(); l.draft.pausedLeft = null; }
+      });
+    }
     case 'pause':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
