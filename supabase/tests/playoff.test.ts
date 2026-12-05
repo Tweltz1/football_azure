@@ -543,3 +543,49 @@ test('draft simulations: 12 random drafts (8-20 teams) with crashes, clashing pi
     l.draft.picks.forEach((p, n) => { const r = Math.floor(n / t); const i = n % t; assert.equal(p.teamId, l.draft.order[r % 2 === 0 ? i : t - 1 - i]); });
   }
 });
+
+test('bowl picks: switch to any open game, no repeats, locked once it kicks off and the score sticks', async () => {
+  const w = world();
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/join`, { name: 'Boss' });
+  await w.call('ann', 'POST', `playoff/${id}/join`, { name: 'Ann' });
+  await w.call('bob', 'POST', `playoff/${id}/join`, { name: 'Bob' });
+  const g = (gid: string, name: string, date: string, state: 'pre' | 'in' | 'post', total: number | null = null) =>
+    ({ id: gid, name, date, matchup: 'A vs B', state, total, high: total ? total - 10 : null, yards: null });
+  // Seed ESPN games straight into the stored league (clock is 2027-01-08T23:00Z).
+  const row = w.rows.get(id)!;
+  row.league.bowlGames = [g('1', 'Early Bowl', '2026-12-20T18:00Z', 'post', 41), g('2', 'Sugar Bowl', '2027-01-09T01:00Z', 'pre'),
+    g('3', 'Rose Bowl', '2027-01-09T18:00Z', 'pre'), g('4', 'Orange Bowl', '2027-01-10T18:00Z', 'pre')];
+  row.league.settings.bowls = ['Sugar Bowl', 'Rose Bowl', 'Orange Bowl'];
+  let l = (await w.call('boss', 'POST', `playoff/${id}/bowls/random`))!.body as PlayoffLeague;
+  const ann = l.teams.find((t) => t.ownerId === 'ann')!;
+  const bob = l.teams.find((t) => t.ownerId === 'bob')!;
+  const free = ['Sugar Bowl', 'Rose Bowl', 'Orange Bowl'].find((b) => !l.teams.some((t) => t.bowl === b));
+  assert.equal(free, undefined); // 3 teams, 3 games
+  // Taken by someone else: refused. Already played: refused for members.
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: bob.bowl }))!.status, 400);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Early Bowl' }))!.status, 400);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Fake Bowl' }))!.status, 400);
+  // Free up a game: the organizer moves himself to the finished Early Bowl (organizer can), then Ann takes his old one.
+  const bossTeam = l.teams.find((t) => t.ownerId === 'boss')!;
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Early Bowl' }))!.body as PlayoffLeague;
+  assert.equal(l.teams.find((t) => t.id === bossTeam.id)!.bowlPoints, 41);
+  const opened = bossTeam.bowl!;
+  const annBefore = ann.bowl;
+  l = (await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: opened }))!.body as PlayoffLeague;
+  assert.equal(l.teams.find((t) => t.id === ann.id)!.bowl, opened);
+  assert.equal(l.teams.find((t) => t.id === ann.id)!.bowlDrawn, annBefore);
+  // And back again: as often as you like.
+  l = (await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: annBefore }))!.body as PlayoffLeague;
+  assert.equal(l.teams.find((t) => t.id === ann.id)!.bowlDrawn, undefined);
+  assert.equal(new Set(l.teams.map((t) => t.bowl)).size, 3);
+  // Bob can't change Ann's game.
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/bowls/pick`, { teamId: ann.id, bowl: opened }))!.status, 403);
+  // Every game has kicked off: Ann's game is locked in, and nobody can trade into or out of a started game.
+  l = (await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: opened }))!.body as PlayoffLeague;
+  w.tick(4 * 24 * 3600_000);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: annBefore }))!.status, 400);
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: ann.id }))!.status, 400);
+  assert.equal(l.teams.find((t) => t.id === ann.id)!.bowl, opened);
+});

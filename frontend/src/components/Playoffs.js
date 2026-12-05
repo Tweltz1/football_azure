@@ -1037,7 +1037,7 @@ function Bowls({ league, act, teamName }) {
           <h2>Bowl games</h2>
           <span className="playoff-muted">{open ? 'Trades open' : 'Trades closed'}</span>
         </div>
-        <p className="playoff-muted">Each team gets one of the last {Math.max(14, league.teams.length)} college bowl games. The highest total score picks first; ties go to the higher single-team score, then total offense. Bowl games can be traded before the games start. Games and final scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
+        <p className="playoff-muted">Each team gets one of the last {Math.max(14, league.teams.length)} college bowl games. The highest total score picks first; ties go to the higher single-team score, then total offense. Once games are handed out, you can switch to any game nobody else has, or trade with another team, as often as you like until your game kicks off. After kickoff it's locked and its score counts for you. Games and final scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
         {!assigned && (
           <>
             <p><strong>Not handed out yet.</strong> The games in the draw:</p>
@@ -1056,7 +1056,7 @@ function Bowls({ league, act, teamName }) {
                 {sorted.map((t) => (
                   <tr key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
                     <td>{t.name}</td>
-                    <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (traded for {t.bowlDrawn})</small>}<br /><small className="playoff-muted">{gameOf(t.bowl)?.matchup && gameOf(t.bowl).matchup !== 'TBD vs TBD' ? `${gameOf(t.bowl).matchup} · ` : ''}{when(gameOf(t.bowl))}</small></td>
+                    <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (drawn: {t.bowlDrawn})</small>}{bowlLocked(gameOf(t.bowl)) && <small className="playoff-muted"> 🔒</small>}<br /><small className="playoff-muted">{gameOf(t.bowl)?.matchup && gameOf(t.bowl).matchup !== 'TBD vs TBD' ? `${gameOf(t.bowl).matchup} · ` : ''}{when(gameOf(t.bowl))}</small></td>
                     <td className="num">{t.bowlPoints ?? '–'}</td>
                     <td className="num">{t.bowlHigh ?? '–'}</td>
                     <td className="num playoff-hide-sm">{t.bowlYards ?? '–'}</td>
@@ -1068,6 +1068,34 @@ function Bowls({ league, act, teamName }) {
         )}
         {league.isCommissioner && <p className="playoff-muted">When every team's game is final, the draft order sets itself from the bowl scores (unless you set it by hand). You can still type a score under Setup if one is missing.</p>}
       </section>
+
+      {myTeam && open && assigned && (
+        <section className="playoff-card">
+          <h2>Switch your bowl game</h2>
+          {bowlLocked(gameOf(myTeam.bowl)) ? (
+            <p>Your game, the <strong>{myTeam.bowl}</strong>, already kicked off, so it's locked in.{myTeam.bowlPoints != null ? ` Final total: ${myTeam.bowlPoints}.` : ''}</p>
+          ) : (
+            <>
+              <p className="playoff-muted">You have the <strong>{myTeam.bowl}</strong>. Pick any open game below. You can switch as often as you like until kickoff.</p>
+              <ul className="playoff-paylist playoff-bowl-pick">
+                {(games.length ? games : (s.bowls || []).map((name) => ({ name }))).map((g) => {
+                  const holder = league.teams.find((t) => t.bowl === g.name);
+                  const locked = bowlLocked(g);
+                  return (
+                    <li key={g.name} className={holder?.id === myTeam.id ? 'mine' : ''}>
+                      <span>{g.name}<br /><small>{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small></span>
+                      {holder?.id === myTeam.id ? <span className="playoff-status is-yes">Yours</span>
+                        : holder ? <span className="playoff-status is-no">{holder.name}</span>
+                          : locked ? <span className="playoff-status is-no">Kicked off</span>
+                            : <button type="button" className="playoff-primary" onClick={() => act('bowls/pick', { bowl: g.name }, `You have the ${g.name} now.`)}>Switch</button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       {(offers.length > 0 || (myTeam && open && assigned)) && (
         <section className="playoff-card">
@@ -1136,6 +1164,9 @@ function Bowls({ league, act, teamName }) {
     </>
   );
 }
+
+/** A bowl game is locked once it kicks off (ESPN status, or its start time passed). */
+const bowlLocked = (g) => !!g && (g.state === 'in' || g.state === 'post' || (!!g.date && Date.parse(g.date) <= Date.now()));
 
 // ---- Buy-in (website only) -----------------------------------------------------
 

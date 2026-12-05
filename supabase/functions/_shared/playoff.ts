@@ -252,6 +252,13 @@ export function parseTotalYards(summary: unknown): number | null {
   return found === 2 ? total : null;
 }
 
+/** True once a bowl game has kicked off (by ESPN's status, or its start time has passed). Unknown games never lock. */
+export function bowlStarted(l: PlayoffLeague, name: string, nowMs: number): boolean {
+  const g = (l.bowlGames ?? []).find((x) => x.name === name);
+  if (!g) return false;
+  return g.state !== 'pre' || (!!g.date && Date.parse(g.date) <= nowMs);
+}
+
 export const bowlOrder = (l: PlayoffLeague) => [...l.teams].sort((a, b) =>
   (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1)).map((t) => t.id);
 
@@ -1013,7 +1020,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         l.finalScore = { winner, winnerScore: ws, loserScore: ls };
       });
     case 'bowls': {
-      // bowls/refresh, bowls/random, bowls/offer, bowls/answer, bowls/swap
+      // bowls/refresh, bowls/random, bowls/pick, bowls/offer, bowls/answer, bowls/swap
       const sub = parts[3];
       let fresh: PlayoffLeague | null = null;
       if (sub === 'refresh') {
@@ -1066,12 +1073,38 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         }
         if (!l.settings.bowlTradesOpen && !isComm(l)) return bad('Bowl trades are closed.');
         if (l.draft.status !== 'setup') return bad('Bowl trades are closed once the draft starts.');
+        const nowMs = ctx.now().getTime();
+        if (sub === 'pick') {
+          // Any bowl game nobody else has, as often as you like, until your game (or the new one) kicks off.
+          const team = body.teamId ? l.teams.find((t) => t.id === str(body.teamId)) : l.teams.find((t) => t.ownerId === userId);
+          if (!team) return bad('Join the league first.');
+          if (team.ownerId !== userId && !isComm(l)) return forbidden('You can only change your own bowl game.');
+          const name = str(body.bowl, 120);
+          const options = l.bowlGames?.length ? l.bowlGames.map((g) => g.name) : l.settings.bowls;
+          if (!options.includes(name)) return bad('Pick a bowl game from the list.');
+          if (team.bowl === name) return;
+          const holder = l.teams.find((t) => t !== team && t.bowl === name);
+          if (holder) return bad(`${holder.name} already has the ${name}. Offer them a trade instead.`);
+          if (!isComm(l)) {
+            if (team.bowl && bowlStarted(l, team.bowl, nowMs)) return bad(`The ${team.bowl} already kicked off, so it's locked in for ${team.name}.`);
+            if (bowlStarted(l, name, nowMs)) return bad(`The ${name} already kicked off. Pick a game that hasn't started.`);
+          }
+          if (team.bowl) team.bowlDrawn ??= team.bowl;
+          team.bowl = name;
+          if (team.bowlDrawn === team.bowl) delete team.bowlDrawn;
+          team.bowlPoints = null; team.bowlHigh = null; team.bowlYards = null;
+          const g = (l.bowlGames ?? []).find((x) => x.name === name && x.state === 'post');
+          if (g) { team.bowlPoints = g.total; team.bowlHigh = g.high; team.bowlYards = g.yards; }
+          l.bowlOffers = l.bowlOffers.filter((o) => o.fromTeam !== team.id && o.toTeam !== team.id);
+          return;
+        }
         if (sub === 'offer') {
           const from = l.teams.find((t) => t.id === str(body.fromTeamId)) ?? l.teams.find((t) => t.ownerId === userId);
           const to = l.teams.find((t) => t.id === str(body.toTeamId));
           if (!from || !to || from === to) return bad('Pick the team to trade with.');
           if (from.ownerId !== userId && !isComm(l)) return forbidden('You can only offer your own bowl game.');
           if (!from.bowl || !to.bowl) return bad('Both teams need a bowl game first.');
+          if (!isComm(l) && [from.bowl, to.bowl].some((b) => bowlStarted(l, b!, nowMs))) return bad('A bowl game that already kicked off is locked in.');
           if (l.bowlOffers.some((o) => o.fromTeam === from.id && o.toTeam === to.id)) return bad('You already offered that trade.');
           if (l.bowlOffers.length >= 100) return bad('Too many open offers.');
           l.bowlOffers.push({ id: shortId(), fromTeam: from.id, toTeam: to.id, at: now() });
@@ -1085,6 +1118,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           const accept = body.accept === true;
           const mayAnswer = isComm(l) || to?.ownerId === userId || (!accept && from?.ownerId === userId);
           if (!mayAnswer) return forbidden('Only the team being offered can accept.');
+          if (accept && from && to && !isComm(l) && [from.bowl, to.bowl].some((b) => b && bowlStarted(l, b, nowMs))) return bad('A bowl game that already kicked off is locked in.');
           if (accept && from && to) swapBowls(l, from, to);
           else l.bowlOffers = l.bowlOffers.filter((o) => o.id !== offer.id);
           return;
