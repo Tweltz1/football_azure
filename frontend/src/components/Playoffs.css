@@ -678,3 +678,18 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
   .playoff-clock:has(.playoff-clock-side .playoff-row) .playoff-clock-main { flex: 1 1 100%; }
   .playoff-clock-side:has(.playoff-row) { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 }
+/* ---- Challenge results: winner's player + points, runner-up ---- */
+.challenge-result { display: grid; gap: 4px; margin: 6px 0 4px; }
+.challenge-line { display: grid; grid-template-columns: 20px 22px minmax(0, 1fr); align-items: start; gap: 8px; margin: 0; padding: 6px 8px; border-radius: 10px; }
+.challenge-line > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.challenge-line strong { font-size: 0.92rem; }
+.challenge-line small { color: var(--text-2); font-size: 0.8rem; font-weight: 600; }
+.challenge-line em { font-style: normal; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.challenge-line.is-win { background: linear-gradient(135deg, rgba(245, 184, 74, 0.16), transparent 75%); border: 1px solid rgba(245, 184, 74, 0.35); }
+.challenge-line.is-runner { background: var(--surface-2); border: 1px solid var(--hairline); }
+.challenge-medal { font-size: 1rem; line-height: 22px; text-align: center; }
+.challenge-line .team-avatar { margin-top: 0; }
+.challenge-home { padding: 8px 0; border-bottom: 1px solid var(--hairline); }
+.challenge-home:last-child { border-bottom: none; }
+.challenge-title { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.challenge-pick summary { font-size: 0.85rem; }
