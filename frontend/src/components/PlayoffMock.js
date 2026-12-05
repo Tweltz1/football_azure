@@ -73,7 +73,9 @@ export default function MockDraft({ league }) {
   if (error) return <section className="playoff-card"><h2>Mock draft</h2><p className="playoff-error">{error}</p></section>;
   if (!data) return <section className="playoff-card"><p className="playoff-muted">Loading players...</p></section>;
 
-  const fieldNote = data.source === 'projected'
+  const fieldNote = data.source === 'all'
+    ? "NFL standings didn't load, so this mock uses players from every NFL team."
+    : data.source === 'projected'
     ? `Uses the 14 teams in playoff position today (${data.field.map((t) => t.team).join(', ')}). Changes as the race does.`
     : `Uses your league's ${data.field.length} NFL playoff teams.`;
 

@@ -490,6 +490,8 @@ export interface PlayoffDeps {
 }
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const raceWhy = (deps: PlayoffDeps) => { const w = (deps.nflRace as { lastError?: string } | undefined)?.lastError; return w ? ` (${w})` : ''; };
+
 const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ctx.playerPool();
 
 export function newJoinCode() {
@@ -613,6 +615,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const l = found.league;
     return ok({ id: l.id, name: l.name, season: l.season, commissionerName: l.commissionerName, teams: l.teams.length });
   }
+  // Public (no sign-in needed): nothing private in it.
+  // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
+  if (parts[1] === 'nfl' && method === 'GET') {
+    const season = Math.trunc(Number(parts[2])) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
+    const race = deps.nflRace ? await deps.nflRace(season).catch(() => null) : null;
+    if (!race) return { status: 503, body: `NFL standings are not available right now. Try again in a minute.${raceWhy(deps)}` };
+    return ok({ ...race, clinched: fieldClinched(race) });
+  }
   const userId = ctx.userId;
   if (!userId) return { status: 401, body: 'Sign in first.' };
   const body = (data && typeof data === 'object' ? data : {}) as Body;
@@ -620,13 +630,6 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   const id = parts[1];
   const action = parts[2];
 
-  // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
-  if (id === 'nfl' && method === 'GET') {
-    const season = Math.trunc(Number(action)) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
-    const race = deps.nflRace ? await deps.nflRace(season).catch(() => null) : null;
-    if (!race) return { status: 503, body: 'NFL standings are not available right now. Try again in a minute.' };
-    return ok({ ...race, clinched: fieldClinched(race) });
-  }
 
   if (!id && method === 'GET') {
     const list = await deps.store.listFor(userId);
@@ -700,15 +703,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const found = await deps.store.get(id);
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     let field = found.league.settings.playoffTeams;
-    let source: 'league' | 'projected' = 'league';
+    let source: 'league' | 'projected' | 'all' = 'league';
     if (!field.length) {
       const race = deps.nflRace ? await deps.nflRace(found.league.season).catch(() => null) : null;
-      if (!race) return { status: 503, body: 'NFL standings are not available right now. Try again in a minute.' };
-      field = projectedField(race);
-      source = 'projected';
+      // Without live standings, practice with every NFL team rather than not at all.
+      if (race) { field = projectedField(race); source = 'projected'; } else source = 'all';
     }
     const teams = new Set(field.map((t) => t.team));
-    const players = poolOf(ctx, deps).filter((p: Player) => teams.has(p.team))
+    const players = poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team))
       .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}) }));
     return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
   }
