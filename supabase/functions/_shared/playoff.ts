@@ -90,6 +90,8 @@ export interface Settings {
   challenges: Challenge[];
   notes: string;
   bowls: string[];
+  /** The organizer typed the bowl list by hand, so ESPN doesn't replace it. */
+  bowlsManual?: boolean;
   /** Members may offer and accept bowl swaps (organizer closes it once the games start). */
   bowlTradesOpen: boolean;
   /** Seconds per pick in the live draft (0 = no clock). When it runs out, the best player left is picked. */
@@ -123,7 +125,12 @@ export interface PlayoffLeague {
   /** Rush + receiving yards by player id and round (for the yards challenge). */
   yards: Record<string, Partial<Record<Round, number>>>;
   pointsUpdatedAt: string | null;
-  challenges: Record<string, { winners: string[] }>;
+  /** Longest TD play (rush or catch) and real game points scored (TDs, 2-pt tries; D/ST TDs and safeties), by player and round. */
+  plays?: Record<string, Partial<Record<Round, { td: number; game: number }>>>;
+  /** Rounds whose NFL games are all final (ESPN). Challenge winners are filled in from the stats then. */
+  roundsFinal?: Partial<Record<Round, boolean>>;
+  /** auto = worked out from the stats once the round ended; the organizer's own pick replaces it. */
+  challenges: Record<string, { winners: string[]; auto?: boolean; why?: string }>;
   finalScore: { winner: string; winnerScore: number; loserScore: number } | null;
   bowlOffers: BowlOffer[];
   /** The last bowl games of the college season, pulled from ESPN's public scoreboard (names, dates, final scores). */
@@ -186,6 +193,33 @@ const membersOf = (l: PlayoffLeague) => [...new Set([l.commissionerId, ...l.team
 const ESPN_CFB = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football';
 const BOWL_CHECK_MS = 30 * 60 * 1000;
 export const BOWL_COUNT = 14;
+
+/** Midnight UTC on the second Saturday of January after the season: NFL Wild Card weekend. */
+export function wildCardStart(season: number): number {
+  const jan1 = new Date(Date.UTC(season + 1, 0, 1));
+  const firstSat = 1 + ((6 - jan1.getUTCDay() + 7) % 7);
+  return Date.UTC(season + 1, 0, firstSat + 7);
+}
+
+/**
+ * The games the draw (and switching) uses: every bowl game played before the NFL playoffs start, so all the
+ * bowl scores are in before the draft. If that's somehow fewer than one per team, the last ones of the season.
+ */
+export function drawGames(games: BowlGame[], season: number, teamCount: number): BowlGame[] {
+  const cutoff = wildCardStart(season);
+  const before = games.filter((g) => { const t = Date.parse(g.date); return !Number.isFinite(t) || t < cutoff; });
+  const need = Math.max(teamCount, 1);
+  return before.length >= need ? before : games.slice(-Math.max(BOWL_COUNT, need));
+}
+
+/** "Alamo Bowl" (typed or from the old default list) -> "Valero Alamo Bowl" when exactly one ESPN game matches. */
+export function matchBowlName(name: string, games: BowlGame[]): string | null {
+  if (games.some((g) => g.name === name)) return name;
+  const key = name.toLowerCase().replace(/ game$/, '').trim();
+  if (key.length < 4) return null;
+  const hits = games.filter((g) => g.name.toLowerCase().includes(key));
+  return hits.length === 1 ? hits[0].name : null;
+}
 
 /** "Rose Bowl Game Presented by Prudential" -> "Rose Bowl Game"; sponsor tails are dropped. */
 export function cleanBowlName(raw: string): string {
@@ -273,8 +307,7 @@ export async function syncBowls(l: PlayoffLeague, fetchJson: FetchJson): Promise
     games = parseBowlBoard(await fetchJson(`${ESPN_CFB}/scoreboard?seasontype=3&dates=${l.season}&groups=80&limit=300`));
   } catch { return false; }
   if (!games.length) return true;
-  const count = Math.max(BOWL_COUNT, l.teams.length);
-  const last = games.slice(-count);
+  const last = drawGames(games, l.season, l.teams.length);
   const known = new Map((l.bowlGames ?? []).map((g) => [g.id, g]));
   // A drawn bowl keeps its name even if ESPN later adds the matchup to a "#2"-style name.
   const nameById = new Map((l.bowlGames ?? []).map((g) => [g.id, g.name]));
@@ -287,9 +320,17 @@ export async function syncBowls(l: PlayoffLeague, fetchJson: FetchJson): Promise
       try { g.yards = parseTotalYards(await fetchJson(`${ESPN_CFB}/summary?event=${g.id}`)); } catch { /* next time */ }
     }
   }
-  // Every bowl game is kept (to show); the draw uses the last ones of the season.
+  // Every bowl game is kept (to show); the draw uses the ones played before the NFL playoffs.
   l.bowlGames = games;
-  if (!l.teams.some((t) => t.bowl)) l.settings.bowls = last.map((g) => g.name);
+  if (!l.settings.bowlsManual) l.settings.bowls = last.map((g) => g.name);
+  // Bowls handed out under a short name (before ESPN could be reached) move to ESPN's game of that name.
+  const taken = new Set(l.teams.map((t) => t.bowl).filter(Boolean));
+  for (const t of l.teams) {
+    if (!t.bowl || games.some((g) => g.name === t.bowl)) continue;
+    const m = matchBowlName(t.bowl, games);
+    if (m && !taken.has(m)) { taken.delete(t.bowl); taken.add(m); t.bowl = m; }
+    if (t.bowlDrawn) t.bowlDrawn = matchBowlName(t.bowlDrawn, games) ?? t.bowlDrawn;
+  }
   for (const t of l.teams) {
     const g = games.find((x) => x.name === t.bowl);
     if (!g || g.state !== 'post' || g.total == null) continue;
@@ -426,6 +467,14 @@ export function challengeSuggestions(l: PlayoffLeague): Record<string, { teamIds
   const yds = picks.filter((p) => typeof l.yards[p.player.id]?.DIV === 'number')
     .map((p) => ({ teamId: p.teamId, value: l.yards[p.player.id].DIV!, label: `${p.player.name} ${l.yards[p.player.id].DIV} yds` }));
   const divYds = best(yds); if (divYds) out['div-yds'] = divYds;
+  const play = (id: string, r: Round) => l.plays?.[id]?.[r];
+  const tds = picks.filter((p) => (play(p.player.id, 'DIV')?.td ?? 0) > 0)
+    .map((p) => ({ teamId: p.teamId, value: play(p.player.id, 'DIV')!.td, label: `${p.player.name} ${play(p.player.id, 'DIV')!.td}-yard TD` }));
+  const divTd = best(tds); if (divTd) out['div-td'] = divTd;
+  // Real points a player put on the scoreboard; kickers don't count, defenses do (their TDs and safeties).
+  const scorers = picks.filter((p) => slotPos(p.player.position) !== 'K' && (play(p.player.id, 'CONF')?.game ?? 0) > 0)
+    .map((p) => ({ teamId: p.teamId, value: play(p.player.id, 'CONF')!.game, label: `${p.player.name} ${play(p.player.id, 'CONF')!.game} game pts` }));
+  const confPts = best(scorers); if (confPts) out['conf-pts'] = confPts;
   const confTeams = l.teams.filter((t) => picks.some((p) => p.teamId === t.id && pts(p.player.id, 'CONF') != null))
     .map((t) => ({ teamId: t.id, value: round1(picks.filter((p) => p.teamId === t.id).reduce((s, p) => s + (pts(p.player.id, 'CONF') ?? 0), 0)), label: t.name }));
   const confLow = best(confTeams.map((r) => ({ ...r, label: `${r.label} ${r.value} pts` })), true); if (confLow) out['conf-low'] = confLow;
@@ -476,9 +525,73 @@ export async function refreshPoints(l: PlayoffLeague, fetchJson: FetchJson): Pro
       if (l.points[id]?.[round] !== pts) { (l.points[id] ??= {})[round] = pts; changed = true; }
       const yds = round1((Number(stats.rush_yd) || 0) + (Number(stats.rec_yd) || 0));
       if (yds && l.yards[id]?.[round] !== yds) { (l.yards[id] ??= {})[round] = yds; changed = true; }
+      const n = (k: string) => Number(stats[k]) || 0;
+      const isDef = /^sleeper-[A-Z]{2,3}$/.test(id) || (row.player as Record<string, unknown> | undefined)?.position === 'DEF';
+      const td = Math.max(n('rush_td_lng'), n('rec_td_lng'), n('kr_td_lng'), n('pr_td_lng'));
+      const game = isDef ? 6 * (n('def_td') + n('def_st_td')) + 2 * n('safe')
+        : 6 * (n('anytime_tds') || n('rush_td') + n('rec_td') + n('st_td') + n('fum_rec_td')) + 2 * (n('rush_2pt') + n('rec_2pt'));
+      const before = l.plays?.[id]?.[round];
+      if (!before || before.td !== td || before.game !== game) { ((l.plays ??= {})[id] ??= {})[round] = { td, game }; changed = true; }
     }
   }
   return changed;
+}
+
+const ESPN_NFL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+/** ESPN's postseason week for each round (week 4 is the Pro Bowl). */
+const ESPN_WEEK: Record<Round, number> = { WC: 1, DIV: 2, CONF: 3, SB: 5 };
+const NFL_ALIAS: Record<string, string> = { WSH: 'WAS', JAC: 'JAX', LA: 'LAR' };
+
+/**
+ * NFL playoff results from ESPN: which rounds are over, the teams that lost (added to the eliminated list),
+ * and the Super Bowl final score. Returns false when ESPN couldn't be reached.
+ */
+export async function syncNflResults(l: PlayoffLeague, fetchJson: FetchJson): Promise<boolean> {
+  let reached = false;
+  for (const round of ROUNDS) {
+    let board: Record<string, unknown>;
+    try { board = (await fetchJson(`${ESPN_NFL}?seasontype=3&week=${ESPN_WEEK[round]}&dates=${l.season}`) ?? {}) as Record<string, unknown>; } catch { continue; }
+    reached = true;
+    const events = (Array.isArray(board.events) ? board.events : []) as Record<string, unknown>[];
+    const done = events.filter((e) => ((e.status as Record<string, unknown>)?.type as Record<string, unknown>)?.completed === true);
+    if (events.length && done.length === events.length) (l.roundsFinal ??= {})[round] = true;
+    for (const e of done) {
+      const comp = ((Array.isArray(e.competitions) ? e.competitions[0] : null) ?? {}) as Record<string, unknown>;
+      const teams = (Array.isArray(comp.competitors) ? comp.competitors : []) as Record<string, unknown>[];
+      const abbr = (c: Record<string, unknown>) => { const a = String((c.team as Record<string, unknown>)?.abbreviation ?? '').toUpperCase(); return NFL_ALIAS[a] ?? a; };
+      const win = teams.find((c) => c.winner === true);
+      const lose = teams.find((c) => c.winner === false);
+      if (!win || !lose) continue;
+      if (NFL_TEAMS.includes(abbr(lose)) && !l.eliminated.includes(abbr(lose))) l.eliminated.push(abbr(lose));
+      if (round === 'SB' && !l.finalScore && NFL_TEAMS.includes(abbr(win))) {
+        l.finalScore = { winner: abbr(win), winnerScore: Number(win.score) || 0, loserScore: Number(lose.score) || 0 };
+      }
+    }
+  }
+  return reached;
+}
+
+/** Once a round is over, its challenges go to the stats leader (kept up to date for stat fixes) unless the organizer picked. */
+export function autoChallenges(l: PlayoffLeague): boolean {
+  const tips = challengeSuggestions(l);
+  let changed = false;
+  for (const c of l.settings.challenges) {
+    const tip = tips[c.key];
+    const cur = l.challenges[c.key];
+    const over = l.roundsFinal?.[c.round] || (c.key === 'sb-guess' && !!l.finalScore);
+    if (!tip || !over || (cur && !cur.auto)) continue;
+    if (cur && cur.why === tip.why && cur.winners.join() === tip.teamIds.join()) continue;
+    l.challenges[c.key] = { winners: tip.teamIds, auto: true, why: tip.why };
+    changed = true;
+  }
+  return changed;
+}
+
+/** Points, NFL results and auto challenge winners, all in one go. */
+export async function refreshAll(l: PlayoffLeague, fetchJson: FetchJson): Promise<void> {
+  await refreshPoints(l, fetchJson).catch(() => false);
+  await syncNflResults(l, fetchJson).catch(() => false);
+  autoChallenges(l);
 }
 
 // ---- What the page gets --------------------------------------------------------
@@ -596,6 +709,7 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
   if ('bowls' in body) {
     if (!Array.isArray(body.bowls) || body.bowls.length > 60) return 'Up to 60 bowl games.';
     s.bowls = [...new Set(body.bowls.map((b) => str(b, 80)).filter(Boolean))];
+    s.bowlsManual = true;
   }
   if ('challenges' in body) {
     if (!Array.isArray(body.challenges) || body.challenges.length > 20) return 'Bad challenge list.';
@@ -698,7 +812,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       if (race && autoFillPlayoffTeams(league, race, ctx.now().toISOString())) dirty = true;
     }
     if (league.draft.status === 'done' && stale) {
-      await refreshPoints(league, ctx.fetchJson).catch(() => false);
+      await refreshAll(league, ctx.fetchJson);
       league.pointsUpdatedAt = ctx.now().toISOString();
       dirty = true;
     }
@@ -728,7 +842,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const shared = sharedPositions(l, poolOf(ctx, deps));
     const pool = poolOf(ctx, deps)
       .filter((p: Player) => teams.has(p.team) && (!taken.has(p.id) || shared.has(slotPos(p.position))))
-      .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(p.injury ? { injury: p.injury } : {}) }));
+      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok(pool);
   }
 
@@ -745,7 +859,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     }
     const teams = new Set(field.map((t) => t.team));
     const players = poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team))
-      .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}) }));
+      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
   }
 
@@ -986,8 +1100,13 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       if (!isComm(found.league)) return forbidden();
       // Fetch outside the save loop (slow), then save the numbers.
       const copy = clone(found.league);
-      await refreshPoints(copy, ctx.fetchJson);
-      return mutate(ctx, deps, id, (l) => { l.points = copy.points; l.yards = copy.yards; l.pointsUpdatedAt = now(); });
+      await refreshAll(copy, ctx.fetchJson);
+      return mutate(ctx, deps, id, (l) => {
+        l.points = copy.points; l.yards = copy.yards; l.plays = copy.plays; l.roundsFinal = copy.roundsFinal; l.pointsUpdatedAt = now();
+        l.eliminated = [...new Set([...l.eliminated, ...copy.eliminated])];
+        if (!l.finalScore && copy.finalScore) l.finalScore = copy.finalScore;
+        autoChallenges(l);
+      });
     }
     case 'challenge':
       return mutate(ctx, deps, id, (l) => {
@@ -1018,6 +1137,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const ls = Math.trunc(Number(body.loserScore));
         if (!NFL_TEAMS.includes(winner) || !(ws >= 0) || !(ls >= 0) || ls > ws) return bad('Enter the winner and the final score.');
         l.finalScore = { winner, winnerScore: ws, loserScore: ls };
+        autoChallenges(l);
       });
     case 'bowls': {
       // bowls/refresh, bowls/random, bowls/pick, bowls/offer, bowls/answer, bowls/swap
@@ -1027,6 +1147,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const found = await deps.store.get(id);
         if (found && isComm(found.league)) {
           const copy = clone(found.league);
+          // "Update from ESPN now" goes back to ESPN's list even if the list was typed by hand.
+          copy.settings.bowlsManual = false;
           if (await syncBowls(copy, ctx.fetchJson)) fresh = copy;
         }
       }
@@ -1045,8 +1167,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (sub === 'refresh') {
           if (!isComm(l)) return forbidden();
           if (!fresh) return bad("Couldn't reach ESPN for bowl games. Try again in a bit.");
-          l.bowlGames = fresh.bowlGames; l.settings.bowls = fresh.settings.bowls; l.bowlsCheckedAt = now();
-          for (const t of l.teams) { const f = fresh.teams.find((x) => x.id === t.id); if (f && f.bowl === t.bowl) { t.bowlPoints = f.bowlPoints; t.bowlHigh = f.bowlHigh; t.bowlYards = f.bowlYards; } }
+          l.bowlGames = fresh.bowlGames; l.settings.bowls = fresh.settings.bowls; l.settings.bowlsManual = false; l.bowlsCheckedAt = now();
+          for (const t of l.teams) { const f = fresh.teams.find((x) => x.id === t.id); if (f && f.bowl !== t.bowl && f.bowl && !l.teams.some((x) => x.bowl === f.bowl)) { t.bowl = f.bowl; t.bowlDrawn = f.bowlDrawn; } if (f && f.bowl === t.bowl) { t.bowlPoints = f.bowlPoints; t.bowlHigh = f.bowlHigh; t.bowlYards = f.bowlYards; } }
           if (fresh.orderSetBy === 'bowl' && l.draft.status === 'setup' && l.orderSetBy !== 'manual' && l.orderSetBy !== 'random') { l.draft.order = bowlOrder(l); l.orderSetBy = 'bowl'; }
           return;
         }
@@ -1080,7 +1202,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           if (!team) return bad('Join the league first.');
           if (team.ownerId !== userId && !isComm(l)) return forbidden('You can only change your own bowl game.');
           const name = str(body.bowl, 120);
-          const options = l.bowlGames?.length ? l.bowlGames.map((g) => g.name) : l.settings.bowls;
+          // Members pick from the draw list (games before the NFL playoffs); the organizer can use any game.
+          const all = [...(l.settings.bowls ?? []), ...(l.bowlGames ?? []).map((g) => g.name)];
+          const options = isComm(l) || !l.settings.bowls?.length ? all : l.settings.bowls;
           if (!options.includes(name)) return bad('Pick a bowl game from the list.');
           if (team.bowl === name) return;
           const holder = l.teams.find((t) => t !== team && t.bowl === name);

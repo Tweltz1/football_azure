@@ -116,6 +116,8 @@ const dnd = {
 };
 
 async function fetchJson(url: string): Promise<unknown> {
+  // ESPN turns away requests that don't look like a browser (bowl games, scores).
+  if (/^https:\/\/[a-z.]*espn\.com\//.test(url)) return await espnJson(url);
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`GET ${url} failed with ${response.status}`);
   return await response.json();

@@ -14,9 +14,17 @@ export interface NflRaceTeam {
   playoffPct: number | null; superBowlPct: number | null; winSuperBowlPct: number | null;
 }
 
-export interface NflRace { season: number; updatedAt: string; teams: NflRaceTeam[]; oddsFrom: string | null }
+/** A regular-season game not played yet (or playing now). */
+export interface NflGame { week: number; date: string; home: string; away: string; state: 'pre' | 'in' }
+
+export interface NflRace {
+  season: number; updatedAt: string; teams: NflRaceTeam[]; oddsFrom: string | null;
+  /** Regular-season games left, all teams (empty once the regular season is over or if ESPN's scoreboard failed). */
+  games?: NflGame[];
+}
 
 const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/football/nfl/standings';
+const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 const FPI = 'https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en';
 const ALIAS: Record<string, string> = { WSH: 'WAS', JAC: 'JAX', LA: 'LAR' };
 const abbr = (raw: unknown) => { const a = String(raw ?? '').toUpperCase(); return ALIAS[a] ?? a; };
@@ -108,13 +116,45 @@ export function parseOdds(fpi: unknown): Map<string, { playoff: number | null; s
   return out;
 }
 
+/** Regular-season games on an ESPN scoreboard that aren't final yet. */
+export function parseGamesLeft(board: unknown): NflGame[] {
+  const out: NflGame[] = [];
+  for (const raw of arr(obj(board).events)) {
+    const e = obj(raw);
+    if (Number(obj(e.seasonType).type ?? obj(e.season).type ?? 2) !== 2) continue;
+    const c = obj(arr(e.competitions)[0]);
+    const st = obj(obj(e.status ?? c.status).type);
+    if (st.completed === true || st.state === 'post') continue;
+    const comps = arr(c.competitors).map(obj);
+    const side = (h: string) => abbr(obj(comps.find((x) => x.homeAway === h)?.team).abbreviation);
+    const home = side('home'), away = side('away');
+    if (!home || !away) continue;
+    out.push({ week: Number(obj(e.week).number) || 0, date: String(e.date ?? ''), home, away, state: st.state === 'in' ? 'in' : 'pre' });
+  }
+  return out;
+}
+
+/** Every regular-season game left: this week's scoreboard, then each later week through 18. */
+export async function loadGamesLeft(fetchJson: FetchJson, season: number): Promise<NflGame[]> {
+  const now = obj(await fetchJson(`${SCOREBOARD}?dates=${season}&seasontype=2`));
+  const week = Number(obj(now.week).number) || 0;
+  if (!week) return [];
+  const later = await Promise.all(Array.from({ length: Math.max(0, 18 - week) }, (_, i) =>
+    fetchJson(`${SCOREBOARD}?dates=${season}&seasontype=2&week=${week + 1 + i}`).catch(() => null)));
+  const games = [now, ...later].flatMap(parseGamesLeft);
+  const seen = new Set<string>();
+  return games.filter((g) => { const k = `${g.week}${g.home}${g.away}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export async function loadNflRace(fetchJson: FetchJson, season: number, now: Date): Promise<NflRace> {
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
   let standingsError = '';
-  const [conf, div, fpi] = await Promise.all([
+  const [conf, div, fpi, games] = await Promise.all([
     fetchJson(`${STANDINGS}?season=${season}`).catch((e) => { standingsError = why(e); return null; }),
     fetchJson(`${STANDINGS}?season=${season}&level=3`).catch(() => null),
     fetchJson(`${FPI}&season=${season}`).catch(() => null),
+    loadGamesLeft(fetchJson, season).catch(() => [] as NflGame[]),
   ]);
   const teams = parseStandings(conf, div);
   if (teams.length < 28) throw new Error(standingsError || `ESPN standings had ${teams.length} teams`);
@@ -127,7 +167,7 @@ export async function loadNflRace(fetchJson: FetchJson, season: number, now: Dat
     t.status = statusOf(t.seed, t.clinch, t.playoffPct);
   }
   teams.sort((a, b) => a.conf.localeCompare(b.conf) || (a.seed ?? 99) - (b.seed ?? 99) || (b.playoffPct ?? -1) - (a.playoffPct ?? -1) || b.wins - a.wins);
-  return { season, updatedAt: now.toISOString(), teams, oddsFrom: odds.size ? 'ESPN Football Power Index' : null };
+  return { season, updatedAt: now.toISOString(), teams, oddsFrom: odds.size ? 'ESPN Football Power Index' : null, games };
 }
 
 /** loadNflRace with a 10-minute memory cache (1 minute after a failure), for the API. `lastError` says why the last try failed. */

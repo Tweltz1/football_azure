@@ -14,6 +14,7 @@ import { siteOrigin } from '../native/gamesApp';
 import './Playoffs.css';
 import NflRace from './PlayoffRace';
 import PlayoffBracket from './PlayoffBracket';
+import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
 import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 
@@ -569,6 +570,9 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const [players, setPlayers] = useState([]);
   const [pos, setPos] = useState('ALL');
   const [query, setQuery] = useState('');
+  const [nflTeam, setNflTeam] = useState('');
+  const [sortBy, setSortBy] = useState('best');
+  const [hurt, setHurt] = useState('');
   const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState({ name: '', position: 'QB', team: '' });
   const [rosterOf, setRosterOf] = useState(league.myTeamId || league.onClock || league.draft.order[0] || '');
@@ -588,11 +592,12 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const canPick = draft.status === 'live' && (league.isCommissioner || league.onClock === league.myTeamId);
   const needs = draft.status === 'live' ? openSlots(league, league.onClock) : [];
   const fits = (p) => needs.includes(p.position) || (['RB', 'WR', 'TE'].includes(p.position) && needs.includes('FLX'));
-  const matching = useMemo(() => players
+  const matching = useMemo(() => byTeam(players, nflTeam, sortBy)
     .filter((p) => pos === 'ALL' || p.position === pos)
-    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase())), [players, pos, query]);
-  // Players who fit an open spot of the team on the clock come first (late rounds: kickers and defenses).
-  const shown = (needs.length ? [...matching.filter(fits), ...matching.filter((p) => !fits(p))] : matching).slice(0, 150);
+    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase())), [players, pos, query, nflTeam, sortBy]);
+  // Players who fit an open spot of the team on the clock come first (late rounds: kickers and defenses),
+  // unless the list is sorted by team.
+  const shown = (needs.length && sortBy !== 'team' ? [...matching.filter(fits), ...matching.filter((p) => !fits(p))] : matching).slice(0, nflTeam ? 400 : 150);
 
   const pick = async (body) => {
     setBusy(true);
@@ -664,14 +669,16 @@ function DraftRoom({ league, act, teamName, reload, go }) {
               </div>
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search player or team" aria-label="Search players" />
             </div>
+            <TeamFilters teams={teamsIn(players)} team={nflTeam} setTeam={setNflTeam} sort={sortBy} setSort={setSortBy} />
             <ul className="playoff-players">
-              {shown.map((p) => (
+              {shown.map((p) => [
                 <li key={p.id} className={canPick && !fits(p) ? 'no-fit' : ''}>
                   <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                  <span className="playoff-pname">{p.name} <small>{p.team}{p.bye ? ' · BYE wk 1' : ''}{p.injury ? <span className="playoff-injury"> · {p.injury}</span> : null}</small></span>
+                  <span className="playoff-pname">{p.name} <small>{p.team}{p.bye ? ' · BYE wk 1' : ''}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                   <button type="button" disabled={!canPick || busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>Draft</button>
-                </li>
-              ))}
+                </li>,
+                hurt === p.id && <InjuryCard key={`${p.id}-injury`} p={p} />,
+              ])}
               {!shown.length && <li className="playoff-muted">No players match.</li>}
             </ul>
             {league.isCommissioner && (
@@ -922,6 +929,8 @@ function Rosters({ league, act }) {
 
 // ---- Challenges ----------------------------------------------------------------
 
+const AUTO_CHALLENGES = ['wc-def', 'wc-elim', 'div-td', 'div-yds', 'conf-pts', 'conf-low', 'sb-guess', 'sb-late'];
+
 function Challenges({ league, act, teamName }) {
   const s = league.settings;
   const myTeam = league.teams.find((t) => t.id === league.myTeamId);
@@ -948,8 +957,15 @@ function Challenges({ league, act, teamName }) {
                     <strong>{c.title}</strong>
                     {showMoney() && <span className="playoff-chip">{money(s.challengePrize)}{winners.length > 1 ? ' split' : ''}</span>}
                   </div>
-                  <p>{winners.length ? `Winner: ${winners.map(teamName).join(' and ')}` : <span className="playoff-muted">No winner yet</span>}</p>
-                  {tip && <p className="playoff-muted">From the stats: {tip.teamIds.map(teamName).join(' and ')} ({tip.why})</p>}
+                  {winners.length ? (
+                    <p className="playoff-challenge-winner">🏆 <strong>{winners.map(teamName).join(' and ')}</strong>
+                      {league.challenges[c.key]?.auto ? <small className="playoff-muted"> · {league.challenges[c.key].why} (from the stats)</small> : null}</p>
+                  ) : tip ? (
+                    <p>Leading now: <strong>{tip.teamIds.map(teamName).join(' and ')}</strong> <small className="playoff-muted">({tip.why}). Becomes the winner when the round's games are over.</small></p>
+                  ) : (
+                    <p className="playoff-muted">{AUTO_CHALLENGES.includes(c.key) ? 'Fills in on its own from the stats once the games are played.' : 'No winner yet. The organizer picks this one.'}</p>
+                  )}
+                  {tip && winners.length > 0 && !sameSet(tip.teamIds, winners) && <p className="playoff-muted">From the stats: {tip.teamIds.map(teamName).join(' and ')} ({tip.why})</p>}
                   {league.isCommissioner && (
                     <div className="playoff-chips">
                       {tip && !sameSet(tip.teamIds, winners) && <button type="button" className="playoff-primary" onClick={() => setWinners(c.key, tip.teamIds)}>Use that</button>}

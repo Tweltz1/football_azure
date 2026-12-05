@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
+import { racePath } from './racePath';
 
 const STATUS = {
   bye: ['Top seed', 'is-bye'],
@@ -39,6 +40,7 @@ export function useNflRace(season) {
 export default function NflRace({ season, myTeams = {} }) {
   const { race, error } = useNflRace(season);
   const [conf, setConf] = useState('AFC');
+  const [openTeam, setOpenTeam] = useState('');
   if (!race) return <section className="playoff-card"><p className="playoff-muted">{error || 'Loading the NFL playoff race...'}</p></section>;
   const teams = race.teams.filter((t) => t.conf === conf);
   const inField = teams.filter((t) => t.seed && t.seed <= 7);
@@ -46,8 +48,19 @@ export default function NflRace({ season, myTeams = {} }) {
   const row = (t) => {
     const [label, cls] = STATUS[t.status] || STATUS.hunt;
     const mine = myTeams[t.team];
+    const isOpen = openTeam === t.team;
+    const toggle = () => setOpenTeam(isOpen ? '' : t.team);
     return (
-      <li key={t.team} className={`race-row ${cls}`}>
+      <React.Fragment key={t.team}>
+      <li
+        className={`race-row ${cls}${isOpen ? ' is-open' : ''}`}
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
+        title="What needs to happen"
+        onClick={toggle}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
+      >
         <span className="race-seed">{t.seed && t.seed <= 7 ? t.seed : ''}</span>
         <span className="race-team">
           <strong>{t.team}</strong> <small>{t.record}</small>
@@ -63,6 +76,8 @@ export default function NflRace({ season, myTeams = {} }) {
         </span>
         <span className="race-sb playoff-hide-sm" title="Chance to reach the Super Bowl">{pct(t.superBowlPct)}</span>
       </li>
+      {isOpen && <TeamPath team={t.team} race={race} />}
+      </React.Fragment>
     );
   };
   return (
@@ -83,8 +98,44 @@ export default function NflRace({ season, myTeams = {} }) {
       <p className="race-line">In the hunt</p>
       <ol className="race-list">{rest.map(row)}</ol>
       <p className="playoff-muted race-foot">
-        Seeds 1-4 lead their division (1 gets the only bye), 5-7 are wild cards. Odds{race.oddsFrom ? ` from ${race.oddsFrom}` : ''}.
+        Tap a team to see what it needs. Seeds 1-4 lead their division (1 gets the only bye), 5-7 are wild cards. Odds{race.oddsFrom ? ` from ${race.oddsFrom}` : ''}.
       </p>
     </section>
+  );
+}
+
+const shortDate = (d) => { const x = new Date(d); return Number.isNaN(x.getTime()) ? '' : x.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+
+function TeamPath({ team, race }) {
+  const p = racePath(team, race);
+  if (!p) return null;
+  return (
+    <li className="race-path">
+      <h3>{p.title}</h3>
+      <ul className="race-path-lines">{p.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      {p.games.length > 0 && (
+        <>
+          <p className="bracket-label">Games left</p>
+          <div className="race-path-games">
+            {p.games.map((g) => (
+              <span key={`${g.week}${g.opp}`} className={`race-path-game${g.rival ? ' is-rival' : ''}`} title={g.rival ? 'Against a team in the race' : ''}>
+                <small>Wk {g.week} · {shortDate(g.date)}</small>
+                <strong>{g.home ? 'vs' : '@'} {g.opp}</strong>
+                {(g.rival || g.division) && <small>{g.rival ? 'big one' : 'division'}</small>}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+      {p.rootAgainst.some((r) => r.opps.length) && (
+        <>
+          <p className="bracket-label">Root against</p>
+          <ul className="race-path-lines">
+            {p.rootAgainst.filter((r) => r.opps.length).map((r) => <li key={r.team}><strong>{r.team}</strong> <small className="playoff-muted">plays {r.opps.join(', ')}</small></li>)}
+          </ul>
+        </>
+      )}
+      <p className="playoff-muted race-path-note">Ties on record go to NFL tiebreakers (head-to-head, division record, conference record), so treat this as a guide.</p>
+    </li>
   );
 }
