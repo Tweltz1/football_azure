@@ -30,7 +30,9 @@ on:
         default: "350"
         type: string
   schedule:
+    # 5 AM and 4 PM Central: the afternoon run picks up the day's NFL injury reports (Playoff League player status).
     - cron: "0 11 * * *"
+    - cron: "0 22 * * *"
 
 # The live site (Cloudflare Pages) builds from this branch. Scheduled runs always use the
 # default branch's copy of this file, so it must name the live branch explicitly.
