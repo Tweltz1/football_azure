@@ -1,23 +1,17 @@
-name: Playoff demo league copy (temporary)
+name: Playoff demo league public (temporary)
 on:
   push:
     branches: [probe-espn-wuwybo]
-permissions:
-  contents: write
 jobs:
-  copy:
-    if: "!contains(github.event.head_commit.message, '[skip probe]')"
+  pub:
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          jq -n --arg q "select data from playoff_leagues where id = 'rcd9bwnzbd28'" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @- | jq '.[0].data' > raw.json
-          uid=$(jq -r .commissionerId raw.json); echo "::add-mask::$uid"
-          sed "s/$uid/tyler/g" raw.json | jq '.viewers = []' > demo-live.json; rm raw.json
-          grep -c "$uid" demo-live.json || true
-          jq '{name, picks: (.draft.picks|length), pts: .pointsUpdatedAt}' demo-live.json
-          git config user.name bot; git config user.email bot@example.com
-          git add demo-live.json && git commit -m "demo copy [skip probe]" && git push
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @-; }
+          q "update playoff_leagues set data = jsonb_set(jsonb_set(data, '{publicView}', 'true'), '{settings,venmo}', '\"\"'), version = version + 1 where id = 'rcd9bwnzbd28'"; echo
+          q "select data->>'publicView' as pub, data->'settings'->>'venmo' as venmo, version from playoff_leagues where id = 'rcd9bwnzbd28'"; echo
+          sleep 90
+          curl -sS https://nkwedlskhnojseeroezm.supabase.co/functions/v1/api/playoff/rcd9bwnzbd28 -H "apikey: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}" -H "Authorization: Bearer ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}" | head -c 300; echo
