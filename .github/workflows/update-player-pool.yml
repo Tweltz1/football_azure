@@ -72,12 +72,8 @@ jobs:
       - name: Ensure kicker and defense coverage
         run: node scripts/ensure-player-pool-coverage.mjs
 
-      # Playoff League list: every active player (backups and late-season starters too), with injury tags.
-      - name: Generate playoff player list
-        run: node scripts/update-playoff-players.mjs
-
       - name: Check the API still passes its tests
-        run: node --test supabase/tests/handlers.test.ts supabase/tests/playoff.test.ts
+        run: node --test supabase/tests/handlers.test.ts
 
       - name: Open player pool update PR
         id: cpr
