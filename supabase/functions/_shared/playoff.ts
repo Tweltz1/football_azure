@@ -11,6 +11,7 @@ import type { Ctx, Res } from './handlers.ts';
 import type { Player } from './models.ts';
 
 import type { NflRace } from './nflRace.ts';
+import { cleanCustom, scoreStats, scoringTable } from './playoffScoring.ts';
 
 export const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'] as const;
 export type Round = typeof ROUNDS[number];
@@ -81,6 +82,8 @@ export interface Settings {
   draftAt: string;
   slots: string[];
   scoring: 'std' | 'half' | 'ppr';
+  /** The organizer's changes to the preset's values (playoffScoring.ts keys). Empty = Sleeper's own points. */
+  scoringCustom?: Record<string, number>;
   buyIn: number;
   payouts: number[];
   challengePrize: number;
@@ -518,15 +521,16 @@ export async function refreshPoints(l: PlayoffLeague, fetchJson: FetchJson): Pro
       const stats = (row.stats && typeof row.stats === 'object' ? row.stats : {}) as Record<string, unknown>;
       const played = stats.gp != null ? Number(stats.gp) > 0 : Object.keys(stats).some((k) => k.startsWith('pts_'));
       if (!played) continue;
+      const isDef = /^sleeper-[A-Z]{2,3}$/.test(id) || (row.player as Record<string, unknown> | undefined)?.position === 'DEF';
+      const custom = l.settings.scoringCustom ?? {};
       const std = Number(stats.pts_std) || 0;
       const rec = Number(stats.rec) || 0;
-      const value = stats[key] != null ? Number(stats[key]) || 0 : key === 'pts_ppr' ? std + rec : key === 'pts_half_ppr' ? std + rec / 2 : std;
-      const pts = round1(value);
+      const sleeper = stats[key] != null ? Number(stats[key]) || 0 : key === 'pts_ppr' ? std + rec : key === 'pts_half_ppr' ? std + rec / 2 : std;
+      const pts = round1(Object.keys(custom).length ? scoreStats(stats, l.settings.scoring, custom, isDef, sleeper) : sleeper);
       if (l.points[id]?.[round] !== pts) { (l.points[id] ??= {})[round] = pts; changed = true; }
       const yds = round1((Number(stats.rush_yd) || 0) + (Number(stats.rec_yd) || 0));
       if (yds && l.yards[id]?.[round] !== yds) { (l.yards[id] ??= {})[round] = yds; changed = true; }
       const n = (k: string) => Number(stats[k]) || 0;
-      const isDef = /^sleeper-[A-Z]{2,3}$/.test(id) || (row.player as Record<string, unknown> | undefined)?.position === 'DEF';
       const td = Math.max(n('rush_td_lng'), n('rec_td_lng'), n('kr_td_lng'), n('pr_td_lng'));
       const game = isDef ? 6 * (n('def_td') + n('def_st_td')) + 2 * n('safe')
         : 6 * (n('anytime_tds') || n('rush_td') + n('rec_td') + n('st_td') + n('fum_rec_td')) + 2 * (n('rush_2pt') + n('rec_2pt'));
@@ -611,6 +615,7 @@ export function view(l: PlayoffLeague, userId: string) {
     totalPicks: totalPicks(l),
     standings: standings(l),
     suggestions: challengeSuggestions(l),
+    scoringTable: scoringTable(l.settings.scoring, l.settings.scoringCustom),
     venmo: l.settings.venmo,
   };
 }
@@ -668,6 +673,13 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
     const sc = str(body.scoring);
     if (!['std', 'half', 'ppr'].includes(sc)) return 'Scoring must be standard, half PPR or PPR.';
     s.scoring = sc as Settings['scoring'];
+  }
+  if ('scoringCustom' in body) {
+    const c = cleanCustom(body.scoringCustom);
+    if (typeof c === 'string') return c;
+    // Values equal to the preset aren't changes.
+    const table = scoringTable(s.scoring, c);
+    s.scoringCustom = Object.fromEntries(table.flatMap((g) => g.rules).filter((r) => r.value !== r.default).map((r) => [r.key, r.value]));
   }
   if ('buyIn' in body) { const n = numOrNull(body.buyIn); if (n == null || n < 0 || n > 10000) return 'Buy-in must be a dollar amount.'; s.buyIn = round1(n); }
   if ('challengePrize' in body) { const n = numOrNull(body.challengePrize); if (n == null || n < 0 || n > 10000) return 'Challenge prize must be a dollar amount.'; s.challengePrize = round1(n); }
