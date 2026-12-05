@@ -423,3 +423,7 @@ button.bracket-team:focus-visible { outline: 2px solid var(--accent-ring); outli
 .playoff-injury-card, .playoff-players li.playoff-injury-card { list-style: none; display: grid; align-items: start; gap: 4px; padding: 10px 12px; margin: 0 0 6px; border-radius: 12px; background: var(--danger-soft); border: 1px solid var(--hairline-strong); font-size: 0.9rem; }
 .playoff-injury-card p { margin: 0; }
 .playoff-challenge-winner { font-size: 1rem; }
+/* ---- Team marks ---- */
+.team-mark { display: inline-block; flex: 0 0 auto; vertical-align: -4px; object-fit: contain; border-radius: 50%; background: #fff; padding: 1px; margin-right: 4px; box-shadow: 0 0 0 1px var(--hairline); }
+.team-mark-badge { padding: 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.bracket-team .team-mark, .bracket-bye-chip .team-mark { margin-right: 0; }
