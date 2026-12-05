@@ -358,3 +358,7 @@ html.playoff-light .playoff-step-mark { color: #fff; }
 @media (max-width: 430px) {
   .playoff-back { display: none; }
 }
+/* Draft done: no player list, so roster and chat sit side by side above the board. */
+@media (min-width: 821px) {
+  .playoff-draft-grid.is-done { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "roster chat" "board board"; }
+}

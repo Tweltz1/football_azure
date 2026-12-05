@@ -194,7 +194,13 @@ export function PlayoffLeaguePage() {
 
   const act = useCallback(async (action, body, done) => {
     try {
-      const r = await axios.post(api(`/${leagueId}/${action}`), body || {});
+      // A dropped connection or a server hiccup gets one quiet retry (a pick that already landed is refused, not doubled).
+      const send = () => axios.post(api(`/${leagueId}/${action}`), body || {});
+      const r = await send().catch(async (e) => {
+        if (e?.response && e.response.status < 500) throw e;
+        await new Promise((ok) => setTimeout(ok, 900));
+        return send();
+      });
       setLeague({ ...r.data, loadedAt: Date.now() });
       setError('');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
@@ -569,10 +575,11 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const canPick = draft.status === 'live' && (league.isCommissioner || league.onClock === league.myTeamId);
   const needs = draft.status === 'live' ? openSlots(league, league.onClock) : [];
   const fits = (p) => needs.includes(p.position) || (['RB', 'WR', 'TE'].includes(p.position) && needs.includes('FLX'));
-  const shown = useMemo(() => players
+  const matching = useMemo(() => players
     .filter((p) => pos === 'ALL' || p.position === pos)
-    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()))
-    .slice(0, 150), [players, pos, query]);
+    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase())), [players, pos, query]);
+  // Players who fit an open spot of the team on the clock come first (late rounds: kickers and defenses).
+  const shown = (needs.length ? [...matching.filter(fits), ...matching.filter((p) => !fits(p))] : matching).slice(0, 150);
 
   const pick = async (body) => {
     setBusy(true);
@@ -616,6 +623,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                   ? <button type="button" onClick={() => act('pause', { resume: true }, 'Clock running.')}>Resume</button>
                   : <button type="button" onClick={() => act('pause', {}, 'Clock paused.')}>Pause</button>)}
                 {pickCount > 0 && <button type="button" onClick={() => act('undo', {}, 'Last pick undone.')}>Undo</button>}
+                <button type="button" className="playoff-link" onClick={() => go('setup')}>Backups</button>
               </div>
             )}
           </div>
@@ -630,7 +638,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
         ))}
       </div>
 
-      <div className="playoff-draft-grid" data-panel={panel}>
+      <div className={`playoff-draft-grid${draft.status === 'done' ? ' is-done' : ''}`} data-panel={panel}>
         {draft.status === 'live' && (
           <section className="playoff-card playoff-pane-players">
             <div className="playoff-head">
@@ -1331,6 +1339,8 @@ function Setup({ league, act }) {
         {started && <p className="playoff-muted">The draft {league.draft.status === 'live' ? 'is running' : 'is done'}. Run it from the Draft tab: you can pick for any team, and members can pick for their own team when it's up.</p>}
       </section>
 
+      <Backups league={league} act={act} />
+
       <section className="playoff-card playoff-danger">
         <h2>Start over</h2>
         {started && <button type="button" onClick={() => { if (window.confirm('Clear every pick and go back to setup?')) act('reset', {}, 'Draft cleared.'); }}>Clear the draft</button>}
@@ -1340,6 +1350,36 @@ function Setup({ league, act }) {
         }}>Delete league</button>
       </section>
     </>
+  );
+}
+
+/** Organizer: every save is backed up; roll the league (draft included) back to any recent moment. */
+function Backups({ league, act }) {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const load = useCallback(() => {
+    axios.get(api(`/${league.id}/backups`)).then((r) => { setList(r.data); setError(''); }).catch((e) => setError(errText(e)));
+  }, [league.id]);
+  useEffect(() => { load(); }, [load, league.updatedAt]);
+  const shown = (list || []).slice(0, showAll ? 150 : 8);
+  const describe = (b) => (b.status === 'setup' ? `Before the draft · ${b.teams} teams` : `${b.status === 'done' ? 'Draft done' : 'Draft live'} · ${b.picks} picks${b.lastPick ? ` (last: ${b.lastPick})` : ''}`);
+  return (
+    <section className="playoff-card" id="playoff-backups">
+      <h2>Backups</h2>
+      <p className="playoff-muted">Every change is saved, and the copy before it is kept as a backup. If something goes wrong (a wrong pick, a cleared draft, a crash), roll back to any moment below. Restoring a live draft restarts the clock for whoever is up.</p>
+      {error && <p className="playoff-error">{error}</p>}
+      {list && !list.length && <p className="playoff-muted">No backups yet. They start with the next change.</p>}
+      <ul className="playoff-paylist">
+        {shown.map((b) => (
+          <li key={b.id}>
+            <span>{new Date(b.savedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })} <small>{describe(b)}</small></span>
+            <button type="button" onClick={() => { if (window.confirm(`Roll ${league.name} back to ${describe(b)}? Changes after it are replaced (they stay in this backup list).`)) act('restore', { backupId: b.id }, 'Restored from backup.'); }}>Restore</button>
+          </li>
+        ))}
+      </ul>
+      {list && list.length > 8 && <button type="button" className="playoff-link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${list.length}`}</button>}
+    </section>
   );
 }
 

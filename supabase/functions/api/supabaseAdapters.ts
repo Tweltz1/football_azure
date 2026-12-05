@@ -907,5 +907,11 @@ export function createPlayoffStore(db: SupabaseClient): PlayoffStore {
       const { error } = await db.from('playoff_leagues').delete().eq('id', id);
       if (error) throw error;
     },
+    async backups(id, limit) {
+      const { data, error } = await db.from('playoff_league_backups').select('id, data, saved_at').eq('league_id', id)
+        .order('id', { ascending: false }).limit(limit);
+      if (error) throw error;
+      return (data ?? []).map((r) => ({ id: Number(r.id), savedAt: String(r.saved_at), league: r.data as PlayoffLeague }));
+    },
   };
 }
