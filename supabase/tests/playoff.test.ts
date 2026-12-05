@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
+import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
@@ -359,6 +360,40 @@ test('NFL playoff race: seeds, wild cards, the hunt, odds and clinch marks from 
   assert.equal(by('CLE').status, 'hunt');
   assert.equal(by('MIA').status, 'out');
   assert.equal(by('MIA').playoffPct, 0);
+});
+
+test('custom scoring: changed values adjust Sleeper points, defense included', () => {
+  const qb = { pts_half_ppr: 20, pass_td: 2, pass_yd: 250, rec: 0 };
+  assert.equal(scoreStats(qb, 'half', {}, false, 20), 20);
+  // 6-point passing TDs: +2 per TD.
+  assert.equal(scoreStats(qb, 'half', { pass_td: 6 }, false, 20), 24);
+  const wr = { pts_half_ppr: 12, rec: 6 };
+  // Full PPR on top of a half-PPR league.
+  assert.equal(scoreStats(wr, 'half', { rec: 1 }, false, 12), 15);
+  const def = { sack: 3, int: 1, pts_allow: 10 };
+  // Sacks worth 2 and 7-13 points allowed worth 6 (tier worked out from raw points allowed).
+  assert.equal(scoreStats(def, 'half', { sack: 2, pts_allow_7_13: 6 }, true, 9), 9 + 3 + 2);
+  // Defense values don't touch offensive players and the other way round.
+  assert.equal(scoreStats({ sack: 1 }, 'half', { sack: 5 }, false, 0), 0);
+  assert.equal(scoreStats({ pass_td: 1 }, 'half', { pass_td: 6 }, true, 0), 0);
+  const table = scoringTable('ppr', { int: 3 });
+  const rows = table.flatMap((g) => g.rules);
+  assert.equal(rows.find((r) => r.key === 'rec')!.value, 1);
+  assert.equal(rows.find((r) => r.key === 'int')!.value, 3);
+  assert.ok(table.some((g) => g.who === 'def'));
+});
+
+test('custom scoring saved by the organizer and used on refresh', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  let r = await w.call('boss', 'POST', 'playoff/league123/settings', { scoring: 'ppr', scoringCustom: { pass_td: 6, rec: 1, sack: 'x' } });
+  assert.equal(r!.status, 400);
+  r = await w.call('boss', 'POST', 'playoff/league123/settings', { scoring: 'ppr', scoringCustom: { pass_td: 6, rec: 1, bogus: 3 } });
+  const l = r!.body as PlayoffLeague & { scoringTable: { rules: { key: string; value: number }[] }[] };
+  // rec 1 is the PPR default, so only the TD change is kept.
+  assert.deepEqual(l.settings.scoringCustom, { pass_td: 6 });
+  assert.equal(l.scoringTable.flatMap((g) => g.rules).find((x) => x.key === 'pass_td')!.value, 6);
+  assert.equal((await w.call('pat', 'POST', 'playoff/league123/settings', { scoringCustom: {} }))!.status, 403);
 });
 
 test('NFL games left from ESPN scoreboards: only games not final, by week', () => {

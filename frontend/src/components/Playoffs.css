@@ -576,3 +576,27 @@ html.playoff-light .ticker-item { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); 
 html.playoff-light .playoff-clock.is-me { background: linear-gradient(135deg, rgba(245, 184, 74, 0.26), transparent 65%), var(--surface); }
 html.playoff-light .playoff-bar { background: linear-gradient(90deg, rgba(12, 18, 36, 0.96), rgba(27, 31, 74, 0.96)); }
 html.playoff-light .playoff-bar button:not(.playoff-link) { color: #fff; }
+/* ---- Scoring ---- */
+.scoring-pill { background: var(--accent-soft); border-color: var(--accent-ring); color: var(--accent-text); }
+.scoring-presets { margin: 6px 0 12px; }
+.scoring-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.scoring-group { display: grid; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface-2); border-top: 4px solid var(--pos-wr); }
+.scoring-group.is-k { border-top-color: var(--pos-k); }
+.scoring-group.is-def { border-top-color: var(--pos-def); }
+.scoring-group h3 { margin: 0 0 6px; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
+.scoring-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--hairline); font-size: 0.9rem; }
+.scoring-row:last-child { border-bottom: none; }
+.scoring-row input { width: 84px; text-align: right; min-height: 34px; padding: 4px 8px; border-radius: 9px; }
+.scoring-row.is-custom span { color: var(--accent-text); font-weight: 700; }
+.scoring-row.is-custom input { border-color: var(--accent); }
+.scoring-row strong { font-variant-numeric: tabular-nums; }
+/* ---- Eliminated players ---- */
+.elim-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.66rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; color: #fff; background: #dc2626; vertical-align: 1px; }
+.playoff-roster-table tr.is-out td { opacity: 1; }
+.playoff-roster-table tr.is-out td:nth-child(2) { color: var(--muted); }
+.playoff-roster-table tr.is-out td:nth-child(2) > :first-child, .playoff-roster-table tr.is-out .slot-badge { opacity: 0.55; }
+.playoff-roster-table tr.is-out { background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(220, 38, 38, 0.05) 8px 16px); }
+.playoff-board td.is-out { opacity: 0.5; text-decoration: line-through; }
+.elim-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.elim-strip .elim-badge { margin-left: 0; }
+.elim-team { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; font-weight: 700; text-decoration: line-through; color: var(--muted); }

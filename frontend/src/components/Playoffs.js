@@ -226,6 +226,7 @@ export function PlayoffLeaguePage() {
     ['mock', 'Mock draft'],
     ['bracket', 'Playoff bracket'],
     ['challenges', 'Weekly challenges'],
+    ['scoring', 'Scoring'],
     ['bowls', 'Bowl games'],
     ...(showMoney() ? [['pay', 'Buy-in']] : []),
     ...(league.isCommissioner ? [['setup', 'Setup']] : []),
@@ -270,6 +271,7 @@ export function PlayoffLeaguePage() {
       {current === 'bracket' && <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={myNflTeams(league)} />}
       {current === 'challenges' && <Challenges {...props} />}
       {current === 'bowls' && <Bowls {...props} />}
+      {current === 'scoring' && <Scoring {...props} />}
       {current === 'pay' && <BuyIn {...props} />}
       {current === 'setup' && <Setup {...props} />}
 
@@ -535,7 +537,13 @@ function LeagueStandings({ league, act }) {
           </tbody>
         </table>
       </div>
-      <p className="playoff-muted">Tap a team to see its players.{league.eliminated.length > 0 ? ` Eliminated: ${league.eliminated.join(', ')}` : ''}</p>
+      <p className="playoff-muted">Tap a team to see its players. Alive counts players whose NFL team is still in the playoffs.</p>
+      {league.eliminated.length > 0 && (
+        <div className="elim-strip">
+          <span className="elim-badge">Out of the playoffs</span>
+          {league.eliminated.map((t) => <span key={t} className="elim-team"><TeamMark team={t} size={18} />{t}</span>)}
+        </div>
+      )}
       {league.isCommissioner && <Eliminated league={league} act={act} />}
     </section>
   );
@@ -551,7 +559,7 @@ function Eliminated({ league, act }) {
   return (
     <div className="playoff-sub">
       <h3>Knocked out (organizer)</h3>
-      <p className="playoff-muted">Tap an NFL team when it loses. Its players get greyed out; their points so far still count.</p>
+      <p className="playoff-muted">Teams that lose are marked out on their own once ESPN has the final. Tap a team to fix it by hand. Its players show as Eliminated; their points so far still count.</p>
       <div className="playoff-chips">
         {teams.map((t) => (
           <button key={t} type="button" className={`playoff-toggle ${league.eliminated.includes(t) ? 'is-out' : ''}`} onClick={() => toggle(t)}>{t}</button>
@@ -825,7 +833,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                     {order.map((id) => {
                       const p = cell(round, id);
                       return (
-                        <td key={id} className={p ? `has-pick pos-${p.player.position.toLowerCase()}` : ''}>
+                        <td key={id} className={p ? `has-pick pos-${p.player.position.toLowerCase()}${league.eliminated.includes(p.player.team) ? ' is-out' : ''}` : ''}>
                           {p ? <><strong>{p.player.name}</strong><small>{p.player.position} · {p.player.team}{p.auto ? ' · auto' : ''}</small></> : ''}
                         </td>
                       );
@@ -896,7 +904,7 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
           return (
             <tr key={i} className={out ? 'is-out' : ''}>
               <td className="playoff-slot"><span className={`slot-badge pos-${slot.toLowerCase()}`}>{slot}</span></td>
-              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}{out ? ' · out' : ''}</small></> : <span className="slot-empty">Empty</span>}</td>
+              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}</small>{out && <span className="elim-badge" title={`${p.player.team} is out of the playoffs. Points so far still count.`}>Eliminated</span>}</> : <span className="slot-empty">Empty</span>}</td>
               {!compact && ROUNDS.map((r) => (
                 <td key={r} className="num">
                   {p && editing ? (
@@ -1328,6 +1336,74 @@ function BuyIn({ league, act }) {
         </ul>
       </section>
     </>
+  );
+}
+
+// ---- Scoring (everyone sees it; the organizer edits) -----------------------------
+
+const PRESET_NAMES = { half: 'Half PPR', ppr: 'PPR', std: 'Standard (no PPR)' };
+
+function Scoring({ league, act }) {
+  const s = league.settings;
+  const table = league.scoringTable || [];
+  const [base, setBase] = useState(s.scoring);
+  const [vals, setVals] = useState(() => Object.fromEntries(table.flatMap((g) => g.rules).map((r) => [r.key, String(r.value)])));
+  const edit = league.isCommissioner;
+  const changed = table.flatMap((g) => g.rules).filter((r) => r.value !== r.default);
+  const save = () => act('settings', {
+    scoring: base,
+    scoringCustom: Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== '' && Number.isFinite(Number(v))).map(([k, v]) => [k, Number(v)])),
+  }, 'Scoring saved. Points update on the next refresh.');
+  const applyPreset = (b) => {
+    setBase(b);
+    // Switching the preset starts from its values (catch points change with it).
+    setVals(Object.fromEntries(table.flatMap((g) => g.rules).map((r) => [r.key, r.key === 'rec' ? String(b === 'ppr' ? 1 : b === 'half' ? 0.5 : 0) : String(r.default)])));
+  };
+  const fmt = (v) => (v > 0 ? `+${v}` : String(v));
+  return (
+    <section className="playoff-card scoring-card">
+      <div className="playoff-head">
+        <h2>Scoring</h2>
+        <span className="hero-pill scoring-pill">{PRESET_NAMES[s.scoring]}{changed.length ? ` · ${changed.length} custom` : ''}</span>
+      </div>
+      <p className="playoff-muted">
+        {edit ? 'Pick a starting point, then change any value. Points for games already played are recounted on the next update.' : 'How points are counted in this league. The organizer sets these.'}
+        {' '}Team defenses score from the defense and points-allowed rows.
+      </p>
+      {edit && (
+        <div className="rank-segmented scoring-presets" role="tablist" aria-label="Scoring preset">
+          {Object.entries(PRESET_NAMES).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={base === k} className={base === k ? 'active' : ''} onClick={() => applyPreset(k)}>{label}</button>
+          ))}
+        </div>
+      )}
+      <div className="scoring-grid">
+        {table.map((g) => (
+          <div key={g.name} className={`scoring-group is-${g.who}`}>
+            <h3>{g.name}</h3>
+            {g.rules.map((r) => {
+              const v = vals[r.key] ?? String(r.value);
+              const custom = Number(v) !== r.default;
+              return (
+                <label key={r.key} className={`scoring-row${custom ? ' is-custom' : ''}`}>
+                  <span>{r.label}</span>
+                  {edit ? (
+                    <input type="number" step="0.01" inputMode="decimal" value={v} onChange={(e) => setVals({ ...vals, [r.key]: e.target.value })} aria-label={`${r.label} points`} />
+                  ) : <strong>{fmt(r.value)}</strong>}
+                </label>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      {edit && (
+        <div className="playoff-row">
+          <button type="button" className="playoff-primary" onClick={save}>Save scoring</button>
+          <button type="button" onClick={() => applyPreset(s.scoring)}>Reset to {PRESET_NAMES[s.scoring]}</button>
+        </div>
+      )}
+      <p className="playoff-muted">Yards count per yard (0.04 = 1 point every 25 passing yards; 0.1 = 1 point every 10). With no changes, points come straight from Sleeper's {PRESET_NAMES[s.scoring]} numbers.</p>
+    </section>
   );
 }
 
