@@ -960,6 +960,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         l.teams.push(team);
         l.draft.order.push(team.id);
       });
+    case 'rename':
+      // A team's owner (or the organizer) renames it, any time.
+      return mutate(ctx, deps, id, (l) => {
+        const team = l.teams.find((t) => t.id === str(body.teamId));
+        if (!team) return bad('Pick a team.');
+        if (team.ownerId !== userId && !isComm(l)) return forbidden();
+        const name = str(body.name, 40);
+        if (!name) return bad('Give your team a name.');
+        if (l.teams.some((t) => t.id !== team.id && t.name.toLowerCase() === name.toLowerCase())) return bad(`There's already a team called ${name}.`);
+        team.name = name;
+      });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));

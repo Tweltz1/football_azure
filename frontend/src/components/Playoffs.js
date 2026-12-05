@@ -367,7 +367,7 @@ function Overview({ league, act, teamName, go }) {
       {myTeam && status !== 'setup' && row && (
         <section className="playoff-card playoff-myteam">
           <div className="playoff-head">
-            <h2>{myTeam.name}</h2>
+            <h2>{myTeam.name} <RenameTeam league={league} team={myTeam} act={act} /></h2>
             <span className="playoff-place">{ordinal(row.place)} of {league.standings.length}</span>
           </div>
           <div className="playoff-stats">
@@ -944,7 +944,7 @@ function MyTeam({ league, act, teamName, go }) {
       <section className="playoff-card playoff-myteam">
         <div className="playoff-head">
           <div>
-            <h2>{myTeam.name}</h2>
+            <h2>{myTeam.name} <RenameTeam league={league} team={myTeam} act={act} /></h2>
             <p className="playoff-muted">{myTeam.ownerName || ''}{myTeam.bowl ? ` · Bowl: ${myTeam.bowl}${myTeam.bowlPoints != null ? ` (${myTeam.bowlPoints} pts)` : ''}` : ''}</p>
           </div>
           {row && hasPicks && <span className="playoff-place">{ordinal(row.place)} of {league.standings.length}</span>}
@@ -1000,6 +1000,55 @@ function MyTeam({ league, act, teamName, go }) {
 
 // ---- Teams (every roster) -----------------------------------------------------
 
+// Pencil button that turns the team name into a box; the owner (or organizer) saves a new name.
+function RenameTeam({ league, team, act }) {
+  const [name, setName] = useState(null);
+  if (team.id !== league.myTeamId && !league.isCommissioner) return null;
+  if (name == null) return <button type="button" className="team-rename" onClick={() => setName(team.name)} aria-label={`Rename ${team.name}`} title="Rename team">✎</button>;
+  const save = async (e) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n || n === team.name) { setName(null); return; }
+    if (await act('rename', { teamId: team.id, name: n }, 'Team renamed.')) setName(null);
+  };
+  return (
+    <form className="team-rename-form" onSubmit={save}>
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus aria-label="Team name" />
+      <button type="submit" className="playoff-primary">Save</button>
+      <button type="button" className="playoff-link" onClick={() => setName(null)}>Cancel</button>
+    </form>
+  );
+}
+
+// Before the draft: every team as a row (pick spot, name, owner, bowl game).
+function TeamList({ league, act }) {
+  const order = league.draft.order.length ? league.draft.order : league.teams.map((t) => t.id);
+  const teams = [...league.teams].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return (
+    <section className="playoff-card">
+      <div className="playoff-head">
+        <h2>Teams</h2>
+        <span className="playoff-muted">{league.teams.length} so far</span>
+      </div>
+      {!teams.length && <p className="playoff-muted">No teams yet. Share the league link so people can join.</p>}
+      <ul className="team-list">
+        {teams.map((t, i) => (
+          <li key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
+            <span className="team-list-spot" title="Draft spot">{i + 1}</span>
+            <TeamAvatar id={t.id} name={t.name} size={36} />
+            <span className="team-list-name">
+              <strong>{t.name}{t.id === league.myTeamId && <span className="team-list-you">You</span>}</strong>
+              <small>{t.ownerName || 'Not claimed yet'}{t.bowl ? ` · ${t.bowl}` : ''}</small>
+            </span>
+            {(t.id === league.myTeamId || league.isCommissioner) && <RenameTeam league={league} team={t} act={act} />}
+          </li>
+        ))}
+      </ul>
+      <p className="playoff-muted">Rosters fill in here during the draft. Tap ✎ to rename your team.</p>
+    </section>
+  );
+}
+
 function Rosters({ league, act }) {
   const [editing, setEditing] = useState(false);
   const order = [...league.standings.map((s) => s.teamId)];
@@ -1010,7 +1059,7 @@ function Rosters({ league, act }) {
           <button type="button" onClick={() => setEditing(!editing)}>{editing ? 'Done fixing points' : 'Fix points by hand'}</button>
         </div>
       )}
-      {!league.draft.picks.length && <section className="playoff-card"><p className="playoff-muted">Rosters fill in during the draft. {league.teams.length} teams so far: {league.teams.map((t) => t.name).join(', ') || 'none yet'}.</p></section>}
+      {!league.draft.picks.length && <TeamList league={league} act={act} />}
       <div className="playoff-rosters">
         {league.draft.picks.length > 0 && order.map((teamId) => {
           const team = league.teams.find((t) => t.id === teamId);
@@ -1019,7 +1068,7 @@ function Rosters({ league, act }) {
           return (
             <section key={teamId} className={`playoff-card playoff-roster ${teamId === league.myTeamId ? 'mine' : ''}`}>
               <div className="playoff-head">
-                <h3>{row?.place}. {team.name}</h3>
+                <h3>{row?.place}. {team.name}{(teamId === league.myTeamId || league.isCommissioner) && <RenameTeam league={league} team={team} act={act} />}</h3>
                 <strong>{row?.total ?? 0} pts</strong>
               </div>
               <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive</p>
