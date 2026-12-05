@@ -44,7 +44,7 @@ const snapshots = createSnapshotStore(db);
 const games = createGameStore(db);
 const askLog = createAskLogStore(db);
 const cardGames = createCardGameStore(db);
-const playoff = { store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace((url) => fetchJson(url)) };
+const playoff = { store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson) };
 // Repair shop app (Test tab). Texts go through Telnyx once TELNYX_API_KEY and TELNYX_FROM are set (Twilio's three secrets still work as a fallback).
 // The Gemini key, under either spelling (the dashboard secret was saved as Gemini_API_KEY).
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('Gemini_API_KEY') || undefined;
@@ -118,6 +118,15 @@ const dnd = {
 async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`GET ${url} failed with ${response.status}`);
+  return await response.json();
+}
+/** ESPN's public JSON; it turns away requests that don't look like a browser. */
+async function espnJson(url: string): Promise<unknown> {
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`ESPN ${response.status}`);
   return await response.json();
 }
 const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);

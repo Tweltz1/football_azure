@@ -108,14 +108,16 @@ export function parseOdds(fpi: unknown): Map<string, { playoff: number | null; s
   return out;
 }
 
-export async function loadNflRace(fetchJson: FetchJson, season: number, now: Date): Promise<NflRace | null> {
+export async function loadNflRace(fetchJson: FetchJson, season: number, now: Date): Promise<NflRace> {
+  const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
+  let standingsError = '';
   const [conf, div, fpi] = await Promise.all([
-    fetchJson(`${STANDINGS}?season=${season}`).catch(() => null),
+    fetchJson(`${STANDINGS}?season=${season}`).catch((e) => { standingsError = why(e); return null; }),
     fetchJson(`${STANDINGS}?season=${season}&level=3`).catch(() => null),
     fetchJson(`${FPI}&season=${season}`).catch(() => null),
   ]);
   const teams = parseStandings(conf, div);
-  if (teams.length < 28) return null;
+  if (teams.length < 28) throw new Error(standingsError || `ESPN standings had ${teams.length} teams`);
   const odds = parseOdds(fpi);
   for (const t of teams) {
     const o = odds.get(t.team);
@@ -128,14 +130,27 @@ export async function loadNflRace(fetchJson: FetchJson, season: number, now: Dat
   return { season, updatedAt: now.toISOString(), teams, oddsFrom: odds.size ? 'ESPN Football Power Index' : null };
 }
 
-/** loadNflRace with a 10-minute memory cache, for the API. */
+/** loadNflRace with a 10-minute memory cache (1 minute after a failure), for the API. `lastError` says why the last try failed. */
 export function makeNflRace(fetchJson: FetchJson, now = () => new Date()) {
   const cache = new Map<number, { at: number; race: NflRace }>();
-  return async (season: number): Promise<NflRace | null> => {
+  const failedAt = new Map<number, number>();
+  const get = async (season: number): Promise<NflRace | null> => {
     const hit = cache.get(season);
-    if (hit && now().getTime() - hit.at < 10 * 60 * 1000) return hit.race;
-    const race = await loadNflRace(fetchJson, season, now()).catch(() => null);
-    if (race) cache.set(season, { at: now().getTime(), race });
-    return race ?? hit?.race ?? null;
+    const t = now().getTime();
+    if (hit && t - hit.at < 10 * 60 * 1000) return hit.race;
+    if (t - (failedAt.get(season) ?? 0) < 60 * 1000) return hit?.race ?? null;
+    try {
+      const race = await loadNflRace(fetchJson, season, now());
+      cache.set(season, { at: t, race });
+      get.lastError = '';
+      return race;
+    } catch (e) {
+      failedAt.set(season, t);
+      get.lastError = e instanceof Error ? e.message : String(e);
+      console.warn(`NFL race ${season}: ${get.lastError}`);
+      return hit?.race ?? null;
+    }
   };
+  get.lastError = '';
+  return get;
 }

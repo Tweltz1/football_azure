@@ -345,3 +345,17 @@ test('NFL race route, auto playoff teams once clinched, and the mock draft pool'
   const m2 = (await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string };
   assert.equal(m2.source, 'league');
 });
+
+test('mock draft still works when NFL standings are down; the race says why', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const mock = (await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string; players: unknown[] };
+  assert.equal(mock.source, 'all');
+  assert.ok(mock.players.length > 0);
+  // The race is public (no sign-in) and a failure names its cause.
+  const failing = Object.assign(async () => null, { lastError: 'ESPN 403' });
+  const ctx = { userId: null, now: () => new Date(), playerPool: () => [], fetchJson: async () => null, log: console } as unknown as Ctx;
+  const r = await playoffRoute(ctx, { store: {} as PlayoffStore, nflRace: failing }, 'GET', ['playoff', 'nfl', '2026'], {});
+  assert.equal(r!.status, 503);
+  assert.match(String(r!.body), /ESPN 403/);
+});
