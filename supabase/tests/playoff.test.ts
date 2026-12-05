@@ -97,6 +97,15 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   const pool = (await w.call('pat', 'GET', `playoff/${id}/players`))!.body as { id: string; bye: boolean }[];
   assert.ok(!pool.some((p) => p.id === 'sleeper-7'));
   assert.ok(pool.find((p) => p.id === 'sleeper-1')!.bye);
+  // Owners rename their own team; others can't.
+  const patTeam = (await w.call('pat', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  const pid = patTeam.myTeamId!;
+  assert.equal((await w.call('john', 'POST', `playoff/${id}/rename`, { teamId: pid, name: 'Nope' }))!.status, 403);
+  const rn = await w.call('pat', 'POST', `playoff/${id}/rename`, { teamId: pid, name: 'Pat Pending' });
+  assert.equal(rn!.status, 200);
+  assert.equal((rn!.body as PlayoffLeague).teams.find((t) => t.id === pid)!.name, 'Pat Pending');
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/rename`, { teamId: pid, name: '' }))!.status, 400);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/rename`, { teamId: pid, name: 'Pat' }))!.status, 200);
   // Ranks are renumbered 1, 2, 3... among playoff-team players.
   assert.deepEqual((pool as unknown as { rank: number }[]).map((p) => p.rank).sort((a, b) => a - b), pool.map((_, i) => i + 1));
 
