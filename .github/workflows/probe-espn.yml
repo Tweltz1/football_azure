@@ -9,6 +9,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - run: node scripts/update-playoff-players.mjs && grep -c injuryInfo supabase/functions/_shared/playoffPlayers.ts && grep -m3 injuryInfo supabase/functions/_shared/playoffPlayers.ts
-      - uses: actions/upload-artifact@v4
-        with: { name: players, path: supabase/functions/_shared/playoffPlayers.ts }
+      - run: node scripts/probe-bowls.mjs
