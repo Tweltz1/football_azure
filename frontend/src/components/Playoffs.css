@@ -246,3 +246,115 @@
 .playoff-login .email-signin { text-align: left; }
 .playoff-login-legal { margin: 18px 0 0; color: #7d8492; font-size: 0.78rem; }
 .playoff-login-legal a { color: #9aa1ad; }
+.playoff-loading { display: grid; place-content: center; text-align: center; gap: 8px; color: inherit; }
+
+/* ---- Light mode (sun/moon button in the top bar; follows the device until picked) ---- */
+html.playoff-light {
+  color-scheme: light;
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --surface-2: #f1f3f7;
+  --surface-3: #e8ebf1;
+  --surface-hover: #e4e8ef;
+  --hairline: rgba(15, 23, 42, 0.09);
+  --hairline-strong: rgba(15, 23, 42, 0.16);
+  --text: #141821;
+  --text-2: #3d4452;
+  --muted: #646b79;
+  --accent: #5b3fe0;
+  --accent-strong: #5634e6;
+  --accent-text: #4a2fc9;
+  --accent-soft: rgba(91, 63, 224, 0.1);
+  --accent-ring: rgba(91, 63, 224, 0.35);
+  --success: #0f8a57;
+  --success-soft: rgba(15, 138, 87, 0.1);
+  --danger: #c62828;
+  --danger-soft: rgba(198, 40, 40, 0.08);
+  --warning: #a86400;
+  --warning-soft: rgba(201, 122, 0, 0.12);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --tight-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+html.playoff-light body { background: var(--bg); color: var(--text); }
+html.playoff-light .playoff-card { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 18px rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.07); }
+html.playoff-light .playoff-bar { background: rgba(255, 255, 255, 0.92); }
+html.playoff-light .playoff-tabbar { background: rgba(255, 255, 255, 0.97); box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14); }
+html.playoff-light .playoff-more-sheet { background: #fff; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16); }
+html.playoff-light .playoff-tabbar button.active { color: var(--accent-text); }
+html.playoff-light .playoff-login { background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(245, 184, 74, 0.22), transparent 60%), #f4f5f8; color: #141821; }
+html.playoff-light .playoff-login-card { background: #fff; border-color: rgba(15, 23, 42, 0.08); box-shadow: 0 16px 40px rgba(15, 23, 42, 0.1); }
+html.playoff-light .playoff-login-sub, html.playoff-light .playoff-login-steps { color: #4a5160; }
+html.playoff-light .playoff-login-kicker { color: #a86400; }
+html.playoff-light .playoff-google { border-color: #d5d9e0 !important; }
+html.playoff-light input, html.playoff-light select, html.playoff-light textarea { background: #fff; color: var(--text); border-color: var(--hairline-strong); }
+html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple) { color: var(--text); }
+html.playoff-light .playoff-step-mark { color: #fff; }
+.playoff-theme { min-height: 36px; height: 36px; width: 36px !important; flex: 0 0 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; font-size: 1rem; }
+.playoff-loading { min-height: 100vh; }
+
+/* ---- Simpler layout touches ---- */
+.playoff-card { border-radius: 16px; }
+.playoff-card h2 { letter-spacing: -0.01em; }
+.playoff-segment { justify-self: stretch; display: flex; }
+.playoff-segment button { flex: 1; }
+.playoff-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.playoff-shortcuts button { display: grid; justify-items: start; gap: 2px; text-align: left; padding: 14px; min-height: 84px; border-radius: 14px; background: var(--surface-2); }
+.playoff-shortcuts span { font-size: 1.4rem; }
+.playoff-shortcuts small { color: var(--muted); font-weight: 400; }
+.playoff-myteam > .playoff-primary { width: 100%; }
+.playoff-won { margin: 10px 0 0; font-weight: 600; }
+.playoff-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.playoff-compare h3 small { font-weight: 400; font-size: 0.8rem; }
+.playoff-injury { color: var(--danger); font-weight: 600; }
+@media (max-width: 640px) {
+  .playoff-compare { grid-template-columns: 1fr; }
+}
+
+/* ---- NFL playoff race ---- */
+.race-head, .race-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 128px 76px; gap: 10px; align-items: center; }
+.race-head { padding: 0 8px 4px; color: var(--muted); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.race-head span:nth-child(3), .race-head span:nth-child(4) { text-align: right; }
+.race-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.race-row { padding: 9px 8px; border-radius: 12px; background: var(--surface-2); border-left: 4px solid transparent; }
+.race-row.is-bye { border-left-color: var(--warning); }
+.race-row.is-div { border-left-color: var(--accent); }
+.race-row.is-wc { border-left-color: var(--success); }
+.race-row.is-out, .race-row.is-long { opacity: 0.62; }
+.race-seed { font-weight: 800; font-size: 1.05rem; text-align: center; }
+.race-team strong { font-size: 1rem; }
+.race-team small { color: var(--muted); }
+.race-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.race-chip { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); }
+.race-chip.is-bye { background: var(--warning-soft); color: var(--warning); }
+.race-chip.is-div { background: var(--accent-soft); color: var(--accent-text); }
+.race-chip.is-wc, .race-chip.is-clinch { background: var(--success-soft); color: var(--success); }
+.race-chip.is-out { background: var(--danger-soft); color: var(--danger); }
+.race-chip.is-mine { background: var(--accent-soft); color: var(--accent-text); }
+.race-odds { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.race-odds strong { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.race-bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.race-bar span { display: block; height: 100%; border-radius: 999px; background: var(--success); }
+.race-sb { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.race-line { margin: 14px 0 6px; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); border-top: 1px dashed var(--hairline-strong); padding-top: 10px; }
+.race-foot { margin-top: 12px; }
+@media (max-width: 640px) {
+  .race-head, .race-row { grid-template-columns: 24px minmax(0, 1fr) 104px; }
+}
+
+/* ---- Mock draft ---- */
+.mock-wrap { display: grid; gap: 12px; }
+.mock-fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0; }
+.mock-fields label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--text-2); min-width: 120px; }
+.mock-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.mock-status h2 { margin: 0; }
+.mock-status.is-me { border-color: var(--warning); box-shadow: 0 0 0 2px var(--warning-soft); }
+@media (max-width: 900px) {
+  .mock-status button, .playoff-shortcuts button, .playoff-segment button, .playoff-theme, .race-card .rank-segmented button, .mock-setup button { width: auto; }
+  .playoff-segment button { flex: 1; }
+  .playoff-myteam > .playoff-primary { width: 100%; }
+}
+.playoff-bar-right { white-space: nowrap; }
+.playoff-bar-right .playoff-link { padding: 0; }
+@media (max-width: 430px) {
+  .playoff-back { display: none; }
+}

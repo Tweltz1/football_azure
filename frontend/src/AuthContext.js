@@ -77,6 +77,8 @@ export const signIn = async (provider) => {
 // whose own pages live at capacitor://localhost and can't be linked to from an email.
 const SITE = 'https://hood-league.com';
 const emailLinkBase = () => (nativeSignIn.inApp() ? SITE : window.location.origin);
+// Playoff league pages keep their own address in email links so people land back on the league.
+const playoffPath = () => (/^\/playoffs(\/|$)/.test(window.location.pathname || '') ? window.location.pathname : '/');
 
 /** Email + password sign-in. Resolves with { error } like the Supabase calls. */
 export const signInWithEmail = (email, password) => supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -86,7 +88,7 @@ export const signUpWithEmail = (email, password, name) => supabase.auth.signUp({
   email: email.trim(),
   password,
   options: {
-    emailRedirectTo: `${emailLinkBase()}/`,
+    emailRedirectTo: `${emailLinkBase()}${playoffPath()}`,
     data: name && name.trim() ? { full_name: name.trim() } : undefined,
   },
 });
@@ -113,7 +115,7 @@ export const signOut = async () => {
   } catch (error) {
     // Signed out on this device anyway.
   }
-  window.location.assign('/');
+  window.location.assign(/^\/playoffs(\/|$)/.test(window.location.pathname || '') ? '/playoffs' : '/');
 };
 
 export const AuthProvider = ({ children }) => {

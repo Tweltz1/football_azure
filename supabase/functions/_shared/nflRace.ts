@@ -1,0 +1,141 @@
+// The live NFL playoff race for the Playoff League: seeds, clinched spots, teams in the hunt and
+// each team's chance of making the playoffs. Standings from ESPN; odds from ESPN's Football Power Index.
+
+export type FetchJson = (url: string) => Promise<unknown>;
+
+export type RaceStatus = 'bye' | 'division' | 'wildcard' | 'hunt' | 'longshot' | 'out';
+
+export interface NflRaceTeam {
+  team: string; name: string; conf: 'AFC' | 'NFC'; division: string;
+  seed: number | null; wins: number; losses: number; ties: number; record: string;
+  /** ESPN's clinch mark: z division, y wild card, x playoff spot, * top seed, e eliminated. */
+  clinch: string;
+  status: RaceStatus;
+  playoffPct: number | null; superBowlPct: number | null; winSuperBowlPct: number | null;
+}
+
+export interface NflRace { season: number; updatedAt: string; teams: NflRaceTeam[]; oddsFrom: string | null }
+
+const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/football/nfl/standings';
+const FPI = 'https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en';
+const ALIAS: Record<string, string> = { WSH: 'WAS', JAC: 'JAX', LA: 'LAR' };
+const abbr = (raw: unknown) => { const a = String(raw ?? '').toUpperCase(); return ALIAS[a] ?? a; };
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === 'object' ? v as Obj : {});
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** Every group with standings entries under a node (conferences or divisions). */
+function groups(node: unknown, out: { name: string; abbr: string; entries: unknown[] }[] = []) {
+  const n = obj(node);
+  const entries = arr(obj(n.standings).entries);
+  if (entries.length) out.push({ name: String(n.name ?? ''), abbr: String(n.abbreviation ?? ''), entries });
+  for (const c of arr(n.children)) groups(c, out);
+  return out;
+}
+
+function stat(entry: unknown, ...names: string[]): Obj | null {
+  for (const s of arr(obj(entry).stats)) {
+    const o = obj(s);
+    if (names.includes(String(o.name)) || names.includes(String(o.type))) return o;
+  }
+  return null;
+}
+const num = (o: Obj | null) => (o && Number.isFinite(Number(o.value)) ? Number(o.value) : null);
+
+export function statusOf(seed: number | null, clinch: string, playoffPct: number | null): RaceStatus {
+  if (seed === 1) return 'bye';
+  if (seed && seed <= 4) return 'division';
+  if (seed && seed <= 7) return 'wildcard';
+  if (clinch === 'e') return 'out';
+  if (playoffPct != null && playoffPct < 1) return 'longshot';
+  return 'hunt';
+}
+
+/** Teams from ESPN's conference standings, with division names from the division standings when given. */
+export function parseStandings(byConf: unknown, byDivision: unknown): NflRaceTeam[] {
+  const division = new Map<string, string>();
+  for (const g of groups(byDivision)) {
+    if (!/east|west|north|south/i.test(g.name)) continue;
+    const short = g.name.replace(/^(American|National) Football Conference\s*/i, '').trim();
+    for (const e of g.entries) division.set(abbr(obj(obj(e).team).abbreviation), short);
+  }
+  const teams: NflRaceTeam[] = [];
+  for (const g of groups(byConf)) {
+    const conf: 'AFC' | 'NFC' | null = /american|afc/i.test(`${g.name} ${g.abbr}`) ? 'AFC' : /national|nfc/i.test(`${g.name} ${g.abbr}`) ? 'NFC' : null;
+    if (!conf) continue;
+    for (const e of g.entries) {
+      const t = obj(obj(e).team);
+      const team = abbr(t.abbreviation);
+      if (!team || teams.some((x) => x.team === team)) continue;
+      const seedRaw = num(stat(e, 'playoffSeed'));
+      const wins = num(stat(e, 'wins')) ?? 0, losses = num(stat(e, 'losses')) ?? 0, ties = num(stat(e, 'ties')) ?? 0;
+      const clinchRaw = stat(e, 'clincher');
+      const clinch = String(clinchRaw?.displayValue ?? clinchRaw?.abbreviation ?? '').trim().toLowerCase().replace(/[^xyze*]/g, '').slice(0, 1);
+      teams.push({
+        team, name: String(t.displayName ?? t.name ?? team), conf, division: division.get(team) ?? '',
+        seed: seedRaw && seedRaw >= 1 && seedRaw <= 16 ? seedRaw : null,
+        wins, losses, ties, record: ties ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`,
+        clinch, status: 'hunt', playoffPct: null, superBowlPct: null, winSuperBowlPct: null,
+      });
+    }
+  }
+  return teams;
+}
+
+/** Playoff odds by team from ESPN's FPI page, in percent (names like probmakeplayoffs, probmaketitlegame, probwintitle). */
+export function parseOdds(fpi: unknown): Map<string, { playoff: number | null; superBowl: number | null; winSuperBowl: number | null }> {
+  const out = new Map();
+  const d = obj(fpi);
+  const cat = arr(d.categories).map(obj).find((c) => /projection/i.test(String(c.name)));
+  if (!cat) return out;
+  const names = arr(cat.names).map((n) => String(n).toLowerCase());
+  const at = (re: RegExp) => names.findIndex((n) => re.test(n));
+  const iPlayoff = at(/^probmakeplayoffs$|makeplayoff/);
+  const iMakeSb = at(/maketitlegame|makesuperbowl|mksb/);
+  const iWinSb = at(/wintitle|winsuperbowl|winsb/);
+  for (const t of arr(d.teams).map(obj)) {
+    const team = abbr(obj(t.team).abbreviation);
+    const c = arr(t.categories).map(obj).find((x) => /projection/i.test(String(x.name)));
+    const vals = arr(c?.values);
+    const pct = (i: number) => {
+      if (i < 0 || vals[i] == null) return null;
+      const v = Number(vals[i]);
+      return Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v)) * 10) / 10 : null;
+    };
+    out.set(team, { playoff: pct(iPlayoff), superBowl: pct(iMakeSb), winSuperBowl: pct(iWinSb) });
+  }
+  return out;
+}
+
+export async function loadNflRace(fetchJson: FetchJson, season: number, now: Date): Promise<NflRace | null> {
+  const [conf, div, fpi] = await Promise.all([
+    fetchJson(`${STANDINGS}?season=${season}`).catch(() => null),
+    fetchJson(`${STANDINGS}?season=${season}&level=3`).catch(() => null),
+    fetchJson(`${FPI}&season=${season}`).catch(() => null),
+  ]);
+  const teams = parseStandings(conf, div);
+  if (teams.length < 28) return null;
+  const odds = parseOdds(fpi);
+  for (const t of teams) {
+    const o = odds.get(t.team);
+    if (o) { t.playoffPct = o.playoff; t.superBowlPct = o.superBowl; t.winSuperBowlPct = o.winSuperBowl; }
+    if (t.clinch && t.clinch !== 'e') t.playoffPct = 100;
+    if (t.clinch === 'e') t.playoffPct = 0;
+    t.status = statusOf(t.seed, t.clinch, t.playoffPct);
+  }
+  teams.sort((a, b) => a.conf.localeCompare(b.conf) || (a.seed ?? 99) - (b.seed ?? 99) || (b.playoffPct ?? -1) - (a.playoffPct ?? -1) || b.wins - a.wins);
+  return { season, updatedAt: now.toISOString(), teams, oddsFrom: odds.size ? 'ESPN Football Power Index' : null };
+}
+
+/** loadNflRace with a 10-minute memory cache, for the API. */
+export function makeNflRace(fetchJson: FetchJson, now = () => new Date()) {
+  const cache = new Map<number, { at: number; race: NflRace }>();
+  return async (season: number): Promise<NflRace | null> => {
+    const hit = cache.get(season);
+    if (hit && now().getTime() - hit.at < 10 * 60 * 1000) return hit.race;
+    const race = await loadNflRace(fetchJson, season, now()).catch(() => null);
+    if (race) cache.set(season, { at: now().getTime(), race });
+    return race ?? hit?.race ?? null;
+  };
+}

@@ -7,9 +7,11 @@ import { signIn } from '../AuthContext';
 import { hasAppleSheet } from '../native/authSession';
 import EmailSignIn from './EmailSignIn';
 import './Playoffs.css';
+import { usePlayoffTheme } from './playoffTheme';
 
 export default function PlayoffLogin() {
   const [league, setLeague] = useState(null);
+  usePlayoffTheme();
   const code = (/^\/playoffs\/join\/([a-z0-9-]+)/i.exec(window.location.pathname) || [])[1];
 
   useEffect(() => {
