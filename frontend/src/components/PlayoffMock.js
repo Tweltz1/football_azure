@@ -168,6 +168,7 @@ export default function MockDraft({ league }) {
           <ul className="playoff-players">
             {shown.map((p) => [
               <li key={`${p.id}${taken.has(p.id) ? '-again' : ''}`} className={fits(p) ? '' : 'no-fit'}>
+                <span className="pl-rank">{p.rank}</span>
                 <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
                 <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                 {myTurn && fits(p) && <button type="button" className="playoff-primary" onClick={() => draft(p)}>Draft</button>}

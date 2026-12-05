@@ -97,6 +97,8 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   const pool = (await w.call('pat', 'GET', `playoff/${id}/players`))!.body as { id: string; bye: boolean }[];
   assert.ok(!pool.some((p) => p.id === 'sleeper-7'));
   assert.ok(pool.find((p) => p.id === 'sleeper-1')!.bye);
+  // Ranks are renumbered 1, 2, 3... among playoff-team players.
+  assert.deepEqual((pool as unknown as { rank: number }[]).map((p) => p.rank).sort((a, b) => a - b), pool.map((_, i) => i + 1));
 
   // Pat (pick 1) on the clock; John can't pick for Pat.
   assert.equal((await w.call('john', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' }))!.status, 403);
