@@ -1,0 +1,17 @@
+name: Probe live playoff API (temporary)
+on:
+  push:
+    branches: [probe-live-wuwybo]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Live NFL race
+        env:
+          ANON: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}
+          URL: ${{ secrets.REACT_APP_SUPABASE_URL || 'https://nkwedlskhnojseeroezm.supabase.co' }}
+        run: |
+          for i in 1 2; do
+            curl -s -m 40 -w "\nHTTP %{http_code}\n" -H "Authorization: Bearer $ANON" -H "apikey: $ANON" "$URL/functions/v1/api/playoff/nfl/2026" | head -c 1500; echo
+            sleep 5
+          done
