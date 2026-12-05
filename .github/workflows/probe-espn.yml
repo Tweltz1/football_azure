@@ -1,34 +1,20 @@
-name: Playoff demo league (temporary)
+name: Playoff demo league copy (temporary)
 on:
   push:
     branches: [probe-espn-wuwybo]
+permissions:
+  contents: write
 jobs:
-  demo:
+  copy:
+    if: "!contains(github.event.head_commit.message, '[skip probe]')"
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - name: Find the organizer (owner of the league named Test)
-        run: |
-          q() { jq -n --arg q "$1" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @-; }
-          out=$(q "select commissioner_id::text as id, data->>'commissionerName' as name from playoff_leagues where lower(data->>'name') = 'test' order by created_at desc limit 1")
-          id=$(echo "$out" | jq -r '.[0].id // empty'); name=$(echo "$out" | jq -r '.[0].name // empty' | cut -d' ' -f1)
-          [ -n "$id" ] || { echo "no Test league found: $(echo "$out" | head -c 200)"; exit 1; }
-          echo "::add-mask::$id"
-          echo "OWNER_ID=$id" >> "$GITHUB_ENV"; echo "OWNER_NAME=${name:-Tyler}" >> "$GITHUB_ENV"
-          echo "found organizer"
-      - name: Build the demo league
-        run: OUT=demo.json node --experimental-strip-types scripts/playoff-demo.mjs
-      - name: Save it to the live database
-        run: |
-          q() { jq -n --arg q "$1" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @-; }
-          q "delete from playoff_leagues where commissioner_id = '$OWNER_ID' and data->>'name' like 'DEMO:%' and exists (select 1 from unnest(members) m where m like 'demo-%')" ; echo
-          data=$(jq -c '.league' demo.json); members=$(jq -r '.members | map("\"" + . + "\"") | join(",")' demo.json)
-          id=$(jq -r '.league.id' demo.json); code=$(jq -r '.league.joinCode' demo.json); at=$(jq -r '.league.updatedAt' demo.json)
-          q "insert into playoff_leagues (id, commissioner_id, members, data, version, join_code, updated_at) values ('$id', '$OWNER_ID', '{$members}', \$demo\$$data\$demo\$::jsonb, 1, '$code', '$at')"; echo
-          q "select id, data->>'name' as name, jsonb_array_length(data->'draft'->'picks') as picks from playoff_leagues where id = '$id'"; echo
-          echo "LEAGUE https://hood-league.com/playoffs/$id"
+      - run: |
+          jq -n --arg q "select data from playoff_leagues where id = 'rcd9bwnzbd28'" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @- | jq '.[0].data | .commissionerId = "tyler" | .teams |= map(if .ownerId and (.ownerId | startswith("demo-") | not) then .ownerId = "tyler" else . end) | .viewers = []' > demo-live.json
+          jq '{name, picks: (.draft.picks|length), pts: .pointsUpdatedAt}' demo-live.json
+          git config user.name bot; git config user.email bot@example.com
+          git add demo-live.json && git commit -m "demo copy [skip probe]" && git push
