@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
-import { loadNflRace, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
+import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -359,6 +359,13 @@ test('NFL playoff race: seeds, wild cards, the hunt, odds and clinch marks from 
   assert.equal(by('CLE').status, 'hunt');
   assert.equal(by('MIA').status, 'out');
   assert.equal(by('MIA').playoffPct, 0);
+});
+
+test('NFL games left from ESPN scoreboards: only games not final, by week', () => {
+  const ev = (home: string, away: string, state: string) => ({ date: '2026-12-13T18:00Z', status: { type: { state, completed: state === 'post' } },
+    competitions: [{ competitors: [{ homeAway: 'home', team: { abbreviation: home } }, { homeAway: 'away', team: { abbreviation: away } }] }] });
+  const games = parseGamesLeft({ week: { number: 14 }, events: [ev('CLE', 'ATL', 'pre'), ev('WSH', 'HOU', 'in'), ev('NE', 'MIN', 'post')] });
+  assert.deepEqual(games.map((g) => [g.week, g.home, g.away, g.state]), [[14, 'CLE', 'ATL', 'pre'], [14, 'WAS', 'HOU', 'in']]);
 });
 
 test('NFL race route, auto playoff teams once clinched, and the mock draft pool', async () => {
