@@ -371,7 +371,14 @@ html.playoff-light .playoff-step-mark { color: #fff; }
 .bracket-bye .bracket-team { border-left: 4px solid var(--warning); }
 .bracket-note { margin: 4px 0 0; font-size: 0.78rem; }
 .bracket-game { display: grid; gap: 2px; padding: 4px; border-radius: 12px; border: 1px solid var(--hairline-strong); background: var(--surface); }
-.bracket-team { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: var(--surface); }
+.bracket-team { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 0; border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+button.bracket-team { cursor: pointer; }
+button.bracket-team:hover { background: var(--surface-hover); }
+button.bracket-team:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.bracket-team.is-win { background: var(--accent-soft); }
+.bracket-team.is-win strong { color: var(--accent-text); }
+.bracket-team.is-lose { opacity: 0.55; }
+.bracket-check { margin-left: auto; font-weight: 800; color: var(--accent-text); }
 .bracket-game .bracket-team + .bracket-team { border-top: 1px dashed var(--hairline-strong); border-radius: 0 0 9px 9px; }
 .bracket-team strong { font-size: 1rem; }
 .bracket-team small { color: var(--muted); }
@@ -382,3 +389,37 @@ html.playoff-light .playoff-step-mark { color: #fff; }
 .bracket-odds { margin-left: auto; }
 .bracket-next { margin: 0; padding-left: 18px; font-size: 0.85rem; color: var(--text-2); display: grid; gap: 4px; }
 .bracket-sb { margin: 14px 0 0; text-align: center; font-weight: 700; }
+
+.bracket-rounds { display: grid; gap: 10px; }
+.bracket-round { display: grid; gap: 8px; align-content: start; }
+.bracket-bye-chip { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 12px; background: var(--warning-soft); }
+.bracket-bye-chip small { color: var(--muted); margin-left: auto; }
+.bracket-game-label { margin: 2px 6px; font-size: 0.72rem; color: var(--muted); }
+.bracket-champ { margin: 2px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--accent-text); }
+.bracket-sb-card { display: grid; gap: 8px; max-width: 420px; margin: 16px auto 0; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.bracket-sb small { font-weight: 500; }
+@media (min-width: 1100px) {
+  .bracket-grid { grid-template-columns: 1fr; }
+  .bracket-rounds { grid-template-columns: repeat(3, 1fr); align-items: center; }
+}
+/* ---- Race: what a team needs ---- */
+.race-row[role="button"] { cursor: pointer; }
+.race-row[role="button"]:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.race-row.is-open { box-shadow: 0 0 0 2px var(--accent-ring); }
+.race-path { list-style: none; display: grid; gap: 8px; margin: -2px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hairline-strong); }
+.race-path h3 { margin: 0; font-size: 1.05rem; }
+.race-path-lines { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.9rem; color: var(--text-2); }
+.race-path-games { display: flex; flex-wrap: wrap; gap: 6px; }
+.race-path-game { display: grid; gap: 1px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); min-width: 84px; }
+.race-path-game small { color: var(--muted); font-size: 0.72rem; }
+.race-path-game.is-rival { background: var(--accent-soft); }
+.race-path-game.is-rival strong { color: var(--accent-text); }
+.race-path-note { margin: 0; font-size: 0.78rem; }
+/* ---- Player list: team picker ---- */
+.playoff-team-filters { margin-top: 6px; }
+.playoff-team-filters select { flex: 1 1 140px; min-width: 0; }
+/* ---- Injury details ---- */
+.playoff-injury-btn { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 2px !important; min-height: 0 !important; font: inherit; color: var(--danger); cursor: pointer; text-decoration: underline dotted; }
+.playoff-injury-card, .playoff-players li.playoff-injury-card { list-style: none; display: grid; align-items: start; gap: 4px; padding: 10px 12px; margin: 0 0 6px; border-radius: 12px; background: var(--danger-soft); border: 1px solid var(--hairline-strong); font-size: 0.9rem; }
+.playoff-injury-card p { margin: 0; }
+.playoff-challenge-winner { font-size: 1rem; }

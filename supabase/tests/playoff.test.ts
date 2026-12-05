@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { loadNflRace, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -130,6 +130,30 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   await w.call('pat', 'POST', `playoff/${id}/prediction`, { teamId: pat.id, winner: 'BUF', winnerScore: 27, loserScore: 24 });
   r = await w.call('boss', 'POST', `playoff/${id}/final`, { winner: 'BUF', winnerScore: 28, loserScore: 21 });
   assert.deepEqual((r!.body as { suggestions: Record<string, { teamIds: string[] }> }).suggestions['sb-guess'].teamIds, [pat.id]);
+  // ...and its winner fills in on its own once the final score is in.
+  assert.deepEqual((r!.body as PlayoffLeague).challenges['sb-guess'].winners, [pat.id]);
+  assert.equal((r!.body as PlayoffLeague).challenges['sb-guess'].auto, true);
+
+  // NFL results from ESPN: the round ends, losers are out, and the round's challenges go to the stats leaders.
+  const lg = clone(view) as PlayoffLeague;
+  lg.plays = { 'sleeper-1': { DIV: { td: 44, game: 12 } }, 'sleeper-3': { DIV: { td: 61, game: 6 } } };
+  const game = (a: string, b: string, done: boolean) => ({ status: { type: { completed: done } }, competitions: [{ competitors: [
+    { team: { abbreviation: a }, winner: done, score: '30' }, { team: { abbreviation: b }, winner: done ? false : undefined, score: '20' }] }] });
+  const espn = (done: boolean) => async (url: string) => (/week=2&/.test(url) ? { events: [game('BUF', 'WSH', true), game('KC', 'HOU', done)] } : { events: [] });
+  assert.ok(await syncNflResults(lg, espn(false)));
+  assert.equal(lg.roundsFinal?.DIV, undefined);
+  assert.deepEqual(lg.eliminated, ['WAS']);
+  assert.equal(autoChallenges(lg), false);
+  await syncNflResults(lg, espn(true));
+  assert.equal(lg.roundsFinal?.DIV, true);
+  assert.deepEqual(lg.eliminated, ['WAS', 'HOU']);
+  assert.equal(autoChallenges(lg), true);
+  assert.deepEqual(lg.challenges['div-yds'].winners, [john.id]);
+  assert.deepEqual(lg.challenges['div-td'], { winners: [john.id], auto: true, why: 'James Cook 61-yard TD' });
+  // The organizer's own pick stays put.
+  lg.challenges['div-yds'] = { winners: [pat.id] };
+  autoChallenges(lg);
+  assert.deepEqual(lg.challenges['div-yds'].winners, [pat.id]);
 
   // Undo reopens the draft.
   r = await w.call('boss', 'POST', `playoff/${id}/undo`);
@@ -248,19 +272,34 @@ test('bowl games from ESPN: last games by date, finals fill scores, draft order 
     ev('3', '2027-01-01T18:00Z', 'Rose Bowl Game Presented by Prudential', [31, 24]),
     ev('2', '2026-12-30T18:00Z', 'Sugar Bowl', [20, 17]),
     ev('4', '2027-01-02T18:00Z', 'Orange Bowl', null),
+    ev('5', '2027-01-15T00:30Z', 'College Football Playoff Semifinal at the Allstate Sugar Bowl', null),
+    ev('6', '2026-12-31T19:00Z', 'Tony the Tiger Sun Bowl', null),
   ] };
   const games = parseBowlBoard(board);
-  assert.deepEqual(games.map((g) => g.name), ['Early Bowl', 'Sugar Bowl', 'Rose Bowl', 'Orange Bowl']);
-  assert.equal(games[2].total, 55);
-  assert.equal(games[2].high, 31);
+  assert.deepEqual(games.map((g) => g.name), ['Early Bowl', 'Sugar Bowl', 'Tony the Tiger Sun Bowl', 'Rose Bowl', 'Orange Bowl', 'Allstate Sugar Bowl (CFP Semifinal)']);
+  assert.equal(games[3].total, 55);
+  assert.equal(games[3].high, 31);
+  // NFL Wild Card weekend: second Saturday of January.
+  assert.equal(new Date(wildCardStart(2026)).toISOString(), '2027-01-09T00:00:00.000Z');
+  assert.equal(new Date(wildCardStart(2025)).toISOString(), '2026-01-10T00:00:00.000Z');
   assert.equal(parseTotalYards({ boxscore: { teams: [{ statistics: [{ name: 'totalYards', displayValue: '400' }] }, { statistics: [{ name: 'totalYards', displayValue: '350' }] }] } }), 750);
 
   const w = world();
   await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
   const league = (await w.call('boss', 'POST', 'playoff/league123/teams', { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
   const fetchJson = async (url: string) => (url.includes('/summary') ? { boxscore: { teams: [] } } : board);
+  // A bowl handed out under the old short name moves to ESPN's game.
+  league.teams[0].bowl = 'Sun Bowl';
   await syncBowls(league, fetchJson);
-  assert.equal(league.settings.bowls.length, 4);
+  // Every game before the NFL playoffs is in the draw; the semifinal (after Wild Card weekend) is not.
+  assert.deepEqual(league.settings.bowls, ['Early Bowl', 'Sugar Bowl', 'Tony the Tiger Sun Bowl', 'Rose Bowl', 'Orange Bowl']);
+  assert.equal(league.teams[0].bowl, 'Tony the Tiger Sun Bowl');
+  assert.equal(league.bowlGames!.length, 6);
+  // A list typed by hand stays until the organizer asks ESPN again.
+  league.settings.bowls = ['Mine']; league.settings.bowlsManual = true;
+  await syncBowls(league, fetchJson);
+  assert.deepEqual(league.settings.bowls, ['Mine']);
+  league.settings.bowlsManual = false;
   league.teams[0].bowl = 'Sugar Bowl';
   league.teams[1].bowl = 'Rose Bowl';
   await syncBowls(league, fetchJson);

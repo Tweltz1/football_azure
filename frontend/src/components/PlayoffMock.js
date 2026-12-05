@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import PlayoffBracket from './PlayoffBracket';
+import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
 
 const POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 const FLEX = ['RB', 'WR', 'TE'];
@@ -47,6 +48,9 @@ export default function MockDraft({ league }) {
   }, [saveKey, teams, mySpot, picks]);
   const [pos, setPos] = useState('ALL');
   const [query, setQuery] = useState('');
+  const [nflTeam, setNflTeam] = useState('');
+  const [sortBy, setSortBy] = useState('best');
+  const [hurt, setHurt] = useState('');
   const [view, setView] = useState('players');
   const timer = useRef(null);
 
@@ -121,11 +125,11 @@ export default function MockDraft({ league }) {
   const myPicks = picks.filter((p) => p.team === me);
   const myUsed = myPicks.map((p) => p.slot);
   const fits = (p) => mockSlotFor(slots, myUsed, p.position) >= 0;
-  const matching = available
+  const matching = byTeam(available, nflTeam, sortBy)
     .filter((p) => pos === 'ALL' || p.position === pos)
     .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()));
   // Players who fit one of your open spots come first.
-  const shown = [...matching.filter(fits), ...matching.filter((p) => !fits(p))].slice(0, 120);
+  const shown = (sortBy === 'team' ? matching : [...matching.filter(fits), ...matching.filter((p) => !fits(p))]).slice(0, nflTeam ? 400 : 120);
   const myTurn = onClock === me;
   const draft = (p) => { if (myTurn && fits(p)) setPicks([...picks, { team: me, player: p, slot: mockSlotFor(slots, myUsed, p.position) }]); };
   const name = (t) => (t === me ? 'You' : `Team ${t + 1}`);
@@ -159,14 +163,16 @@ export default function MockDraft({ league }) {
               {POSITIONS.map((p) => <button key={p} type="button" className={pos === p ? 'active' : ''} onClick={() => setPos(p)}>{p}</button>)}
             </div>
           </div>
+          <TeamFilters teams={teamsIn(data?.players || [])} team={nflTeam} setTeam={setNflTeam} sort={sortBy} setSort={setSortBy} />
           <ul className="playoff-players">
-            {shown.map((p) => (
+            {shown.map((p) => [
               <li key={`${p.id}${taken.has(p.id) ? '-again' : ''}`} className={fits(p) ? '' : 'no-fit'}>
                 <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                <span className="playoff-pname">{p.name} <small>{p.team}{p.injury ? <span className="playoff-injury"> · {p.injury}</span> : null}</small></span>
+                <span className="playoff-pname">{p.name} <small>{p.team}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                 {myTurn && fits(p) && <button type="button" className="playoff-primary" onClick={() => draft(p)}>Draft</button>}
-              </li>
-            ))}
+              </li>,
+              hurt === p.id && <InjuryCard key={`${p.id}-injury`} p={p} />,
+            ])}
           </ul>
         </section>
       )}
