@@ -287,7 +287,7 @@ html.playoff-light .playoff-login-sub, html.playoff-light .playoff-login-steps {
 html.playoff-light .playoff-login-kicker { color: #a86400; }
 html.playoff-light .playoff-google { border-color: #d5d9e0 !important; }
 html.playoff-light input, html.playoff-light select, html.playoff-light textarea { background: #fff; color: var(--text); border-color: var(--hairline-strong); }
-html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple) { color: var(--text); }
+html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple):not(.hero-pill) { color: var(--text); }
 html.playoff-light .playoff-step-mark { color: #fff; }
 .playoff-theme { min-height: 36px; height: 36px; width: 36px !important; flex: 0 0 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; font-size: 1rem; }
 .playoff-loading { min-height: 100vh; }
@@ -639,3 +639,42 @@ button.team-rename { width: auto; min-height: 0; margin-left: 6px; padding: 2px 
 .team-rename-form input { flex: 1 1 160px; min-width: 0; min-height: 36px; font-size: 16px; }
 .team-rename-form button { width: auto; min-height: 34px; padding: 4px 14px; }
 .team-list li .team-rename-form { grid-column: 1 / -1; margin-top: 2px; }
+/* ---- Bowl list edits (organizer) ---- */
+.playoff-bowl-list li { display: flex; align-items: center; gap: 8px; }
+.playoff-bowl-list li > span { flex: 1 1 auto; min-width: 0; }
+button.bowl-x { width: auto; min-height: 0; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; font-size: 0.8rem; line-height: 1.4; background: var(--surface-3); border: 1px solid var(--hairline-strong); color: var(--muted); box-shadow: none; }
+button.bowl-x:hover { color: #dc2626; border-color: #dc2626; }
+.bowl-edit .playoff-row { flex-wrap: wrap; }
+.bowl-edit select, .bowl-edit input { flex: 1 1 180px; min-width: 0; }
+.bowl-edit button { width: auto; }
+/* Header bubbles are links (teams -> All teams, my team -> My team, status -> Draft/Standings). */
+button.hero-pill { width: auto; min-height: 0; margin: 0; font-family: inherit; line-height: 1.4; cursor: pointer; box-shadow: none; }
+button.hero-pill:hover { background: rgba(255, 255, 255, 0.18); }
+button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
+@media (max-width: 640px) { .playoff-main { padding-bottom: calc(130px + env(safe-area-inset-bottom)); } }
+/* Roster tables fit a phone: tighter cells, player name may wrap, numbers never clip. */
+@media (max-width: 640px) {
+  .playoff-roster-table { font-size: 0.78rem; table-layout: auto; }
+  .playoff-roster-table td, .playoff-roster-table th { padding: 6px 3px; }
+  .playoff-roster-table th { font-size: 0.66rem; }
+  .playoff-roster-table td:nth-child(2) { overflow-wrap: anywhere; }
+  .playoff-roster-table td.num, .playoff-roster-table th.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .playoff-roster-table .slot-badge { min-width: 30px; padding: 2px 4px; font-size: 0.62rem; }
+  .playoff-roster-table .elim-badge { margin-left: 4px; padding: 0 6px; font-size: 0.58rem; }
+  .playoff-roster-table small { font-size: 0.68rem; }
+}
+.playoff-hero button.hero-pill { color: rgba(255, 255, 255, 0.92); background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16); }
+.playoff-hero button.hero-pill.is-live { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+.playoff-hero button.hero-pill.is-done { background: rgba(245, 184, 74, 0.16); border-color: rgba(245, 184, 74, 0.45); color: #fcd34d; }
+/* Guest (view-only) banner + "let anyone look" switch */
+.playoff-guest { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--accent-ring, var(--hairline-strong)); font-weight: 600; font-size: 0.9rem; }
+.playoff-guest button { width: auto; min-height: 32px; padding: 4px 16px; border-radius: 999px; }
+.playoff-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; font-size: 0.9rem; }
+.playoff-check input { width: 20px; height: 20px; min-height: 0; margin-top: 2px; flex: 0 0 auto; accent-color: var(--accent); }
+.playoff-check span { overflow-wrap: anywhere; }
+/* Phone: the organizer's Pause/Undo buttons drop under the clock so the needs chips get the full width. */
+@media (max-width: 640px) {
+  .playoff-clock:has(.playoff-clock-side .playoff-row) { flex-wrap: wrap; }
+  .playoff-clock:has(.playoff-clock-side .playoff-row) .playoff-clock-main { flex: 1 1 100%; }
+  .playoff-clock-side:has(.playoff-row) { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+}

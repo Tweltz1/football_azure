@@ -95,6 +95,9 @@ export interface Settings {
   bowls: string[];
   /** The organizer typed the bowl list by hand, so ESPN doesn't replace it. */
   bowlsManual?: boolean;
+  /** Organizer's edits to ESPN's draw list, kept through every refresh: games taken out, and games put in (with a date for games ESPN doesn't list). */
+  bowlsRemoved?: string[];
+  bowlsAdded?: { name: string; date: string }[];
   /** Members may offer and accept bowl swaps (organizer closes it once the games start). */
   bowlTradesOpen: boolean;
   /** Seconds per pick in the live draft (0 = no clock). When it runs out, the best player left is picked. */
@@ -147,6 +150,8 @@ export interface PlayoffLeague {
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
   playoffTeamsAutoAt?: string | null;
+  /** Organizer turned on "anyone with the link can look": view-only, no sign-in needed. */
+  publicView?: boolean;
 }
 
 export interface PlayoffStore {
@@ -194,7 +199,7 @@ const membersOf = (l: PlayoffLeague) => [...new Set([l.commissionerId, ...l.team
 // ---- Bowl games ----------------------------------------------------------------
 
 const ESPN_CFB = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football';
-const BOWL_CHECK_MS = 30 * 60 * 1000;
+const BOWL_CHECK_MS = 15 * 60 * 1000;
 export const BOWL_COUNT = 14;
 
 /** Midnight UTC on the second Saturday of January after the season: NFL Wild Card weekend. */
@@ -292,7 +297,7 @@ export function parseTotalYards(summary: unknown): number | null {
 /** True once a bowl game has kicked off (by ESPN's status, or its start time has passed). Unknown games never lock. */
 export function bowlStarted(l: PlayoffLeague, name: string, nowMs: number): boolean {
   const g = (l.bowlGames ?? []).find((x) => x.name === name);
-  if (!g) return false;
+  if (!g) { const added = (l.settings.bowlsAdded ?? []).find((x) => x.name === name); return !!added?.date && Date.parse(added.date) <= nowMs; }
   return g.state !== 'pre' || (!!g.date && Date.parse(g.date) <= nowMs);
 }
 
@@ -304,6 +309,12 @@ export const bowlOrder = (l: PlayoffLeague) => [...l.teams].sort((a, b) =>
  * is final. When every team's game is done and the organizer didn't set the order by hand, the draft order
  * follows the bowl scores. Returns false when ESPN couldn't be reached.
  */
+/** The draw list: ESPN's games before the NFL playoffs, minus the ones the organizer took out, plus the ones put in. */
+export function withBowlEdits(s: Settings, names: string[]): string[] {
+  const removed = new Set(s.bowlsRemoved ?? []);
+  return [...new Set([...names.filter((n) => !removed.has(n)), ...(s.bowlsAdded ?? []).map((b) => b.name)])];
+}
+
 export async function syncBowls(l: PlayoffLeague, fetchJson: FetchJson): Promise<boolean> {
   let games: BowlGame[];
   try {
@@ -325,7 +336,7 @@ export async function syncBowls(l: PlayoffLeague, fetchJson: FetchJson): Promise
   }
   // Every bowl game is kept (to show); the draw uses the ones played before the NFL playoffs.
   l.bowlGames = games;
-  if (!l.settings.bowlsManual) l.settings.bowls = last.map((g) => g.name);
+  if (!l.settings.bowlsManual) l.settings.bowls = withBowlEdits(l.settings, last.map((g) => g.name));
   // Bowls handed out under a short name (before ESPN could be reached) move to ESPN's game of that name.
   const taken = new Set(l.teams.map((t) => t.bowl).filter(Boolean));
   for (const t of l.teams) {
@@ -784,6 +795,16 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     return ok({ ...race, clinched: fieldClinched(race) });
   }
   const userId = ctx.userId;
+  // A league the organizer opened to everyone can be looked at without signing in (view only).
+  if (!userId && method === 'GET' && parts[1] && !parts[2]) {
+    const found = await deps.store.get(parts[1]);
+    if (found?.league.publicView) {
+      // Guests don't get anyone's account ids.
+      const v = view(found.league, '');
+      return ok({ ...v, guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
+        chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } });
+    }
+  }
   if (!userId) return { status: 401, body: 'Sign in first.' };
   const body = (data && typeof data === 'object' ? data : {}) as Body;
   const me = (ctx.displayName || ctx.userEmail || 'Player').slice(0, 60);
@@ -903,6 +924,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
         if ('name' in body) { const n = str(body.name, 80); if (!n) return bad('Give the league a name.'); l.name = n; }
+        if ('publicView' in body) l.publicView = body.publicView === true;
         if ('season' in body) { const s = Math.trunc(Number(body.season)); if (s >= 2020 && s <= 2100) l.season = s; }
         const s = parseSettings(body, l.settings, l.draft.status !== 'setup');
         if (typeof s === 'string') return bad(s);
@@ -1076,6 +1098,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const last = mine[mine.length - 1];
         if (last && ctx.now().getTime() - Date.parse(last.at) < 1000) return bad('Slow down a little.');
         const team = l.teams.find((t) => t.ownerId === userId);
+        if (l.publicView && !team && !isComm(l)) return forbidden('Only teams in this league can chat.');
         l.chat = [...(l.chat ?? []), { id: shortId(), userId, name: team?.name ?? me, text, at: now() }].slice(-200);
       });
     case 'undo':
@@ -1221,6 +1244,37 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           const b = l.teams.find((t) => t.id === str(body.b));
           if (!a || !b || a === b) return bad('Pick two teams.');
           swapBowls(l, a, b);
+          return;
+        }
+        if (sub === 'remove' || sub === 'add') {
+          // Organizer takes a game out of the draw list or puts one in (any ESPN game, or one typed by name + date).
+          if (!isComm(l)) return forbidden();
+          if (l.draft.status !== 'setup') return bad('Bowl games are locked once the draft starts.');
+          const name = str(body.name, 80);
+          if (!name) return bad('Name the bowl game.');
+          const s = l.settings;
+          s.bowlsRemoved ??= []; s.bowlsAdded ??= [];
+          if (sub === 'remove') {
+            const holder = l.teams.find((t) => t.bowl === name);
+            if (holder) return bad(`${holder.name} has the ${name}. Give them another game first.`);
+            s.bowls = (s.bowls ?? []).filter((n) => n !== name);
+            s.bowlsAdded = s.bowlsAdded.filter((b) => b.name !== name);
+            if (!s.bowlsRemoved.includes(name)) s.bowlsRemoved.push(name);
+            return;
+          }
+          const espn = (l.bowlGames ?? []).find((g) => g.name.toLowerCase() === name.toLowerCase());
+          const finalName = espn?.name ?? name;
+          if ((s.bowls ?? []).includes(finalName)) return bad(`The ${finalName} is already in the list.`);
+          let date = '';
+          if (!espn) {
+            const d = Date.parse(str(body.date, 40));
+            if (Number.isNaN(d)) return bad('Give the game a date (it locks at kickoff).');
+            date = new Date(d).toISOString();
+          }
+          if (s.bowls.length >= 60) return bad('Up to 60 bowl games.');
+          s.bowlsRemoved = s.bowlsRemoved.filter((n) => n !== finalName);
+          s.bowlsAdded.push({ name: finalName, date });
+          s.bowls = [...(s.bowls ?? []), finalName];
           return;
         }
         if (!l.settings.bowlTradesOpen && !isComm(l)) return bad('Bowl trades are closed.');

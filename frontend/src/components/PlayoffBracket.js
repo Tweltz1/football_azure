@@ -38,6 +38,8 @@ export function favorite(a, b, byTeam, eliminated) {
   const outA = eliminated.includes(a.team);
   const outB = eliminated.includes(b.team);
   if (outA !== outB) return outA ? b : a;
+  // Both out: the list grows round by round, so the team knocked out later won this game.
+  if (outA && outB) return eliminated.indexOf(a.team) > eliminated.indexOf(b.team) ? a : b;
   const ia = byTeam[a.team] || {};
   const ib = byTeam[b.team] || {};
   for (const k of ['winSuperBowlPct', 'superBowlPct']) {
