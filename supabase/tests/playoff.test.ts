@@ -5,7 +5,7 @@ import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -97,6 +97,14 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   const pool = (await w.call('pat', 'GET', `playoff/${id}/players`))!.body as { id: string; bye: boolean }[];
   assert.ok(!pool.some((p) => p.id === 'sleeper-7'));
   assert.ok(pool.find((p) => p.id === 'sleeper-1')!.bye);
+  // Guests: nothing without the organizer's OK; view-only with it, and no account ids.
+  assert.equal((await w.call(null as unknown as string, 'GET', `playoff/${id}`))!.status, 401);
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { publicView: true });
+  const g = (await w.call(null as unknown as string, 'GET', `playoff/${id}`))!;
+  assert.equal(g.status, 200);
+  assert.ok(!JSON.stringify(g.body).includes('"pat"') && (g.body as { guest: boolean }).guest);
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/chat`, { text: 'hi' }))!.status, 403);
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { publicView: false });
   // Owners rename their own team; others can't.
   const patTeam = (await w.call('pat', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
   const pid = patTeam.myTeamId!;
@@ -483,6 +491,15 @@ test('full 15-team league: join by code, bowls, timed draft with auto-picks, sha
   l = (await w.call('u1', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: t2.id }))!.body as PlayoffLeague;
   l = (await w.call('u2', 'POST', `playoff/${id}/bowls/answer`, { offerId: l.bowlOffers[0].id, accept: true }))!.body as PlayoffLeague;
   assert.equal(l.teams.find((t) => t.id === t1.id)!.bowl, t2.bowl);
+  // Organizer puts a game in (typed with a date) and takes one out; members can't; a held game can't go.
+  assert.equal((await w.call('u1', 'POST', `playoff/${id}/bowls/add`, { name: 'Backyard Bowl', date: '2027-01-03T18:00:00Z' }))!.status, 403);
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/add`, { name: 'Backyard Bowl', date: '2027-01-03T18:00:00Z' }))!.body as PlayoffLeague;
+  assert.ok(l.settings.bowls.includes('Backyard Bowl'));
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/bowls/add`, { name: 'No Date Bowl' }))!.status, 400);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/bowls/remove`, { name: t1.bowl }))!.status, 400);
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/remove`, { name: 'Backyard Bowl' }))!.body as PlayoffLeague;
+  assert.ok(!l.settings.bowls.includes('Backyard Bowl'));
+  assert.deepEqual(withBowlEdits({ ...l.settings, bowlsRemoved: ['A'], bowlsAdded: [{ name: 'Z', date: '' }] }, ['A', 'B']), ['B', 'Z']);
   // Bowl scores in, order by bowl.
   const teamsBody = l.teams.map((t, i) => ({ id: t.id, name: t.name, ownerId: t.ownerId, ownerName: t.ownerName, bowl: t.bowl, bowlPoints: 30 + i * 3, bowlHigh: 20 + i }));
   await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: teamsBody });

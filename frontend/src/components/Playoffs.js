@@ -7,6 +7,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { signOut, useAuth } from '../AuthContext';
+import PlayoffLogin from './PlayoffLogin';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { inApp } from '../native/authSession';
@@ -177,13 +178,18 @@ export function PlayoffLeaguePage() {
   const [tab, setTab] = useState(null);
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [needLogin, setNeedLogin] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const r = await axios.get(api(`/${leagueId}`));
       setLeague({ ...r.data, loadedAt: Date.now() });
       setError('');
-    } catch (e) { setError(errText(e)); }
+    } catch (e) {
+      // Not signed in and the league isn't open to everyone: show the sign-in page.
+      if (e?.response?.status === 401) setNeedLogin(true);
+      setError(errText(e));
+    }
   }, [leagueId]);
 
   useEffect(() => { load(); }, [load]);
@@ -212,6 +218,7 @@ export function PlayoffLeaguePage() {
     } catch (e) { setError(errText(e)); return false; }
   }, [leagueId]);
 
+  if (needLogin) return <PlayoffLogin />;
   if (!league) {
     return (
       <div className="playoff-page">
@@ -245,12 +252,12 @@ export function PlayoffLeaguePage() {
           <p className="playoff-hero-kicker">🏆 {league.season}-{String(league.season + 1).slice(2)} NFL playoffs</p>
           <h1>{league.name}</h1>
           <div className="playoff-hero-meta">
-            <span className={`hero-pill is-${league.draft.status}`}>
+            <button type="button" className={`hero-pill is-${league.draft.status}`} onClick={() => go(league.draft.status === 'done' ? 'standings' : 'draft')}>
               {league.draft.status === 'live' ? '● Draft live' : league.draft.status === 'done' ? 'Season on' : 'Pre-draft'}
-            </span>
-            <span className="hero-pill">{league.teams.length} teams</span>
+            </button>
+            <button type="button" className="hero-pill" onClick={() => go('rosters')}>{league.teams.length} teams ›</button>
             {league.myTeamId && (
-              <span className="hero-pill is-mine"><TeamAvatar id={league.myTeamId} name={teamName(league.myTeamId)} size={20} />{teamName(league.myTeamId)}</span>
+              <button type="button" className="hero-pill is-mine" onClick={() => go('myteam')}><TeamAvatar id={league.myTeamId} name={teamName(league.myTeamId)} size={20} />{teamName(league.myTeamId)}</button>
             )}
           </div>
         </div>
@@ -259,6 +266,12 @@ export function PlayoffLeaguePage() {
         )}
       </header>
 
+      {league.guest && (
+        <div className="playoff-guest">
+          <span>👀 You're looking at this league as a guest. It's view only.</span>
+          <button type="button" onClick={() => setNeedLogin(true)}>Sign in</button>
+        </div>
+      )}
       {error && <p className="playoff-error" role="alert">{error}</p>}
       {notice && <p className="playoff-notice" role="status">{notice}</p>}
 
@@ -513,7 +526,7 @@ function LeagueStandings({ league, act }) {
       <div className="rank-table-wrap">
         <table className="rank-table playoff-table">
           <thead>
-            <tr><th>#</th><th>Team</th>{ROUNDS.map((r) => <th key={r} className="num playoff-hide-sm" title={ROUND_NAMES[r]}>{r}</th>)}<th className="num">Total</th><th className="num">Back</th><th className="num" title="Players whose NFL team is still alive">Alive</th></tr>
+            <tr><th>#</th><th>Team</th>{ROUNDS.map((r) => <th key={r} className="num playoff-hide-sm" title={ROUND_NAMES[r]}>{r}</th>)}<th className="num">Total</th><th className="num playoff-hide-sm">Back</th><th className="num" title="Players whose NFL team is still alive">Alive</th></tr>
           </thead>
           <tbody>
             {league.standings.map((row) => (
@@ -526,7 +539,7 @@ function LeagueStandings({ league, act }) {
                   </td>
                   {ROUNDS.map((r) => <td key={r} className="num playoff-hide-sm">{row.byRound[r] || '–'}</td>)}
                   <td className="num"><strong>{row.total}</strong></td>
-                  <td className="num">{row.total === lead ? '–' : Math.round((lead - row.total) * 10) / 10}</td>
+                  <td className="num playoff-hide-sm">{row.total === lead ? '–' : Math.round((lead - row.total) * 10) / 10}</td>
                   <td className="num">{row.alive}/{league.settings.slots.length}</td>
                 </tr>
                 {openId === row.teamId && (
@@ -662,7 +675,9 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState({ name: '', position: 'QB', team: '' });
   const [rosterOf, setRosterOf] = useState(league.myTeamId || league.onClock || league.draft.order[0] || '');
-  const [panel, setPanel] = useState('players');
+  const [panel, setPanel] = useState(league.draft.status === 'live' ? 'players' : 'board');
+  // The player list only exists while the draft runs: jump to it when the draft starts, off it when it ends.
+  useEffect(() => { setPanel(league.draft.status === 'live' ? 'players' : 'board'); }, [league.draft.status]);
   const { draft, settings } = league;
   const pickCount = draft.picks.length;
   const left = useCountdown(league);
@@ -756,7 +771,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
       )}
 
       <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
-        {[['players', 'Players'], ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
+        {[...(draft.status === 'live' ? [['players', 'Players']] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
           <button key={k} type="button" className={panel === k ? 'active' : ''} onClick={() => setPanel(k)}>{label}</button>
         ))}
       </div>
@@ -904,7 +919,7 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
           return (
             <tr key={i} className={out ? 'is-out' : ''}>
               <td className="playoff-slot"><span className={`slot-badge pos-${slot.toLowerCase()}`}>{slot}</span></td>
-              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}</small>{out && <span className="elim-badge" title={`${p.player.team} is out of the playoffs. Points so far still count.`}>Eliminated</span>}</> : <span className="slot-empty">Empty</span>}</td>
+              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}</small>{out && <span className="elim-badge" title={`${p.player.team} is out of the playoffs. Points so far still count.`}>Out</span>}</> : <span className="slot-empty">Empty</span>}</td>
               {!compact && ROUNDS.map((r) => (
                 <td key={r} className="num">
                   {p && editing ? (
@@ -1040,7 +1055,7 @@ function TeamList({ league, act }) {
               <strong>{t.name}{t.id === league.myTeamId && <span className="team-list-you">You</span>}</strong>
               <small>{t.ownerName || 'Not claimed yet'}{t.bowl ? ` · ${t.bowl}` : ''}</small>
             </span>
-            {(t.id === league.myTeamId || league.isCommissioner) && <RenameTeam league={league} team={t} act={act} />}
+            {t.id === league.myTeamId && <RenameTeam league={league} team={t} act={act} />}
           </li>
         ))}
       </ul>
@@ -1068,7 +1083,7 @@ function Rosters({ league, act }) {
           return (
             <section key={teamId} className={`playoff-card playoff-roster ${teamId === league.myTeamId ? 'mine' : ''}`}>
               <div className="playoff-head">
-                <h3>{row?.place}. {team.name}{(teamId === league.myTeamId || league.isCommissioner) && <RenameTeam league={league} team={team} act={act} />}</h3>
+                <h3>{row?.place}. {team.name}{teamId === league.myTeamId && <RenameTeam league={league} team={team} act={act} />}</h3>
                 <strong>{row?.total ?? 0} pts</strong>
               </div>
               <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive</p>
@@ -1189,7 +1204,14 @@ function Bowls({ league, act, teamName }) {
   const assigned = league.teams.some((t) => t.bowl);
   const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
   const games = league.bowlGames || [];
-  const gameOf = (name) => games.find((g) => g.name === name);
+  const added = s.bowlsAdded || [];
+  const gameOf = (name) => games.find((g) => g.name === name) || (() => { const a = added.find((x) => x.name === name); return a ? { name, date: a.date, state: a.date && Date.parse(a.date) <= Date.now() ? 'in' : 'pre', custom: true } : null; })();
+  // The draw list (games before the NFL playoffs, with the organizer's edits); members pick from these.
+  const drawList = (s.bowls || []).map((name) => gameOf(name) || { name });
+  const others = games.filter((g) => !(s.bowls || []).includes(g.name));
+  const [addPick, setAddPick] = useState('');
+  const [custom, setCustom] = useState({ name: '', date: '' });
+  const canEdit = league.isCommissioner && league.draft.status === 'setup';
   const when = (g) => {
     if (!g) return '';
     if (g.state === 'post') return 'Final';
@@ -1208,13 +1230,13 @@ function Bowls({ league, act, teamName }) {
           <h2>Bowl games</h2>
           <span className="playoff-muted">{open ? 'Trades open' : 'Trades closed'}</span>
         </div>
-        <p className="playoff-muted">Each team gets one of the last {Math.max(14, league.teams.length)} college bowl games. The highest total score picks first; ties go to the higher single-team score, then total offense. Once games are handed out, you can switch to any game nobody else has, or trade with another team, as often as you like until your game kicks off. After kickoff it's locked and its score counts for you. Games and final scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
+        <p className="playoff-muted">Each team draws one of the college bowl games played before the NFL playoffs start. The highest total score picks first; ties go to the higher single-team score, then total offense. Once games are handed out, you can switch to any game nobody else has, or trade with another team, as often as you like until your game kicks off. After kickoff it's locked and its score counts for you. Games and final scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
         {!assigned && (
           <>
-            <p><strong>Not handed out yet.</strong> The games in the draw:</p>
+            <p><strong>Not handed out yet.</strong> The {drawList.length} games in the draw:</p>
             <ul className="playoff-plain playoff-bowl-list">
-              {(games.length ? games : (s.bowls || []).map((name) => ({ name }))).map((g) => (
-                <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small></li>
+              {drawList.map((g) => (
+                <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small>{canEdit && <button type="button" className="bowl-x" aria-label={`Take out ${g.name}`} title="Take out of the draw" onClick={() => act('bowls/remove', { name: g.name }, `${g.name} taken out.`)}>✕</button>}</li>
               ))}
             </ul>
           </>
@@ -1237,6 +1259,34 @@ function Bowls({ league, act, teamName }) {
             </table>
           </div>
         )}
+        {canEdit && (
+          <details className="playoff-sub bowl-edit">
+            <summary>Add or take out bowl games</summary>
+            {assigned && (
+              <ul className="playoff-plain playoff-bowl-list">
+                {drawList.map((g) => (
+                  <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{when(g)}</small><button type="button" className="bowl-x" aria-label={`Take out ${g.name}`} title="Take out of the draw" onClick={() => act('bowls/remove', { name: g.name }, `${g.name} taken out.`)}>✕</button></li>
+                ))}
+              </ul>
+            )}
+            {others.length > 0 && (
+              <div className="playoff-row">
+                <select value={addPick} onChange={(e) => setAddPick(e.target.value)} aria-label="Bowl game to add">
+                  <option value="">Add an ESPN game…</option>
+                  {others.map((g) => <option key={g.id || g.name} value={g.name}>{g.name} ({when(g)})</option>)}
+                </select>
+                <button type="button" className="playoff-primary" disabled={!addPick} onClick={async () => { if (await act('bowls/add', { name: addPick }, `${addPick} added.`)) setAddPick(''); }}>Add</button>
+              </div>
+            )}
+            <p className="playoff-muted">Or type a game that isn't on ESPN:</p>
+            <div className="playoff-row">
+              <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Game name" aria-label="Game name" maxLength={80} />
+              <input type="datetime-local" value={custom.date} onChange={(e) => setCustom({ ...custom, date: e.target.value })} aria-label="Kickoff" />
+              <button type="button" className="playoff-primary" disabled={!custom.name.trim() || !custom.date} onClick={async () => { if (await act('bowls/add', { name: custom.name.trim(), date: new Date(custom.date).toISOString() }, `${custom.name.trim()} added.`)) setCustom({ name: '', date: '' }); }}>Add</button>
+            </div>
+            <p className="playoff-muted">Your changes stay when the list updates from ESPN. A game someone already has can't be taken out. Type scores for games you add under Setup.</p>
+          </details>
+        )}
         {league.isCommissioner && <p className="playoff-muted">When every team's game is final, the draft order sets itself from the bowl scores (unless you set it by hand). You can still type a score under Setup if one is missing.</p>}
       </section>
 
@@ -1249,7 +1299,7 @@ function Bowls({ league, act, teamName }) {
             <>
               <p className="playoff-muted">You have the <strong>{myTeam.bowl}</strong>. Pick any open game below. You can switch as often as you like until kickoff.</p>
               <ul className="playoff-paylist playoff-bowl-pick">
-                {(games.length ? games : (s.bowls || []).map((name) => ({ name }))).map((g) => {
+                {drawList.map((g) => {
                   const holder = league.teams.find((t) => t.bowl === g.name);
                   const locked = bowlLocked(g);
                   return (
@@ -1533,6 +1583,10 @@ function Setup({ league, act }) {
           <input readOnly value={link} aria-label="League link" onFocus={(e) => e.target.select()} />
           <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
         </div>
+        <label className="playoff-check">
+          <input type="checkbox" checked={!!league.publicView} onChange={(e) => act('settings', { publicView: e.target.checked }, e.target.checked ? 'Anyone with the link can look now.' : 'Only league members can look now.')} />
+          <span><strong>Let anyone look</strong> (view only, no sign-in): {siteOrigin()}/playoffs/{league.id}. Turn it off any time.</span>
+        </label>
       </section>
 
       <form className="playoff-card" onSubmit={saveBasics}>

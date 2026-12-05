@@ -150,6 +150,11 @@ function App() {
     );
   }
 
+  // A playoff league link opens without signing in; the page asks for sign-in unless the organizer opened it to everyone.
+  if (!user && /^\/playoffs\/(?!join\/)[a-z0-9-]{6,40}\/?$/i.test(window.location.pathname)) {
+    return <Router><PlayoffsApp /></Router>;
+  }
+
   if (!user) {
     // Playoff league links get their own neutral sign-in page.
     return isPlayoffPath(window.location.pathname) ? <PlayoffLogin /> : <Login />;
