@@ -693,3 +693,12 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .challenge-home:last-child { border-bottom: none; }
 .challenge-title { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
 .challenge-pick summary { font-size: 0.85rem; }
+/* ---- Super Bowl guess card ---- */
+.sb-guess { border-top: 4px solid var(--po-gold, #f5b84a); }
+.sb-guess h2 { font-size: 1.1rem; }
+.sb-guess-mine { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--hairline); }
+.sb-guess-score { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sb-guess-mine button { width: auto; min-height: 32px; padding: 4px 14px; border-radius: 999px; }
+.sb-guess-form { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.sb-guess-form select, .sb-guess-form input { min-width: 0; min-height: 40px; font-size: 16px; }
+.sb-guess-form button { grid-column: 1 / -1; width: 100%; }

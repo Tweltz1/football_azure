@@ -150,6 +150,8 @@ export interface PlayoffLeague {
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
   playoffTeamsAutoAt?: string | null;
+  /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
+  sbKickoff?: string | null;
   /** Organizer turned on "anyone with the link can look": view-only, no sign-in needed. */
   publicView?: boolean;
 }
@@ -586,6 +588,8 @@ export async function syncNflResults(l: PlayoffLeague, fetchJson: FetchJson): Pr
     reached = true;
     const events = (Array.isArray(board.events) ? board.events : []) as Record<string, unknown>[];
     const done = events.filter((e) => ((e.status as Record<string, unknown>)?.type as Record<string, unknown>)?.completed === true);
+    // Super Bowl kickoff: guesses lock then.
+    if (round === 'SB' && events[0] && typeof events[0].date === 'string' && !Number.isNaN(Date.parse(events[0].date))) l.sbKickoff = new Date(events[0].date).toISOString();
     if (events.length && done.length === events.length) (l.roundsFinal ??= {})[round] = true;
     for (const e of done) {
       const comp = ((Array.isArray(e.competitions) ? e.competitions[0] : null) ?? {}) as Record<string, unknown>;
@@ -825,6 +829,11 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       return ok({ ...v, guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
         chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } });
     }
+  }
+  // Guests of a public league can practice with the mock draft too (read-only route).
+  if (!userId && method === 'GET' && parts[1] && parts[2] === 'mock') {
+    const found = await deps.store.get(parts[1]);
+    if (found?.league.publicView) return playoffRoute({ ...ctx, userId: 'guest' }, deps, method, parts, data);
   }
   if (!userId) return { status: 401, body: 'Sign in first.' };
   const body = (data && typeof data === 'object' ? data : {}) as Body;
@@ -1196,6 +1205,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!team) return bad('Pick a team.');
         if (team.ownerId !== userId && !isComm(l)) return forbidden('You can only guess for your own team.');
         if (l.finalScore && !isComm(l)) return bad('The Super Bowl is over.');
+        if (l.sbKickoff && Date.parse(l.sbKickoff) <= ctx.now().getTime() && !isComm(l)) return bad('Guesses locked at Super Bowl kickoff.');
         const winner = str(body.winner).toUpperCase();
         const ws = Math.trunc(Number(body.winnerScore));
         const ls = Math.trunc(Number(body.loserScore));
