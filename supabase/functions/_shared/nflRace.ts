@@ -129,21 +129,19 @@ export function parseGamesLeft(board: unknown): NflGame[] {
     const side = (h: string) => abbr(obj(comps.find((x) => x.homeAway === h)?.team).abbreviation);
     const home = side('home'), away = side('away');
     if (!home || !away) continue;
-    out.push({ week: Number(obj(e.week).number) || 0, date: String(e.date ?? ''), home, away, state: st.state === 'in' ? 'in' : 'pre' });
+    out.push({ week: Number(obj(e.week).number) || Number(obj(obj(board).week).number) || 0, date: String(e.date ?? ''), home, away, state: st.state === 'in' ? 'in' : 'pre' });
   }
   return out;
 }
 
-/** Every regular-season game left: this week's scoreboard, then each later week through 18. */
+/** Every regular-season game left: each week's scoreboard, weeks 1-18 (ESPN's "current week" without a week is unreliable). */
 export async function loadGamesLeft(fetchJson: FetchJson, season: number): Promise<NflGame[]> {
-  const now = obj(await fetchJson(`${SCOREBOARD}?dates=${season}&seasontype=2`));
-  const week = Number(obj(now.week).number) || 0;
-  if (!week) return [];
-  const later = await Promise.all(Array.from({ length: Math.max(0, 18 - week) }, (_, i) =>
-    fetchJson(`${SCOREBOARD}?dates=${season}&seasontype=2&week=${week + 1 + i}`).catch(() => null)));
-  const games = [now, ...later].flatMap(parseGamesLeft);
+  const boards = await Promise.all(Array.from({ length: 18 }, (_, i) =>
+    fetchJson(`${SCOREBOARD}?dates=${season}&seasontype=2&week=${i + 1}`).catch(() => null)));
+  if (boards.every((b) => b == null)) throw new Error('ESPN scoreboard unavailable');
   const seen = new Set<string>();
-  return games.filter((g) => { const k = `${g.week}${g.home}${g.away}`; if (seen.has(k)) return false; seen.add(k); return true; })
+  return boards.flatMap(parseGamesLeft)
+    .filter((g) => { const k = `${g.week}${g.home}${g.away}`; if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
