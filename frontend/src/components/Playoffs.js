@@ -13,6 +13,7 @@ import { inApp } from '../native/authSession';
 import { siteOrigin } from '../native/gamesApp';
 import './Playoffs.css';
 import NflRace from './PlayoffRace';
+import PlayoffBracket from './PlayoffBracket';
 import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 
@@ -220,6 +221,7 @@ export function PlayoffLeaguePage() {
   const more = [
     ['rosters', 'All teams'],
     ['mock', 'Mock draft'],
+    ['bracket', 'Playoff bracket'],
     ['challenges', 'Weekly challenges'],
     ['bowls', 'Bowl games'],
     ...(showMoney() ? [['pay', 'Buy-in']] : []),
@@ -253,6 +255,7 @@ export function PlayoffLeaguePage() {
       {current === 'rosters' && <Rosters {...props} />}
       {current === 'myteam' && <MyTeam {...props} />}
       {current === 'mock' && <MockDraft league={league} />}
+      {current === 'bracket' && <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={myNflTeams(league)} />}
       {current === 'challenges' && <Challenges {...props} />}
       {current === 'bowls' && <Bowls {...props} />}
       {current === 'pay' && <BuyIn {...props} />}
@@ -366,6 +369,7 @@ function Overview({ league, act, teamName, go }) {
         <section className="playoff-card playoff-shortcuts">
           <button type="button" onClick={() => go('standings')}><span aria-hidden="true">📈</span><strong>NFL playoff race</strong><small>Who's in, who's close</small></button>
           <button type="button" onClick={() => go('mock')}><span aria-hidden="true">🧪</span><strong>Mock draft</strong><small>Practice against the computer</small></button>
+          <button type="button" onClick={() => go('bracket')}><span aria-hidden="true">🗂️</span><strong>Playoff bracket</strong><small>Byes and who plays who</small></button>
         </section>
       )}
 
@@ -393,6 +397,13 @@ function Overview({ league, act, teamName, go }) {
     </>
   );
 }
+
+/** How many of my drafted players are on each NFL team. */
+const myNflTeams = (league) => {
+  const out = {};
+  league.draft.picks.filter((p) => p.teamId === league.myTeamId).forEach((p) => { out[p.player.team] = (out[p.player.team] || 0) + 1; });
+  return out;
+};
 
 const ordinal = (n) => {
   const tens = n % 100;
@@ -459,10 +470,12 @@ function Standings({ league, act }) {
   return (
     <>
       <div className="rank-segmented playoff-segment" role="tablist" aria-label="Standings">
-        <button type="button" role="tab" aria-selected={view === 'league'} className={view === 'league' ? 'active' : ''} onClick={() => setView('league')}>Our league</button>
-        <button type="button" role="tab" aria-selected={view === 'race'} className={view === 'race' ? 'active' : ''} onClick={() => setView('race')}>NFL playoff race</button>
+        <button type="button" role="tab" aria-selected={view === 'league'} className={view === 'league' ? 'active' : ''} onClick={() => setView('league')}>League</button>
+        <button type="button" role="tab" aria-selected={view === 'race'} className={view === 'race' ? 'active' : ''} onClick={() => setView('race')}>NFL race</button>
+        <button type="button" role="tab" aria-selected={view === 'bracket'} className={view === 'bracket' ? 'active' : ''} onClick={() => setView('bracket')}>Bracket</button>
       </div>
-      {view === 'race' ? <NflRace season={league.season} myTeams={mine} /> : hasPicks ? <LeagueStandings league={league} act={act} /> : (
+      {view === 'bracket' ? <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={mine} />
+        : view === 'race' ? <NflRace season={league.season} myTeams={mine} /> : hasPicks ? <LeagueStandings league={league} act={act} /> : (
         <section className="playoff-card"><p className="playoff-muted">League standings show up once the draft starts. Until then, follow the NFL playoff race.</p></section>
       )}
     </>

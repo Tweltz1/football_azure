@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
+import PlayoffBracket from './PlayoffBracket';
 
 const POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 const FLEX = ['RB', 'WR', 'TE'];
@@ -145,7 +146,7 @@ export default function MockDraft({ league }) {
       </section>
 
       <div className="rank-segmented playoff-segment" role="tablist" aria-label="Mock draft view">
-        {[['players', 'Players'], ['mine', `My team (${myPicks.length}/${slots.length})`], ['board', 'Board']].map(([k, label]) => (
+        {[['players', 'Players'], ['mine', `My team (${myPicks.length}/${slots.length})`], ['board', 'Board'], ['bracket', 'Bracket']].map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'active' : ''} onClick={() => setView(k)}>{label}</button>
         ))}
       </div>
@@ -182,6 +183,11 @@ export default function MockDraft({ league }) {
             </tbody>
           </table>
         </section>
+      )}
+
+      {view === 'bracket' && (
+        <PlayoffBracket season={league.season} playoffTeams={data.source === 'league' ? data.field : []}
+          myTeams={myPicks.reduce((m, p) => ({ ...m, [p.player.team]: (m[p.player.team] || 0) + 1 }), {})} />
       )}
 
       {view === 'board' && (
