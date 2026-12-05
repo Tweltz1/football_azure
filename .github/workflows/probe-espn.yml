@@ -9,17 +9,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - name: Playoff players
-        run: node scripts/update-playoff-players.mjs && head -c 600 supabase/functions/_shared/playoffPlayers.ts && grep -c "position" supabase/functions/_shared/playoffPlayers.ts
-      - uses: actions/upload-artifact@v4
-        with: { name: playoffPlayers, path: supabase/functions/_shared/playoffPlayers.ts }
-      - name: Fetch
-        run: |
-          curl -s -m 30 "https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en&season=2026" > fpi.json
-          python3 -c "
-          import json;d=json.load(open('fpi.json'))
-          for c in d['categories']: print(c['name'], list(zip(c['names'], c.get('labels') or [])))
-          t=d['teams'][0];print(t['team']['abbreviation']);
-          for c in t['categories']: print(c['name'], c.get('values'), c.get('totals'))
-          print(json.dumps(d.get('currentValues'))[:300]);print(d.get('lastUpdated'))
-          "
+      - run: node scripts/probe-bowls.mjs
