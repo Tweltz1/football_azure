@@ -13,6 +13,7 @@ import StartSit from './components/StartSit';
 import Rankings from './components/Rankings';
 import { PlayoffsApp, isPlayoffPath } from './components/Playoffs';
 import PlayoffLogin from './components/PlayoffLogin';
+import { applyPlayoffTheme } from './components/playoffTheme';
 import StudioCredit from './components/StudioCredit';
 import MoreFromWeltzcraft from './components/MoreFromWeltzcraft';
 import GamesPage from './games/GamesPage';
@@ -90,6 +91,16 @@ function App() {
   }
 
   if (loading) {
+    // Playoff league pages get a plain loading screen, not the Hood League mountain.
+    if (isPlayoffPath(window.location.pathname)) {
+      applyPlayoffTheme();
+      return (
+        <div className="playoff-login playoff-loading" aria-busy="true">
+          <div className="playoff-login-mark" aria-hidden="true">🏆</div>
+          <p>Loading your playoff league…</p>
+        </div>
+      );
+    }
     return (
       <div className="loading-screen">
         <ClimbBackdrop />

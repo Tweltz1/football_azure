@@ -64,6 +64,14 @@ await writeGeneratedFile(OUTPUTS.javascript, renderJavaScript(players, meta));
 await writeGeneratedFile(OUTPUTS.insights, renderInsightsJavaScript(insights));
 await writeGeneratedFile(OUTPUTS.rankHistory, `${JSON.stringify(addRankSnapshot(rankHistory, players, fetchedAt), null, 1)}\n`);
 
+// Playoff League list (every active player, not just the top ranks). Its own process, so a miss there
+// never stops the main pool update; the old list stays until the next run.
+{
+  const { spawnSync } = await import('node:child_process');
+  const run = spawnSync(process.execPath, [new URL('./update-playoff-players.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+  if (run.status !== 0) console.warn('Playoff player list was not updated this time.');
+}
+
 console.log(`Updated ${OUTPUTS.server}, ${OUTPUTS.javascript}, and ${OUTPUTS.insights} with ${players.length} ${meta.source} players.`);
 console.log(`${meta.source} last updated: ${meta.lastUpdated || 'not provided'}`);
 

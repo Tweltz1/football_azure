@@ -10,6 +10,8 @@
 import type { Ctx, Res } from './handlers.ts';
 import type { Player } from './models.ts';
 
+import type { NflRace } from './nflRace.ts';
+
 export const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'] as const;
 export type Round = typeof ROUNDS[number];
 export const ROUND_NAMES: Record<Round, string> = { WC: 'Wild Card', DIV: 'Divisional', CONF: 'Conference', SB: 'Super Bowl' };
@@ -132,6 +134,9 @@ export interface PlayoffLeague {
   orderSetBy?: 'bowl' | 'manual' | 'random' | null;
   /** Everyone who opened the league's link (so it shows in their list). */
   viewers: string[];
+  /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
+  playoffTeamsManual?: boolean;
+  playoffTeamsAutoAt?: string | null;
 }
 
 export interface PlayoffStore {
@@ -181,7 +186,14 @@ const BOWL_CHECK_MS = 30 * 60 * 1000;
 export const BOWL_COUNT = 14;
 
 /** "Rose Bowl Game Presented by Prudential" -> "Rose Bowl Game"; sponsor tails are dropped. */
-export const cleanBowlName = (raw: string) => raw.replace(/\s+(presented|powered)\s+by\b.*$/i, '').replace(/\s+/g, ' ').trim();
+export function cleanBowlName(raw: string): string {
+  let name = raw.replace(/\s+(presented|powered)\s+by\b.*$/i, '').replace(/\s+/g, ' ').trim();
+  // "College Football Playoff Quarterfinal at the Rose Bowl" -> "Rose Bowl (CFP Quarterfinal)"
+  const cfp = /^College Football Playoff (.+?) at the (.+)$/i.exec(name);
+  if (cfp) name = `${cfp[2]} (CFP ${cfp[1]})`;
+  name = name.replace(/^College Football Playoff /i, 'CFP ').replace(/ Game$/i, '');
+  return name;
+}
 
 /** Every FBS postseason game on ESPN's scoreboard, oldest first. */
 export function parseBowlBoard(board: unknown): BowlGame[] {
@@ -210,7 +222,18 @@ export function parseBowlBoard(board: unknown): BowlGame[] {
       total: final ? scores[0] + scores[1] : null, high: final ? Math.max(...scores) : null, yards: null,
     });
   }
-  return games.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  games.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  // Same name twice (the four CFP first-round games): add the matchup or a number so each is its own pick.
+  const seen = new Map<string, number>();
+  for (const g of games) seen.set(g.name, (seen.get(g.name) ?? 0) + 1);
+  const count = new Map<string, number>();
+  for (const g of games) {
+    if ((seen.get(g.name) ?? 0) < 2) continue;
+    const n = (count.get(g.name) ?? 0) + 1;
+    count.set(g.name, n);
+    g.name = /TBD/.test(g.matchup) ? `${g.name} #${n}` : `${g.name} (${g.matchup})`;
+  }
+  return games;
 }
 
 /** Both teams' total offense from ESPN's game summary, or null. */
@@ -244,18 +267,22 @@ export async function syncBowls(l: PlayoffLeague, fetchJson: FetchJson): Promise
   const count = Math.max(BOWL_COUNT, l.teams.length);
   const last = games.slice(-count);
   const known = new Map((l.bowlGames ?? []).map((g) => [g.id, g]));
-  for (const g of last) {
+  // A drawn bowl keeps its name even if ESPN later adds the matchup to a "#2"-style name.
+  const nameById = new Map((l.bowlGames ?? []).map((g) => [g.id, g.name]));
+  for (const g of games) { const old = nameById.get(g.id); if (old && l.teams.some((t) => t.bowl === old)) g.name = old; }
+  for (const g of games) {
     const before = known.get(g.id);
     if (before?.yards != null) g.yards = before.yards;
-    else if (g.state === 'post') {
+    // Total yards only matter as a tiebreak, so look them up for the draw games and drawn bowls only.
+    else if (g.state === 'post' && (last.includes(g) || l.teams.some((t) => t.bowl === g.name))) {
       try { g.yards = parseTotalYards(await fetchJson(`${ESPN_CFB}/summary?event=${g.id}`)); } catch { /* next time */ }
     }
   }
-  l.bowlGames = last;
-  // The draw list follows ESPN until the bowls are handed out.
+  // Every bowl game is kept (to show); the draw uses the last ones of the season.
+  l.bowlGames = games;
   if (!l.teams.some((t) => t.bowl)) l.settings.bowls = last.map((g) => g.name);
   for (const t of l.teams) {
-    const g = last.find((x) => x.name === t.bowl);
+    const g = games.find((x) => x.name === t.bowl);
     if (!g || g.state !== 'post' || g.total == null) continue;
     t.bowlPoints = g.total; t.bowlHigh = g.high; t.bowlYards = g.yards;
   }
@@ -454,9 +481,17 @@ const summary = (l: PlayoffLeague, userId: string) => ({
 
 // ---- Routes --------------------------------------------------------------------
 
-export interface PlayoffDeps { store: PlayoffStore; newShortId?: () => string; newJoinCode?: () => string }
+export interface PlayoffDeps {
+  store: PlayoffStore; newShortId?: () => string; newJoinCode?: () => string;
+  /** The playoff player list (every active player); falls back to the draft pool. */
+  players?: () => Player[];
+  /** Live NFL playoff race (standings + odds); null when offline. */
+  nflRace?: (season: number) => Promise<NflRace | null>;
+}
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ctx.playerPool();
+
 export function newJoinCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
@@ -542,6 +577,30 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
   return s;
 }
 
+/** The 14 teams in playoff position right now (seeds 1-7 in each conference). */
+export function projectedField(race: NflRace): PlayoffTeamSeed[] {
+  return race.teams.filter((t) => t.seed && t.seed <= 7).map((t) => ({ team: t.team, seed: t.seed!, conf: t.conf }));
+}
+
+/** True when all 14 playoff spots are clinched (seeds can still move until the season ends). */
+export const fieldClinched = (race: NflRace) => {
+  const field = race.teams.filter((t) => t.seed && t.seed <= 7);
+  if (field.length !== 14) return false;
+  // Every spot marked clinched, or the regular season is over (all 17 games played).
+  return field.every((t) => t.clinch && t.clinch !== 'e') || race.teams.every((t) => t.wins + t.losses + t.ties >= 17);
+};
+
+/** Fills the league's NFL playoff teams from the live standings once every spot is clinched, unless the organizer set them. */
+export function autoFillPlayoffTeams(l: PlayoffLeague, race: NflRace, now: string): boolean {
+  if (l.playoffTeamsManual || l.draft.status !== 'setup' || !fieldClinched(race)) return false;
+  const next = projectedField(race);
+  const key = (x: PlayoffTeamSeed[]) => x.map((t) => `${t.conf}${t.seed}${t.team}`).sort().join();
+  if (key(next) === key(l.settings.playoffTeams)) return false;
+  l.settings.playoffTeams = next;
+  l.playoffTeamsAutoAt = now;
+  return true;
+}
+
 export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: string, parts: string[], data: unknown): Promise<Res | null> {
   if (parts[0] !== 'playoff') return null;
   if (!deps) return { status: 503, body: 'Playoff leagues are not available here.' };
@@ -560,6 +619,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   const me = (ctx.displayName || ctx.userEmail || 'Player').slice(0, 60);
   const id = parts[1];
   const action = parts[2];
+
+  // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
+  if (id === 'nfl' && method === 'GET') {
+    const season = Math.trunc(Number(action)) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
+    const race = deps.nflRace ? await deps.nflRace(season).catch(() => null) : null;
+    if (!race) return { status: 503, body: 'NFL standings are not available right now. Try again in a minute.' };
+    return ok({ ...race, clinched: fieldClinched(race) });
+  }
 
   if (!id && method === 'GET') {
     const list = await deps.store.listFor(userId);
@@ -583,7 +650,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     let dirty = false;
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
-    if (league.draft.status === 'live' && autoPickIfExpired(league, ctx.playerPool(), ctx.now())) dirty = true;
+    if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
     const stale = !league.pointsUpdatedAt || ctx.now().getTime() - Date.parse(league.pointsUpdatedAt) > REFRESH_MS;
     const month = ctx.now().getUTCMonth();
@@ -593,6 +660,10 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       if (await syncBowls(league, ctx.fetchJson).catch(() => false)) league.bowlsCheckedAt = ctx.now().toISOString();
       league.bowlsTriedAt = ctx.now().toISOString();
       dirty = true;
+    }
+    if (league.draft.status === 'setup' && !league.playoffTeamsManual && deps.nflRace) {
+      const race = await deps.nflRace(league.season).catch(() => null);
+      if (race && autoFillPlayoffTeams(league, race, ctx.now().toISOString())) dirty = true;
     }
     if (league.draft.status === 'done' && stale) {
       await refreshPoints(league, ctx.fetchJson).catch(() => false);
@@ -618,10 +689,28 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
     const taken = new Set(l.draft.picks.map((p) => p.player.id));
     const byes = new Set(l.settings.playoffTeams.filter((t) => t.seed === 1).map((t) => t.team));
-    const pool = ctx.playerPool()
+    const pool = poolOf(ctx, deps)
       .filter((p: Player) => teams.has(p.team) && !taken.has(p.id))
-      .map((p: Player) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team) }));
+      .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(p.injury ? { injury: p.injury } : {}) }));
     return ok(pool);
+  }
+
+  // Mock draft pool: the league's playoff teams if set, otherwise the teams in playoff position today.
+  if (action === 'mock' && method === 'GET') {
+    const found = await deps.store.get(id);
+    if (!found) return { status: 404, body: 'That playoff league was not found.' };
+    let field = found.league.settings.playoffTeams;
+    let source: 'league' | 'projected' = 'league';
+    if (!field.length) {
+      const race = deps.nflRace ? await deps.nflRace(found.league.season).catch(() => null) : null;
+      if (!race) return { status: 503, body: 'NFL standings are not available right now. Try again in a minute.' };
+      field = projectedField(race);
+      source = 'projected';
+    }
+    const teams = new Set(field.map((t) => t.team));
+    const players = poolOf(ctx, deps).filter((p: Player) => teams.has(p.team))
+      .map((p: Player & { injury?: string }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}) }));
+    return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
   }
 
   if (method !== 'POST') return { status: 404, body: 'Not found.' };
@@ -636,6 +725,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if ('season' in body) { const s = Math.trunc(Number(body.season)); if (s >= 2020 && s <= 2100) l.season = s; }
         const s = parseSettings(body, l.settings, l.draft.status !== 'setup');
         if (typeof s === 'string') return bad(s);
+        if ('playoffTeams' in body) l.playoffTeamsManual = body.playoffTeamsAuto !== true && s.playoffTeams.length > 0;
         l.settings = s;
       });
     case 'teams':
@@ -744,7 +834,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           if (!name || !['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].includes(position) || !NFL_TEAMS.includes(nfl)) return bad('Give the player a name, position and NFL team.');
           player = { id: `custom-${shortId()}`, name, position, team: nfl };
         } else {
-          const p = ctx.playerPool().find((x: Player) => x.id === str(body.playerId));
+          const p = poolOf(ctx, deps).find((x: Player) => x.id === str(body.playerId));
           if (!p) return bad('Pick a player from the list.');
           player = { id: p.id, name: p.name, position: slotPos(p.position), team: p.team };
         }

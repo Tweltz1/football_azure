@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
-import { parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { loadNflRace, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
+import { cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -33,7 +34,8 @@ function world() {
   };
   let stats: Record<number, unknown[]> = {};
   let clock = Date.parse('2027-01-08T23:00:00Z');
-  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234' };
+  let race: NflRace | null = null;
+  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race };
   const call = async (user: string | null, method: string, path: string, body?: unknown) => {
     const ctx = {
       userId: user, displayName: user ? `Name ${user}` : null, now: () => new Date(clock),
@@ -43,7 +45,7 @@ function world() {
     } as unknown as Ctx;
     return playoffRoute(ctx, deps, method, path.split('/').filter(Boolean), body);
   };
-  return { call, rows, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; } };
+  return { call, rows, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; } };
 }
 
 test('needs sign-in and ignores other paths', async () => {
@@ -241,7 +243,7 @@ test('bowl games from ESPN: last games by date, finals fill scores, draft order 
     ev('4', '2027-01-02T18:00Z', 'Orange Bowl', null),
   ] };
   const games = parseBowlBoard(board);
-  assert.deepEqual(games.map((g) => g.name), ['Early Bowl', 'Sugar Bowl', 'Rose Bowl Game', 'Orange Bowl']);
+  assert.deepEqual(games.map((g) => g.name), ['Early Bowl', 'Sugar Bowl', 'Rose Bowl', 'Orange Bowl']);
   assert.equal(games[2].total, 55);
   assert.equal(games[2].high, 31);
   assert.equal(parseTotalYards({ boxscore: { teams: [{ statistics: [{ name: 'totalYards', displayValue: '400' }] }, { statistics: [{ name: 'totalYards', displayValue: '350' }] }] } }), 750);
@@ -253,8 +255,93 @@ test('bowl games from ESPN: last games by date, finals fill scores, draft order 
   await syncBowls(league, fetchJson);
   assert.equal(league.settings.bowls.length, 4);
   league.teams[0].bowl = 'Sugar Bowl';
-  league.teams[1].bowl = 'Rose Bowl Game';
+  league.teams[1].bowl = 'Rose Bowl';
   await syncBowls(league, fetchJson);
   assert.equal(league.teams[1].bowlPoints, 55);
   assert.deepEqual(league.draft.order, [league.teams[1].id, league.teams[0].id]);
+});
+
+test('bowl names: CFP games read clearly and repeated names stay unique', () => {
+  assert.equal(cleanBowlName('College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential'), 'Rose Bowl (CFP Quarterfinal)');
+  assert.equal(cleanBowlName('College Football Playoff National Championship Presented by AT&T'), 'CFP National Championship');
+  const ev = (id: string, headline: string, home: string) => ({
+    id, date: `2026-12-2${id}T18:00Z`, name: 'X at Y', competitions: [{ notes: [{ headline }], competitors: [
+      { homeAway: 'home', team: { abbreviation: home }, score: '0' }, { homeAway: 'away', team: { abbreviation: 'AWY' }, score: '0' }] }],
+    status: { type: { completed: false, state: 'pre' } },
+  });
+  const games = parseBowlBoard({ events: [ev('1', 'College Football Playoff First Round Game', 'AAA'), ev('2', 'College Football Playoff First Round Game', 'BBB')] });
+  assert.equal(new Set(games.map((g) => g.name)).size, 2);
+});
+
+// ESPN-shaped fixtures (field names as seen on the live APIs, Dec 2026).
+const TEAMS32 = {
+  AFC: ['BUF', 'KC', 'JAX', 'CIN', 'DEN', 'PIT', 'NE', 'CLE', 'HOU', 'LV', 'NYJ', 'BAL', 'IND', 'MIA', 'LAC', 'TEN'],
+  NFC: ['SF', 'CHI', 'NYG', 'CAR', 'DET', 'MIN', 'LAR', 'GB', 'SEA', 'WSH', 'DAL', 'PHI', 'TB', 'ATL', 'NO', 'ARI'],
+};
+function espnStandings(games = 11, clinch: Record<string, string> = {}) {
+  const conf = (name: string, abbreviation: string, list: string[]) => ({ name, abbreviation, standings: { entries: list.map((team, i) => ({
+    team: { abbreviation: team, displayName: `${team} team` },
+    stats: [
+      { name: 'wins', type: 'wins', value: games - i % 8 }, { name: 'losses', type: 'losses', value: i % 8 }, { name: 'ties', type: 'ties', value: 0 },
+      { name: 'playoffSeed', type: 'playoffseed', value: i + 1 },
+      ...(clinch[team] ? [{ name: 'clincher', type: 'clincher', displayValue: clinch[team] }] : []),
+    ] })) } });
+  return { children: [conf('American Football Conference', 'AFC', TEAMS32.AFC), conf('National Football Conference', 'NFC', TEAMS32.NFC)] };
+}
+const espnDivisions = { children: [{ name: 'AFC', children: [{ name: 'AFC East', standings: { entries: [{ team: { abbreviation: 'BUF' } }] } }] }] };
+const espnFpi = {
+  categories: [{ name: 'projections', names: ['projectedw', 'projectedl', 'probwinout', 'probwinconf', 'probwindiv', 'probmakeplayoffs', 'probmakedivplayoffs', 'probmaketitlegame', 'probwintitle', 'probmakeconfchamp'] }],
+  teams: [...TEAMS32.AFC, ...TEAMS32.NFC].map((team, i) => ({ team: { abbreviation: team }, categories: [{ name: 'projections',
+    values: [12, 5, 1, null, 50, Math.max(0, 100 - (i % 16) * 9), 40, 20, 10, 30] }] })),
+};
+
+test('NFL playoff race: seeds, wild cards, the hunt, odds and clinch marks from ESPN', async () => {
+  const teams = parseStandings(espnStandings(11, { BUF: 'z', MIA: 'e' }), espnDivisions);
+  assert.equal(teams.length, 32);
+  assert.equal(teams.find((t) => t.team === 'WAS')?.conf, 'NFC');
+  assert.equal(teams.find((t) => t.team === 'BUF')?.division, 'AFC East');
+  const odds = parseOdds(espnFpi);
+  assert.equal(odds.get('BUF')?.playoff, 100);
+  assert.equal(odds.get('BUF')?.superBowl, 20);
+  const fetchJson = async (url: string) => (url.includes('powerindex') ? espnFpi : url.includes('level=3') ? espnDivisions : espnStandings(11, { BUF: 'z', MIA: 'e' }));
+  const race = (await loadNflRace(fetchJson, 2026, new Date('2026-12-05T00:00:00Z')))!;
+  const by = (t: string) => race.teams.find((x) => x.team === t)!;
+  assert.equal(by('BUF').status, 'bye');
+  assert.equal(by('BUF').clinch, 'z');
+  assert.equal(by('KC').status, 'division');
+  assert.equal(by('NE').status, 'wildcard');
+  assert.equal(by('CLE').status, 'hunt');
+  assert.equal(by('MIA').status, 'out');
+  assert.equal(by('MIA').playoffPct, 0);
+});
+
+test('NFL race route, auto playoff teams once clinched, and the mock draft pool', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  assert.equal((await w.call('boss', 'GET', 'playoff/nfl/2026'))!.status, 503);
+  const fetchFor = (games: number) => async (url: string) => (url.includes('powerindex') ? espnFpi : url.includes('level=3') ? espnDivisions : espnStandings(games));
+  const midSeason = (await loadNflRace(fetchFor(11), 2026, new Date()))!;
+  w.setRace(midSeason);
+  const r = (await w.call('pat', 'GET', 'playoff/nfl/2026'))!.body as NflRace & { clinched: boolean };
+  assert.equal(r.teams.length, 32);
+  assert.equal(r.clinched, false);
+  // Mid-season the league's playoff teams stay empty; the mock draft uses the 14 teams in position today.
+  let l = (await w.call('boss', 'GET', 'playoff/league123'))!.body as PlayoffLeague;
+  assert.equal(l.settings.playoffTeams.length, 0);
+  const mock = (await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string; field: unknown[]; players: { team: string }[] };
+  assert.equal(mock.source, 'projected');
+  assert.equal(mock.field.length, 14);
+  assert.ok(mock.players.every((p) => ['BUF', 'KC'].includes(p.team)));
+  assert.ok(!mock.players.some((p) => p.team === 'NYJ'));
+  // Season over: the 14 teams fill in on their own.
+  w.setRace((await loadNflRace(fetchFor(17), 2026, new Date()))!);
+  l = (await w.call('boss', 'GET', 'playoff/league123'))!.body as PlayoffLeague;
+  assert.equal(l.settings.playoffTeams.length, 14);
+  assert.deepEqual(l.settings.playoffTeams.find((t) => t.team === 'LAR'), { team: 'LAR', seed: 7, conf: 'NFC' });
+  // An organizer's own pick sticks.
+  await w.call('boss', 'POST', 'playoff/league123/settings', { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  l = (await w.call('boss', 'GET', 'playoff/league123'))!.body as PlayoffLeague;
+  assert.equal(l.settings.playoffTeams.length, 1);
+  const m2 = (await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string };
+  assert.equal(m2.source, 'league');
 });
