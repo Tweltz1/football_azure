@@ -4,6 +4,7 @@
 // Picks are saved on this device only.
 import React, { useEffect, useState } from 'react';
 import { useNflRace } from './PlayoffRace';
+import TeamMark from './TeamMark';
 
 const pct = (n) => (n == null ? '' : n >= 99.95 ? '100%' : n < 1 ? '<1%' : `${Math.round(n)}%`);
 
@@ -55,6 +56,7 @@ function TeamButton({ t, info, out, mine, home, win, lose, onPick }) {
   return (
     <button type="button" className={cls} onClick={onPick} aria-pressed={win} title={`Send ${t.team} through`}>
       <span className="bracket-seed">{t.seed}</span>
+      <TeamMark team={t.team} />
       <strong>{t.team}</strong>
       {info?.record && <small>{info.record}</small>}
       {home && <small className="bracket-home">home</small>}
@@ -98,6 +100,7 @@ function Conference({ conf, teams, played, byTeam, eliminated, mine, pick }) {
           <p className="bracket-label">Wild Card</p>
           <div className="bracket-bye-chip">
             <span className="bracket-seed">1</span>
+            <TeamMark team={team(1)?.team} />
             <strong>{team(1)?.team || 'TBD'}</strong>
             <small>bye week</small>
           </div>

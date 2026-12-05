@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { racePath } from './racePath';
+import TeamMark from './TeamMark';
 
 const STATUS = {
   bye: ['Top seed', 'is-bye'],
@@ -63,7 +64,7 @@ export default function NflRace({ season, myTeams = {} }) {
       >
         <span className="race-seed">{t.seed && t.seed <= 7 ? t.seed : ''}</span>
         <span className="race-team">
-          <strong>{t.team}</strong> <small>{t.record}</small>
+          <TeamMark team={t.team} size={22} /><strong>{t.team}</strong> <small>{t.record}</small>
           <span className="race-tags">
             <span className={`race-chip ${cls}`}>{label}</span>
             {t.clinch && <span className={`race-chip ${t.clinch === 'e' ? 'is-out' : 'is-clinch'}`} title={CLINCH[t.clinch]}>{t.clinch === 'e' ? 'Out' : '✓ Clinched'}</span>}

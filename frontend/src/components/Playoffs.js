@@ -17,6 +17,8 @@ import PlayoffBracket from './PlayoffBracket';
 import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
 import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
+import TeamMark from './TeamMark';
+import { downloadDraft } from './draftExport';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
 const ROUND_NAMES = { WC: 'Wild Card', DIV: 'Divisional', CONF: 'Conference', SB: 'Super Bowl' };
@@ -648,7 +650,14 @@ function DraftRoom({ league, act, teamName, reload, go }) {
         </section>
       )}
 
-      {draft.status === 'done' && <section className="playoff-card"><h2>Draft complete</h2><p className="playoff-muted">All {draft.picks.length} picks are in.{showMoney() && league.settings.venmo ? ' Buy-ins go to the organizer under More, Buy-in.' : ''}</p></section>}
+      {draft.status === 'done' && (
+        <section className="playoff-card">
+          <h2>Draft complete</h2>
+          <p className="playoff-muted">All {draft.picks.length} picks are in.{showMoney() && league.settings.venmo ? ' Buy-ins go to the organizer under More, Buy-in.' : ''}</p>
+          <button type="button" onClick={() => downloadDraft(league, inApp()).catch(() => {})}>⬇ Download the draft (Excel)</button>
+          <p className="playoff-muted">Every pick in order, each team's players by round, and the draft board.</p>
+        </section>
+      )}
 
       <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
         {[['players', 'Players'], ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
@@ -674,7 +683,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
               {shown.map((p) => [
                 <li key={p.id} className={canPick && !fits(p) ? 'no-fit' : ''}>
                   <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                  <span className="playoff-pname">{p.name} <small>{p.team}{p.bye ? ' · BYE wk 1' : ''}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
+                  <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.bye ? ' · BYE wk 1' : ''}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                   <button type="button" disabled={!canPick || busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>Draft</button>
                 </li>,
                 hurt === p.id && <InjuryCard key={`${p.id}-injury`} p={p} />,
@@ -798,7 +807,7 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
           return (
             <tr key={i} className={out ? 'is-out' : ''}>
               <td className="playoff-slot">{slot}</td>
-              <td>{p ? <>{p.player.name} <small>{p.player.position} · {p.player.team}{out ? ' · out' : ''}</small></> : <span className="playoff-muted">–</span>}</td>
+              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}{out ? ' · out' : ''}</small></> : <span className="playoff-muted">–</span>}</td>
               {!compact && ROUNDS.map((r) => (
                 <td key={r} className="num">
                   {p && editing ? (
@@ -1428,6 +1437,7 @@ function Backups({ league, act }) {
     <section className="playoff-card" id="playoff-backups">
       <h2>Backups</h2>
       <p className="playoff-muted">Every change is saved, and the copy before it is kept as a backup. If something goes wrong (a wrong pick, a cleared draft, a crash), roll back to any moment below. Restoring a live draft restarts the clock for whoever is up.</p>
+      {league.draft.picks.length > 0 && <p><button type="button" onClick={() => downloadDraft(league, inApp()).catch(() => {})}>⬇ Save the picks so far (Excel)</button></p>}
       {error && <p className="playoff-error">{error}</p>}
       {list && !list.length && <p className="playoff-muted">No backups yet. They start with the next change.</p>}
       <ul className="playoff-paylist">

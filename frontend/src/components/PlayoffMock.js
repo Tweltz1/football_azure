@@ -5,6 +5,7 @@ import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import PlayoffBracket from './PlayoffBracket';
 import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
+import TeamMark from './TeamMark';
 
 const POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 const FLEX = ['RB', 'WR', 'TE'];
@@ -168,7 +169,7 @@ export default function MockDraft({ league }) {
             {shown.map((p) => [
               <li key={`${p.id}${taken.has(p.id) ? '-again' : ''}`} className={fits(p) ? '' : 'no-fit'}>
                 <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                <span className="playoff-pname">{p.name} <small>{p.team}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
+                <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                 {myTurn && fits(p) && <button type="button" className="playoff-primary" onClick={() => draft(p)}>Draft</button>}
               </li>,
               hurt === p.id && <InjuryCard key={`${p.id}-injury`} p={p} />,
@@ -184,7 +185,7 @@ export default function MockDraft({ league }) {
             <tbody>
               {slots.map((s, i) => {
                 const p = myPicks.find((x) => x.slot === i);
-                return <tr key={`${s}${i}`}><td className="playoff-slot">{s}</td><td>{p ? <>{p.player.name} <small>{p.player.team}</small></> : <span className="playoff-muted">open</span>}</td></tr>;
+                return <tr key={`${s}${i}`}><td className="playoff-slot">{s}</td><td>{p ? <>{p.player.name} <small><TeamMark team={p.player.team} size={16} />{p.player.team}</small></> : <span className="playoff-muted">open</span>}</td></tr>;
               })}
             </tbody>
           </table>
