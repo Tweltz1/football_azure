@@ -239,13 +239,22 @@ export function PlayoffLeaguePage() {
 
   return (
     <div className="playoff-page playoff-league">
-      <header className="playoff-top">
-        <div>
+      <header className="playoff-top playoff-hero">
+        <div className="playoff-hero-main">
+          <p className="playoff-hero-kicker">🏆 {league.season}-{String(league.season + 1).slice(2)} NFL playoffs</p>
           <h1>{league.name}</h1>
-          <p className="playoff-muted">{league.season}-{String(league.season + 1).slice(2)} NFL playoffs · {league.teams.length} teams{league.myTeamId ? ` · You: ${teamName(league.myTeamId)}` : ''}</p>
+          <div className="playoff-hero-meta">
+            <span className={`hero-pill is-${league.draft.status}`}>
+              {league.draft.status === 'live' ? '● Draft live' : league.draft.status === 'done' ? 'Season on' : 'Pre-draft'}
+            </span>
+            <span className="hero-pill">{league.teams.length} teams</span>
+            {league.myTeamId && (
+              <span className="hero-pill is-mine"><TeamAvatar id={league.myTeamId} name={teamName(league.myTeamId)} size={20} />{teamName(league.myTeamId)}</span>
+            )}
+          </div>
         </div>
         {league.draft.status === 'live' && current !== 'draft' && (
-          <button type="button" className="playoff-live-pill" onClick={() => go('draft')}>● Draft is live</button>
+          <button type="button" className="playoff-live-pill" onClick={() => go('draft')}>● Draft is live · Join</button>
         )}
       </header>
 
@@ -508,9 +517,9 @@ function LeagueStandings({ league, act }) {
             {league.standings.map((row) => (
               <React.Fragment key={row.teamId}>
                 <tr className={row.teamId === league.myTeamId ? 'mine' : ''}>
-                  <td className="rank-num"><strong>{row.place}</strong></td>
+                  <td className="rank-num"><span className={`place-badge place-${Math.min(row.place, 4)}`}>{row.place}</span></td>
                   <td>
-                    <button type="button" className="startsit-name" aria-expanded={openId === row.teamId} onClick={() => setOpenId(openId === row.teamId ? null : row.teamId)}>{row.name}</button>
+                    <button type="button" className="startsit-name standings-team" aria-expanded={openId === row.teamId} onClick={() => setOpenId(openId === row.teamId ? null : row.teamId)}><TeamAvatar id={row.teamId} name={row.name} size={26} />{row.name}</button>
                     {payout(row.place) && <span className="playoff-chip">{payout(row.place)}</span>}
                   </td>
                   {ROUNDS.map((r) => <td key={r} className="num playoff-hide-sm">{row.byRound[r] || '–'}</td>)}
@@ -567,6 +576,73 @@ function useCountdown(league) {
 }
 
 const mmss = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
+const AVATAR_COLORS = ['#5b3fe0', '#0f8a57', '#d9480f', '#1971c2', '#c2255c', '#2b8a3e', '#e67700', '#7048e8', '#0c8599', '#a61e4d', '#5c940d', '#364fc7'];
+/** Round badge with a fantasy team's initials, in a color of its own. */
+export function TeamAvatar({ id, name, size = 32 }) {
+  const key = String(id || name || '?');
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  const words = String(name || '?').replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+  return (
+    <span className="team-avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.38, background: AVATAR_COLORS[h % AVATAR_COLORS.length] }}>{initials}</span>
+  );
+}
+
+/** Pick clock as a shrinking ring (green, then amber, then red). */
+function TimerRing({ left, total }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const frac = total ? Math.max(0, Math.min(1, left / total)) : 1;
+  const tone = left <= 10 ? 'is-low' : frac < 0.34 ? 'is-mid' : '';
+  return (
+    <div className={`timer-ring ${tone}`} aria-live="polite" aria-label={`${mmss(left)} left`}>
+      <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true">
+        <circle cx="40" cy="40" r={r} className="timer-ring-track" />
+        <circle cx="40" cy="40" r={r} className="timer-ring-bar" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 40 40)" />
+      </svg>
+      <span>{mmss(left)}</span>
+    </div>
+  );
+}
+
+/** The next picks in the snake, like a draft ticker. */
+function PickTicker({ league, teamName }) {
+  const order = league.draft.order;
+  const t = order.length;
+  if (!t) return null;
+  const start = league.draft.picks.length;
+  const end = Math.min(league.totalPicks, start + 12);
+  const items = [];
+  for (let n = start; n < end; n++) {
+    const round = Math.floor(n / t);
+    const idx = n % t;
+    const id = order[round % 2 === 0 ? idx : t - 1 - idx];
+    items.push({ n, round: round + 1, id });
+  }
+  const recent = league.draft.picks.slice(-3).reverse();
+  return (
+    <section className="pick-ticker" aria-label="Upcoming picks" ref={(el) => {
+      // Keep the team on the clock in view (finished picks sit to its left).
+      const now = el && el.querySelector('.is-now');
+      if (now && el.dataset.pick !== String(start)) { el.dataset.pick = String(start); el.scrollLeft = Math.max(0, now.offsetLeft - el.offsetLeft - 12); }
+    }}>
+      {recent.map((p, i) => (
+        <div key={`done${start - 1 - i}`} className="ticker-item is-done">
+          <small>{start - i}. {teamName(p.teamId)}</small>
+          <strong><span className={`slot-dot pos-${(p.player.position || '').toLowerCase()}`} />{p.player.name}</strong>
+        </div>
+      )).reverse()}
+      {items.map((x, i) => (
+        <div key={x.n} className={`ticker-item${i === 0 ? ' is-now' : ''}${x.id === league.myTeamId ? ' is-mine' : ''}`}>
+          <small>{i === 0 ? 'On the clock' : `R${x.round} · #${x.n + 1}`}</small>
+          <strong><TeamAvatar id={x.id} name={teamName(x.id)} size={20} />{x.id === league.myTeamId ? 'You' : teamName(x.id)}</strong>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 function DraftRoom({ league, act, teamName, reload, go }) {
   const [players, setPlayers] = useState([]);
@@ -629,13 +705,23 @@ function DraftRoom({ league, act, teamName, reload, go }) {
     <>
       {draft.status === 'live' && (
         <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}`}>
-          <div>
-            <p className="section-kicker">Round {Math.floor(pickCount / Math.max(1, order.length)) + 1} · pick {pickCount + 1} of {league.totalPicks}</p>
-            <h2>{myTurn ? "You're up!" : `${teamName(league.onClock)} is up`}</h2>
-            <p className="playoff-muted">Needs {needs.join(', ') || 'nothing'}{last ? ` · Last pick: ${last.player.name} to ${teamName(last.teamId)}${last.auto ? ' (auto)' : ''}` : ''}</p>
+          <div className="playoff-clock-main">
+            <TeamAvatar id={league.onClock} name={teamName(league.onClock)} size={52} />
+            <div className="playoff-clock-text">
+              <p className="playoff-clock-chips">
+                <span>Round {Math.floor(pickCount / Math.max(1, order.length)) + 1}</span>
+                <span>Pick {pickCount + 1} / {league.totalPicks}</span>
+                {myTurn && <span className="is-hot">Your pick</span>}
+              </p>
+              <h2>{myTurn ? "You're on the clock" : `${teamName(league.onClock)} is on the clock`}</h2>
+              <p className="playoff-clock-needs">
+                {needs.map((n, i) => <span key={`${n}${i}`} className={`slot-badge pos-${n.toLowerCase()}`}>{n}</span>)}
+              </p>
+              {last && <p className="playoff-muted playoff-clock-last">Last pick: <strong>{last.player.name}</strong> to {teamName(last.teamId)}{last.auto ? ' (auto)' : ''}</p>}
+            </div>
           </div>
           <div className="playoff-clock-side">
-            {left != null && <span className={`playoff-timer ${left <= 10 ? 'is-low' : ''}`} aria-live="polite">{mmss(left)}</span>}
+            {left != null && <TimerRing left={left} total={settings.pickSeconds} />}
             {league.paused && <span className="playoff-timer">Paused</span>}
             {league.isCommissioner && (
               <div className="playoff-row">
@@ -649,6 +735,8 @@ function DraftRoom({ league, act, teamName, reload, go }) {
           </div>
         </section>
       )}
+
+      {draft.status === 'live' && <PickTicker league={league} teamName={teamName} />}
 
       {draft.status === 'done' && (
         <section className="playoff-card">
@@ -682,6 +770,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
             <ul className="playoff-players">
               {shown.map((p) => [
                 <li key={p.id} className={canPick && !fits(p) ? 'no-fit' : ''}>
+                  <span className="pl-rank">{p.rank}</span>
                   <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
                   <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.bye ? ' · BYE wk 1' : ''}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                   <button type="button" disabled={!canPick || busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>Draft</button>
@@ -806,8 +895,8 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
           const total = p ? Math.round(ROUNDS.reduce((sum, r) => sum + (playerPts(league, p.player.id, r) || 0), 0) * 100) / 100 : null;
           return (
             <tr key={i} className={out ? 'is-out' : ''}>
-              <td className="playoff-slot">{slot}</td>
-              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}{out ? ' · out' : ''}</small></> : <span className="playoff-muted">–</span>}</td>
+              <td className="playoff-slot"><span className={`slot-badge pos-${slot.toLowerCase()}`}>{slot}</span></td>
+              <td>{p ? <>{p.player.name} <small>{p.player.position} · <TeamMark team={p.player.team} size={16} />{p.player.team}{out ? ' · out' : ''}</small></> : <span className="slot-empty">Empty</span>}</td>
               {!compact && ROUNDS.map((r) => (
                 <td key={r} className="num">
                   {p && editing ? (
