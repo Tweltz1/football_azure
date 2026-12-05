@@ -169,7 +169,10 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   assert.deepEqual(lg.eliminated, ['WAS', 'HOU']);
   assert.equal(autoChallenges(lg), true);
   assert.deepEqual(lg.challenges['div-yds'].winners, [john.id]);
-  assert.deepEqual(lg.challenges['div-td'], { winners: [john.id], auto: true, why: 'James Cook 61-yard TD' });
+  assert.deepEqual(lg.challenges['div-td'], { winners: [john.id], auto: true, why: 'James Cook 61-yard TD',
+    hits: [{ teamId: john.id, label: 'James Cook 61-yard TD' }],
+    runnerUp: { teamIds: lg.challenges['div-td'].runnerUp!.teamIds, why: 'Josh Allen 44-yard TD', hits: lg.challenges['div-td'].runnerUp!.hits } });
+  assert.ok(!lg.challenges['div-td'].runnerUp!.teamIds.includes(john.id));
   // The organizer's own pick stays put.
   lg.challenges['div-yds'] = { winners: [pat.id] };
   autoChallenges(lg);

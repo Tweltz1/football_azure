@@ -136,7 +136,7 @@ export interface PlayoffLeague {
   /** Rounds whose NFL games are all final (ESPN). Challenge winners are filled in from the stats then. */
   roundsFinal?: Partial<Record<Round, boolean>>;
   /** auto = worked out from the stats once the round ended; the organizer's own pick replaces it. */
-  challenges: Record<string, { winners: string[]; auto?: boolean; why?: string }>;
+  challenges: Record<string, { winners: string[]; auto?: boolean; why?: string; hits?: { teamId: string; label: string }[]; runnerUp?: { teamIds: string[]; why: string; hits: { teamId: string; label: string }[] } | null }>;
   finalScore: { winner: string; winnerScore: number; loserScore: number } | null;
   bowlOffers: BowlOffer[];
   /** The last bowl games of the college season, pulled from ESPN's public scoreboard (names, dates, final scores). */
@@ -466,14 +466,21 @@ export function standings(l: PlayoffLeague) {
 }
 
 /** Leaders the organizer can accept for the challenges that can be worked out from the stats. */
-export function challengeSuggestions(l: PlayoffLeague): Record<string, { teamIds: string[]; why: string }> {
-  const out: Record<string, { teamIds: string[]; why: string }> = {};
+export interface ChallengeHit { teamId: string; label: string }
+export interface ChallengeTip { teamIds: string[]; why: string; hits: ChallengeHit[]; runnerUp?: { teamIds: string[]; why: string; hits: ChallengeHit[] } }
+
+export function challengeSuggestions(l: PlayoffLeague): Record<string, ChallengeTip> {
+  const out: Record<string, ChallengeTip> = {};
   const picks = l.draft.picks;
-  const best = (rows: { teamId: string; value: number; label: string }[], low = false) => {
+  const pack = (hits: { teamId: string; label: string }[]) => ({ teamIds: [...new Set(hits.map((h) => h.teamId))], why: hits.map((h) => h.label).join(', '), hits: hits.map(({ teamId, label }) => ({ teamId, label })) });
+  // Winner = best value (ties share); runner-up = the best value among the other fantasy teams.
+  const best = (rows: { teamId: string; value: number; label: string }[], low = false): ChallengeTip | null => {
     if (!rows.length) return null;
-    const target = low ? Math.min(...rows.map((r) => r.value)) : Math.max(...rows.map((r) => r.value));
-    const hits = rows.filter((r) => r.value === target);
-    return { teamIds: [...new Set(hits.map((h) => h.teamId))], why: hits.map((h) => h.label).join(', ') };
+    const pick = (list: typeof rows) => { const target = low ? Math.min(...list.map((r) => r.value)) : Math.max(...list.map((r) => r.value)); return list.filter((r) => r.value === target); };
+    const top = pick(rows);
+    const winners = new Set(top.map((h) => h.teamId));
+    const rest = rows.filter((r) => !winners.has(r.teamId));
+    return { ...pack(top), ...(rest.length ? { runnerUp: pack(pick(rest)) } : {}) };
   };
   const pts = (id: string, r: Round) => playerRoundPoints(l, id, r);
   const defs = picks.filter((p) => slotPos(p.player.position) === 'DEF' && pts(p.player.id, 'WC') != null)
@@ -496,10 +503,15 @@ export function challengeSuggestions(l: PlayoffLeague): Record<string, { teamIds
   const confPts = best(scorers); if (confPts) out['conf-pts'] = confPts;
   const confTeams = l.teams.filter((t) => picks.some((p) => p.teamId === t.id && pts(p.player.id, 'CONF') != null))
     .map((t) => ({ teamId: t.id, value: round1(picks.filter((p) => p.teamId === t.id).reduce((s, p) => s + (pts(p.player.id, 'CONF') ?? 0), 0)), label: t.name }));
-  const confLow = best(confTeams.map((r) => ({ ...r, label: `${r.label} ${r.value} pts` })), true); if (confLow) out['conf-low'] = confLow;
+  const confLow = best(confTeams.map((r) => ({ ...r, label: `${r.value} pts as a team` })), true); if (confLow) out['conf-low'] = confLow;
   // Latest pick whose player got any Super Bowl points (negative counts).
-  const late = [...picks].reverse().find((p) => { const v = pts(p.player.id, 'SB'); return v != null && v !== 0; });
-  if (late) out['sb-late'] = { teamIds: [late.teamId], why: `${late.player.name} (pick ${late.n + 1}) ${pts(late.player.id, 'SB')} pts` };
+  const scored = [...picks].reverse().filter((p) => { const v = pts(p.player.id, 'SB'); return v != null && v !== 0; });
+  const lateLabel = (p: typeof picks[number]) => `${p.player.name} (pick ${p.n + 1}) ${pts(p.player.id, 'SB')} pts`;
+  if (scored.length) {
+    const late = scored[0];
+    const next = scored.find((p) => p.teamId !== late.teamId);
+    out['sb-late'] = { ...pack([{ teamId: late.teamId, label: lateLabel(late) }]), ...(next ? { runnerUp: pack([{ teamId: next.teamId, label: lateLabel(next) }]) } : {}) };
+  }
   const f = l.finalScore;
   if (f) {
     const total = f.winnerScore + f.loserScore;
@@ -507,7 +519,7 @@ export function challengeSuggestions(l: PlayoffLeague): Record<string, { teamIds
       const p = t.prediction!;
       // Closest total, then closest winner score, then closest loser score.
       const value = Math.abs(p.winnerScore + p.loserScore - total) * 10000 + Math.abs(p.winnerScore - f.winnerScore) * 100 + Math.abs(p.loserScore - f.loserScore);
-      return { teamId: t.id, value, label: `${t.name} (${p.winner} ${p.winnerScore}-${p.loserScore})` };
+      return { teamId: t.id, value, label: `guessed ${p.winner} ${p.winnerScore}-${p.loserScore}` };
     });
     const g = best(guesses, true); if (g) out['sb-guess'] = g;
   }
@@ -602,6 +614,15 @@ export function autoChallenges(l: PlayoffLeague): boolean {
     if (!tip || !over || (cur && !cur.auto)) continue;
     if (cur && cur.why === tip.why && cur.winners.join() === tip.teamIds.join()) continue;
     l.challenges[c.key] = { winners: tip.teamIds, auto: true, why: tip.why };
+    changed = true;
+  }
+  // Keep the player lines + runner-up next to every winner that came from the stats.
+  for (const [key, cur] of Object.entries(l.challenges)) {
+    const tip = tips[key];
+    if (!tip || cur.winners.join() !== tip.teamIds.join()) continue;
+    const hits = JSON.stringify(tip.hits), runner = JSON.stringify(tip.runnerUp ?? null);
+    if (JSON.stringify(cur.hits ?? null) === hits && JSON.stringify(cur.runnerUp ?? null) === runner) continue;
+    cur.hits = tip.hits; cur.runnerUp = tip.runnerUp ?? null;
     changed = true;
   }
   return changed;

@@ -415,7 +415,15 @@ function Overview({ league, act, teamName, go }) {
         <section className="playoff-card">
           <div className="playoff-head"><h2>Challenge winners</h2><button type="button" className="playoff-link" onClick={() => go('challenges')}>All challenges</button></div>
           <ul className="playoff-plain">
-            {won.map(({ key, w }) => <li key={key + w}><strong>{teamName(w)}</strong> · {title(key)}</li>)}
+            {[...new Set(won.map(({ key }) => key))].sort((a, b) => s.challenges.findIndex((c) => c.key === a) - s.challenges.findIndex((c) => c.key === b)).map((key) => {
+              const winners = league.challenges[key]?.winners || [];
+              return (
+                <li key={key} className="challenge-home">
+                  <span className="challenge-title">{title(key)}</span>
+                  <ChallengeResult league={league} teamName={teamName} winners={winners} {...hitsFor(league, key, winners)} />
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -1013,6 +1021,38 @@ function MyTeam({ league, act, teamName, go }) {
   );
 }
 
+// A challenge's winner(s) with the player or defense behind it and the points, plus the runner-up.
+function hitsFor(league, key, winners) {
+  const entry = league.challenges[key];
+  const tip = league.suggestions?.[key];
+  if (entry?.hits && sameSet(entry.winners, winners)) return { hits: entry.hits, runnerUp: entry.runnerUp };
+  if (tip && sameSet(tip.teamIds, winners)) return { hits: tip.hits || [], runnerUp: tip.runnerUp };
+  return { hits: [], runnerUp: null };
+}
+
+function ChallengeResult({ league, teamName, winners, hits, runnerUp, leading = false }) {
+  const lines = winners.map((w) => ({ w, labels: hits.filter((h) => h.teamId === w).map((h) => h.label) }));
+  const runner = runnerUp?.teamIds?.length ? runnerUp.teamIds.map((w) => ({ w, labels: runnerUp.hits.filter((h) => h.teamId === w).map((h) => h.label) })) : [];
+  return (
+    <div className="challenge-result">
+      {lines.map(({ w, labels }) => (
+        <p key={w} className="challenge-line is-win">
+          <span className="challenge-medal" aria-hidden="true">{leading ? '📈' : '🏆'}</span>
+          <TeamAvatar id={w} name={teamName(w)} size={22} />
+          <span><strong>{teamName(w)}</strong>{labels.length > 0 && <small>{labels.join(', ')}</small>}</span>
+        </p>
+      ))}
+      {runner.map(({ w, labels }) => (
+        <p key={`r${w}`} className="challenge-line is-runner">
+          <span className="challenge-medal" aria-hidden="true">🥈</span>
+          <TeamAvatar id={w} name={teamName(w)} size={22} />
+          <span><span><strong>{teamName(w)}</strong> <em>runner-up</em></span>{labels.length > 0 && <small>{labels.join(', ')}</small>}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 // ---- Teams (every roster) -----------------------------------------------------
 
 // Pencil button that turns the team name into a box; the owner (or organizer) saves a new name.
@@ -1128,22 +1168,27 @@ function Challenges({ league, act, teamName }) {
                     {showMoney() && <span className="playoff-chip">{money(s.challengePrize)}{winners.length > 1 ? ' split' : ''}</span>}
                   </div>
                   {winners.length ? (
-                    <p className="playoff-challenge-winner">🏆 <strong>{winners.map(teamName).join(' and ')}</strong>
-                      {league.challenges[c.key]?.auto ? <small className="playoff-muted"> · {league.challenges[c.key].why} (from the stats)</small> : null}</p>
+                    <ChallengeResult league={league} teamName={teamName} winners={winners} {...hitsFor(league, c.key, winners)} />
                   ) : tip ? (
-                    <p>Leading now: <strong>{tip.teamIds.map(teamName).join(' and ')}</strong> <small className="playoff-muted">({tip.why}). Becomes the winner when the round's games are over.</small></p>
+                    <>
+                      <ChallengeResult league={league} teamName={teamName} winners={tip.teamIds} hits={tip.hits || []} runnerUp={tip.runnerUp} leading />
+                      <p className="playoff-muted">Leading now. Becomes the winner when the round's games are over.</p>
+                    </>
                   ) : (
                     <p className="playoff-muted">{AUTO_CHALLENGES.includes(c.key) ? 'Fills in on its own from the stats once the games are played.' : 'No winner yet. The organizer picks this one.'}</p>
                   )}
                   {tip && winners.length > 0 && !sameSet(tip.teamIds, winners) && <p className="playoff-muted">From the stats: {tip.teamIds.map(teamName).join(' and ')} ({tip.why})</p>}
+                  {league.isCommissioner && tip && !sameSet(tip.teamIds, winners) && <div className="playoff-chips"><button type="button" className="playoff-primary" onClick={() => setWinners(c.key, tip.teamIds)}>Use that</button></div>}
                   {league.isCommissioner && (
-                    <div className="playoff-chips">
-                      {tip && !sameSet(tip.teamIds, winners) && <button type="button" className="playoff-primary" onClick={() => setWinners(c.key, tip.teamIds)}>Use that</button>}
-                      {league.teams.map((t) => (
-                        <button key={t.id} type="button" className={`playoff-toggle ${winners.includes(t.id) ? 'is-on' : ''}`}
-                          onClick={() => setWinners(c.key, winners.includes(t.id) ? winners.filter((x) => x !== t.id) : [...winners, t.id])}>{t.name}</button>
-                      ))}
-                    </div>
+                    <details className="playoff-sub challenge-pick">
+                      <summary>{winners.length ? 'Change the winner' : 'Pick the winner'}</summary>
+                      <div className="playoff-chips">
+                        {league.teams.map((t) => (
+                          <button key={t.id} type="button" className={`playoff-toggle ${winners.includes(t.id) ? 'is-on' : ''}`}
+                            onClick={() => setWinners(c.key, winners.includes(t.id) ? winners.filter((x) => x !== t.id) : [...winners, t.id])}>{t.name}</button>
+                        ))}
+                      </div>
+                    </details>
                   )}
                 </div>
               );
