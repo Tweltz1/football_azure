@@ -411,6 +411,8 @@ function Overview({ league, act, teamName, go }) {
         </section>
       )}
 
+      {league.myTeamId && !league.finalScore && <SbGuess league={league} act={act} compact />}
+
       {won.length > 0 && (
         <section className="playoff-card">
           <div className="playoff-head"><h2>Challenge winners</h2><button type="button" className="playoff-link" onClick={() => go('challenges')}>All challenges</button></div>
@@ -993,6 +995,7 @@ function MyTeam({ league, act, teamName, go }) {
         )}
         {wins.length > 0 && <p className="playoff-won">🏅 Won: {wins.join(' · ')}</p>}
       </section>
+      <SbGuess league={league} act={act} compact />
       {hasPicks && others.length > 0 && (
         <section className="playoff-card">
           <div className="playoff-head">
@@ -1137,14 +1140,59 @@ function Rosters({ league, act }) {
   );
 }
 
+// ---- Super Bowl guess (Home, My team and Weekly challenges) ------------------------
+
+const kickoffText = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+export function SbGuess({ league, act, compact = false }) {
+  const myTeam = league.teams.find((t) => t.id === league.myTeamId);
+  const p = myTeam?.prediction;
+  const [guess, setGuess] = useState({ winner: p?.winner || '', winnerScore: p?.winnerScore ?? '', loserScore: p?.loserScore ?? '' });
+  const [editing, setEditing] = useState(!p);
+  const playoffTeams = league.settings.playoffTeams.map((t) => t.team).filter((t) => !league.eliminated.includes(t));
+  const locked = !!league.finalScore || (!!league.sbKickoff && Date.parse(league.sbKickoff) <= Date.now());
+  const guessed = league.teams.filter((t) => t.prediction).length;
+  if (!myTeam || !league.settings.playoffTeams.length) return null;
+  const save = async (e) => {
+    e.preventDefault();
+    if (await act('prediction', { teamId: myTeam.id, winner: guess.winner, winnerScore: Number(guess.winnerScore), loserScore: Number(guess.loserScore) }, 'Super Bowl guess saved.')) setEditing(false);
+  };
+  return (
+    <section className={`playoff-card sb-guess${compact ? ' is-compact' : ''}`}>
+      <div className="playoff-head">
+        <h2>🏈 Your Super Bowl guess</h2>
+        <span className="playoff-muted">{guessed} of {league.teams.length} in</span>
+      </div>
+      <p className="playoff-muted">Pick the winner and the final score. Closest guess (right winner, then closest total) wins the Super Bowl challenge. {locked ? 'Guesses are locked.' : league.sbKickoff ? `Locks at kickoff, ${kickoffText(league.sbKickoff)}.` : 'You can change it any time until Super Bowl kickoff.'}</p>
+      {p && !editing && (
+        <div className="sb-guess-mine">
+          <span className="sb-guess-score"><strong>{p.winner}</strong> {p.winnerScore} – {p.loserScore}</span>
+          {!locked && <button type="button" onClick={() => setEditing(true)}>Change</button>}
+        </div>
+      )}
+      {!p && locked && <p>You didn't get a guess in.</p>}
+      {editing && !locked && (
+        <form className="sb-guess-form" onSubmit={save}>
+          <select value={guess.winner} onChange={(e) => setGuess({ ...guess, winner: e.target.value })} aria-label="Super Bowl winner">
+            <option value="">Winner</option>
+            {playoffTeams.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <input type="number" inputMode="numeric" min="0" value={guess.winnerScore} onChange={(e) => setGuess({ ...guess, winnerScore: e.target.value })} placeholder="Their score" aria-label="Winner score" />
+          <span aria-hidden="true">–</span>
+          <input type="number" inputMode="numeric" min="0" value={guess.loserScore} onChange={(e) => setGuess({ ...guess, loserScore: e.target.value })} placeholder="Other team" aria-label="Loser score" />
+          <button type="submit" className="playoff-primary" disabled={!guess.winner || guess.winnerScore === '' || guess.loserScore === ''}>Save guess</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 // ---- Challenges ----------------------------------------------------------------
 
 const AUTO_CHALLENGES = ['wc-def', 'wc-elim', 'div-td', 'div-yds', 'conf-pts', 'conf-low', 'sb-guess', 'sb-late'];
 
 function Challenges({ league, act, teamName }) {
   const s = league.settings;
-  const myTeam = league.teams.find((t) => t.id === league.myTeamId);
-  const [guess, setGuess] = useState({ winner: myTeam?.prediction?.winner || '', winnerScore: myTeam?.prediction?.winnerScore ?? '', loserScore: myTeam?.prediction?.loserScore ?? '' });
   const [final, setFinal] = useState({ winner: league.finalScore?.winner || '', winnerScore: league.finalScore?.winnerScore ?? '', loserScore: league.finalScore?.loserScore ?? '' });
   const playoffTeams = s.playoffTeams.map((t) => t.team);
 
@@ -1197,19 +1245,9 @@ function Challenges({ league, act, teamName }) {
         );
       })}
 
+      <SbGuess league={league} act={act} />
       <section className="playoff-card">
-        <h2>Super Bowl score guesses</h2>
-        {myTeam && !league.finalScore && (
-          <form className="playoff-row" onSubmit={(e) => { e.preventDefault(); act('prediction', { teamId: myTeam.id, ...guess }, 'Guess saved.'); }}>
-            <select value={guess.winner} onChange={(e) => setGuess({ ...guess, winner: e.target.value })} aria-label="Winner">
-              <option value="">Winner</option>
-              {playoffTeams.map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <input type="number" min="0" value={guess.winnerScore} onChange={(e) => setGuess({ ...guess, winnerScore: e.target.value })} placeholder="Winner score" aria-label="Winner score" />
-            <input type="number" min="0" value={guess.loserScore} onChange={(e) => setGuess({ ...guess, loserScore: e.target.value })} placeholder="Loser score" aria-label="Loser score" />
-            <button type="submit">Save my guess</button>
-          </form>
-        )}
+        <h2>Everyone's Super Bowl guesses</h2>
         <ul className="playoff-plain">
           {league.teams.filter((t) => t.prediction).map((t) => (
             <li key={t.id}>{t.name}: {t.prediction.winner} {t.prediction.winnerScore}-{t.prediction.loserScore}</li>

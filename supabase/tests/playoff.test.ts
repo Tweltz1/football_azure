@@ -104,6 +104,7 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   assert.equal(g.status, 200);
   assert.ok(!JSON.stringify(g.body).includes('"pat"') && (g.body as { guest: boolean }).guest);
   assert.equal((await w.call('stranger', 'POST', `playoff/${id}/chat`, { text: 'hi' }))!.status, 403);
+  assert.equal((await w.call(null as unknown as string, 'GET', `playoff/${id}/mock`))!.status, 200);
   await w.call('boss', 'POST', `playoff/${id}/settings`, { publicView: false });
   // Owners rename their own team; others can't.
   const patTeam = (await w.call('pat', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
@@ -173,6 +174,9 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
     hits: [{ teamId: john.id, label: 'James Cook 61-yard TD' }],
     runnerUp: { teamIds: lg.challenges['div-td'].runnerUp!.teamIds, why: 'Josh Allen 44-yard TD', hits: lg.challenges['div-td'].runnerUp!.hits } });
   assert.ok(!lg.challenges['div-td'].runnerUp!.teamIds.includes(john.id));
+  // Super Bowl kickoff comes from ESPN's schedule (guesses lock then).
+  await syncNflResults(lg, async (url: string) => (/week=5&/.test(url) ? { events: [{ date: '2027-02-14T23:30Z', status: { type: { completed: false } } }] } : { events: [] }));
+  assert.equal(lg.sbKickoff, '2027-02-14T23:30:00.000Z');
   // The organizer's own pick stays put.
   lg.challenges['div-yds'] = { winners: [pat.id] };
   autoChallenges(lg);
