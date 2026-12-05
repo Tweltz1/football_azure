@@ -14,7 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          jq -n --arg q "select data from playoff_leagues where id = 'rcd9bwnzbd28'" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @- | jq '.[0].data | .commissionerId = "tyler" | .teams |= map(if .ownerId and (.ownerId | startswith("demo-") | not) then .ownerId = "tyler" else . end) | .viewers = []' > demo-live.json
+          jq -n --arg q "select data from playoff_leagues where id = 'rcd9bwnzbd28'" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @- | jq '.[0].data' > raw.json
+          uid=$(jq -r .commissionerId raw.json); echo "::add-mask::$uid"
+          sed "s/$uid/tyler/g" raw.json | jq '.viewers = []' > demo-live.json; rm raw.json
+          grep -c "$uid" demo-live.json || true
           jq '{name, picks: (.draft.picks|length), pts: .pointsUpdatedAt}' demo-live.json
           git config user.name bot; git config user.email bot@example.com
           git add demo-live.json && git commit -m "demo copy [skip probe]" && git push
