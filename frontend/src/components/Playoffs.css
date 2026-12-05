@@ -297,7 +297,7 @@ html.playoff-light .playoff-step-mark { color: #fff; }
 .playoff-card h2 { letter-spacing: -0.01em; }
 .playoff-segment { justify-self: stretch; display: flex; }
 .playoff-segment button { flex: 1; }
-.playoff-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.playoff-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .playoff-shortcuts button { display: grid; justify-items: start; gap: 2px; text-align: left; padding: 14px; min-height: 84px; border-radius: 14px; background: var(--surface-2); }
 .playoff-shortcuts span { font-size: 1.4rem; }
 .playoff-shortcuts small { color: var(--muted); font-weight: 400; }
@@ -362,3 +362,23 @@ html.playoff-light .playoff-step-mark { color: #fff; }
 @media (min-width: 821px) {
   .playoff-draft-grid.is-done { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "roster chat" "board board"; }
 }
+
+/* ---- Playoff bracket ---- */
+.bracket-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 8px; }
+.bracket-conf { display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.bracket-conf h3 { margin: 0; font-size: 1.1rem; }
+.bracket-label { margin: 6px 0 0; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.bracket-bye .bracket-team { border-left: 4px solid var(--warning); }
+.bracket-note { margin: 4px 0 0; font-size: 0.78rem; }
+.bracket-game { display: grid; gap: 2px; padding: 4px; border-radius: 12px; border: 1px solid var(--hairline-strong); background: var(--surface); }
+.bracket-team { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: var(--surface); }
+.bracket-game .bracket-team + .bracket-team { border-top: 1px dashed var(--hairline-strong); border-radius: 0 0 9px 9px; }
+.bracket-team strong { font-size: 1rem; }
+.bracket-team small { color: var(--muted); }
+.bracket-team.is-out { opacity: 0.45; text-decoration: line-through; }
+.bracket-team.is-tbd { color: var(--muted); }
+.bracket-seed { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font-size: 0.75rem; font-weight: 800; background: var(--surface-3); flex: 0 0 22px; }
+.bracket-home { font-size: 0.7rem; }
+.bracket-odds { margin-left: auto; }
+.bracket-next { margin: 0; padding-left: 18px; font-size: 0.85rem; color: var(--text-2); display: grid; gap: 4px; }
+.bracket-sb { margin: 14px 0 0; text-align: center; font-weight: 700; }
