@@ -373,6 +373,11 @@ export function clockLeft(l: PlayoffLeague, nowMs: number): number | null {
  * Kickers and defenses can be drafted twice once every one on a playoff team is taken: with 15+ teams there are
  * more fantasy teams than the 14 playoff defenses.
  */
+/** Renumbers ranks 1..n in the order of the overall rank, for a pool of playoff-team players. */
+export function playoffRanks<T extends { rank: number }>(list: T[]): T[] {
+  return list.slice().sort((a, b) => (a.rank || 9999) - (b.rank || 9999)).map((p, i) => ({ ...p, rank: i + 1 }));
+}
+
 export function sharedPositions(l: PlayoffLeague, pool: Player[]): Set<string> {
   const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
   const taken = new Set(l.draft.picks.map((p) => p.player.id));
@@ -852,8 +857,10 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const taken = new Set(l.draft.picks.map((p) => p.player.id));
     const byes = new Set(l.settings.playoffTeams.filter((t) => t.seed === 1).map((t) => t.team));
     const shared = sharedPositions(l, poolOf(ctx, deps));
-    const pool = poolOf(ctx, deps)
-      .filter((p: Player) => teams.has(p.team) && (!taken.has(p.id) || shared.has(slotPos(p.position))))
+    // Rank = place among playoff-team players (1, 2, 3...), so the list reads #1 down; drafted players leave gaps.
+    const field = playoffRanks(poolOf(ctx, deps).filter((p: Player) => teams.has(p.team)));
+    const pool = field
+      .filter((p: Player) => !taken.has(p.id) || shared.has(slotPos(p.position)))
       .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok(pool);
   }
@@ -870,7 +877,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       if (race) { field = projectedField(race); source = 'projected'; } else source = 'all';
     }
     const teams = new Set(field.map((t) => t.team));
-    const players = poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team))
+    const players = playoffRanks(poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team)))
       .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
   }

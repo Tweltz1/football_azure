@@ -600,3 +600,28 @@ html.playoff-light .playoff-bar button:not(.playoff-link) { color: #fff; }
 .elim-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .elim-strip .elim-badge { margin-left: 0; }
 .elim-team { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; font-weight: 700; text-decoration: line-through; color: var(--muted); }
+/* ---- Phone sizing (Tyler 2026-12-05: overlap, too big, rank numbers) ---- */
+.pl-rank::before { content: "#"; opacity: 0.6; font-weight: 700; }
+.playoff-players li > button { min-height: 30px; padding: 5px 14px; font-size: 0.85rem; }
+@media (max-width: 640px) {
+  .playoff-players { max-height: none; overflow: visible; }
+  .playoff-players li { grid-template-columns: 30px 34px minmax(0, 1fr) auto; gap: 7px; padding: 7px 8px; }
+  .playoff-players .playoff-pos { width: 34px; font-size: 0.66rem; padding: 2px 0; }
+  .playoff-players .playoff-pname { font-size: 0.88rem; }
+  .playoff-players .playoff-pname small { font-size: 0.72rem; }
+  .pl-rank { font-size: 0.72rem; }
+  .playoff-players li > button { min-height: 28px; padding: 4px 12px; font-size: 0.8rem; }
+  .playoff-card { padding: 12px; }
+  .playoff-card h2 { font-size: 1.05rem; }
+  .rank-segmented button { padding: 6px 8px; font-size: 0.82rem; min-height: 32px; }
+  .playoff-tabbar { padding: 4px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .playoff-tabbar button { min-height: 44px; padding: 4px 2px; font-size: 0.68rem; }
+  .playoff-tabbar button span { font-size: 1rem; }
+  .playoff-bar h1, .playoff-brand strong { font-size: 1.05rem; }
+}
+@media (max-width: 640px) {
+  .playoff-hero h1 { font-size: 1.45rem; }
+  .playoff-card input, .playoff-card select { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
+  .playoff-segment button, .playoff-segment-mobile button { min-height: 36px; padding: 6px 6px; font-size: 0.85rem; line-height: 1.15; }
+  .playoff-brand-mark { width: 30px; height: 30px; font-size: 1rem; border-radius: 9px; }
+}
