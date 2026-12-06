@@ -40,7 +40,27 @@ const json = (body: unknown, status = 200) =>
 
 const zipOk = (zip: string | null): zip is string => !!zip && /^\d{5}$/.test(zip);
 
-Deno.serve(async (req) => {
+
+// CORS: browsers may only read answers on our own sites, the iPhone app shells (capacitor://localhost) and local
+// development. Calls without an Origin header (iPhone apps, servers, webhooks) are not affected. Sign-in is by
+// bearer token, never cookies, so this is defence in depth.
+const CORS_SITES = /^https:\/\/(www\.)?(hood-league\.com|weltzcraft\.com|talkshops\.app)$|^https:\/\/([a-z0-9-]+\.)?(hood-league|weltzcraft|talkshops)\.pages\.dev$|^(capacitor|ionic):\/\/localhost$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const corsOrigin = (origin: string | null) => (!origin ? '*' : CORS_SITES.test(origin) ? origin : 'https://weltzcraft.com');
+function withCors(req: Request, res: Response): Response {
+  const origin = corsOrigin(req.headers.get('Origin'));
+  try {
+    res.headers.set('Access-Control-Allow-Origin', origin);
+    res.headers.append('Vary', 'Origin');
+    return res;
+  } catch {
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', origin);
+    headers.append('Vary', 'Origin');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
     if (req.method === 'POST') {
@@ -87,4 +107,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: (e as Error).message }, 502);
   }
-});
+}
+
+Deno.serve(async (req) => withCors(req, await handleRequest(req)));

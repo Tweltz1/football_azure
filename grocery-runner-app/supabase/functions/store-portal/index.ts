@@ -868,7 +868,27 @@ async function admin(action: string, body: Record<string, unknown>) {
 
 const MANAGER_ONLY = new Set(['me', 'find-stores', 'claim', 'set-password']);
 
-Deno.serve(async (req) => {
+
+// CORS: browsers may only read answers on our own sites, the iPhone app shells (capacitor://localhost) and local
+// development. Calls without an Origin header (iPhone apps, servers, webhooks) are not affected. Sign-in is by
+// bearer token, never cookies, so this is defence in depth.
+const CORS_SITES = /^https:\/\/(www\.)?(hood-league\.com|weltzcraft\.com|talkshops\.app)$|^https:\/\/([a-z0-9-]+\.)?(hood-league|weltzcraft|talkshops)\.pages\.dev$|^(capacitor|ionic):\/\/localhost$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const corsOrigin = (origin: string | null) => (!origin ? '*' : CORS_SITES.test(origin) ? origin : 'https://weltzcraft.com');
+function withCors(req: Request, res: Response): Response {
+  const origin = corsOrigin(req.headers.get('Origin'));
+  try {
+    res.headers.set('Access-Control-Allow-Origin', origin);
+    res.headers.append('Vary', 'Origin');
+    return res;
+  } catch {
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', origin);
+    headers.append('Vary', 'Origin');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Use POST. See the Shop Stride store portal page.' }, 405);
   try {
@@ -899,4 +919,6 @@ Deno.serve(async (req) => {
     const status = e instanceof HttpError ? e.status : 500;
     return json({ error: e instanceof HttpError ? e.message : 'Something went wrong. Please try again.' }, status);
   }
-});
+}
+
+Deno.serve(async (req) => withCors(req, await handleRequest(req)));
