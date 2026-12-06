@@ -3,15 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>
-// Only the public home page may show up in search. Customer links (?c=), booking links (?book=), invites,
-// sign-in and the app's own tabs stay out, the same as before.
-(function(){
-  var home = /^\/?$/.test(location.pathname) && !location.search;
-  if (home) return;
-  var m = document.createElement("meta"); m.name = "robots"; m.content = "noindex"; document.head.appendChild(m);
-})();
-</script>
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com blob: 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'">
+<script src="/boot.js?v=1"></script>
 <title>Talk Shops</title>
 <meta name="description" content="Talk Shops keeps auto repair customers in the loop: a private link with their car's progress, photos and estimate, sent by text or email. Shops run every car from one board. 15-day free trial.">
 <meta property="og:site_name" content="Talk Shops">
@@ -320,7 +313,6 @@ body:has(.final-bill) .cust-page{width:100%}body:has(.final-bill) .c-head,body:h
 <link rel="stylesheet" href="/training.css?v=1">
 <link rel="stylesheet" href="/plan.css?v=2">
 <link rel="stylesheet" href="/homepage.css?v=7">
-<script>document.documentElement.classList.add("ts-intro");setTimeout(function(){document.documentElement.classList.remove("ts-intro")},1600)</script>
 <link rel="stylesheet" href="/repair-guide.css?v=4">
 <link rel="stylesheet" href="/howto.css?v=9">
 <link rel="stylesheet" href="/team.css?v=2">
@@ -369,25 +361,8 @@ body:has(.final-bill) .cust-page{width:100%}body:has(.final-bill) .c-head,body:h
   <line class="tl-ground" x1="6" y1="96" x2="162" y2="96"/>
   <line class="tl-dash" x1="10" y1="104" x2="158" y2="104"/>
 </svg></template>
-<script>
-/* The Talk Shops loading screen. window.tsLoader("Loading your shop…", true) returns its HTML; with cycle on,
-   the line under the picture steps through what's happening while it waits. */
-(function () {
-  var steps = ["Opening the bay doors…", "Pulling up today's cars…", "Checking new messages…", "Almost ready…"], timer = 0;
-  window.tsLoader = function (text, cycle) {
-    var art = document.getElementById("tsLoaderArt").innerHTML;
-    if (cycle && !timer) timer = setInterval(function () {
-      var el = document.querySelector(".tl-text[data-cycle]");
-      if (!el) { clearInterval(timer); timer = 0; return; }
-      var n = (+el.dataset.cycle + 1) % steps.length; el.dataset.cycle = n;
-      var next = el.cloneNode(false); next.textContent = steps[n]; el.replaceWith(next);
-    }, 1700);
-    return '<div class="loading ts-load" role="status" aria-live="polite">' + art + '<p class="tl-text"' + (cycle ? ' data-cycle="-1"' : '') + '>' + text + '</p><div class="tl-bar" aria-hidden="true"><i></i></div></div>';
-  };
-})();
-</script>
 <main id="app"></main>
-<script>document.getElementById("app").innerHTML = window.tsLoader("Loading Talk Shops…");</script>
+<script src="/loader.js?v=1"></script>
 <div id="layer"></div>
 <input type="file" id="intakePhotoIn" accept="image/jpeg,image/png" multiple hidden>
 <input type="file" id="photoIn" accept="image/jpeg,image/png" hidden>
