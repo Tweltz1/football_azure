@@ -8,6 +8,10 @@ import GamePlayer from './GamePlayer';
 import Leaderboards from './Leaderboards';
 import { practiceRunner, readBests } from './gameRunners';
 import './Games.css';
+import { themeInfo } from '../party/season';
+
+// The party games card follows the holiday on now (Halloween, Holiday, Valentine’s...).
+const PARTY = themeInfo();
 
 // Which crew member shows on each game's card.
 export const GAME_ART = { climb: 8, shred: 9, fieldgoal: 4, penalty: 5, price: 7, nameplayer: 1 };
@@ -48,10 +52,10 @@ const GamesPage = ({ guest = false }) => {
           {!guest && (
           <>
           <a href="/games-night" className="game-card is-race">
-            <span className="game-card-emoji" aria-hidden="true">🎃</span>
+            <span className="game-card-emoji" aria-hidden="true">{PARTY.icon}</span>
             <span className="game-card-text">
-              <strong>Halloween Games Night (party games)</strong>
-              <span>Put it on the TV and up to 12 friends join on their phones and dress up. Play Last Candle together or race each other in Fright Quiz.</span>
+              <strong>{PARTY.id === 'classic' ? 'Games Night' : `${PARTY.name} Games Night`} (party games)</strong>
+              <span>Put it on the TV and up to 12 friends join on their phones and dress up. Play together or race each other in the {PARTY.quiz.title}.</span>
             </span>
           </a>
           <a href="/dnd" className="game-card is-race">

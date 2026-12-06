@@ -7,6 +7,7 @@ import {
 } from './mask';
 import { QuizBackdrop } from './QuizStage';
 import { Leaderboard, Podium } from './Results';
+import { MASK } from '../themeDemos';
 
 export const MASK_CURTAIN = ['#3a1f5c', '#5b2d8e', '#2a1645'];
 const CARD_COLORS = ['#9b7bff', '#ff8a2a', '#3ddc97', '#ff5fa2', '#4fc3ff', '#ffe066'];
@@ -20,7 +21,7 @@ const Timer = ({ left, total }) => (
   <div className="lm-timer"><span style={{ width: `${Math.max(0, Math.min(1, left / total)) * 100}%` }} /><b>{Math.ceil(left / 1000)}</b></div>
 );
 
-const vampWord = (n) => (n === 1 ? 'one vampire' : `${n === 2 ? 'two' : 'three'} vampires`);
+const vampWord = (n) => (n === 1 ? `one ${MASK.one}` : `${n === 2 ? 'two' : 'three'} ${MASK.many}`);
 
 /** A masquerade mask, drawn over someone's head until they're unmasked. */
 export const MaskBadge = ({ x, y, state }) => {
@@ -28,7 +29,7 @@ export const MaskBadge = ({ x, y, state }) => {
     return (
       <g transform={`translate(${x} ${y})`}>
         <circle r="30" fill={state === 'vampire' ? '#ff3d5a' : '#3ddc97'} stroke="#16122b" strokeWidth="5" />
-        <text y="3" fontSize="34" textAnchor="middle" dominantBaseline="central">{state === 'vampire' ? '🧛' : '😇'}</text>
+        <text y="3" fontSize="34" textAnchor="middle" dominantBaseline="central">{state === 'vampire' ? MASK.emoji : '😇'}</text>
       </g>
     );
   }
@@ -120,7 +121,7 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
         <div className="lq-hud">
           <span className="lq-pill">Round {game.round + 1} of {ROUNDS}</span>
           <span className="lq-pill">Category: <b>{game.category}</b></span>
-          <span className="lq-pill is-double">🧛 x{game.vampires.length}</span>
+          <span className="lq-pill is-double">{MASK.emoji} x{game.vampires.length}</span>
           {game.phase === 'clue' && <span className="lq-pill">{Object.keys(game.clues).length} of {game.cast.length} clues in</span>}
           {game.phase === 'vote' && <span className="lq-pill">{Object.keys(game.votes).length} of {game.cast.length} voted</span>}
         </div>
@@ -139,7 +140,7 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
         <div className="lc-card lm-write lk-card">
           <div className="lc-card-kicker">Category: {game.category}</div>
           <h2 className="lc-title">✍️ Write a one-word clue</h2>
-          <p>Humans: hint at the word without saying it. Too obvious and the vampires figure it out! Vampires: bluff a clue that fits the vibe.</p>
+          <p>Humans: hint at the word without saying it. Too obvious and the {MASK.many} figure it out! {MASK.Many}: bluff a clue that fits the vibe.</p>
           <Timer left={Math.max(0, CLUE_MS - elapsed)} total={CLUE_MS} />
         </div>
       )}
@@ -148,7 +149,7 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
         <div className="lq-main lk-main">
           <div className="lk-clues">
             {clues.slice(0, shownClues).map((c, i) => (
-              <div key={c.cid} className={`lk-clue${['unmask', 'bite'].includes(game.phase) && game.unmasked.includes(c.cid) && badge(c.cid) !== 'mask' ? (isVampire(game, c.cid) ? ' is-vamp' : ' is-human') : ''}`} style={{ '--c': CARD_COLORS[i % CARD_COLORS.length] }}>
+              <div key={c.cid} data-mask={MASK.emoji} className={`lk-clue${['unmask', 'bite'].includes(game.phase) && game.unmasked.includes(c.cid) && badge(c.cid) !== 'mask' ? (isVampire(game, c.cid) ? ' is-vamp' : ' is-human') : ''}`} style={{ '--c': CARD_COLORS[i % CARD_COLORS.length] }}>
                 {c.p && <Person look={c.p.look} view="head" />}
                 <span className="lk-clue-name">{c.p?.name}</span>
                 <b className="lk-clue-text">{c.text}</b>
@@ -170,13 +171,13 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
           )}
           {game.phase === 'bite' && (
             <div className="lk-bite">
-              <p>🧛 Caught! The vampires get one last bite: can they guess the secret word?</p>
+              <p>{MASK.emoji} Caught! The {MASK.many} get one last chance: can they guess the secret word?</p>
               <div className="lk-bite-options">
                 {game.options.map((w) => (
                   <span key={w} className={game.bite?.guess === w ? (game.bite.right ? 'is-right' : 'is-wrong') : ''}>{w}</span>
                 ))}
               </div>
-              {game.bite ? <b className="lk-bite-said">{game.bite.right ? 'They got it! 🩸' : 'Wrong! The humans hold on.'}</b> : <Timer left={Math.max(0, BITE_MS - elapsed)} total={BITE_MS} />}
+              {game.bite ? <b className="lk-bite-said">{game.bite.right ? `They got it! ${MASK.got}` : 'Wrong! The humans hold on.'}</b> : <Timer left={Math.max(0, BITE_MS - elapsed)} total={BITE_MS} />}
             </div>
           )}
         </div>
@@ -189,10 +190,10 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
               <Person look={curP.look} view="head" />
               <p>{curP.name} was…</p>
               {elapsed - unmaskStep * UNMASK_EACH_MS > 1800 && (
-                <h2 className={`lc-title ${isVampire(game, cur) ? 'is-vamp' : 'is-human'}`}>{isVampire(game, cur) ? 'A VAMPIRE! 🧛' : 'Only human 😇'}</h2>
+                <h2 className={`lc-title ${isVampire(game, cur) ? 'is-vamp' : 'is-human'}`}>{isVampire(game, cur) ? `${MASK.a.toUpperCase()}! ${MASK.emoji}` : 'Only human 😇'}</h2>
               )}
             </>
-          ) : <p>Nobody voted… the vampires slip away!</p>}
+          ) : <p>Nobody voted… the {MASK.many} slip away!</p>}
         </div>
       )}
 
@@ -207,7 +208,7 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
               return (
                 <div key={cid} className={`lk-vamp${caught ? ' is-caught' : ''}`}>
                   {p && <Person look={p.look} view="head" />}
-                  <span>🧛 {p?.name}</span>
+                  <span>{MASK.emoji} {p?.name}</span>
                   <small>{caught ? 'Caught!' : 'Got away!'}</small>
                 </div>
               );
@@ -224,7 +225,7 @@ export default function MaskStage({ game, players, now, onLobby, onAgain }) {
           <div className="lc-card-kicker">After round {game.round + 1}</div>
           <h2 className="lc-title">Scoreboard</h2>
           <Leaderboard ranks={ranks} prev={game.prevRanks} players={players} />
-          <p className="lq-next">Next: <b>Round {game.round + 2}</b>. New word, new vampires. Trust no one!</p>
+          <p className="lq-next">Next: <b>Round {game.round + 2}</b>. New word, new {MASK.many}. Trust no one!</p>
         </div>
       )}
 

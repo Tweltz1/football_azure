@@ -2,6 +2,7 @@
 import { themeInfo } from '../season.js';
 import { CANDLE_TEXT, CHARMS } from '../lastCandle.js';
 import { HALL_PLACE, HALL_TITLE } from './hallway.js';
+import { MASK } from '../themeDemos.js';
 
 const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 
@@ -69,12 +70,12 @@ export const GAME_META = [
     emoji: '🎭',
     tag: 'Versus',
     minutes: '10–15 min',
-    blurb: 'Everyone gets a secret word except the vampires. Give clues, sniff out the fakers, and vote them out.',
+    blurb: `Everyone gets a secret word except the ${MASK.many}. Give clues, sniff out the fakers, and vote them out.`,
     minPlayers: 3,
     how: [
-      'Humans get a secret word. Vampires only see 3 similar words, never the real one!',
-      'Everyone writes a one-word clue. Humans hint without giving it away; vampires fake one that fits.',
-      'Talk it out and vote. Catch a vampire and the humans score. More players means more vampires!',
+      `Humans get a secret word. ${MASK.Many} only see 3 similar words, never the real one!`,
+      `Everyone writes a one-word clue. Humans hint without giving it away; ${MASK.many} fake one that fits.`,
+      `Talk it out and vote. Catch ${MASK.a} and the humans score. More players means more ${MASK.many}!`,
     ],
     phoneHint: 'Keep your phone hidden. Your secret word (or your fangs) show up here.',
   },

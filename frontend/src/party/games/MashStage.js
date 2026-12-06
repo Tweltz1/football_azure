@@ -3,7 +3,7 @@ import Person from '../Person';
 import { sfx } from '../sound';
 import { PlayerTag, ScenePerson } from '../scene';
 import {
-  awards, FINAL_VOTE_MS, MASH_CHAMP, MASH_TITLE, FINAL_WRITE_MS, isFinalRound, options, pointsPerVote, ranking, ROUND_MS, ROUNDS, todo, VOTE_MS, voters, WRITE_MS,
+  awards, FINAL_VOTE_MS, MASH_CHAMP, MASH_TITLE, FINAL_WRITE_MS, isFinalRound, options, pointsPerVote, ranking, ROUND_MS, ROUNDS, todo, VOTE_MS, voters, WRITE_MS, MASH_SHOUT,
 } from './mash';
 import { QuizBackdrop } from './QuizStage';
 import { Leaderboard, Podium } from './Results';
@@ -126,7 +126,7 @@ export default function MashStage({ game, players, now, onLobby, onAgain }) {
             <p>{m.prompt}</p>
           </div>
           {game.phase === 'skip' ? (
-            <div className="lq-ready">Nobody answered this one 👻</div>
+            <div className="lq-ready">Nobody answered this one 🤷</div>
           ) : (
             <div className={`lm-answers${opts.length > 2 ? ' is-many' : ''}${opts.length > 6 ? ' is-lots' : ''}`}>
               {opts.map((o, i) => {
@@ -164,7 +164,7 @@ export default function MashStage({ game, players, now, onLobby, onAgain }) {
           )}
           {game.phase === 'vote' && <Timer left={Math.max(0, voteTotal - elapsed)} total={voteTotal} />}
           {reveal && Object.values(reveal.gains).some((g) => g.mashup) && elapsed > 1200 && (
-            <div className="lm-mashup">MONSTER MASH-UP! 🧟 Every vote!</div>
+            <div className="lm-mashup">{MASH_SHOUT} Every vote!</div>
           )}
           {game.phase === 'vote' && <div className="lq-callout">Vote on your phone for the funniest answer!</div>}
         </div>

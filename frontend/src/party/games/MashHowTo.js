@@ -4,9 +4,10 @@ import { sfx } from '../sound';
 import { PlayerTag, ScenePerson } from '../scene';
 import { QuizBackdrop } from './QuizStage';
 import { between, ease, HowToFrame, useCast, useCues } from './howtoKit';
-import { MASH_TITLE } from './mash';
+import { MASH_SHOUT, MASH_TITLE } from './mash';
+import { DEMO } from '../themeDemos';
 
-// Monster Mash-up's how-to-play intro, acted out by the room's own characters.
+// The Mash-up's how-to-play intro, acted out by the room's own characters.
 
 export const HOWTO_MS = 36000;
 
@@ -16,12 +17,12 @@ const SCENES = [
   { at: 12500, step: '2', title: 'Two answers go head to head. Nobody knows who wrote what.', say: 'Then two answers go head to head. Nobody knows who wrote what.' },
   { at: 19000, step: '3', title: 'Everyone else votes for the funniest. Every vote is points!', say: 'Everyone else votes for the funniest one. Every vote is points!' },
   { at: 26000, step: '4', title: `Win every vote for a ${MASH_TITLE} bonus. The final round counts triple!`, say: `Win every single vote for a ${MASH_TITLE} bonus. And the final round counts triple!` },
-  { at: 32000, step: '', title: 'Three rounds. Funniest monster wins!', say: 'Three rounds. Funniest monster wins!' },
+  { at: 32000, step: '', title: 'Three rounds. Funniest answers win!', say: 'Three rounds. Funniest answers win!' },
 ];
 
 const CURTAIN = ['#1f4a2e', '#2f6b3f', '#163a24'];
-const PROMPT = "Dracula's secret hobby";
-const ANSWERS = ['Knitting tiny capes for bats', 'Competitive tanning'];
+const PROMPT = DEMO.mash.prompt;
+const ANSWERS = DEMO.mash.answers;
 const TYPED = ANSWERS[0];
 const SPOTS = [{ x: 560, y: 975 }, { x: 800, y: 975 }, { x: 1120, y: 975 }, { x: 1360, y: 975 }];
 const VOTES = [{ who: 2, pick: 0, at: 21000 }, { who: 3, pick: 0, at: 22200 }];
@@ -97,7 +98,7 @@ export default function MashHowTo({ players, now, startedAt, onSkip }) {
               ))}
             </div>
           )}
-          {between(t, 26500, 32000) && <div className="lm-mashup">MONSTER MASH-UP! 🧟 Every vote!</div>}
+          {between(t, 26500, 32000) && <div className="lm-mashup">{MASH_SHOUT} Every vote!</div>}
         </div>
       )}
 

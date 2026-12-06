@@ -47,8 +47,8 @@ const Builder = ({ initial, onDone, onCancel }) => {
         <div className="lcp-preview"><Person look={look} pose="wave" /></div>
         <div className="dqb-looks">
           <button type="button" onClick={() => setLook(lookCode(dressFor(lookCode(randomLook()), classId)))}>🎲 New look</button>
-          <select value="" onChange={(e) => e.target.value !== '' && setLook(lookCode(dressFor(lookCode(crewLook(Number(e.target.value))), classId)))} aria-label="Hood crew look">
-            <option value="">Hood crew face…</option>
+          <select value="" onChange={(e) => e.target.value !== '' && setLook(lookCode(dressFor(lookCode(crewLook(Number(e.target.value))), classId)))} aria-label="Crew look">
+            <option value="">Start from a crew face…</option>
             {['John', 'Evan', 'Bush', 'Pat', 'Michael', 'Chrome', 'Connor', 'Ben', 'Weltz', 'Logan'].map((n, i) => <option key={n} value={i}>{n}</option>)}
           </select>
         </div>

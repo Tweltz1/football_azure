@@ -19,3 +19,7 @@
   to { transform: translate3d(6vw, 118vh, 0) rotate(300deg); }
 }
 @media (prefers-reduced-motion: reduce) { #lc-root .hg-sky { display: none; } }
+
+/* Below the fold (long pages like the hub or Make your own questions) the page keeps the theme's night color
+   instead of the app's plain black. */
+html[data-hg-theme], html[data-hg-theme] body { background-color: var(--lc-night, #120c24); }

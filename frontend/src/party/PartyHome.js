@@ -15,7 +15,7 @@ export default function PartyHome() {
   const [looks] = useState(() => [1, 2, 3, 4, 0].map((k) => ({ ...randomLook(), costume: seasonCostume(k) })));
 
   useEffect(() => {
-    document.title = 'Hood League Games';
+    document.title = 'Games Night · Weltzcraft Games';
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = fontsHref();
@@ -28,7 +28,7 @@ export default function PartyHome() {
     <div className="lcp lch">
       <ThemeSky />
       <a className="lch-back" href={homeHref()}>← {homeLabel()}</a>
-      <p className="lch-kicker">Hood League Games</p>
+      <p className="lch-kicker">Weltzcraft Games</p>
       <h1 className="lc-title">Games Night</h1>
       <p className="lch-sub">{themeInfo().id !== 'spooky'
         ? `${themeInfo().party} for one TV and up to 12 phones. Race the family in the ${themeInfo().quiz.title}, write the funniest answers in the ${themeInfo().mash.title}, or team up in Last Candle.`

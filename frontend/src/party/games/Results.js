@@ -1,4 +1,5 @@
 import React from 'react';
+import { season } from '../season';
 import Person from '../Person';
 import { ordinal } from './quizLook';
 
@@ -29,7 +30,7 @@ export const Leaderboard = ({ ranks, prev = {}, gains = {}, players }) => {
 /** The end of a versus game: the top three on a podium, everyone else, awards and what's next. */
 export const Podium = ({ ranks, players, awards, onLobby, onAgain }) => (
   <div className="lq-final">
-    <h2 className="lc-title">{ranks[0]?.score ? `${ranks[0].name} wins!` : 'Spooky… nobody scored!'}</h2>
+    <h2 className="lc-title">{ranks[0]?.score ? `${ranks[0].name} wins!` : (season() === 'spooky' ? 'Spooky… nobody scored!' : 'Nobody scored this time!')}</h2>
     <div className="lq-podium">
       {[1, 0, 2].map((place) => {
         const r = ranks[place];

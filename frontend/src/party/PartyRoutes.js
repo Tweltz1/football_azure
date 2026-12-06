@@ -1,4 +1,9 @@
 import React, { Suspense, lazy } from 'react';
+import { applyThemeLook } from './season';
+import './themeLook.css';
+
+// Every party page (TV, phones, Card Table, Daily 5...) wears the holiday colors and title font on now.
+applyThemeLook();
 
 // Loaded only when a party page is opened, so the draft site doesn't carry the game.
 const PartyHost = lazy(() => import('./PartyHost'));
