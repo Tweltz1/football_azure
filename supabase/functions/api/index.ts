@@ -205,6 +205,24 @@ async function getSignedInUser(req: Request): Promise<SignedInUser | null> {
   };
 }
 
+// Simple per-network limits for things a script could guess (api_rate_hits keeps only a hash of the address).
+async function rateKey(kind: string, req: Request): Promise<string> {
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || 'unknown';
+  const day = new Date().toISOString().slice(0, 10);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}:${day}:${ip}`));
+  return kind + ':' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+async function rateHits(key: string, seconds: number): Promise<number> {
+  const { count, error } = await db.from('api_rate_hits').select('key', { count: 'exact', head: true })
+    .eq('key', key).gte('at', new Date(Date.now() - seconds * 1000).toISOString());
+  return error ? 0 : count ?? 0;
+}
+async function rateHit(key: string): Promise<void> {
+  await db.from('api_rate_hits').insert({ key });
+  if (Math.random() < 0.02) await db.from('api_rate_hits').delete().lt('at', new Date(Date.now() - 2 * 86_400_000).toISOString());
+}
+const PLAYOFF_CODE_MISSES_PER_HOUR = 30;
+
 // Stork View sign-in backup: the sleep log and settings, so a new phone gets them back (App/Account.swift).
 // Signed in with Apple or Google on the shared hobby accounts. DELETE stork/account deletes the backup and the
 // sign-in account itself (App Store rule 5.1.1(v)).
@@ -234,7 +252,27 @@ async function storkRoute(userId: string | null, method: string, parts: string[]
   return { status: 405, body: 'Not allowed.' };
 }
 
-Deno.serve(async (req) => {
+
+// CORS: browsers may only read answers on our own sites, the iPhone app shells (capacitor://localhost) and local
+// development. Calls without an Origin header (iPhone apps, servers, webhooks) are not affected. Sign-in is by
+// bearer token, never cookies, so this is defence in depth.
+const CORS_SITES = /^https:\/\/(www\.)?(hood-league\.com|weltzcraft\.com|talkshops\.app)$|^https:\/\/([a-z0-9-]+\.)?(hood-league|weltzcraft|talkshops)\.pages\.dev$|^(capacitor|ionic):\/\/localhost$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const corsOrigin = (origin: string | null) => (!origin ? '*' : CORS_SITES.test(origin) ? origin : 'https://hood-league.com');
+function withCors(req: Request, res: Response): Response {
+  const origin = corsOrigin(req.headers.get('Origin'));
+  try {
+    res.headers.set('Access-Control-Allow-Origin', origin);
+    res.headers.append('Vary', 'Origin');
+    return res;
+  } catch {
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', origin);
+    headers.append('Vary', 'Origin');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+}
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   const url = new URL(req.url);
@@ -399,6 +437,12 @@ Deno.serve(async (req) => {
     };
 
     const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
+    // Playoff league codes can be looked up before sign-in, so wrong guesses are limited per network.
+    const codeLookup = req.method === 'GET' && parts[0] === 'playoff' && parts[1] === 'code';
+    const codeKey = codeLookup ? await rateKey('playoff-code', req) : '';
+    if (codeLookup && await rateHits(codeKey, 3600) >= PLAYOFF_CODE_MISSES_PER_HOUR) {
+      return new Response('Too many league codes tried. Wait an hour and try again.', { status: 429, headers: corsHeaders });
+    }
     const result = (await storkRoute(ctx.userId, req.method, parts, body))
       ?? (await shopRoute(ctx, shop, req.method, parts, body))
       ?? (await dndRoute(ctx, dnd, req.method, parts, body))
@@ -407,6 +451,7 @@ Deno.serve(async (req) => {
       ?? (await junkRoute(ctx, junk, req.method, parts, body, url.searchParams))
       ?? (await askRoute(ctx, dnd.narrator, req.method, parts, body, askLog))
       ?? await handle(ctx, req.method, path, url.searchParams, body);
+    if (codeLookup && result.status === 404) await rateHit(codeKey).catch(() => {});
     const headers: Record<string, string> = { ...corsHeaders, ...(result.headers ?? {}) };
 
     if (result.body === undefined || result.body === null) {
@@ -425,4 +470,6 @@ Deno.serve(async (req) => {
     log.error(`Unhandled error for ${req.method} ${path}`, error);
     return new Response('Something went wrong. Please try again.', { status: 500, headers: corsHeaders });
   }
-});
+}
+
+Deno.serve(async (req) => withCors(req, await handleRequest(req)));

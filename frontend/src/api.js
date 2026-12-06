@@ -57,7 +57,8 @@ const localAdapter = (leagueId) => async (config) => {
 };
 
 // The league list shows each saved league as this device has it, and only those when there's no internet.
-const networkAdapter = (config) => axios.defaults.adapter(config);
+// axios 1.x keeps the default adapter as a list of names ('xhr', 'fetch'...); getAdapter turns it into the function.
+const networkAdapter = (config) => axios.getAdapter(axios.defaults.adapter)(config);
 const leagueListAdapter = async (config) => {
     const userId = offlineUserIdFor(offlineLeagueIds()[0]);
     const local = await localLeagueList(userId).catch(() => []);

@@ -85,12 +85,13 @@ test('the league list falls back to saved leagues with no internet', async () =>
   const { league, version } = await makeLeague();
   writeOfflineLeague(league.id, { league, version, baseVersion: version, savedAt: '2026-09-01T18:00:00Z', userId: 'admin' });
   const networkDown = Object.assign(new Error('Network Error'), { isAxiosError: true });
-  const spy = jest.spyOn(axios.defaults, 'adapter').mockImplementation(() => Promise.reject(networkDown));
+  const realAdapter = axios.defaults.adapter;
+  axios.defaults.adapter = () => Promise.reject(networkDown);
   try {
     const response = await axios.get(`${API_BASE_URL}/GetLeagues?userId=admin`);
     expect(response.data.map((l) => l.id)).toEqual([league.id]);
   } finally {
-    spy.mockRestore();
+    axios.defaults.adapter = realAdapter;
   }
 });
 
