@@ -31,6 +31,13 @@ async function brief(request, env) {
   if (!name || !idea) return json(400, { error: 'Add your name and a sentence about the app.' });
   if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) return json(400, { error: 'Add an email address we can reply to.' });
   if (!env.RESEND_API_KEY) return json(503, { error: 'Email is not set up' });
+  // A few briefs a day per visitor is plenty; this keeps a bot from flooding the sales inbox.
+  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) {
+    const ip = await sha('wc-brief:' + new Date().toISOString().slice(0, 10) + ':' + (request.headers.get('CF-Connecting-IP') || ''));
+    const sent = await sbCount(env, 'kind=eq.brief&ip_hash=eq.' + ip, 'weltzcraft_site_requests').catch(() => 0);
+    if (sent >= 5) return json(429, { error: 'That\'s a lot of briefs for one day. Email sales@weltzcraft.com instead.' });
+    await sb(env, 'weltzcraft_site_requests', { method: 'POST', body: JSON.stringify({ site: 'brief', kind: 'brief', ip_hash: ip, data: {} }) }).catch(() => null);
+  }
 
   const text = ['New project brief from weltzcraft.com', '', 'Name: ' + name, 'Email: ' + email,
     org ? 'Business or project: ' + org : null, 'Platform: ' + platform, 'Timeline: ' + timeline, '', idea]
@@ -59,7 +66,17 @@ const MAX_LINES = 20;
 // FAMILY_MARKUP_CENTS, which covers the Stripe fee, and shipping at Printful's own rate. Any other code is looked up as a Stripe promotion code
 // (made in the Stripe dashboard under Product catalog > Coupons). With no code, Stripe's own promo box shows.
 const FAMILY_MARKUP_CENTS = 200;
-const familyCode = (env) => String(env.MERCH_FAMILY_CODE || 'FAMILY').trim().toUpperCase();
+// No secret set means no family pricing at all (never a guessable built-in default).
+const familyCode = (env) => String(env.MERCH_FAMILY_CODE || '').trim().toUpperCase();
+// Wrong promo codes: a few tries an hour per visitor, so nobody can guess codes by trying thousands.
+const PROMO_MISSES_PER_HOUR = 8;
+const promoIp = (request) => sha('wc-promo:' + new Date().toISOString().slice(0, 13) + ':' + (request.headers.get('CF-Connecting-IP') || ''));
+async function promoMisses(env, ip) {
+  try { return await sbCount(env, 'kind=eq.promo_miss&ip_hash=eq.' + ip, 'weltzcraft_site_requests'); } catch (e) { return 0; }
+}
+async function promoMiss(env, ip) {
+  try { await sb(env, 'weltzcraft_site_requests', { method: 'POST', body: JSON.stringify({ site: 'merch', kind: 'promo_miss', ip_hash: ip, data: {} }) }); } catch (e) { /* not counted */ }
+}
 
 /** What Printful charges for one of our store variants: { cents, catalogId } (its catalog price for that blank). */
 async function printfulCost(env, syncVariantId) {
@@ -115,12 +132,15 @@ async function merchCheckout(request, env) {
   const wanted = Array.isArray(b && b.items) ? b.items : [b];
   if (!wanted.length || wanted.length > MAX_LINES) return json(400, { error: 'Your cart can hold up to ' + MAX_LINES + ' different items.' });
   const code = oneLine(b && b.code, 40).toUpperCase();
-  const family = !!code && code === familyCode(env);
+  const fam = familyCode(env);
+  const ip = code ? await promoIp(request) : '';
+  if (code && await promoMisses(env, ip) >= PROMO_MISSES_PER_HOUR) return json(429, { error: 'Too many promo code tries. Wait an hour and try again.' });
+  const family = !!code && !!fam && code === fam;
   let promo = null;
   if (code && !family) {
     const found = await stripe(env, 'promotion_codes?active=true&limit=1&code=' + encodeURIComponent(code)).catch(() => null);
     promo = found && found.data && found.data[0];
-    if (!promo) return json(400, { error: 'That promo code isn\'t valid.' });
+    if (!promo) { await promoMiss(env, ip); return json(400, { error: 'That promo code isn\'t valid.' }); }
   }
   if (family && !env.PRINTFUL_API_TOKEN) return json(503, { error: 'Family pricing isn\'t available right now.' });
   const site = new URL(request.url).origin;
