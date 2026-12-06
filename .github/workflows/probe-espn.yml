@@ -11,7 +11,7 @@ jobs:
     steps:
       - run: |
           q() { jq -n --arg q "$1" '{query:$q}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d @-; }
-          q "update playoff_leagues set data = jsonb_set(jsonb_set(data, '{publicView}', 'true'), '{settings,venmo}', '\"\"'), version = version + 1 where id = 'rcd9bwnzbd28'"; echo
-          q "select data->>'publicView' as pub, data->'settings'->>'venmo' as venmo, version from playoff_leagues where id = 'rcd9bwnzbd28'"; echo
+          q "update playoff_leagues set data = jsonb_set(jsonb_set(data, '{featured}', 'true'), '{settings,venmo}', '\"\"'), version = version + 1 where id = 'rcd9bwnzbd28'"; echo
+          q "select data->>'featured' as feat, data->'settings'->>'venmo' as venmo, version from playoff_leagues where id = 'rcd9bwnzbd28'"; echo
           sleep 90
-          curl -sS https://nkwedlskhnojseeroezm.supabase.co/functions/v1/api/playoff/rcd9bwnzbd28 -H "apikey: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}" -H "Authorization: Bearer ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}" | head -c 300; echo
+          curl -sS https://nkwedlskhnojseeroezm.supabase.co/functions/v1/api/playoff/rcd9bwnzbd28 -o /dev/null -w '%{http_code}\n' -H "apikey: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}" -H "Authorization: Bearer ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}" | head -c 300; echo
