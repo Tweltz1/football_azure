@@ -154,6 +154,8 @@ export interface PlayoffLeague {
   sbKickoff?: string | null;
   /** Organizer turned on "anyone with the link can look": view-only, no sign-in needed. */
   publicView?: boolean;
+  /** Shown in every signed-in person's Playoffs list (view only for non-members), e.g. the demo league. */
+  featured?: boolean;
 }
 
 export interface PlayoffStore {
@@ -161,6 +163,8 @@ export interface PlayoffStore {
   /** Saves when the stored version still matches; false means someone else saved first. */
   put(league: PlayoffLeague, version: number | null, members: string[]): Promise<boolean>;
   listFor(userId: string): Promise<PlayoffLeague[]>;
+  /** Leagues the organizer chose to show to everyone. */
+  listFeatured?(): Promise<PlayoffLeague[]>;
   findByCode(code: string): Promise<{ league: PlayoffLeague; version: number } | null>;
   remove(id: string): Promise<void>;
   /** Earlier saved copies of the league, newest first (the database keeps one per save). */
@@ -844,7 +848,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
 
   if (!id && method === 'GET') {
     const list = await deps.store.listFor(userId);
-    return ok(list.map((l) => summary(l, userId)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    const featured = (await deps.store.listFeatured?.().catch(() => []) ?? []).filter((f) => f.featured && !list.some((l) => l.id === f.id));
+    return ok([...list.map((l) => ({ ...summary(l, userId), ...(l.featured ? { featured: true } : {}) })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      ...featured.map((l) => ({ ...summary(l, userId), featured: true }))]);
   }
   if (!id && method === 'POST') {
     const name = str(body.name, 80);
@@ -955,6 +961,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!isComm(l)) return forbidden();
         if ('name' in body) { const n = str(body.name, 80); if (!n) return bad('Give the league a name.'); l.name = n; }
         if ('publicView' in body) l.publicView = body.publicView === true;
+        if ('featured' in body) l.featured = body.featured === true;
         if ('season' in body) { const s = Math.trunc(Number(body.season)); if (s >= 2020 && s <= 2100) l.season = s; }
         const s = parseSettings(body, l.settings, l.draft.status !== 'setup');
         if (typeof s === 'string') return bad(s);
@@ -1128,7 +1135,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const last = mine[mine.length - 1];
         if (last && ctx.now().getTime() - Date.parse(last.at) < 1000) return bad('Slow down a little.');
         const team = l.teams.find((t) => t.ownerId === userId);
-        if (l.publicView && !team && !isComm(l)) return forbidden('Only teams in this league can chat.');
+        if ((l.publicView || l.featured) && !team && !isComm(l)) return forbidden('Only teams in this league can chat.');
         l.chat = [...(l.chat ?? []), { id: shortId(), userId, name: team?.name ?? me, text, at: now() }].slice(-200);
       });
     case 'undo':

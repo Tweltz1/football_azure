@@ -122,7 +122,7 @@ export function PlayoffsHome() {
               <Link to={`/playoffs/${l.id}`}>
                 <strong>{l.name}</strong>
                 <span>{l.season} season · {l.teams} teams · {l.status === 'setup' ? 'Draft not started' : l.status === 'live' ? 'Drafting now' : 'Drafted'}
-                  {l.myTeam ? ` · You: ${l.myTeam}` : ''}{l.isCommissioner ? ' · Organizer' : ''}</span>
+                  {l.myTeam ? ` · You: ${l.myTeam}` : ''}{l.isCommissioner ? ' · Organizer' : ''}{l.featured ? ' · Demo, view only' : ''}</span>
               </Link>
             </li>
           ))}
@@ -266,6 +266,9 @@ export function PlayoffLeaguePage() {
         )}
       </header>
 
+      {!league.guest && league.featured && !league.myTeamId && !league.isCommissioner && (
+        <div className="playoff-guest"><span>👀 This league is here so you can look around. It's view only.</span></div>
+      )}
       {league.guest && (
         <div className="playoff-guest">
           <span>👀 You're looking at this league as a guest. It's view only.</span>
@@ -1669,6 +1672,10 @@ function Setup({ league, act }) {
         <label className="playoff-check">
           <input type="checkbox" checked={!!league.publicView} onChange={(e) => act('settings', { publicView: e.target.checked }, e.target.checked ? 'Anyone with the link can look now.' : 'Only league members can look now.')} />
           <span><strong>Let anyone look</strong> (view only, no sign-in): {siteOrigin()}/playoffs/{league.id}. Turn it off any time.</span>
+        </label>
+        <label className="playoff-check">
+          <input type="checkbox" checked={!!league.featured} onChange={(e) => act('settings', { featured: e.target.checked }, e.target.checked ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')} />
+          <span><strong>Show in everyone's Playoffs list</strong> (signed-in people see it under Your playoff leagues, view only).</span>
         </label>
       </section>
 

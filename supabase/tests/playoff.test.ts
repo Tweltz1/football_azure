@@ -38,6 +38,7 @@ function world(extra: Record<string, unknown> = {}) {
     },
     async findByCode(code) { const r = [...rows.values()].find((x) => x.league.joinCode === code); return r ? { league: clone(r.league), version: r.version } : null; },
     async listFor(userId) { return [...rows.values()].filter((r) => r.members.includes(userId)).map((r) => clone(r.league)); },
+    async listFeatured() { return [...rows.values()].filter((r) => r.league.featured).map((r) => clone(r.league)); },
     async remove(id) { const r = rows.get(id); if (r) saved.push({ id: saved.length + 1, savedAt: new Date(clock).toISOString(), league: clone(r.league) }); rows.delete(id); },
     async backups(id, limit) { return saved.filter((b) => b.league.id === id).reverse().slice(0, limit).map(clone); },
   };
@@ -106,6 +107,13 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   assert.equal((await w.call('stranger', 'POST', `playoff/${id}/chat`, { text: 'hi' }))!.status, 403);
   assert.equal((await w.call(null as unknown as string, 'GET', `playoff/${id}/mock`))!.status, 200);
   await w.call('boss', 'POST', `playoff/${id}/settings`, { publicView: false });
+  // Featured: shows in every signed-in person's list (once), view only.
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { featured: true });
+  const theirs = (await w.call('newbie', 'GET', 'playoff'))!.body as { id: string; featured?: boolean }[];
+  assert.deepEqual(theirs.map((x) => [x.id, x.featured]), [[id, true]]);
+  assert.equal(((await w.call('boss', 'GET', 'playoff'))!.body as unknown[]).length, 1);
+  assert.equal((await w.call('newbie', 'POST', `playoff/${id}/chat`, { text: 'hi' }))!.status, 403);
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { featured: false });
   // Owners rename their own team; others can't.
   const patTeam = (await w.call('pat', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
   const pid = patTeam.myTeamId!;
