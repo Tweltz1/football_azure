@@ -318,8 +318,8 @@ revoke all on function public.totetrack_household_join(text) from public, anon;
 revoke all on function public.totetrack_household_leave(uuid) from public, anon;
 grant execute on function public.totetrack_household_info() to authenticated;
 grant execute on function public.totetrack_household_invite() to authenticated;
-grant execute on function public.totetrack_household_join(text) to authenticated;
--- The old join has no limit on wrong codes; it stays only for ToteTrack 1.0 (build 86). Switch it off once the next version is out.
+-- The old join has no limit on wrong codes. ToteTrack 1.0.1 (live 2026-12-05) uses join_v2, so the old one is switched off.
+revoke all on function public.totetrack_household_join(text) from authenticated;
 revoke all on function public.totetrack_household_join_v2(text) from public, anon;
 grant execute on function public.totetrack_household_join_v2(text) to authenticated;
 grant execute on function public.totetrack_household_leave(uuid) to authenticated;
