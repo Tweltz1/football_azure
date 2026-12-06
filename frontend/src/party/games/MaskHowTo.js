@@ -5,22 +5,23 @@ import { PlayerTag, ScenePerson } from '../scene';
 import { QuizBackdrop } from './QuizStage';
 import { MASK_CURTAIN, MaskBadge } from './MaskStage';
 import { between, ease, HowToFrame, useCast, useCues } from './howtoKit';
+import { DEMO, MASK } from '../themeDemos';
 
 // Who's Behind the Mask?'s how-to-play intro, acted out by the room's own characters.
 
 export const HOWTO_MS = 36000;
 
 const SCENES = [
-  { at: 0, step: '', title: 'How to play', say: "Welcome to Who's Behind the Mask! One of you is secretly a vampire." },
-  { at: 5000, step: '1', title: 'Humans get the secret word. The vampire only sees 3 similar words, never the real one!', say: 'Humans get the secret word on their phone. The vampire only sees three similar words. Close, but never the real one.' },
-  { at: 12500, step: '2', title: 'Write a one-word clue. Vampires have to bluff!', say: 'Everyone writes a one-word clue. Humans, prove you know the word. Vampires, bluff!' },
-  { at: 19500, step: '3', title: 'Talk it out, then vote for who you think is the vampire.', say: 'Talk it out, then vote for who you think is the vampire.' },
-  { at: 25500, step: '4', title: 'Catch the vampire and the humans score. If it escapes, or guesses the word, the vampire scores!', say: 'Catch the vampire, and the humans score. If the vampire escapes, or guesses the secret word, the vampire scores!' },
-  { at: 32000, step: '', title: 'More players, more vampires. Trust no one!', say: 'With a big group, there can be two or three vampires. Trust no one!' },
+  { at: 0, step: '', title: 'How to play', say: `Welcome to Who's Behind the Mask! One of you is secretly ${MASK.a}.` },
+  { at: 5000, step: '1', title: `Everyone else gets the secret word. The ${MASK.one} only sees 3 similar words, never the real one!`, say: `Everyone else gets the secret word on their phone. The ${MASK.one} only sees three similar words. Close, but never the real one.` },
+  { at: 12500, step: '2', title: `Write a one-word clue. ${MASK.Many} have to bluff!`, say: `Everyone writes a one-word clue. Prove you know the word. ${MASK.Many}, bluff!` },
+  { at: 19500, step: '3', title: `Talk it out, then vote for who you think is the ${MASK.one}.`, say: `Talk it out, then vote for who you think is the ${MASK.one}.` },
+  { at: 25500, step: '4', title: `Catch the ${MASK.one} and everyone else scores. If it escapes, or guesses the word, the ${MASK.one} scores!`, say: `Catch the ${MASK.one}, and everyone else scores. If the ${MASK.one} escapes, or guesses the secret word, the ${MASK.one} scores!` },
+  { at: 32000, step: '', title: `More players, more ${MASK.many}. Trust no one!`, say: `With a big group, there can be two or three ${MASK.many}. Trust no one!` },
 ];
 
-const WORD = 'Graveyard';
-const CLUES = ['Tombstones', 'Zombies', 'Dark', 'Shovel'];
+const WORD = DEMO.mask.word;
+const CLUES = DEMO.mask.clues;
 const VAMP = 2;
 const SPOTS = [{ x: 560, y: 975 }, { x: 800, y: 975 }, { x: 1120, y: 975 }, { x: 1360, y: 975 }];
 const VOTES = [{ who: 0, at: 22000 }, { who: 1, at: 22600 }, { who: 3, at: 23300 }];
@@ -67,14 +68,14 @@ export default function MaskHowTo({ players, now, startedAt, onSkip }) {
         <div className="lq-main lk-main lq-demo">
           <div className="lk-clues">
             {CLUES.slice(0, shown).map((c, i) => (
-              <div key={c} className={`lk-clue${unmasked && i === VAMP ? ' is-vamp' : ''}`} style={{ '--c': ['#9b7bff', '#ff8a2a', '#3ddc97', '#ff5fa2'][i] }}>
+              <div key={c} data-mask={MASK.emoji} className={`lk-clue${unmasked && i === VAMP ? ' is-vamp' : ''}`} style={{ '--c': ['#9b7bff', '#ff8a2a', '#3ddc97', '#ff5fa2'][i] }}>
                 <Person look={cast[i].look} view="head" />
                 <span className="lk-clue-name">{cast[i].name}</span>
                 <b className="lk-clue-text">{c}</b>
               </div>
             ))}
           </div>
-          {between(t, 25500, 32000) && unmasked && <div className="lm-mashup">{cast[VAMP].name} was the VAMPIRE! 🧛 Humans score!</div>}
+          {between(t, 25500, 32000) && unmasked && <div className="lm-mashup">{cast[VAMP].name} was the {MASK.ONE}! {MASK.emoji} Everyone else scores!</div>}
         </div>
       )}
 
@@ -86,7 +87,7 @@ export default function MaskHowTo({ players, now, startedAt, onSkip }) {
           </div>
           <div className="lq-demo-phone" style={{ transform: `translateY(${(1 - phoneIn) * 120}%)` }}>
             <div className="lq-demo-owner">{cast[VAMP].name}&apos;s phone</div>
-            <div className="lk-role is-vamp"><span className="lk-role-kicker">🧛 VAMPIRE · the word is close to:</span><span className="lk-hints">{['Crypt', 'Tomb', 'Mausoleum'].map((w) => <i key={w}>{w}</i>)}</span></div>
+            <div className="lk-role is-vamp"><span className="lk-role-kicker">{MASK.emoji} {MASK.ONE} · the word is close to:</span><span className="lk-hints">{DEMO.mask.hints.map((w) => <i key={w}>{w}</i>)}</span></div>
           </div>
         </>
       )}

@@ -133,7 +133,7 @@
 /* ---------- Home ---------- */
 #lc-root .dq-home .dq-title { font-size: 56px; }
 #lc-root .dq-home { background: radial-gradient(circle at 50% 0%, #3a2a1a, #0d0a14 75%) fixed; }
-#lc-root .dq-home .lch-crew .lc-person { width: 80px; aspect-ratio: 190 / 360; }
+#lc-root .dq-home .lch-crew .lc-person { width: clamp(56px, 17vw, 80px); aspect-ratio: 190 / 360; }
 
 /* ---------- Phones ---------- */
 #lc-root .dq .lcp { background: radial-gradient(circle at 50% 0%, #3a2a1a, #0d0a14 80%) fixed; }

@@ -128,7 +128,7 @@ export default function QuizHowTo({ players, now, startedAt, onSkip }) {
           {!tapped ? DEMO.answers.map((text, i) => (
             <div key={i} className="lq-demo-btn" style={{ background: ANSWER_STYLE[i].color }}>{ANSWER_STYLE[i].icon} {text}</div>
           )) : (
-            <div className="lq-demo-locked">{revealed ? '✅ Correct! +950' : '🎃 Locked in!'}</div>
+            <div className="lq-demo-locked">{revealed ? '✅ Correct! +950' : `${ANSWER_STYLE[1].icon} Locked in!`}</div>
           )}
           {fingerK > 0 && t < TAPS[0].at + 600 && (
             <span className="lq-finger" style={{ left: `${70 - 25 * fingerK}%`, top: `${95 - (95 - 38) * fingerK}%` }}>👆</span>

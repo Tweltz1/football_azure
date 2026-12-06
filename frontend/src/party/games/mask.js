@@ -5,6 +5,7 @@
 
 import { clean } from '../mashPrompts.js';
 import { categoriesFor } from '../maskWords.js';
+import { MASK } from '../themeDemos.js';
 
 export const MIN_PLAYERS = 3;
 export const ROUNDS = 3;
@@ -185,10 +186,10 @@ function score(s) {
   const framed = s.unmasked.filter((cid) => !isVampire(s, cid));
   caught.forEach((v) => {
     s.stats[v].caught += 1;
-    humans.forEach((h) => add(s, h, CATCH_TEAM, 'Caught a vampire'));
+    humans.forEach((h) => add(s, h, CATCH_TEAM, `Caught ${MASK.a}`));
     Object.entries(s.votes).forEach(([cid, vote]) => {
       if (vote.target === v && !isVampire(s, cid)) {
-        add(s, cid, CATCH_VOTE, 'Voted for a vampire');
+        add(s, cid, CATCH_VOTE, `Voted for ${MASK.a}`);
         s.stats[cid].rightVotes += 1;
       }
     });
@@ -412,8 +413,8 @@ export function awards(s) {
     return top;
   };
   const addAward = (pick, title, blurb) => { const b = best(pick); if (b) list.push({ title, blurb: blurb(b.value), ...b }); };
-  addAward((st) => st.escaped, 'Master of Disguise', (v) => `Escaped as a vampire ${v} time${v === 1 ? '' : 's'}`);
-  addAward((st) => st.rightVotes, 'Vampire Hunter', (v) => `Voted for a vampire ${v} time${v === 1 ? '' : 's'}`);
+  addAward((st) => st.escaped, 'Master of Disguise', (v) => `Escaped as ${MASK.a} ${v} time${v === 1 ? '' : 's'}`);
+  addAward((st) => st.rightVotes, `${MASK.One} Hunter`, (v) => `Voted for ${MASK.a} ${v} time${v === 1 ? '' : 's'}`);
   addAward((st) => st.bites, 'Sharpest Fangs', (v) => `Guessed the secret word ${v} time${v === 1 ? '' : 's'}`);
   addAward((st) => st.framed, 'Smooth Talker', (v) => `Got a human blamed ${v} time${v === 1 ? '' : 's'}`);
   return list;

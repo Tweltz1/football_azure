@@ -21,6 +21,8 @@ export const ACTIVE_MS = 30000;
 // The game's name follows the theme on now (Monster Mash-up at Halloween, Cookout Mash-up in July, ...).
 const SPOOKY = themeInfo().id === 'spooky';
 export const MASH_TITLE = themeInfo().mash.title;
+// What the TV shouts when one answer takes every vote.
+export const MASH_SHOUT = `${MASH_TITLE.toUpperCase()}! ${themeInfo().mash.emoji}`;
 export const MASH_CHAMP = SPOOKY ? 'Monster Mash Champ' : `${MASH_TITLE} Champ`;
 
 export const ROUNDS = [

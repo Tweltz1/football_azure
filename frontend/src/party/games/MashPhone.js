@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import Person from '../Person';
-import { ROUNDS } from './mash';
+import { ROUNDS, MASH_SHOUT } from './mash';
 import { ordinal } from './quizLook';
 
-/** Monster Mash-up on a phone: write answers, then vote. */
+/** The Mash-up on a phone: write answers, then vote. */
 export default function MashPhone({ screen, send, look, header }) {
   const game = screen.game;
   const result = screen.result;
@@ -87,7 +87,7 @@ export default function MashPhone({ screen, send, look, header }) {
   } else if (game.phase === 'reveal' && game.mine) {
     face = game.mine.winner ? 'cheer' : 'scared';
     big = game.mine.gain ? `+${game.mine.gain.toLocaleString()}` : 'No votes this time';
-    line = game.mine.mashup ? '🧟 MONSTER MASH-UP! Every single vote!' : `Your answer got ${game.mine.votes} vote${game.mine.votes === 1 ? '' : 's'}.`;
+    line = game.mine.mashup ? `${MASH_SHOUT} Every single vote!` : `Your answer got ${game.mine.votes} vote${game.mine.votes === 1 ? '' : 's'}.`;
   } else if (game.phase === 'scores') {
     face = game.rank === 1 ? 'cheer' : 'stand';
     big = `${ordinal(game.rank)} place`;

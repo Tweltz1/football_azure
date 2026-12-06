@@ -34,7 +34,7 @@ const Editor = ({ look, onChange }) => {
       <div className="lcp-quick">
         <button type="button" onClick={() => onChange(randomLook())}>🎲 Random</button>
         <select value="" onChange={(e) => e.target.value !== '' && onChange({ ...crewLook(Number(e.target.value)), costume: parseLook(look).costume })} aria-label="Start from a Hood League crew member">
-          <option value="">Start as a Hood crew member…</option>
+          <option value="">Start as a crew member…</option>
           {CREW_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}
         </select>
       </div>
@@ -71,12 +71,19 @@ const Editor = ({ look, onChange }) => {
 };
 
 /** The phone page: join a room, dress up your character, then play with three charm buttons. */
+// A costume from another holiday (a ghost in December, say) swaps for one of this holiday's when the phone opens
+// again, so nobody shows up to the Christmas party dressed for Halloween. No costume stays no costume.
+const inSeason = (code) => {
+  const l = parseLook(code);
+  return l.costume && !costumeOffered(l.costume) ? lookCode({ ...l, costume: seasonCostume(l.costume) }) : code;
+};
+
 export default function PartyPlay() {
   const params = new URLSearchParams(window.location.search);
   const stored = readStore();
   const [code, setCode] = useState(cleanCode(params.get('code') || stored.code || ''));
   const [name, setName] = useState(stored.name || '');
-  const [look, setLook] = useState(isLookCode(stored.look) ? stored.look : lookCode({ ...crewLook(Math.floor(Math.random() * 10)), costume: seasonCostume(Math.floor(Math.random() * 99)) }));
+  const [look, setLook] = useState(isLookCode(stored.look) ? inSeason(stored.look) : lookCode({ ...crewLook(Math.floor(Math.random() * 10)), costume: seasonCostume(Math.floor(Math.random() * 99)) }));
   const [cid] = useState(stored.cid || newCid());
   const [joined, setJoined] = useState(Boolean(stored.joined && stored.code && (!params.get('code') || cleanCode(params.get('code')) === stored.code)));
   const [screen, setScreen] = useState(null);
@@ -110,7 +117,7 @@ export default function PartyPlay() {
       if (!live) return;
       setSaved(s);
       if (s && readStore().loadSaved) {
-        setLook(s.look);
+        setLook(inSeason(s.look));
         setName((n) => n || s.name);
         writeStore({ ...readStore(), loadSaved: false });
       } else if (!readStore().name) {

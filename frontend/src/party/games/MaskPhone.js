@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Person from '../Person';
 import { CLUE_MAX } from './mask';
 import { ordinal } from './quizLook';
+import { MASK } from '../themeDemos';
 
 /** The secret card: your word, or the vampire's category. Tap to hide it from nosy neighbours. */
 const RoleCard = ({ game }) => {
@@ -14,16 +15,16 @@ const RoleCard = ({ game }) => {
         <span className="lk-role-peek">🎭 Tap to peek</span>
       ) : vamp ? (
         <>
-          <span className="lk-role-kicker">🧛 You&apos;re a VAMPIRE · you don&apos;t know the word</span>
+          <span className="lk-role-kicker">{MASK.emoji} You&apos;re {MASK.a.replace(MASK.one, MASK.ONE)} · you don&apos;t know the word</span>
           <span className="lk-role-sub">The secret word is similar to these, but it&apos;s none of them:</span>
           <span className="lk-hints">{(game.hints || []).map((w) => <i key={w}>{w}</i>)}</span>
-          <small>Give a clue that fits that vibe, and use the humans&apos; clues to figure out the real word.{game.team?.length ? ` Fellow vampire${game.team.length > 1 ? 's' : ''}: ${game.team.join(' & ')}.` : ''}</small>
+          <small>Give a clue that fits that vibe, and use the humans&apos; clues to figure out the real word.{game.team?.length ? ` Fellow ${game.team.length > 1 ? MASK.many : MASK.one}: ${game.team.join(' & ')}.` : ''}</small>
         </>
       ) : (
         <>
           <span className="lk-role-kicker">😇 You&apos;re human · your secret word is</span>
           <b>{game.word}</b>
-          <small>Give a clue that proves you know it, without giving it away. {game.vampireCount > 1 ? `${game.vampireCount} vampires don't` : "A vampire doesn't"} know it!</small>
+          <small>Give a clue that proves you know it, without giving it away. {game.vampireCount > 1 ? `${game.vampireCount} ${MASK.many} don't` : `${MASK.a.replace(/^./, (c) => c.toUpperCase())} doesn't`} know it!</small>
         </>
       )}
     </button>
@@ -116,8 +117,8 @@ export default function MaskPhone({ screen, send, look, header }) {
     return (
       <div className="lcp lcp-game">
         {scoreLine}
-        <p className="lcp-quiz-ask">🧛 Last bite! Guess the secret word · {Math.ceil(game.left / 1000)}s</p>
-        <p className="lcp-fine">The first vampire to tap answers for the whole coven.</p>
+        <p className="lcp-quiz-ask">{MASK.emoji} {MASK.lastGuess} Guess the secret word · {Math.ceil(game.left / 1000)}s</p>
+        <p className="lcp-fine">{`The first ${MASK.one} to tap answers for the whole ${MASK.crew}.`}</p>
         <div className="lk-targets">
           {game.options.map((w) => <button type="button" key={w} className="lk-target is-word" onClick={() => send('act', { type: 'bite', guess: w })}><b>{w}</b></button>)}
         </div>
@@ -129,7 +130,7 @@ export default function MaskPhone({ screen, send, look, header }) {
   let big = '👀 Look at the TV';
   let line = '';
   if (game.phase === 'role') {
-    big = game.role === 'vampire' ? '🧛 Shh…' : '🤫 Keep it secret';
+    big = game.role === 'vampire' ? `${MASK.emoji} Shh…` : '🤫 Keep it secret';
     line = 'Read your card, then cover your screen.';
   } else if (game.phase === 'clue') {
     face = 'wave';
@@ -144,7 +145,7 @@ export default function MaskPhone({ screen, send, look, header }) {
     big = '🎭 Unmasking…';
   } else if (game.phase === 'bite') {
     face = game.bite ? (game.bite.right === (game.role === 'vampire') ? 'cheer' : 'scared') : 'scared';
-    big = game.bite ? (game.bite.right ? '🩸 They guessed it!' : '🛡️ Wrong guess!') : '🧛 The vampires are guessing…';
+    big = game.bite ? (game.bite.right ? `${MASK.got} They guessed it!` : '🛡️ Wrong guess!') : `${MASK.emoji} The ${MASK.many} are guessing…`;
   } else if (game.phase === 'result' && game.result) {
     const r = game.result;
     face = r.gain > 0 ? 'cheer' : 'scared';

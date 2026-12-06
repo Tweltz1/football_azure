@@ -696,7 +696,7 @@
 #lc-root .lk-clue-name { font-size: 0.8em; font-weight: 700; opacity: 0.75; }
 #lc-root .lk-clue-text { font-size: 1.35em; line-height: 1.15; word-break: break-word; }
 #lc-root .lk-clue.is-vamp { background: #ffd5dc; border-color: #b0002a; box-shadow: 0 0 0 0.25em #ff3d5a, 0 0.3em 0 var(--lc-ink); }
-#lc-root .lk-clue.is-vamp::after { content: '🧛'; position: absolute; top: -0.9em; right: -0.5em; font-size: 1.8em; }
+#lc-root .lk-clue.is-vamp::after { content: attr(data-mask); position: absolute; top: -0.9em; right: -0.5em; font-size: 1.8em; }
 #lc-root .lk-clue.is-human { opacity: 0.75; }
 #lc-root .lk-clue.is-human::after { content: '😇'; position: absolute; top: -0.9em; right: -0.5em; font-size: 1.6em; }
 @keyframes lk-pop { from { opacity: 0; transform: scale(0.5) rotate(-6deg); } to { opacity: 1; transform: none; } }

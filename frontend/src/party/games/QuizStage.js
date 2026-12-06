@@ -9,15 +9,35 @@ import { ANSWER_STYLE } from './quizLook';
 import { LEVEL_NAMES } from '../quizQuestions';
 import { Leaderboard, Podium } from './Results';
 import { metaFor } from './meta';
+import { season, THEMES } from '../season';
 
-/** A haunted game-show stage: curtains, a moon, footlights made of jack-o'-lanterns. */
+// The game-show stage follows the theme on now: at Halloween a haunted stage (cobwebs, jack-o'-lantern
+// footlights), the rest of the year the theme's own night sky and its icon as footlights.
+const STAGE_SKY = {
+  spooky: ['#140b2a', '#3a1f55', '#5a2d4f'],
+  thanksgiving: ['#1f1208', '#5a2e14', '#7a3a12'],
+  christmas: ['#071a12', '#0f3d2a', '#1a5c40'],
+  newyear: ['#05060f', '#1b1f45', '#2b2f6e'],
+  valentines: ['#2a0718', '#6b1238', '#8e1d4a'],
+  stpatricks: ['#04170c', '#0e3d21', '#146b35'],
+  easter: ['#1b1640', '#4b3f8f', '#6c5fc7'],
+  july4: ['#0a1030', '#1f2f7a', '#2340c8'],
+  classic: ['#101528', '#2b2f5a', '#3a3f80'],
+};
+const STAGE_FLOOR = { spooky: ['#2a1840', '#3b2455'], christmas: ['#3a2016', '#4d2c1e'], thanksgiving: ['#3a2210', '#4d2e16'] };
+const SPOOKY_STAGE = season() === 'spooky';
+const SKY = STAGE_SKY[season()] || STAGE_SKY.classic;
+const FLOOR = STAGE_FLOOR[season()] || ['#22264a', '#2f3463'];
+const FOOT_ICON = (THEMES[season()] || THEMES.classic).icon;
+
+/** The game-show stage: curtains, a moon, footlights (jack-o'-lanterns at Halloween, the theme's icon otherwise). */
 export const QuizBackdrop = ({ lights = 0, curtain = ['#5d1630', '#8e1d2c', '#4a0f24'] }) => (
   <g>
     <defs>
       <linearGradient id="lq-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#140b2a" />
-        <stop offset="0.7" stopColor="#3a1f55" />
-        <stop offset="1" stopColor="#5a2d4f" />
+        <stop offset="0" stopColor={SKY[0]} />
+        <stop offset="0.7" stopColor={SKY[1]} />
+        <stop offset="1" stopColor={SKY[2]} />
       </linearGradient>
       <radialGradient id="lq-spot" cx="0.5" cy="0" r="0.9">
         <stop offset="0" stopColor="#ffe9b0" stopOpacity="0.22" />
@@ -37,23 +57,23 @@ export const QuizBackdrop = ({ lights = 0, curtain = ['#5d1630', '#8e1d2c', '#4a
     ))}
     <path d="M0 0 H1920 V1080 H0 Z" fill="url(#lq-spot)" />
     {/* stage floor */}
-    <path d="M0 880 L1920 880 L1920 1080 L0 1080 Z" fill="#2a1840" stroke="#16122b" strokeWidth="6" />
-    <path d="M0 905 L1920 905" stroke="#3b2455" strokeWidth="6" />
+    <path d="M0 880 L1920 880 L1920 1080 L0 1080 Z" fill={FLOOR[0]} stroke="#16122b" strokeWidth="6" />
+    <path d="M0 905 L1920 905" stroke={FLOOR[1]} strokeWidth="6" />
     {/* curtains */}
     {[0, 1].map((side) => (
       <g key={side} transform={side ? 'translate(1920 0) scale(-1 1)' : undefined}>
         <path d="M0 0 L170 0 Q120 300 150 560 Q170 760 120 900 L0 900 Z" fill="url(#lq-curtain)" stroke="#16122b" strokeWidth="6" />
         <path d="M40 0 Q20 400 50 900 M95 0 Q80 420 95 900" stroke={curtain[2]} strokeWidth="6" fill="none" />
-        {/* cobweb */}
-        <g stroke="#cfc6e6" strokeWidth="2" fill="none" opacity="0.5" transform="translate(170 0)">
+ {/* cobweb (Halloween only) */}
+        {SPOOKY_STAGE && <g stroke="#cfc6e6" strokeWidth="2" fill="none" opacity="0.5" transform="translate(170 0)">
           <path d="M0 0 L120 120 M0 0 L60 140 M0 0 L140 50" />
           <path d="M30 30 Q50 20 45 10 M60 60 Q90 45 85 25 M90 90 Q130 70 120 40" />
-        </g>
+        </g>}
       </g>
     ))}
     <path d="M0 0 H1920 V70 Q1440 120 960 70 Q480 120 0 70 Z" fill={curtain[1]} stroke="#16122b" strokeWidth="6" />
-    {/* jack-o'-lantern footlights */}
-    {[110, 300, 1620, 1810].map((x, i) => (
+    {/* footlights: jack-o'-lanterns at Halloween, the theme's icon the rest of the year */}
+    {[110, 300, 1620, 1810].map((x, i) => (SPOOKY_STAGE ? (
       <g key={x} transform={`translate(${x} 1040) scale(0.85)`}>
         <ellipse rx="44" ry="34" fill="#ff8a2a" stroke="#16122b" strokeWidth="5" />
         <path d="M-4 -34 q4 -14 12 -16" stroke="#16122b" strokeWidth="6" fill="none" strokeLinecap="round" />
@@ -62,7 +82,10 @@ export const QuizBackdrop = ({ lights = 0, curtain = ['#5d1630', '#8e1d2c', '#4a
           <path d="M-26 6 q26 22 52 0 l-8 4 l-6 -6 l-6 6 l-6 -6 l-6 6 l-6 -6 l-6 6 Z" />
         </g>
       </g>
-    ))}
+    ) : (
+      <text key={x} x={x} y="1040" fontSize="84" textAnchor="middle" dominantBaseline="central"
+        opacity={i % 2 === lights % 2 ? 1 : 0.75}>{FOOT_ICON}</text>
+    )))}
   </g>
 );
 
@@ -192,7 +215,7 @@ export default function QuizStage({ game, players, now, onLobby, onAgain }) {
           )}
           {reveal && (
             <div className="lq-callout">
-              {fastest ? <>⚡ Fastest: <b>{fastest.name}</b> in {(reveal.fastestMs / 1000).toFixed(1)}s</> : 'Nobody got that one! 👻'}
+              {fastest ? <>⚡ Fastest: <b>{fastest.name}</b> in {(reveal.fastestMs / 1000).toFixed(1)}s</> : `Nobody got that one! ${SPOOKY_STAGE ? '👻' : '🤷'}`}
               {Object.entries(reveal.gains).filter(([, g]) => g.streak >= 3).slice(0, 3).map(([cid, g]) => (
                 <span key={cid}> · 🔥 {players.find((p) => p.cid === cid)?.name} is on a {g.streak}-streak</span>
               ))}

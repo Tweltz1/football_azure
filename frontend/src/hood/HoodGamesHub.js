@@ -58,7 +58,7 @@ const PLACES = [
 
 // No TV or no group: things one phone can do right now.
 const NOW = [
-  { href: '/daily', icon: '📅', name: 'Daily 5', blurb: 'Five questions a day, the same for everyone. Keep your streak going.' },
+  { href: '/daily', icon: '🧠', name: 'Daily 5', blurb: 'Five questions a day, the same for everyone. Keep your streak going.' },
   { href: '/pass-play', icon: '📱', name: 'Pass the phone', blurb: '2 to 8 players on one phone, no TV. Everyone gets their own question.' },
   { href: '/my-questions', icon: '✏️', name: 'Make your own questions', blurb: 'Inside jokes and family trivia, mixed into the quiz on the TV.' },
 ];
@@ -159,7 +159,7 @@ export default function HoodGamesHub() {
     <div className="lcp lch hg">
       <ThemeSky />
       {!inGamesApp() && <a className="lch-back" href="/">← Hood League</a>}
-      <p className="lch-kicker">Hood League presents</p>
+      <p className="lch-kicker">Weltzcraft Studios presents</p>
       <h1 className="lc-title hg-title">Weltzcraft Games</h1>
       <p className="lch-sub">Party games, tabletop quests and the league, all in one place.</p>
       <div className="lch-crew">{looks.map((l, i) => <Person key={i} look={l} pose={i === 2 ? 'wave' : 'stand'} className={`lc-bob lc-d${i % 4}`} />)}</div>
