@@ -45,7 +45,7 @@ jobs:
           probe talkshops https://evpcfkasnbpoajkpltch.supabase.co sb_publishable_o9TSIXd0LVAGCycmr-Pt9A_a2FVBA_k
       - name: Supabase tables an anonymous visitor can read (by name, no data printed)
         env:
-          TABLES: "ask_log ask_misses card_games dnd_campaigns dnd_characters dnd_sessions draft_history game_scores game_sessions grocery_aisle_votes grocery_banned_sharers grocery_community_recipes grocery_department_votes grocery_family_items grocery_family_join_misses grocery_family_lists grocery_family_members grocery_partner_aisles grocery_partner_changes grocery_partner_deals grocery_partner_outs grocery_partner_stores grocery_recipe_reports grocery_saved_recipes grocery_store_claims grocery_store_managers hood_protocol_profiles howto_answers howto_tips junk_blocks junk_claims junk_devices junk_feedback junk_items junk_label_fixes junk_members junk_messages junk_partner_taps junk_partners junk_plus junk_push_tokens junk_reports junk_reviews junk_saved_searches junk_tips junk_uploads junk_wants league_email_prefs leagues profiles projection_snapshots repair_bookings repair_incoming_receipts repair_jobs repair_shop_invites repair_shop_members repair_shops talkshops_auth_codes talkshops_ended_sessions talkshops_help_misses talkshops_howto_usage talkshops_learn_texts talkshops_recovery_phones talkshops_sales_requests talkshops_sessions talkshops_settings talkshops_trial_phones totetrack_household totetrack_invites totetrack_join_misses totetrack_lists totetrack_photos totetrack_totes"
+          TABLES: "api_rate_hits junk_phone_sends league_push_tokens playoff_leagues playoff_league_backups stork_backups weltzcraft_ai_log weltzcraft_live weltzcraft_previews weltzcraft_site_requests ask_log ask_misses card_games dnd_campaigns dnd_characters dnd_sessions draft_history game_scores game_sessions grocery_aisle_votes grocery_banned_sharers grocery_community_recipes grocery_department_votes grocery_family_items grocery_family_join_misses grocery_family_lists grocery_family_members grocery_partner_aisles grocery_partner_changes grocery_partner_deals grocery_partner_outs grocery_partner_stores grocery_recipe_reports grocery_saved_recipes grocery_store_claims grocery_store_managers hood_protocol_profiles howto_answers howto_tips junk_blocks junk_claims junk_devices junk_feedback junk_items junk_label_fixes junk_members junk_messages junk_partner_taps junk_partners junk_plus junk_push_tokens junk_reports junk_reviews junk_saved_searches junk_tips junk_uploads junk_wants league_email_prefs leagues profiles projection_snapshots repair_bookings repair_incoming_receipts repair_jobs repair_shop_invites repair_shop_members repair_shops talkshops_auth_codes talkshops_ended_sessions talkshops_help_misses talkshops_howto_usage talkshops_learn_texts talkshops_recovery_phones talkshops_sales_requests talkshops_sessions talkshops_settings talkshops_trial_phones totetrack_household totetrack_invites totetrack_join_misses totetrack_lists totetrack_photos totetrack_totes"
         run: |
           check() {
             name=$1 url=$2 key=$3
@@ -75,4 +75,22 @@ jobs:
         run: |
           for u in https://agreeable-mud-057d38210.azurestaticapps.net/ https://agreeable-mud-057d38210.azurestaticapps.net/api/Health https://agreeable-mud-057d38210.azurestaticapps.net/api/GetLeagues; do
             echo "$u -> $(curl -s -o /dev/null -w '%{http_code}' -m 20 "$u")"
+          done
+      - name: CORS (which sites a browser may read the APIs from)
+        run: |
+          for fn in "nkwedlskhnojseeroezm.supabase.co/functions/v1/api/health" "evpcfkasnbpoajkpltch.supabase.co/functions/v1/api/health" "nkwedlskhnojseeroezm.supabase.co/functions/v1/grocery-runner?action=status" "nkwedlskhnojseeroezm.supabase.co/functions/v1/store-portal"; do
+            for o in https://hood-league.com https://talkshops.app https://weltzcraft.com capacitor://localhost https://evil.example; do
+              a=$(curl -s -o /dev/null -D - -X OPTIONS "https://$fn" -H "Origin: $o" -H "Access-Control-Request-Method: POST" | tr -d '\r' | grep -i '^access-control-allow-origin' | cut -d' ' -f2)
+              echo "$fn from $o -> allow-origin: ${a:-none}"
+            done
+          done
+      - name: Playoff code guessing limit (wrong codes answer 404, then 429 after 30 an hour)
+        run: |
+          codes=""
+          for i in $(seq 1 32); do codes="$codes $(curl -s -o /dev/null -w '%{http_code}' "https://nkwedlskhnojseeroezm.supabase.co/functions/v1/api/playoff/code/ZZZZ$(printf '%02d' $i)" -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rd2VkbHNraG5vanNlZXJvZXptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MjU1NjQsImV4cCI6MjEwNzQwMTU2NH0.EkQlX9lCkh77PH3n0nxvQva5_qrERVwQIAHopylLCj4")"; done
+          echo "codes:$codes"
+      - name: Security headers on each site
+        run: |
+          for u in https://hood-league.com https://weltzcraft.com https://talkshops.app; do
+            echo "=== $u"; curl -s -o /dev/null -D - "$u/" | tr -d '\r' | grep -i -E '^(strict-transport|x-frame|content-security|x-content-type|referrer-policy)'
           done
