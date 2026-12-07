@@ -185,6 +185,14 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   // Super Bowl kickoff comes from ESPN's schedule (guesses lock then).
   await syncNflResults(lg, async (url: string) => (/week=5&/.test(url) ? { events: [{ date: '2027-02-14T23:30Z', status: { type: { completed: false } } }] } : { events: [] }));
   assert.equal(lg.sbKickoff, '2027-02-14T23:30:00.000Z');
+  // Every game is kept for the app's Game Day screen: kickoff, ESPN's status line and the score once it starts.
+  await syncNflResults(lg, async (url: string) => (/week=2&/.test(url) ? { events: [
+    { id: '9', date: '2027-01-17T18:00Z', status: { type: { state: 'in', completed: false, shortDetail: '3rd 4:12' } }, competitions: [{ competitors: [
+      { homeAway: 'home', team: { abbreviation: 'BUF' }, score: '17' }, { homeAway: 'away', team: { abbreviation: 'WSH' }, score: '14' }] }] },
+    { id: '10', date: '2027-01-18T01:15Z', status: { type: { state: 'pre', completed: false, shortDetail: 'Sun 7:15 PM' } }, competitions: [{ competitors: [
+      { homeAway: 'home', team: { abbreviation: 'KC' }, score: '0' }, { homeAway: 'away', team: { abbreviation: 'HOU' }, score: '0' }] }] }] } : { events: [] }));
+  assert.deepEqual(lg.nflGames!.filter((g) => g.round === 'DIV').map((g) => [g.away, g.awayScore, g.home, g.homeScore, g.state, g.detail]),
+    [['WAS', 14, 'BUF', 17, 'in', '3rd 4:12'], ['HOU', null, 'KC', null, 'pre', 'Sun 7:15 PM']]);
   // The organizer's own pick stays put.
   lg.challenges['div-yds'] = { winners: [pat.id] };
   autoChallenges(lg);

@@ -366,6 +366,63 @@ function OnClockBuzz({ league }) {
 
 // ---- Home: what's next, my team, how I'm doing --------------------------------
 
+const NFL_NICK = {
+  ARI: 'Cardinals', ATL: 'Falcons', BAL: 'Ravens', BUF: 'Bills', CAR: 'Panthers', CHI: 'Bears', CIN: 'Bengals', CLE: 'Browns', DAL: 'Cowboys', DEN: 'Broncos',
+  DET: 'Lions', GB: 'Packers', HOU: 'Texans', IND: 'Colts', JAX: 'Jaguars', KC: 'Chiefs', LAC: 'Chargers', LAR: 'Rams', LV: 'Raiders', MIA: 'Dolphins',
+  MIN: 'Vikings', NE: 'Patriots', NO: 'Saints', NYG: 'Giants', NYJ: 'Jets', PHI: 'Eagles', PIT: 'Steelers', SEA: 'Seahawks', SF: '49ers', TB: 'Buccaneers', TEN: 'Titans', WAS: 'Commanders',
+};
+const dayKey = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toDateString(); };
+
+/**
+ * Game Day (the app's home during the playoffs): the current round's NFL games by kickoff, a day at a time,
+ * with your players in each game and what they've scored this round. Live games get the yellow ring.
+ */
+function GameDay({ league, row }) {
+  const games = league.nflGames || [];
+  // The round to show: the one with a game on now, else the next one still to finish, else the last one.
+  const round = (games.find((g) => g.state === 'in') || games.find((g) => g.state === 'pre') || games[games.length - 1] || {}).round;
+  const inRound = games.filter((g) => g.round === round);
+  const days = [...new Set(inRound.map((g) => dayKey(g.date)).filter(Boolean))];
+  const today = (inRound.find((g) => g.state === 'in') || inRound.find((g) => g.state === 'pre') || inRound[inRound.length - 1] || {}).date;
+  const [day, setDay] = useState(dayKey(today));
+  if (!inRound.length) return null;
+  const shown = days.includes(day) ? day : days[0];
+  const mine = league.draft.picks.filter((p) => p.teamId === league.myTeamId);
+  const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return (
+    <section className="pa-gameday">
+      <div className="pa-gd-head">
+        <div><h2>{new Date(shown).toLocaleDateString([], { weekday: 'long' })}</h2><p>{round === 'SB' ? 'Super Bowl' : `${ROUND_NAMES[round] || 'Playoff'} round`}</p></div>
+        {row && <div className="pa-gd-score"><strong>{Math.round(row.total * 10) / 10}</strong><small>{ordinal(row.place)} of {league.teams.length}</small></div>}
+      </div>
+      {days.length > 1 && (
+        <div className="pa-chips" role="tablist" aria-label="Game day">
+          {days.map((d) => <button key={d} type="button" role="tab" aria-selected={d === shown} className={d === shown ? 'is-on' : ''} onClick={() => { haptic('select'); setDay(d); }}>{new Date(d).toLocaleDateString([], { weekday: 'short' })}</button>)}
+        </div>
+      )}
+      {inRound.filter((g) => dayKey(g.date) === shown).map((g) => {
+        const players = mine.filter((p) => p.player.team === g.home || p.player.team === g.away);
+        const started = g.state !== 'pre';
+        return (
+          <div key={g.id} className={`pa-gd-game${g.state === 'in' ? ' is-live' : ''}`}>
+            <span className="pa-gd-time">{g.state === 'in' ? 'Live' : time(g.date)}</span>
+            <div className="pa-gd-card">
+              <p className="pa-gd-title">
+                <strong>{started ? `${NFL_NICK[g.away] || g.away} ${g.awayScore ?? 0}, ${NFL_NICK[g.home] || g.home} ${g.homeScore ?? 0}` : `${NFL_NICK[g.away] || g.away} at ${NFL_NICK[g.home] || g.home}`}</strong>
+                <small>{g.state === 'post' ? 'Final' : g.state === 'in' ? g.detail : 'Later'}</small>
+              </p>
+              {players.length ? players.map((p) => {
+                const pts = playerPts(league, p.player.id, round);
+                return <p key={p.player.id} className="pa-gd-player"><i className={`pos-${String(p.player.position).toLowerCase()}`} />{p.player.name}{started && <b>{pts != null ? pts : 0}</b>}</p>;
+              }) : <p className="pa-gd-none">None of your players</p>}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Overview({ league, act, teamName, go }) {
   const s = league.settings;
   const myTeam = league.teams.find((t) => t.id === league.myTeamId);
@@ -388,6 +445,7 @@ function Overview({ league, act, teamName, go }) {
   return (
     <>
       {needsJoin && <ClaimTeam league={league} act={act} />}
+      {inPlayoffApp() && status === 'done' && <GameDay league={league} row={row} />}
 
       {status === 'setup' && league.joinCode && (
         <section className="playoff-card playoff-invite">
