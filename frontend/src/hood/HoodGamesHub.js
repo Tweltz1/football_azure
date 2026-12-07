@@ -4,7 +4,7 @@ import Person from '../party/Person';
 import { randomLook, seasonCostume } from '../party/look';
 import { CLASSES } from '../dnd/rules';
 import { HOOD_GAMES_PATH, inGamesApp, siteOrigin } from '../native/gamesApp';
-import { canSignInWithApple, currentUser, firstName, signInWithApple, signInWithGoogle, signOutHere } from '../party/account';
+import { currentUser, firstName, signInWithGoogle, signOutHere } from '../party/account';
 import '../party/party.css';
 import './hood.css';
 import StudioCredit from '../components/StudioCredit';
@@ -13,6 +13,7 @@ import DeleteAccount from '../components/DeleteAccount';
 import { themeInfo, fontsHref } from '../party/season';
 import ThemeSky from '../party/ThemeSky';
 import { HOLIDAY_GAME } from '../party/games/meta';
+import AppleSignIn from '../party/AppleSignIn';
 
 const THEME = themeInfo();
 
@@ -188,11 +189,7 @@ export default function HoodGamesHub() {
               <button type="button" className="lcp-google" onClick={() => signInWithGoogle(`${siteOrigin()}${HOOD_GAMES_PATH}`)}>
                 <span className="lcp-g">G</span> Sign in with Google
               </button>
-              {canSignInWithApple() && (
-                <button type="button" className="lcp-google" onClick={() => signInWithApple()}>
-                  <span className="lcp-g"></span> Sign in with Apple
-                </button>
-              )}
+              <AppleSignIn />
               <span>Sign in once here and it counts for every game: your name is filled in for you, and characters, heroes and scores save to your account. Or just play as a guest.</span>
             </>
           )}
