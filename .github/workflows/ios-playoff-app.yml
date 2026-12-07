@@ -115,8 +115,7 @@ jobs:
             xcrun simctl status_bar "$DEV" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
             xcrun simctl install "$DEV" "$APP"
             START=$(date "+%Y-%m-%d %H:%M:%S")
-            # --console-pty keeps the app's own printouts (Capacitor and Swift errors) in a file.
-            (xcrun simctl launch --console-pty "$DEV" com.weltzcraft.playoffs > "shots/$TAG-console.txt" 2>&1 &)
+            xcrun simctl launch "$DEV" com.weltzcraft.playoffs
             sleep 20
             xcrun simctl io "$DEV" screenshot "shots/$TAG-app-open.png"
             # The app's console (web page errors show up here) for bug hunting.
