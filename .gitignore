@@ -30,3 +30,4 @@ __pycache__/
 /frontend/public/auction-values/
 /frontend/public/sitemap.xml
 /frontend/public/site-config.js
+/ios-playoff-app/node_modules

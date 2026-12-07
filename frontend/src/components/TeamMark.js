@@ -3,6 +3,7 @@
 // league logos.
 import React, { useState } from 'react';
 import { inApp } from '../native/authSession';
+import { inPlayoffApp } from '../playoffapp/native';
 
 const COLORS = {
   ARI: '#97233F', ATL: '#A71930', BAL: '#241773', BUF: '#00338D', CAR: '#0085CA', CHI: '#0B162A', CIN: '#FB4F14', CLE: '#311D00',
@@ -15,7 +16,7 @@ const ESPN = { WAS: 'wsh' };
 export default function TeamMark({ team, size = 18 }) {
   const [broken, setBroken] = useState(false);
   if (!team || !COLORS[team]) return null;
-  if (inApp() || broken) {
+  if (inApp() || inPlayoffApp() || broken) {
     return <span className="team-mark team-mark-badge" style={{ width: size, height: size, background: COLORS[team] }} aria-hidden="true" />;
   }
   return (

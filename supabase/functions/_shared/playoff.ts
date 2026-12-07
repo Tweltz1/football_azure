@@ -665,11 +665,18 @@ export function view(l: PlayoffLeague, userId: string) {
   };
 }
 
-const summary = (l: PlayoffLeague, userId: string) => ({
-  id: l.id, name: l.name, season: l.season, status: l.draft.status, teams: l.teams.length,
-  isCommissioner: l.commissionerId === userId, myTeam: l.teams.find((t) => t.ownerId === userId)?.name ?? null,
-  draftAt: l.settings.draftAt, updatedAt: l.updatedAt,
-});
+const summary = (l: PlayoffLeague, userId: string) => {
+  const mine = l.teams.find((t) => t.ownerId === userId);
+  // For the league cards in the Weltzcraft Playoffs app: where you stand, or that it's your pick.
+  const row = mine && l.draft.status === 'done' ? standings(l).find((r) => r.teamId === mine.id) : null;
+  return {
+    id: l.id, name: l.name, season: l.season, status: l.draft.status, teams: l.teams.length,
+    isCommissioner: l.commissionerId === userId, myTeam: mine?.name ?? null,
+    draftAt: l.settings.draftAt, updatedAt: l.updatedAt,
+    ...(row ? { myPlace: row.place, myPoints: Math.round(row.total * 10) / 10 } : {}),
+    ...(mine && l.draft.status === 'live' ? { myTurn: teamOnClock(l) === mine.id, picksMade: l.draft.picks.length, totalPicks: totalPicks(l) } : {}),
+  };
+};
 
 // ---- Routes --------------------------------------------------------------------
 
@@ -679,6 +686,40 @@ export interface PlayoffDeps {
   players?: () => Player[];
   /** Live NFL playoff race (standings + odds); null when offline. */
   nflRace?: (season: number) => Promise<NflRace | null>;
+  /** Phone alerts in the Weltzcraft Playoffs app (draft started, you're on the clock). Never throws. */
+  notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
+}
+
+/** Where the draft stands, to compare before and after a save. */
+const clockKey = (l: PlayoffLeague) => `${l.draft.status}:${teamOnClock(l) ?? ''}:${l.draft.picks.length}`;
+
+/**
+ * Alerts for what just changed in the draft: everyone with a team when it starts, and the owner of the team that
+ * is now on the clock (unless they made the pick that put them there, which happens at the snake turn).
+ */
+export function draftAlerts(before: PlayoffLeague | string, after: PlayoffLeague, actorId: string | null) {
+  const was = typeof before === 'string' ? before : clockKey(before);
+  if (was === clockKey(after)) return [];
+  const path = `/playoffs/${after.id}`;
+  const notes: { userIds: string[]; title: string; body: string; path: string }[] = [];
+  const started = !was.startsWith('live:') && after.draft.status === 'live';
+  if (started) {
+    const owners = after.teams.map((t) => t.ownerId).filter((id): id is string => !!id && id !== actorId);
+    if (owners.length) notes.push({ userIds: owners, title: `${after.name}: the draft is on`, body: 'The playoff draft just started. Tap to join the draft room.', path });
+  }
+  const onClock = after.teams.find((t) => t.id === teamOnClock(after));
+  if (onClock?.ownerId && onClock.ownerId !== actorId) {
+    const last = after.draft.picks.at(-1);
+    const secs = after.settings.pickSeconds ?? 0;
+    const lead = last ? `${last.player.name} just went to ${after.teams.find((t) => t.id === last.teamId)?.name ?? 'a team'}. ` : '';
+    notes.push({ userIds: [onClock.ownerId], title: `You're on the clock in ${after.name}`, body: `${lead}Your pick${secs ? `: ${Math.round(secs / 60) >= 1 ? `${Math.round(secs / 60)} min` : `${secs} sec`} to choose` : ''}.`, path });
+  }
+  return notes;
+}
+
+async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlerts>) {
+  if (!deps.notify) return;
+  for (const n of notes) await deps.notify(n.userIds, { title: n.title, body: n.body, path: n.path });
 }
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -702,10 +743,14 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     const found = await deps.store.get(id);
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     const league = found.league;
+    const before = clockKey(league);
     const refusal = change(league);
     if (refusal) return refusal;
     league.updatedAt = ctx.now().toISOString();
-    if (await deps.store.put(league, found.version, membersOf(league))) return ok(view(league, ctx.userId!));
+    if (await deps.store.put(league, found.version, membersOf(league))) {
+      await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
+      return ok(view(league, ctx.userId!));
+    }
     await new Promise((r) => setTimeout(r, 30 + Math.random() * 120));
   }
   return { status: 409, body: 'Someone else changed the league at the same time. Please try again.' };
@@ -868,6 +913,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     const league = found.league;
     let dirty = false;
+    const clockBefore = clockKey(league);
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
@@ -896,6 +942,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       const fresh = await deps.store.get(id);
       if (fresh) return ok(view(fresh.league, userId));
     }
+    // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
+    if (dirty) await sendAlerts(deps, draftAlerts(clockBefore, league, null));
     return ok(view(league, userId));
   }
   if (!action && method === 'DELETE') {

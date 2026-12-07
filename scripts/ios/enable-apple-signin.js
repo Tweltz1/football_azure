@@ -2,7 +2,7 @@
 // App Store Connect API key the TestFlight upload already uses. Exits 0 when the App ID has it (so the build
 // can carry App/App.entitlements: Apple's own sign-in sheet), 1 when it couldn't be checked or added.
 // Used by the Hood League (ios-app.yml) and Hood Games (hood-games-app.yml) uploads.
-// Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8, and PUSH=1 to also turn on Push Notifications.
+// Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8, PUSH=1 to also turn on Push Notifications, CREATE=1 (+ NAME) to register a new App ID.
 const crypto = require('crypto');
 
 const BUNDLE = process.env.BUNDLE;
@@ -30,7 +30,16 @@ async function api(path, init = {}) {
 (async () => {
   if (!BUNDLE) throw new Error('BUNDLE is not set');
   const found = await api(`/bundleIds?filter[identifier]=${BUNDLE}&include=bundleIdCapabilities&limit=20`);
-  const app = (found.data || []).find((b) => b.attributes.identifier === BUNDLE);
+  let app = (found.data || []).find((b) => b.attributes.identifier === BUNDLE);
+  // CREATE=1 (a new app, like Weltzcraft Playoffs): register the App ID first. NAME is the name it gets there.
+  if (!app && process.env.CREATE === '1') {
+    const made = await api('/bundleIds', {
+      method: 'POST',
+      body: JSON.stringify({ data: { type: 'bundleIds', attributes: { identifier: BUNDLE, name: process.env.NAME || BUNDLE, platform: 'IOS' } } }),
+    });
+    app = { ...made.data, relationships: { bundleIdCapabilities: { data: [] } } };
+    console.log('Registered the App ID', BUNDLE);
+  }
   if (!app) throw new Error(`No App ID ${BUNDLE} in this team`);
   const caps = (found.included || []).filter((c) => c.type === 'bundleIdCapabilities'
     && (app.relationships?.bundleIdCapabilities?.data || []).some((d) => d.id === c.id));

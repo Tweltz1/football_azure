@@ -20,6 +20,12 @@ import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 import TeamMark from './TeamMark';
 import { downloadDraft } from './draftExport';
+import { haptic, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts } from '../playoffapp/native';
+import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
+import PlayoffAccount from '../playoffapp/PlayoffAccount';
+import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
+import { ChevronLeft, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
+import '../playoffapp/PlayoffApp.css';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
 const ROUND_NAMES = { WC: 'Wild Card', DIV: 'Divisional', CONF: 'Conference', SB: 'Super Bowl' };
@@ -33,7 +39,8 @@ const POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 const money = (n) => `$${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const errText = (e) => (typeof e?.response?.data === 'string' && e.response.data) || e?.message || 'Something went wrong.';
 const api = (path) => `${API_BASE_URL}/playoff${path}`;
-const showMoney = () => !inApp();
+// Neither iPhone app (Hood League, Weltzcraft Playoffs) shows money: buy-ins, payouts and Venmo are website only.
+const showMoney = () => !inApp() && !inPlayoffApp();
 
 export const venmoLink = (handle, amount, note) => `https://venmo.com/${encodeURIComponent(handle)}?txn=pay&amount=${encodeURIComponent(amount)}&note=${encodeURIComponent(note)}`;
 
@@ -41,9 +48,32 @@ export const venmoLink = (handle, amount, note) => `https://venmo.com/${encodeUR
 
 export const isPlayoffPath = (path) => /^\/playoffs(\/|$)/.test(path || '');
 
+// Weltzcraft Playoffs iPhone app: no website header; its own Leagues home, Account screen and navigation bars.
+function PlayoffPhoneApp() {
+  const navigate = useNavigate();
+  usePlayoffTheme();
+  useEffect(() => { refreshDraftAlerts().catch(() => {}); }, []);
+  // Tapping a "you're on the clock" alert opens that league.
+  useEffect(() => onDraftAlertOpen((path) => navigate(path)), [navigate]);
+  return (
+    <div className="playoff-shell pa-app">
+      <main className="pa-main">
+        <Routes>
+          <Route path="/playoffs" element={<PlayoffAppHome />} />
+          <Route path="/playoffs/account" element={<PlayoffAccount />} />
+          <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
+          <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
+          <Route path="*" element={<PlayoffAppHome />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
 export function PlayoffsApp() {
   const { user } = useAuth() || {};
   const [theme, toggleTheme] = usePlayoffTheme();
+  if (inPlayoffApp()) return <PlayoffPhoneApp />;
   return (
     <div className="playoff-shell">
       <header className="playoff-bar">
@@ -160,7 +190,7 @@ export function PlayoffJoinCode() {
   useEffect(() => {
     axios.get(api(`/code/${encodeURIComponent(code)}`))
       .then((r) => navigate(`/playoffs/${r.data.id}?join=1`, { replace: true }))
-      .catch((e) => setError(errText(e)));
+      .catch((e) => { setError(errText(e)); haptic('error'); });
   }, [code, navigate]);
   return (
     <div className="page-shell playoff-page">
@@ -213,21 +243,24 @@ export function PlayoffLeaguePage() {
       });
       setLeague({ ...r.data, loadedAt: Date.now() });
       setError('');
+      haptic(action === 'pick' ? 'success' : 'light');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
       return true;
-    } catch (e) { setError(errText(e)); return false; }
+    } catch (e) { setError(errText(e)); haptic('error'); return false; }
   }, [leagueId]);
 
-  if (needLogin) return <PlayoffLogin />;
+  if (needLogin) return inPlayoffApp() ? <PlayoffWelcome /> : <PlayoffLogin />;
   if (!league) {
     return (
       <div className="playoff-page">
+        {inPlayoffApp() && <AppNavBar />}
         {error ? <p className="playoff-error">{error} <Link to="/playoffs">Back to playoff leagues</Link></p> : <p className="playoff-muted">Loading playoff league...</p>}
       </div>
     );
   }
 
-  const main = [['home', 'Home', '🏠'], ['myteam', 'My team', '⭐'], ['draft', 'Draft', '📋'], ['standings', 'Standings', '🏆']];
+  const phone = inPlayoffApp();
+  const main = [['home', 'Home', '🏠', HomeIcon], ['myteam', 'My team', '⭐', ShieldIcon], ['draft', 'Draft', '📋', DraftIcon], ['standings', 'Standings', '🏆', TrophyIcon]];
   const more = [
     ['rosters', 'All teams'],
     ['mock', 'Mock draft'],
@@ -240,13 +273,15 @@ export function PlayoffLeaguePage() {
   ];
   const all = [...main.map(([k]) => k), ...more.map(([k]) => k)];
   const current = all.includes(tab) ? tab : (league.draft.status === 'live' ? 'draft' : 'home');
-  const go = (key) => { setTab(key); setMoreOpen(false); window.scrollTo(0, 0); };
+  const go = (key) => { if (key !== current) haptic('select'); setTab(key); setMoreOpen(false); window.scrollTo(0, 0); };
   const teamName = (id) => league.teams.find((t) => t.id === id)?.name || '?';
   const props = { league, act, teamName, go, reload: load };
   const inMore = more.some(([k]) => k === current);
 
   return (
     <div className="playoff-page playoff-league">
+      {phone && <AppNavBar />}
+      <OnClockBuzz league={league} />
       <header className="playoff-top playoff-hero">
         <div className="playoff-hero-main">
           <p className="playoff-hero-kicker">🏆 {league.season}-{String(league.season + 1).slice(2)} NFL playoffs</p>
@@ -299,17 +334,34 @@ export function PlayoffLeaguePage() {
         </div>
       )}
       <nav className="playoff-tabbar" aria-label="Playoff league sections">
-        {main.map(([key, label, icon]) => (
+        {main.map(([key, label, icon, Icon]) => (
           <button key={key} type="button" className={current === key ? 'active' : ''} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
-            <span aria-hidden="true">{icon}</span>{label}
+            <span aria-hidden="true">{phone ? <Icon size={23} /> : icon}</span>{label}
           </button>
         ))}
-        <button type="button" className={inMore || moreOpen ? 'active' : ''} aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
-          <span aria-hidden="true">☰</span>More
+        <button type="button" className={inMore || moreOpen ? 'active' : ''} aria-expanded={moreOpen} onClick={() => { haptic('select'); setMoreOpen(!moreOpen); }}>
+          <span aria-hidden="true">{phone ? <MoreIcon size={23} /> : '☰'}</span>More
         </button>
       </nav>
     </div>
   );
+}
+
+// Weltzcraft Playoffs app: iPhone-style bar with Back to Leagues.
+function AppNavBar() {
+  return (
+    <nav className="pa-navbar is-sticky">
+      <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>
+    </nav>
+  );
+}
+
+// A firm buzz the moment your team goes on the clock (app only; the website shows the banner).
+function OnClockBuzz({ league }) {
+  const mine = league.draft.status === 'live' && !!league.myTeamId && league.onClock === league.myTeamId;
+  const [was, setWas] = useState(mine);
+  useEffect(() => { if (mine && !was) haptic('warning'); if (mine !== was) setWas(mine); }, [mine, was]);
+  return null;
 }
 
 // ---- Home: what's next, my team, how I'm doing --------------------------------
@@ -778,7 +830,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
         <section className="playoff-card">
           <h2>Draft complete</h2>
           <p className="playoff-muted">All {draft.picks.length} picks are in.{showMoney() && league.settings.venmo ? ' Buy-ins go to the organizer under More, Buy-in.' : ''}</p>
-          <button type="button" onClick={() => downloadDraft(league, inApp()).catch(() => {})}>⬇ Download the draft (Excel)</button>
+          <button type="button" onClick={() => downloadDraft(league, inApp() || inPlayoffApp()).catch(() => {})}>⬇ Download the draft (Excel)</button>
           <p className="playoff-muted">Every pick in order, each team's players by round, and the draft board.</p>
         </section>
       )}
@@ -1795,7 +1847,7 @@ function Backups({ league, act }) {
     <section className="playoff-card" id="playoff-backups">
       <h2>Backups</h2>
       <p className="playoff-muted">Every change is saved, and the copy before it is kept as a backup. If something goes wrong (a wrong pick, a cleared draft, a crash), roll back to any moment below. Restoring a live draft restarts the clock for whoever is up.</p>
-      {league.draft.picks.length > 0 && <p><button type="button" onClick={() => downloadDraft(league, inApp()).catch(() => {})}>⬇ Save the picks so far (Excel)</button></p>}
+      {league.draft.picks.length > 0 && <p><button type="button" onClick={() => downloadDraft(league, inApp() || inPlayoffApp()).catch(() => {})}>⬇ Save the picks so far (Excel)</button></p>}
       {error && <p className="playoff-error">{error}</p>}
       {list && !list.length && <p className="playoff-muted">No backups yet. They start with the next change.</p>}
       <ul className="playoff-paylist">

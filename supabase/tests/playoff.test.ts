@@ -713,3 +713,33 @@ test('bowl picks: switch to any open game, no repeats, locked once it kicks off 
   assert.equal((await w.call('bob', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: ann.id }))!.status, 400);
   assert.equal(l.teams.find((t) => t.id === ann.id)!.bowl, opened);
 });
+
+test('phone alerts: draft start tells every owner, each pick tells whoever is now on the clock, auto-picks too', async () => {
+  const sent: { userIds: string[]; title: string; path?: string }[] = [];
+  const w = world({ notify: async (userIds: string[], note: { title: string; path?: string }) => { sent.push({ userIds, ...note }); } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const ann = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [ann.teams.find((t) => t.ownerId === 'boss')!.id, ann.myTeamId] });
+  assert.equal(sent.length, 0, 'setup changes send nothing');
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  // Start: Ann hears the draft is on (the organizer started it, so not him). Boss picks first: no alert to himself.
+  assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title]), [['ann', 'Fam: the draft is on']]);
+  assert.equal(sent[0].path, `/playoffs/${id}`);
+  sent.length = 0;
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' });
+  assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title]), [['ann', "You're on the clock in Fam"]]);
+  sent.length = 0;
+  // Snake turn: Ann picks twice in a row, so her own pick doesn't ping her.
+  await w.call('ann', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  assert.equal(sent.length, 0);
+  // Chat doesn't move the clock.
+  await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'hi' });
+  assert.equal(sent.length, 0);
+  // Time runs out on Ann's 2nd pick: the auto-pick puts Boss on the clock.
+  w.tick(61_000);
+  await w.call('zed', 'GET', `playoff/${id}`);
+  assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title]), [['boss', "You're on the clock in Fam"]]);
+});
