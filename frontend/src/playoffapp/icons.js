@@ -1,4 +1,4 @@
-// Line icons for the Weltzcraft Playoffs app (tab bar, buttons). Drawn here so they look the same on every phone
+// Line icons for the Fantasy Playoff Showdown app (tab bar, buttons). Drawn here so they look the same on every phone
 // (emoji differ by iOS version and read as a web page).
 import React from 'react';
 

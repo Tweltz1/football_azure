@@ -1,4 +1,4 @@
-# Builds the Weltzcraft Playoffs iPhone app (ios-playoff-app/: the playoff league pages from frontend/ with
+# Builds the Fantasy Playoff Showdown iPhone app (ios-playoff-app/: the playoff league pages from frontend/ with
 # their own app screens, Apple sign-in, haptics and pick alerts) on a GitHub macOS machine.
 # The App Store Connect app record (bundle com.weltzcraft.playoffs) must exist before an upload can land.
 #
@@ -13,7 +13,7 @@
 #     APP_STORE_CONNECT_KEY          full text of the downloaded .p8 key file
 #   and, for the website inside the app, the same values Cloudflare uses:
 #     REACT_APP_SUPABASE_URL, REACT_APP_SUPABASE_ANON_KEY
-name: Weltzcraft Playoffs iPhone app
+name: Fantasy Playoff Showdown iPhone app
 
 on:
   # Live branch only: a new work branch is compared against main, so every path matched and each
@@ -122,7 +122,10 @@ jobs:
             xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "App"' > "shots/$TAG-app-log.txt" 2>&1 || true
             # Still running? If not, keep the crash report so the cause shows up in the screenshots branch.
             xcrun simctl terminate "$DEV" com.weltzcraft.playoffs || echo "::warning::The app was not running after 20 s (crashed?)"
-            find ~/Library/Logs/DiagnosticReports -name '*App*' -newermt "$START" -exec cp {} shots/ \; 2>/dev/null || true
+            ls -lt ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
+            find ~/Library/Logs/DiagnosticReports -mmin -5 -type f -exec cp {} shots/ \; 2>/dev/null || true
+            xcrun simctl spawn "$DEV" log show --start "$START" --style compact 2>/dev/null \
+              | grep -iE 'weltzcraft|App\[|crash|termination|exception' | grep -v 'BackgroundTask\|BoardServices' | tail -300 > "shots/$TAG-why.txt" || true
             sleep 3
             xcrun simctl io "$DEV" screenshot "shots/$TAG-home-screen.png"
             xcrun simctl shutdown "$DEV"
@@ -175,7 +178,7 @@ jobs:
           # ID and the entitlement in the app. The archive above is unsigned, so sign the entitlement in here
           # (a throwaway signature; the export re-signs it for the App Store and keeps the entitlement).
           APP_PATH="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
-          BUNDLE=com.weltzcraft.playoffs PUSH=1 CREATE=1 NAME='Weltzcraft Playoffs' KEY_P8="$KEY_P8" KEY_ID="$KEY_ID" ISSUER_ID="$ISSUER_ID" node "$GITHUB_WORKSPACE/scripts/ios/enable-apple-signin.js" || { rm -f "$KEY_PATH"; exit 1; }
+          BUNDLE=com.weltzcraft.playoffs PUSH=1 CREATE=1 NAME='Fantasy Playoff Showdown' KEY_P8="$KEY_P8" KEY_ID="$KEY_ID" ISSUER_ID="$ISSUER_ID" node "$GITHUB_WORKSPACE/scripts/ios/enable-apple-signin.js" || { rm -f "$KEY_PATH"; exit 1; }
           find "$APP_PATH/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
           codesign --force --sign - --entitlements App/App.entitlements "$APP_PATH"
 

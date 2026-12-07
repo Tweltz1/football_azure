@@ -2,7 +2,7 @@ import { haptic, inPlayoffApp } from './native';
 
 const setUA = (ua) => Object.defineProperty(window.navigator, 'userAgent', { value: ua, configurable: true });
 
-test('knows when it runs inside the Weltzcraft Playoffs app', () => {
+test('knows when it runs inside the Fantasy Playoff Showdown app', () => {
   setUA('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148');
   expect(inPlayoffApp()).toBe(false);
   setUA('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 PlayoffApp');

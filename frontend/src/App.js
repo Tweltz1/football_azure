@@ -56,7 +56,7 @@ function AlertTaps() {
 function App() {
   const { user, loading } = useAuth();
 
-  // Weltzcraft Playoffs iPhone app (ios-playoff-app/): only the playoff league pages, with their own welcome screen.
+  // Fantasy Playoff Showdown iPhone app (ios-playoff-app/): only the playoff league pages, with their own welcome screen.
   if (inPlayoffApp()) {
     document.documentElement.classList.add('pa-html');
     if (!isPlayoffPath(window.location.pathname)) window.history.replaceState(null, '', '/playoffs');

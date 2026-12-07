@@ -1,4 +1,4 @@
-// First screen of the Weltzcraft Playoffs app when nobody is signed in: what the app does, Sign in with Apple
+// First screen of the Fantasy Playoff Showdown app when nobody is signed in: what the app does, Sign in with Apple
 // first (Apple's own sheet), then Google and email, and a way to look around the demo league without an account.
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';

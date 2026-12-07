@@ -46,7 +46,7 @@ const askLog = createAskLogStore(db);
 const cardGames = createCardGameStore(db);
 const playoff = {
   store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson),
-  // "You're on the clock" and "the draft started" alerts in the Weltzcraft Playoffs app.
+  // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
     await notifyApp('playoffs', userIds, note).catch((e) => log.warn('playoff alert failed', e));
   },
@@ -140,7 +140,7 @@ async function espnJson(url: string): Promise<unknown> {
 const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);
 
 // iPhone app alerts (same Apple key as Curbsy's, each app its own topic). Off without the APNs secrets.
-// Hood League ('league') and Weltzcraft Playoffs ('playoffs') share league_push_tokens; the app column says which.
+// Hood League ('league') and Fantasy Playoff Showdown ('playoffs') share league_push_tokens; the app column says which.
 const apnsKeys = { keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY') };
 const leaguePush = applePushSender({ ...apnsKeys, topic: 'com.hoodleague.draft' });
 const appPush: Record<string, typeof leaguePush> = {
@@ -410,7 +410,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const b = (body ?? {}) as Record<string, unknown>;
     const token = String(b.token ?? '');
     if (!/^[0-9a-f]{32,200}$/i.test(token)) return new Response('That phone token is not valid.', { status: 400, headers: corsHeaders });
-    // Which iPhone app the phone token is for (Weltzcraft Playoffs sends 'playoffs').
+    // Which iPhone app the phone token is for (Fantasy Playoff Showdown sends 'playoffs').
     const app = b.app === 'playoffs' ? 'playoffs' : 'league';
     const { error } = req.method === 'DELETE'
       ? await db.from('league_push_tokens').delete().eq('token', token).eq('user_id', user.id)

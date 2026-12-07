@@ -1,4 +1,4 @@
-# Weltzcraft Playoffs iPhone app
+# Fantasy Playoff Showdown iPhone app
 
 The NFL playoff fantasy league as its own iPhone app (bundle `com.weltzcraft.playoffs`). Capacitor ships the
 website build (`frontend/build`) and opens at `/playoffs`; the web view adds `PlayoffApp` to its user agent, so the

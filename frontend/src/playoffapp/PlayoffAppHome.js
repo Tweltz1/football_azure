@@ -1,4 +1,4 @@
-// Home screen of the Weltzcraft Playoffs app: your leagues as cards (your place, or "your pick"), join with a
+// Home screen of the Fantasy Playoff Showdown app: your leagues as cards (your place, or "your pick"), join with a
 // code and start a league in bottom sheets, and a short how-it-works.
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';

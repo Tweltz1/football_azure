@@ -1,4 +1,4 @@
-// Account screen of the Weltzcraft Playoffs app: who's signed in, draft alerts, light/dark, help links,
+// Account screen of the Fantasy Playoff Showdown app: who's signed in, draft alerts, light/dark, help links,
 // sign out and Delete account (App Store guideline 5.1.1(v)).
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
