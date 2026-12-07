@@ -12,6 +12,7 @@ import type { Player } from './models.ts';
 
 import type { NflRace } from './nflRace.ts';
 import { cleanCustom, scoreStats, scoringTable } from './playoffScoring.ts';
+import { checkText } from './junkSafety.ts';
 
 export const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'] as const;
 export type Round = typeof ROUNDS[number];
@@ -123,6 +124,8 @@ export interface PlayoffLeague {
     pausedLeft?: number | null;
   };
   chat?: ChatLine[];
+  /** Chat messages someone reported (taken out of the chat, kept here for review). */
+  chatReports?: { line: ChatLine; by: string; at: string }[];
   eliminated: string[];
   /** Fantasy points by player id and round, from Sleeper's playoff stats. */
   points: Record<string, Partial<Record<Round, number>>>;
@@ -685,6 +688,7 @@ export function view(l: PlayoffLeague, userId: string) {
   return {
     ...l,
     viewers: undefined,
+    chatReports: undefined,
     // Only the organizer sees who else is following; everyone sees owners' display names.
     isCommissioner: l.commissionerId === userId,
     myTeamId: myTeam?.id ?? null,
@@ -1219,8 +1223,24 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         }
       });
     case 'chat':
+      // chat/report: anyone in the league reports a message; it leaves the chat for everyone and is kept for review.
+      // chat/delete: the organizer or the writer takes a message down.
+      if (parts[3] === 'report' || parts[3] === 'delete') {
+        const sub = parts[3];
+        return mutate(ctx, deps, id, (l) => {
+          const line = (l.chat ?? []).find((c) => c.id === str(body.messageId));
+          if (!line) return bad('That message is already gone.');
+          if (sub === 'delete' && line.userId !== userId && !isComm(l)) return forbidden();
+          if (sub === 'report') {
+            if (!isComm(l) && !l.teams.some((t) => t.ownerId === userId)) return forbidden();
+            l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
+          }
+          l.chat = (l.chat ?? []).filter((c) => c.id !== line.id);
+        });
+      }
       return mutate(ctx, deps, id, (l) => {
         const text = str(body.text, 300);
+        if (checkText(text, ['hate'])) return bad('That message has words we don\'t allow here. Keep it friendly.');
         if (!text) return bad('Type a message.');
         const mine = (l.chat ?? []).filter((c) => c.userId === userId);
         const last = mine[mine.length - 1];

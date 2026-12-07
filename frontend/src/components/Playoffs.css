@@ -702,3 +702,8 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .sb-guess-form { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .sb-guess-form select, .sb-guess-form input { min-width: 0; min-height: 40px; font-size: 16px; }
 .sb-guess-form button { grid-column: 1 / -1; width: 100%; }
+/* Chat: tap a message for Report / Hide / Delete (App Store guideline 1.2). */
+.playoff-chat-line { all: unset; display: block; width: 100%; cursor: pointer; }
+.playoff-chat-actions { display: flex; gap: 8px; margin-top: 4px; }
+.playoff-chat-actions button { width: auto !important; min-height: 30px; padding: 0 10px; font-size: 0.8rem; }
+.playoff-chat-unhide { font-size: 0.8rem; margin-bottom: 6px; }
