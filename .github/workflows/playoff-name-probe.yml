@@ -14,49 +14,50 @@ jobs:
           while IFS= read -r name; do
             [ -z "$name" ] && continue
             q=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$name")
-            for c in us gb ca au; do
+            for c in us gb; do
               curl -fsS "https://itunes.apple.com/search?term=$q&entity=software&country=$c&limit=50" \
                 | python3 -c 'import json,sys; n=sys.argv[1].lower(); r=json.load(sys.stdin)["results"]; hits=[a["trackName"] for a in r if a["trackName"].lower().split(":")[0].split(" - ")[0].strip()==n or a["trackName"].lower()==n]; print(sys.argv[1]+"\t"+sys.argv[2]+"\t"+(" | ".join(hits) or "-")+"\t"+" | ".join(a["trackName"] for a in r[:4]))' "$name" "$c" >> out/names.tsv || echo "$name	$c	ERR" >> out/names.tsv
               sleep 1
             done
-          done <<'LIST'
-Fantasy Playoff Showdown
-Playoff Showdown
-Showdown
-Playoff Fantasy Showdown
-Showdown Playoffs
-Playoff Showdown Fantasy
-Last Chance Draft
-Last Chance League
-Last Chance Fantasy
-Last Chance Football
-Last Chance
-Playoff Draft
-Playoff Push
-Playoff Run
-Playoff Fantasy
-Playoff Squad
-Playoff Pool
-Playoff League
-Playoffy
-Draftseason
-Lastcall Draft
-Fourteen
-Bowl & Bracket
-January Kings
-Win or Go Home
-Wild Card Draft
-Ring Chasers
-Gridiron Gauntlet
-Last Team Standing
-Postseason
-Draft 14
-Wild Card
-Weltzcraft Playoffs
-Playoff Draft Night
-Postseason Draft
-Win or Go Home Draft
-LIST
+          done < <(sed 's/^ *//' <<'LIST'
+            Fantasy Playoff Showdown
+            Playoff Showdown
+            Showdown
+            Playoff Fantasy Showdown
+            Showdown Playoffs
+            Playoff Showdown Fantasy
+            Last Chance Draft
+            Last Chance League
+            Last Chance Fantasy
+            Last Chance Football
+            Last Chance
+            Playoff Draft
+            Playoff Push
+            Playoff Run
+            Playoff Fantasy
+            Playoff Squad
+            Playoff Pool
+            Playoff League
+            Playoffy
+            Draftseason
+            Lastcall Draft
+            Fourteen
+            Bowl & Bracket
+            January Kings
+            Win or Go Home
+            Wild Card Draft
+            Ring Chasers
+            Gridiron Gauntlet
+            Last Team Standing
+            Postseason
+            Draft 14
+            Wild Card
+            Weltzcraft Playoffs
+            Playoff Draft Night
+            Postseason Draft
+            Win or Go Home Draft
+          LIST
+          )
           cat out/names.tsv
           cd out && git init -q -b playoff-app-probe-data && git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm names
