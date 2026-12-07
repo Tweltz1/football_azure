@@ -1,0 +1,14 @@
+{
+  "appId": "com.weltzcraft.playoffs",
+  "appName": "Weltzcraft Playoffs",
+  "webDir": "../frontend/build",
+  "server": {
+    "appStartPath": "playoffs"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b1020",
+    "appendUserAgent": "PlayoffApp"
+  },
+  "backgroundColor": "#0b1020"
+}

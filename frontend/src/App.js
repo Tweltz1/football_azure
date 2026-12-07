@@ -14,6 +14,9 @@ import Rankings from './components/Rankings';
 import { PlayoffsApp, isPlayoffPath } from './components/Playoffs';
 import PlayoffLogin from './components/PlayoffLogin';
 import { applyPlayoffTheme } from './components/playoffTheme';
+import { inPlayoffApp } from './playoffapp/native';
+import PlayoffWelcome from './playoffapp/PlayoffWelcome';
+import { AppMark } from './playoffapp/icons';
 import StudioCredit from './components/StudioCredit';
 import MoreFromWeltzcraft from './components/MoreFromWeltzcraft';
 import GamesPage from './games/GamesPage';
@@ -52,6 +55,21 @@ function AlertTaps() {
 
 function App() {
   const { user, loading } = useAuth();
+
+  // Weltzcraft Playoffs iPhone app (ios-playoff-app/): only the playoff league pages, with their own welcome screen.
+  if (inPlayoffApp()) {
+    document.documentElement.classList.add('pa-html');
+    if (!isPlayoffPath(window.location.pathname)) window.history.replaceState(null, '', '/playoffs');
+    const path = window.location.pathname;
+    if (loading) {
+      applyPlayoffTheme();
+      return <div className="pa-splash" aria-busy="true"><AppMark size={76} /></div>;
+    }
+    // A league the organizer opened to everyone (like the demo) can be looked at before signing in.
+    const leagueLink = /^\/playoffs\/(?!join\/|account\/?$)[a-z0-9-]{6,40}\/?$/i.test(path);
+    if (!user && !leagueLink) return <PlayoffWelcome />;
+    return <Router><PlayoffsApp /></Router>;
+  }
 
   // Junk App (the iPhone app in ios-junk-app/ opens here). It handles its own sign-in.
   if (isJunkPath(window.location.pathname)) {

@@ -83,7 +83,7 @@ jobs:
           done
           # Sign in with Apple's own sheet: Supabase accepts Apple tokens made for these bundle IDs (public, not secret).
           apple=$(echo "$current" | jq -r '.external_apple_client_id // ""')
-          for id in com.tweltz1.backseatview; do
+          for id in com.tweltz1.backseatview com.weltzcraft.playoffs; do
             case ",$apple," in *",$id,"*) ;; *) apple="${apple:+$apple,}$id" ;; esac
           done
           body=$(jq -n --arg allow "$allow" --arg apple "$apple" '{external_github_enabled: false, external_email_enabled: true, uri_allow_list: $allow, external_apple_client_id: $apple}')

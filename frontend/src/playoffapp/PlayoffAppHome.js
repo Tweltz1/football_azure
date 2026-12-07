@@ -1,0 +1,209 @@
+// Home screen of the Weltzcraft Playoffs app: your leagues as cards (your place, or "your pick"), join with a
+// code and start a league in bottom sheets, and a short how-it-works.
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { API_BASE_URL } from '../api';
+import { useAuth } from '../AuthContext';
+import { haptic } from './native';
+import PlayoffWelcome from './PlayoffWelcome';
+import { ChevronRight, EyeIcon, PersonIcon, PlusIcon, TicketIcon, TrophyIcon } from './icons';
+
+const api = (path) => `${API_BASE_URL}/playoff${path}`;
+const errText = (e) => (typeof e?.response?.data === 'string' && e.response.data) || e?.message || 'Something went wrong.';
+
+const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const initials = (name) => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const TILE_COLORS = [['#2b4c9b', '#13224a'], ['#7a3fd0', '#2c1660'], ['#0f8a6a', '#0a3a2e'], ['#c2410c', '#4a1a07'], ['#be185d', '#4a0a26'], ['#0e7490', '#083344']];
+const tileFor = (id) => TILE_COLORS[[...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % TILE_COLORS.length];
+
+function draftWhen(iso) {
+  const t = Date.parse(iso || '');
+  if (!t) return '';
+  const d = new Date(t);
+  const day = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+  return `${day}, ${time}`;
+}
+
+function LeagueCard({ l }) {
+  const [a, b] = tileFor(l.id);
+  let badge = null;
+  let line;
+  if (l.status === 'live') {
+    line = `Live · pick ${Math.min((l.picksMade || 0) + 1, l.totalPicks || 1)} of ${l.totalPicks || '?'}`;
+    badge = l.myTurn ? <span className="pa-badge is-turn">Your pick</span> : <span className="pa-badge is-live">Live</span>;
+  } else if (l.status === 'done') {
+    line = l.myTeam || 'Drafted · playoffs on';
+    if (l.myPlace) badge = <span className="pa-badge is-place"><strong>{ordinal(l.myPlace)}</strong><small>{l.myPoints} pts</small></span>;
+  } else {
+    line = l.draftAt ? `Draft ${draftWhen(l.draftAt)}` : 'Draft day not set yet';
+  }
+  return (
+    <li>
+      <Link to={`/playoffs/${l.id}`} className={`pa-league${l.myTurn ? ' is-turn' : ''}`} onClick={() => haptic('light')}>
+        <span className="pa-league-tile" style={{ background: `linear-gradient(140deg, ${a}, ${b})` }} aria-hidden="true">{initials(l.name.replace(/^DEMO:\s*/i, ''))}</span>
+        <span className="pa-league-main">
+          <strong>{l.featured && <em className="pa-demo-tag">Demo</em>}{l.name.replace(/^DEMO:\s*/i, '')}</strong>
+          <small>{line}</small>
+          <small className="pa-league-meta">{l.teams} teams{l.isCommissioner ? ' · You run it' : ''}{l.featured ? ' · View only' : ''}</small>
+        </span>
+        {badge}
+        <ChevronRight size={18} className="pa-chev" />
+      </Link>
+    </li>
+  );
+}
+
+function Sheet({ title, onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => { const input = ref.current && ref.current.querySelector('input'); if (input) setTimeout(() => input.focus(), 250); }, []);
+  return (
+    <div className="pa-sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" className="pa-sheet-scrim" aria-label="Close" onClick={onClose} />
+      <div className="pa-sheet" ref={ref}>
+        <span className="pa-sheet-handle" aria-hidden="true" />
+        <div className="pa-sheet-head">
+          <h2>{title}</h2>
+          <button type="button" className="pa-text-btn" onClick={onClose}>Cancel</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export default function PlayoffAppHome() {
+  const { user } = useAuth() || {};
+  const navigate = useNavigate();
+  const [leagues, setLeagues] = useState(null);
+  const [error, setError] = useState('');
+  const [sheet, setSheet] = useState(null); // 'join' | 'create'
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const load = () => axios.get(api('')).then((r) => { setLeagues(r.data); setError(''); }).catch((e) => { setLeagues((old) => old || []); setError(errText(e)); });
+    load();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  const open = (which) => { haptic('select'); setSheet(which); setError(''); };
+  const join = async (event) => {
+    event.preventDefault();
+    const text = code.trim();
+    if (!text) return;
+    const byLink = /\/playoffs\/([a-z0-9]{6,40})\/?(?:[?#].*)?$/i.exec(text);
+    if (byLink && byLink[1].toLowerCase() !== 'join') { navigate(`/playoffs/${byLink[1].toLowerCase()}?join=1`); return; }
+    const clean = ((/\/join\/([a-z0-9-]+)/i.exec(text) || [null, text])[1]).replace(/[^a-z0-9]/gi, '');
+    haptic('medium');
+    navigate(`/playoffs/join/${encodeURIComponent(clean)}`);
+  };
+  const create = async (event) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    try {
+      const r = await axios.post(api(''), { name: name.trim() });
+      haptic('success');
+      navigate(`/playoffs/${r.data.id}`);
+    } catch (e) { setError(errText(e)); setBusy(false); haptic('error'); }
+  };
+
+  const mine = (leagues || []).filter((l) => !l.featured);
+  const demos = (leagues || []).filter((l) => l.featured);
+  const myTurn = mine.find((l) => l.myTurn);
+  const first = String(user?.userDetails || '').split(/[\s@]/)[0];
+  // A guest who came in through the demo league and tapped back to Leagues: sign in first.
+  if (!user) return <PlayoffWelcome />;
+
+  return (
+    <div className="pa-screen pa-home">
+      <header className="pa-largetitle">
+        <div>
+          <p className="pa-kicker">{first ? `Hey ${first}` : 'Playoff fantasy football'}</p>
+          <h1>Leagues</h1>
+        </div>
+        <Link to="/playoffs/account" className="pa-avatar-btn" aria-label="Account and settings" onClick={() => haptic('select')}>
+          {user?.userDetails ? initials(user.userDetails) : <PersonIcon size={20} />}
+        </Link>
+      </header>
+
+      {myTurn && (
+        <Link to={`/playoffs/${myTurn.id}`} className="pa-turn-banner" onClick={() => haptic('medium')}>
+          <span className="pa-turn-dot" aria-hidden="true" />
+          <span><strong>You're on the clock</strong><small>{myTurn.name}</small></span>
+          <span className="pa-turn-go">Pick now</span>
+        </Link>
+      )}
+
+      {error && !sheet && <p className="pa-error" role="alert">{error}</p>}
+
+      <section className="pa-section">
+        {leagues === null && (
+          <ul className="pa-leagues" aria-busy="true">{[0, 1].map((i) => <li key={i}><span className="pa-league pa-skeleton" /></li>)}</ul>
+        )}
+        {leagues && !mine.length && (
+          <div className="pa-empty">
+            <span className="pa-empty-icon"><TrophyIcon size={30} /></span>
+            <h2>No leagues yet</h2>
+            <p>Join your group with the code from your organizer, or start a league and invite them.</p>
+          </div>
+        )}
+        {!!mine.length && <ul className="pa-leagues">{mine.map((l) => <LeagueCard key={l.id} l={l} />)}</ul>}
+      </section>
+
+      <div className="pa-actions">
+        <button type="button" className="pa-action" onClick={() => open('join')}>
+          <span className="pa-action-icon"><TicketIcon size={22} /></span>
+          <strong>Join a league</strong><small>Got a code?</small>
+        </button>
+        <button type="button" className="pa-action" onClick={() => open('create')}>
+          <span className="pa-action-icon is-gold"><PlusIcon size={22} /></span>
+          <strong>Start a league</strong><small>You run the draft</small>
+        </button>
+      </div>
+
+      {!!demos.length && (
+        <section className="pa-section">
+          <h2 className="pa-section-title"><EyeIcon size={16} /> Look around</h2>
+          <ul className="pa-leagues">{demos.map((l) => <LeagueCard key={l.id} l={l} />)}</ul>
+        </section>
+      )}
+
+      <section className="pa-section">
+        <h2 className="pa-section-title">How it works</h2>
+        <ol className="pa-how">
+          <li><strong>Get your league together.</strong> The organizer starts it and shares a 6-letter code.</li>
+          <li><strong>Draft once the playoff field is set.</strong> 9 picks in snake order: QB, RB, 2 WR, TE, 2 FLEX, K and DEF, all from playoff teams.</li>
+          <li><strong>Score every round.</strong> Your players earn points each game they play. When their team is out, they're done.</li>
+          <li><strong>Most points after the Super Bowl wins.</strong> Plus weekly challenges along the way.</li>
+        </ol>
+      </section>
+
+      {sheet === 'join' && (
+        <Sheet title="Join a league" onClose={() => setSheet(null)}>
+          <form onSubmit={join} className="pa-sheet-form">
+            <label htmlFor="pa-code">League code</label>
+            <input id="pa-code" className="pa-code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="K7QP3M" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} maxLength={80} />
+            <p className="pa-hint">Your organizer can find it on the league's Home tab. A league link works too.</p>
+            <button type="submit" className="pa-btn pa-btn-gold" disabled={!code.trim()}>Find my league</button>
+          </form>
+        </Sheet>
+      )}
+      {sheet === 'create' && (
+        <Sheet title="Start a league" onClose={() => setSheet(null)}>
+          <form onSubmit={create} className="pa-sheet-form">
+            <label htmlFor="pa-name">League name</label>
+            <input id="pa-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="The Family Playoff League" maxLength={80} />
+            <p className="pa-hint">You'll be the organizer: pick the playoff teams, add people, and run the draft.</p>
+            {error && <p className="pa-error" role="alert">{error}</p>}
+            <button type="submit" className="pa-btn pa-btn-gold" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create league'}</button>
+          </form>
+        </Sheet>
+      )}
+    </div>
+  );
+}

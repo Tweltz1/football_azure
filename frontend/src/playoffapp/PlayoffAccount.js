@@ -1,0 +1,111 @@
+// Account screen of the Weltzcraft Playoffs app: who's signed in, draft alerts, light/dark, help links,
+// sign out and Delete account (App Store guideline 5.1.1(v)).
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { signOut, useAuth } from '../AuthContext';
+import { deleteAccount } from '../junk/junkApi';
+import { supabase } from '../supabaseClient';
+import { usePlayoffTheme } from '../components/playoffTheme';
+import { APP_NAME, alertStatus, alertsSaved, haptic, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
+import { SITE } from './PlayoffWelcome';
+import { BellIcon, ChevronLeft, ChevronRight } from './icons';
+
+const PROVIDERS = { apple: 'Apple', google: 'Google', email: 'Email' };
+
+export default function PlayoffAccount() {
+  const { user } = useAuth() || {};
+  const [theme, toggleTheme] = usePlayoffTheme();
+  const [alerts, setAlerts] = useState(null); // null = checking
+  const [alertNote, setAlertNote] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    alertStatus().then((s) => setAlerts(s === 'none' ? 'none' : s === 'granted' && alertsSaved() ? 'on' : 'off'));
+  }, []);
+
+  const flipAlerts = async () => {
+    haptic('select');
+    setAlertNote('');
+    if (alerts === 'on') { await turnOffDraftAlerts(); setAlerts('off'); return; }
+    const r = await turnOnDraftAlerts();
+    if (r.ok) { setAlerts('on'); haptic('success'); } else setAlertNote(r.reason);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await turnOffDraftAlerts();
+      await deleteAccount();
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      window.location.assign('/playoffs');
+    } catch (err) {
+      setError(err?.message || 'Could not delete the account. Try again.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="pa-screen pa-account">
+      <nav className="pa-navbar">
+        <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>
+      </nav>
+      <header className="pa-largetitle"><h1>Account</h1></header>
+
+      <section className="pa-group">
+        <div className="pa-row pa-me">
+          <span className="pa-me-avatar" aria-hidden="true">{String(user?.userDetails || '?').slice(0, 1).toUpperCase()}</span>
+          <span><strong>{user?.userDetails || 'Signed in'}</strong><small>{user?.email || ''}{user?.identityProvider ? ` · ${PROVIDERS[user.identityProvider] || user.identityProvider}` : ''}</small></span>
+        </div>
+      </section>
+
+      <h2 className="pa-group-title">Draft night</h2>
+      <section className="pa-group">
+        <div className="pa-row">
+          <span className="pa-row-icon"><BellIcon size={20} /></span>
+          <span className="pa-row-main"><strong>Pick alerts</strong><small>A tap when the draft starts and when you're on the clock</small></span>
+          {alerts === 'none' ? <small className="pa-muted">iPhone app only</small> : (
+            <button type="button" role="switch" aria-checked={alerts === 'on'} aria-label="Pick alerts" className={`pa-switch${alerts === 'on' ? ' is-on' : ''}`} disabled={alerts === null} onClick={flipAlerts}><span /></button>
+          )}
+        </div>
+        {alertNote && <p className="pa-row-note">{alertNote}</p>}
+        <div className="pa-row">
+          <span className="pa-row-main"><strong>Appearance</strong></span>
+          <div className="pa-segment" role="radiogroup" aria-label="Appearance">
+            {['dark', 'light'].map((t) => (
+              <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? 'is-on' : ''} onClick={() => { if (theme !== t) { haptic('select'); toggleTheme(); } }}>{t === 'dark' ? 'Dark' : 'Light'}</button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <h2 className="pa-group-title">Help</h2>
+      <section className="pa-group">
+        <a className="pa-row pa-row-link" href="https://weltzcraft.com/support/hood-league/"><span className="pa-row-main"><strong>Support</strong></span><ChevronRight size={18} /></a>
+        <a className="pa-row pa-row-link" href={`${SITE}/privacy.html`}><span className="pa-row-main"><strong>Privacy</strong></span><ChevronRight size={18} /></a>
+        <a className="pa-row pa-row-link" href={`${SITE}/terms.html`}><span className="pa-row-main"><strong>Terms</strong></span><ChevronRight size={18} /></a>
+      </section>
+
+      <section className="pa-group">
+        <button type="button" className="pa-row pa-row-btn" onClick={() => { haptic('light'); turnOffDraftAlerts().finally(signOut); }}>Sign out</button>
+        {!confirm ? (
+          <button type="button" className="pa-row pa-row-btn is-danger" onClick={() => { haptic('warning'); setConfirm(true); }}>Delete account</button>
+        ) : (
+          <div className="pa-row pa-delete">
+            <strong>Delete your account?</strong>
+            <p>Your sign-in is deleted for good. Teams you drafted stay in their leagues under their team name, so the standings still add up. {APP_NAME} shares one sign-in with Hood League, Weltzcraft Games and Curbsy, so it's removed from those too. This can't be undone.</p>
+            {error && <p className="pa-error" role="alert">{error}</p>}
+            <div className="pa-delete-actions">
+              <button type="button" className="pa-btn pa-btn-danger" disabled={busy} onClick={remove}>{busy ? 'Deleting…' : 'Delete everything'}</button>
+              <button type="button" className="pa-btn pa-btn-plain" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <p className="pa-footer">{APP_NAME} by Weltzcraft Studios · Not affiliated with the NFL</p>
+    </div>
+  );
+}

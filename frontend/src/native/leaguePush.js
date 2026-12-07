@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api';
 import { inApp } from './authSession';
 import { inGamesApp } from './gamesApp';
 
-const Push = () => (typeof window !== 'undefined' && inApp() && !inGamesApp() && window.Capacitor?.Plugins?.Push) || null;
+const Push = () => (typeof window !== 'undefined' && inApp() && !inGamesApp() && !/\bPlayoffApp\b/.test(navigator.userAgent || '') && window.Capacitor?.Plugins?.Push) || null;
 
 export const canAlert = () => !!Push();
 

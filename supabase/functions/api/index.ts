@@ -44,7 +44,13 @@ const snapshots = createSnapshotStore(db);
 const games = createGameStore(db);
 const askLog = createAskLogStore(db);
 const cardGames = createCardGameStore(db);
-const playoff = { store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson) };
+const playoff = {
+  store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson),
+  // "You're on the clock" and "the draft started" alerts in the Weltzcraft Playoffs app.
+  notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
+    await notifyApp('playoffs', userIds, note).catch((e) => log.warn('playoff alert failed', e));
+  },
+};
 // Repair shop app (Test tab). Texts go through Telnyx once TELNYX_API_KEY and TELNYX_FROM are set (Twilio's three secrets still work as a fallback).
 // The Gemini key, under either spelling (the dashboard secret was saved as Gemini_API_KEY).
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('Gemini_API_KEY') || undefined;
@@ -133,24 +139,29 @@ async function espnJson(url: string): Promise<unknown> {
 }
 const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);
 
-// Hood League iPhone app alerts (same Apple key as Curbsy's, its own app topic). Off without the APNs secrets.
-const leaguePush = applePushSender({
-  keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY'),
-  topic: 'com.hoodleague.draft',
-});
+// iPhone app alerts (same Apple key as Curbsy's, each app its own topic). Off without the APNs secrets.
+// Hood League ('league') and Weltzcraft Playoffs ('playoffs') share league_push_tokens; the app column says which.
+const apnsKeys = { keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY') };
+const leaguePush = applePushSender({ ...apnsKeys, topic: 'com.hoodleague.draft' });
+const appPush: Record<string, typeof leaguePush> = {
+  league: leaguePush,
+  playoffs: applePushSender({ ...apnsKeys, topic: 'com.weltzcraft.playoffs' }),
+};
 
-/** Sends one alert to every phone these members turned alerts on for; drops tokens Apple says are dead. */
-async function notifyLeague(userIds: string[], note: { title: string; body: string; path?: string }): Promise<number> {
+/** Sends one alert to every phone these members turned alerts on for in that app; drops tokens Apple says are dead. */
+async function notifyApp(app: 'league' | 'playoffs', userIds: string[], note: { title: string; body: string; path?: string }): Promise<number> {
+  const sender = appPush[app];
   const ids = [...new Set(userIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-  if (!leaguePush || !ids.length) return 0;
-  const { data, error } = await db.from('league_push_tokens').select('token, sandbox').in('user_id', ids);
+  if (!sender || !ids.length) return 0;
+  const { data, error } = await db.from('league_push_tokens').select('token, sandbox').eq('app', app).in('user_id', ids);
   if (error) throw error;
   const targets = (data ?? []) as { token: string; sandbox: boolean }[];
   if (!targets.length) return 0;
-  const dead = await leaguePush.send(targets, note);
+  const dead = await sender.send(targets, note);
   if (dead.length) await db.from('league_push_tokens').delete().in('token', dead);
   return targets.length - dead.length;
 }
+const notifyLeague = (userIds: string[], note: { title: string; body: string; path?: string }) => notifyApp('league', userIds, note);
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -399,9 +410,11 @@ async function handleRequest(req: Request): Promise<Response> {
     const b = (body ?? {}) as Record<string, unknown>;
     const token = String(b.token ?? '');
     if (!/^[0-9a-f]{32,200}$/i.test(token)) return new Response('That phone token is not valid.', { status: 400, headers: corsHeaders });
+    // Which iPhone app the phone token is for (Weltzcraft Playoffs sends 'playoffs').
+    const app = b.app === 'playoffs' ? 'playoffs' : 'league';
     const { error } = req.method === 'DELETE'
       ? await db.from('league_push_tokens').delete().eq('token', token).eq('user_id', user.id)
-      : await db.from('league_push_tokens').upsert({ token, user_id: user.id, sandbox: b.sandbox === true, updated_at: new Date().toISOString() });
+      : await db.from('league_push_tokens').upsert({ token, user_id: user.id, sandbox: b.sandbox === true, app, updated_at: new Date().toISOString() });
     if (error) {
       log.warn('Saving a Hood League phone token failed.', error);
       return new Response('Could not save alerts right now.', { status: 500, headers: corsHeaders });
