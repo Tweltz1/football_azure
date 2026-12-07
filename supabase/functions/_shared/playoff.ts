@@ -1071,6 +1071,12 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           const added = next[next.length - 1];
           if (prev && prev.bowl !== added.bowl) delete added.bowlDrawn;
         }
+        const names = new Set<string>();
+        for (const t of next) {
+          const key = t.name.toLowerCase();
+          if (names.has(key)) return bad(`Two teams are called ${t.name}. Give each team its own name.`);
+          names.add(key);
+        }
         const removed = l.teams.filter((t) => !next.some((n) => n.id === t.id));
         if (l.draft.status !== 'setup' && (removed.length || next.length !== l.teams.length)) return bad('Teams can only be added or removed before the draft starts.');
         l.teams = next;
