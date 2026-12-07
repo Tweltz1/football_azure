@@ -135,6 +135,8 @@ export interface PlayoffLeague {
   plays?: Record<string, Partial<Record<Round, { td: number; game: number }>>>;
   /** Rounds whose NFL games are all final (ESPN). Challenge winners are filled in from the stats then. */
   roundsFinal?: Partial<Record<Round, boolean>>;
+  /** Every NFL playoff game from ESPN (kickoff, live clock, score): the app's Game Day screen. */
+  nflGames?: NflPlayoffGame[];
   /** auto = worked out from the stats once the round ended; the organizer's own pick replaces it. */
   challenges: Record<string, { winners: string[]; auto?: boolean; why?: string; hits?: { teamId: string; label: string }[]; runnerUp?: { teamIds: string[]; why: string; hits: { teamId: string; label: string }[] } | null }>;
   finalScore: { winner: string; winnerScore: number; loserScore: number } | null;
@@ -578,6 +580,37 @@ export async function refreshPoints(l: PlayoffLeague, fetchJson: FetchJson): Pro
 const ESPN_NFL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 /** ESPN's postseason week for each round (week 4 is the Pro Bowl). */
 const ESPN_WEEK: Record<Round, number> = { WC: 1, DIV: 2, CONF: 3, SB: 5 };
+
+export interface NflPlayoffGame {
+  id: string; round: Round; date: string; state: 'pre' | 'in' | 'post';
+  /** ESPN's short status line: "Sun 1:00 PM EST", "3rd 4:12", "Final". */
+  detail: string;
+  home: string; away: string; homeScore: number | null; awayScore: number | null;
+}
+
+/** One round's games off an ESPN scoreboard. */
+export function parsePlayoffGames(board: unknown, round: Round): NflPlayoffGame[] {
+  const o = (v: unknown) => (v && typeof v === 'object' ? v as Record<string, unknown> : {});
+  const events = Array.isArray(o(board).events) ? o(board).events as unknown[] : [];
+  const out: NflPlayoffGame[] = [];
+  for (const raw of events) {
+    const e = o(raw);
+    const comp = o(Array.isArray(e.competitions) ? e.competitions[0] : null);
+    const teams = (Array.isArray(comp.competitors) ? comp.competitors : []).map(o);
+    const side = (h: string) => teams.find((c) => c.homeAway === h) ?? teams[h === 'home' ? 0 : 1] ?? {};
+    const abbr = (c: Record<string, unknown>) => { const a = String(o(c.team).abbreviation ?? '').toUpperCase(); return NFL_ALIAS[a] ?? a; };
+    const st = o(o(e.status ?? comp.status).type);
+    const state = st.state === 'in' ? 'in' : st.state === 'post' || st.completed === true ? 'post' : 'pre';
+    const score = (c: Record<string, unknown>) => (state === 'pre' || c.score == null || c.score === '' ? null : Number(c.score));
+    const home = side('home'), away = side('away');
+    if (!abbr(home) || !abbr(away)) continue;
+    out.push({
+      id: String(e.id ?? `${round}-${abbr(away)}-${abbr(home)}`), round, date: String(e.date ?? ''), state,
+      detail: String(st.shortDetail ?? st.detail ?? ''), home: abbr(home), away: abbr(away), homeScore: score(home), awayScore: score(away),
+    });
+  }
+  return out;
+}
 const NFL_ALIAS: Record<string, string> = { WSH: 'WAS', JAC: 'JAX', LA: 'LAR' };
 
 /**
@@ -590,6 +623,8 @@ export async function syncNflResults(l: PlayoffLeague, fetchJson: FetchJson): Pr
     let board: Record<string, unknown>;
     try { board = (await fetchJson(`${ESPN_NFL}?seasontype=3&week=${ESPN_WEEK[round]}&dates=${l.season}`) ?? {}) as Record<string, unknown>; } catch { continue; }
     reached = true;
+    const games = parsePlayoffGames(board, round);
+    if (games.length) l.nflGames = [...(l.nflGames ?? []).filter((g) => g.round !== round), ...games].sort((a, b) => a.date.localeCompare(b.date));
     const events = (Array.isArray(board.events) ? board.events : []) as Record<string, unknown>[];
     const done = events.filter((e) => ((e.status as Record<string, unknown>)?.type as Record<string, unknown>)?.completed === true);
     // Super Bowl kickoff: guesses lock then.

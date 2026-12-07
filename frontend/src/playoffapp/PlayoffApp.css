@@ -436,3 +436,28 @@ html .pa-welcome .email-signin-switch button { color: var(--pa-yellow-text) !imp
 .pa-app .playoff-players li { border-color: var(--pa-line); }
 .pa-app .playoff-players button { background: var(--pa-yellow); color: #000; border: none; box-shadow: none; }
 .pa-app .playoff-players button:disabled { background: var(--pa-card-strong); color: var(--pa-muted); }
+
+/* Game Day: the round's NFL games by kickoff time, with your players in each */
+.pa-gameday { display: grid; gap: 10px; }
+.pa-gd-head { display: flex; justify-content: space-between; align-items: flex-end; }
+.pa-gd-head h2 { margin: 0; font: 800 2.1rem/1 'Showdown Display', -apple-system, sans-serif; }
+.pa-gd-head p { margin: 2px 0 0; color: var(--pa-muted); font-size: 0.92rem; }
+.pa-gd-score { text-align: right; display: grid; }
+.pa-gd-score strong { font: 800 1.9rem/1 'Showdown Display', -apple-system, sans-serif; }
+.pa-gd-score small { color: var(--pa-muted); font-size: 0.82rem; }
+.pa-gameday .pa-chips { margin: 0 -16px; }
+.pa-gd-game { display: grid; grid-template-columns: 62px 1fr; gap: 10px; }
+.pa-gd-time { color: var(--pa-muted); font-size: 0.82rem; font-weight: 600; padding-top: 15px; }
+.pa-gd-game.is-live .pa-gd-time { color: var(--pa-yellow-text); }
+.pa-gd-card { background: var(--pa-card); color: var(--pa-text); border-radius: 16px; padding: 14px; }
+.pa-gd-game.is-live .pa-gd-card { box-shadow: 0 0 0 2px var(--pa-yellow); }
+.pa-gd-title { margin: 0; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pa-gd-title strong { font-size: 1rem; }
+.pa-gd-title small { flex: none; color: var(--pa-muted); font-size: 0.8rem; font-weight: 600; }
+.pa-gd-game.is-live .pa-gd-title small { color: var(--pa-yellow-text); }
+.pa-gd-player { margin: 10px 0 0; display: flex; align-items: center; gap: 10px; font-size: 0.92rem; }
+.pa-gd-player i { width: 8px; height: 8px; border-radius: 2px; background: var(--pos-def); flex: none; }
+.pa-gd-player i.pos-qb { background: var(--pos-qb); } .pa-gd-player i.pos-rb { background: var(--pos-rb); } .pa-gd-player i.pos-wr { background: var(--pos-wr); }
+.pa-gd-player i.pos-te { background: var(--pos-te); } .pa-gd-player i.pos-k { background: var(--pos-k); }
+.pa-gd-player b { margin-left: auto; font: 800 1.1rem 'Showdown Display', -apple-system, sans-serif; }
+.pa-gd-none { margin: 8px 0 0; color: var(--pa-muted); font-size: 0.9rem; }
