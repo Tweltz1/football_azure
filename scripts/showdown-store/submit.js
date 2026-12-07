@@ -11,7 +11,7 @@ const one = (type, id) => ({ data: { type, id } });
 (async () => {
   const app = (await api(`/v1/apps?filter[bundleId]=${BUNDLE}`)).data[0];
   console.log(`App ${app.id} ${app.attributes.name}`);
-  const v = (await api(`/v1/apps/${app.id}/appStoreVersions?limit=5`)).data.find((x) => x.attributes.versionString === VERSION);
+  const v = (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=5`)).data.find((x) => x.attributes.versionString === VERSION);
   if (!v) throw new Error(`no version ${VERSION}`);
   console.log(`Version ${VERSION}: ${v.attributes.appStoreState}`);
   // Tyler 2026-12-01: swap a newer build into a version already waiting for review.
