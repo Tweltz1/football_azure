@@ -51,11 +51,12 @@ export const signInWithGoogle = async (returnTo) => {
   });
 };
 
-/** Sign in with Apple through Apple's own sheet (iPhone app builds that have it); reloads on success. */
-export const canSignInWithApple = () => inApp() && hasAppleSheet();
+/** Sign in with Apple: Apple's own sheet in iPhone app builds that have it (reloads on success), Apple's web page on the site. */
+export const canSignInWithApple = () => !inApp() || hasAppleSheet();
 export const signInWithApple = async () => {
   const result = await signIn('apple');
-  if (result) window.location.reload();
+  // On the website signIn sends the page to Apple and back; only the app needs a reload.
+  if (result && inApp()) window.location.reload();
   return result;
 };
 
