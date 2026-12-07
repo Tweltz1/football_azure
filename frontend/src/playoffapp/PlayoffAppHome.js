@@ -14,7 +14,7 @@ const errText = (e) => (typeof e?.response?.data === 'string' && e.response.data
 
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const initials = (name) => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-const TILE_COLORS = [['#2b4c9b', '#13224a'], ['#7a3fd0', '#2c1660'], ['#0f8a6a', '#0a3a2e'], ['#c2410c', '#4a1a07'], ['#be185d', '#4a0a26'], ['#0e7490', '#083344']];
+const TILE_COLORS = ['#3e63dd', '#6e56cf', '#30a46c', '#f76b15', '#e5484d', '#0e7490'];
 const tileFor = (id) => TILE_COLORS[[...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % TILE_COLORS.length];
 
 function draftWhen(iso) {
@@ -27,7 +27,7 @@ function draftWhen(iso) {
 }
 
 function LeagueCard({ l }) {
-  const [a, b] = tileFor(l.id);
+  const tile = tileFor(l.id);
   let badge = null;
   let line;
   if (l.status === 'live') {
@@ -42,11 +42,16 @@ function LeagueCard({ l }) {
   return (
     <li>
       <Link to={`/playoffs/${l.id}`} className={`pa-league${l.myTurn ? ' is-turn' : ''}`} onClick={() => haptic('light')}>
-        <span className="pa-league-tile" style={{ background: `linear-gradient(140deg, ${a}, ${b})` }} aria-hidden="true">{initials(l.name.replace(/^DEMO:\s*/i, ''))}</span>
+        <span className="pa-league-tile" style={{ background: tile }} aria-hidden="true">{initials(l.name.replace(/^DEMO:\s*/i, ''))}</span>
         <span className="pa-league-main">
           <strong>{l.featured && <em className="pa-demo-tag">Demo</em>}{l.name.replace(/^DEMO:\s*/i, '')}</strong>
           <small>{line}</small>
           <small className="pa-league-meta">{l.teams} teams{l.isCommissioner ? ' · You run it' : ''}{l.featured ? ' · View only' : ''}</small>
+          {l.slots && (
+            <span className="pa-fill" aria-label={`${(l.myPositions || []).length} of ${l.slots.length} roster spots filled`}>
+              {l.slots.map((s, i) => { const p = (l.myPositions || [])[i]; return <i key={i} className={p ? `pos-${p.toLowerCase()}` : ''} />; })}
+            </span>
+          )}
         </span>
         {badge}
         <ChevronRight size={18} className="pa-chev" />

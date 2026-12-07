@@ -850,7 +850,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
             </div>
             <div className="playoff-row playoff-filters">
               <div className="rank-segmented" role="tablist" aria-label="Position">
-                {POSITIONS.map((p) => <button key={p} type="button" className={pos === p ? 'active' : ''} onClick={() => setPos(p)}>{p}</button>)}
+                {POSITIONS.map((p) => <button key={p} type="button" className={`pos-chip pos-${p.toLowerCase()}${pos === p ? ' active' : ''}`} onClick={() => setPos(p)}>{p}</button>)}
               </div>
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search player or team" aria-label="Search players" />
             </div>

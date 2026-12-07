@@ -1,5 +1,5 @@
-// First screen of the Fantasy Playoff Showdown app when nobody is signed in: what the app does, Sign in with Apple
-// first (Apple's own sheet), then Google and email, and a way to look around the demo league without an account.
+// First screen of the Fantasy Playoff Showdown app when nobody is signed in: a slice of a draft board as the art,
+// what the app does, Sign in with Apple first (Apple's own sheet), then Google and email, and the demo league.
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
@@ -8,7 +8,7 @@ import { hasAppleSheet } from '../native/authSession';
 import EmailSignIn from '../components/EmailSignIn';
 import { usePlayoffTheme } from '../components/playoffTheme';
 import { APP_NAME, haptic } from './native';
-import { AppMark, AppleLogo, ChartIcon, ClockIcon, EyeIcon, GoogleLogo, UsersIcon } from './icons';
+import { AppleLogo, GoogleLogo } from './icons';
 import './PlayoffApp.css';
 
 // The public demo league (a replay of last season's playoffs). View only, no sign-in needed.
@@ -16,10 +16,11 @@ export const DEMO_LEAGUE = 'rcd9bwnzbd28';
 // Pages that open in Safari from the app: privacy and terms.
 export const SITE = 'https://hood-league.com';
 
-const FEATURES = [
-  [ClockIcon, 'Draft night, on your phone', 'Snake draft from playoff teams only, with a pick clock and a buzz when you are up.'],
-  [ChartIcon, 'Points every round', 'Wild Card to the Super Bowl, with live standings and weekly challenges.'],
-  [UsersIcon, 'Your crew, one code', 'Start a league, or join with your organizer\'s 6-letter code.'],
+// The art: three rounds of a draft board, colored by position like the real board in the app.
+const BOARD = [
+  ['Allen', 'QB'], ['McCaffrey', 'RB'], ['Chase', 'WR'], ['Hurts', 'QB'], ['Henry', 'RB'], ['Kelce', 'TE'],
+  ['Cook', 'RB'], ['Barkley', 'RB'], ['Lamb', 'WR'], ['Gibbs', 'RB'], ['Jefferson', 'WR'], ['Mahomes', 'QB'],
+  ['Nacua', 'WR'], ['Kittle', 'TE'], ['Brown', 'WR'], ['Hill', 'WR'], ['Jacobs', 'RB'], ['Williams', 'RB'],
 ];
 
 export default function PlayoffWelcome() {
@@ -38,28 +39,20 @@ export default function PlayoffWelcome() {
 
   return (
     <div className="pa-welcome">
-      <div className="pa-welcome-glow" aria-hidden="true" />
       <div className="pa-welcome-inner">
+        {!email && (
+          <div className="pa-board-art" aria-hidden="true">
+            {BOARD.map(([name, pos], i) => <span key={i} className={`pa-cell pos-${pos.toLowerCase()}`}>{name}<small>{pos}</small></span>)}
+          </div>
+        )}
         <header className="pa-welcome-head">
-          <AppMark size={60} />
           <h1>{APP_NAME}</h1>
           {league ? (
             <p className="pa-welcome-tag"><strong>{league.commissionerName}</strong> invited you to <strong>{league.name}</strong>. Sign in to grab your team.</p>
           ) : (
-            <p className="pa-welcome-tag">Draft the NFL playoff field with your friends and ride your team to the Super Bowl.</p>
+            <p className="pa-welcome-tag">Draft NFL playoff players with your group, then follow every game together.</p>
           )}
         </header>
-
-        {!email && (
-          <ul className="pa-features">
-            {FEATURES.map(([Icon, title, text]) => (
-              <li key={title}>
-                <span className="pa-feature-icon"><Icon size={22} /></span>
-                <span><strong>{title}</strong><small>{text}</small></span>
-              </li>
-            ))}
-          </ul>
-        )}
 
         <div className="pa-signin">
           {hasAppleSheet() && (
@@ -82,7 +75,7 @@ export default function PlayoffWelcome() {
 
         {!email && (
           <button type="button" className="pa-demo-link" onClick={demo}>
-            <EyeIcon size={18} /> Just looking? Open the demo league
+            Look around the demo league
           </button>
         )}
 

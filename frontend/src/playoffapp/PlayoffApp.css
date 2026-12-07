@@ -290,3 +290,149 @@ html.pa-html.playoff-light .pa-app .playoff-tabbar { background: rgba(249, 249, 
 .pa-welcome .email-signin-message { color: #ffb4b4; }
 .pa-welcome .email-signin-note { color: #b7f5d0; }
 .pa-welcome .pa-email > .pa-text-btn { background: none !important; border: none !important; box-shadow: none !important; }
+
+/* =====================================================================================================
+   Showdown look (Tyler picked "Draft Board + Game Day", 2026-12-07): flat near-black or warm off-white,
+   condensed display headings, position colors everywhere (QB red, RB green, WR blue, TE orange, K gray,
+   DEF purple), and yellow only for "you need to act". No gradients, glows or outlined boxes.
+   Later rules here override the older midnight + gold styles above.
+   ===================================================================================================== */
+@font-face { font-family: 'Showdown Display'; font-weight: 700; font-display: swap; src: url('./fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Showdown Display'; font-weight: 800; font-display: swap; src: url('./fonts/barlow-condensed-latin-800-normal.woff2') format('woff2'); }
+
+html.pa-html {
+  --pa-bg: #101014; --pa-bg-2: #1d1d23; --pa-card: #1d1d23; --pa-card-strong: #26262e; --pa-bar: #16161b;
+  --pa-line: rgba(255, 255, 255, 0.06); --pa-empty: #2e2e38;
+  --pa-text: #ffffff; --pa-muted: #9a9aa6;
+  --pa-yellow: #ffd60a; --pa-yellow-text: #ffd60a; --pa-gold: #ffd60a; --pa-gold-2: #ffd60a; --pa-gold-ink: #000;
+  --pa-blue: #3e63dd; --pa-green: #30a46c; --pa-red: #e5484d;
+  --pos-qb: #e5484d; --pos-rb: #30a46c; --pos-wr: #3e63dd; --pos-te: #f76b15; --pos-k: #8e8c99; --pos-def: #6e56cf;
+  --accent: #ffd60a; --accent-strong: #ffd60a; --accent-text: #ffd60a; --accent-soft: rgba(255, 214, 10, 0.12); --accent-ring: rgba(255, 214, 10, 0.4);
+  --bg: #101014; --surface: #1d1d23; --surface-2: #26262e; --surface-3: #2e2e38; --hairline: rgba(255, 255, 255, 0.06); --muted: #9a9aa6;
+}
+html.pa-html.playoff-light {
+  --pa-bg: #f4f4f1; --pa-bg-2: #ffffff; --pa-card: #ffffff; --pa-card-strong: #ececea; --pa-bar: #ffffff;
+  --pa-line: rgba(17, 17, 20, 0.06); --pa-empty: #e2e2dc;
+  --pa-text: #111114; --pa-muted: #6e6e78;
+  --pa-yellow-text: #8a6500; --pa-gold: #8a6500;
+  --pa-blue: #2f52c9; --pa-green: #23864f; --pa-red: #d33a40;
+  --accent: #ffd60a; --accent-strong: #ffd60a; --accent-text: #8a6500; --accent-soft: rgba(255, 214, 10, 0.18);
+  --bg: #f4f4f1; --surface: #ffffff; --surface-2: #ececea; --surface-3: #e2e2dc; --hairline: rgba(17, 17, 20, 0.06); --muted: #6e6e78; --text: #111114;
+}
+html.pa-html body, html.pa-html:has(.pa-welcome), html.pa-html:has(.pa-welcome) body { background: var(--pa-bg); color: var(--pa-text); }
+html.pa-html body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; }
+
+/* Display type */
+.pa-largetitle h1, .pa-welcome-head h1, .pa-app .playoff-card h2, .pa-app .playoff-hero h1, .pa-sheet-head h2, .pa-app .playoff-clock h2 {
+  font-family: 'Showdown Display', -apple-system, sans-serif; font-weight: 800; letter-spacing: 0;
+}
+.pa-largetitle h1 { font-size: 2.3rem; }
+.pa-app .playoff-card h2 { font-size: 1.45rem; }
+
+/* Flat surfaces: no outlines, no shadows, no gradients */
+.pa-app .playoff-card, .pa-league, .pa-action, .pa-group, .pa-how, .pa-empty, .pa-sheet, .pa-app .playoff-more-sheet {
+  background: var(--pa-card); border: none !important; box-shadow: none !important;
+}
+html.pa-html.playoff-light .pa-league, html.pa-html.playoff-light .pa-action, html.pa-html.playoff-light .pa-group, html.pa-html.playoff-light .pa-app .playoff-card { box-shadow: none !important; }
+.pa-section-title, .pa-group-title, .pa-sheet-form label { text-transform: none; letter-spacing: 0; font-size: 0.9rem; }
+
+/* Yellow = act now */
+.pa-btn-gold, .pa-turn-banner, .pa-badge.is-turn, html.pa-html .playoff-primary, html .pa-welcome .pa-email button[type="submit"] {
+  background: var(--pa-yellow) !important; color: #000 !important; border-color: var(--pa-yellow) !important; box-shadow: none !important;
+}
+.pa-avatar-btn, .pa-me-avatar { background: var(--pa-text); color: var(--pa-bg); box-shadow: none; }
+.pa-league.is-turn { box-shadow: 0 0 0 2px var(--pa-yellow) !important; }
+.pa-badge.is-place strong, .pa-text-btn, .pa-back, .pa-row-btn, .pa-app .playoff-link { color: var(--pa-yellow-text); }
+.pa-badge.is-live { color: var(--pa-green); background: none; }
+.pa-demo-tag { color: var(--pa-muted); background: var(--pa-card-strong); text-transform: none; letter-spacing: 0; font-size: 0.72rem; }
+.pa-league-tile { border-radius: 12px; box-shadow: none; }
+.pa-action-icon, .pa-action-icon.is-gold, .pa-empty-icon { color: var(--pa-text); background: var(--pa-card-strong); }
+
+/* League card: your roster filling up, one square per spot in the player's position color */
+.pa-fill { display: flex; gap: 3px; margin-top: 8px; }
+.pa-fill i { flex: 1; height: 6px; border-radius: 2px; background: var(--pa-empty); }
+.pa-fill i.pos-qb { background: var(--pos-qb); } .pa-fill i.pos-rb { background: var(--pos-rb); } .pa-fill i.pos-wr { background: var(--pos-wr); }
+.pa-fill i.pos-te { background: var(--pos-te); } .pa-fill i.pos-k { background: var(--pos-k); } .pa-fill i.pos-def, .pa-fill i.pos-dst { background: var(--pos-def); }
+
+/* Welcome: follows light/dark like everything else, with a slice of a draft board as the art */
+.pa-welcome { background: var(--pa-bg); color: var(--pa-text); }
+.pa-welcome-glow { display: none; }
+.pa-welcome-head { text-align: left; justify-items: start; animation: none; }
+.pa-welcome-head h1 { color: var(--pa-text); font-size: 2.9rem; line-height: 0.98; margin: 0; }
+.pa-welcome-tag { color: var(--pa-muted); font-size: 1.05rem; max-width: none; }
+.pa-welcome-tag strong { color: var(--pa-text); }
+.pa-board-art { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 6px 0 14px; }
+.pa-cell { height: 52px; border-radius: 6px; padding: 5px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; color: #fff; font-size: 0.68rem; font-weight: 700; white-space: nowrap; background: var(--pos-def); }
+.pa-cell small { font-size: 0.56rem; font-weight: 600; opacity: 0.85; }
+.pa-cell.pos-qb { background: var(--pos-qb); } .pa-cell.pos-rb { background: var(--pos-rb); } .pa-cell.pos-wr { background: var(--pos-wr); } .pa-cell.pos-te { background: var(--pos-te); }
+html .pa-welcome .pa-btn-apple { background: var(--pa-text) !important; color: var(--pa-bg) !important; }
+html .pa-welcome .pa-btn-google { background: var(--pa-card) !important; color: var(--pa-text) !important; border: none !important; }
+html .pa-welcome .pa-text-btn { color: var(--pa-muted) !important; }
+html .pa-welcome .pa-demo-link { color: var(--pa-yellow-text) !important; margin-top: 0; }
+html .pa-welcome .pa-email { background: var(--pa-card); }
+html .pa-welcome .pa-email label, html .pa-welcome .pa-email p, html .pa-welcome .pa-email a, html .pa-welcome .email-signin-switch { color: var(--pa-muted) !important; }
+html .pa-welcome .pa-email input { background: var(--pa-bg); color: var(--pa-text); }
+html .pa-welcome .email-signin-switch button { color: var(--pa-yellow-text) !important; }
+.pa-legal, .pa-legal a { color: var(--pa-muted); }
+
+/* Tab bar: solid, active tab in the text color */
+.pa-app .playoff-tabbar, html.pa-html.playoff-light .pa-app .playoff-tabbar { background: var(--pa-bar); border-top: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.pa-app .playoff-tabbar button.active, .pa-app .playoff-more-sheet button.active { color: var(--pa-text); }
+.pa-navbar.is-sticky, html.pa-html.playoff-light .pa-navbar.is-sticky { background: var(--pa-bg); border-bottom: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Segmented controls (draft room panels, standings views): solid, selected one inverted */
+.pa-app .rank-segmented, .pa-segment { background: var(--pa-card); border: none; border-radius: 10px; padding: 3px; }
+.pa-app .rank-segmented button, .pa-segment button { background: none; border: none; box-shadow: none; color: var(--pa-muted); border-radius: 8px; font-weight: 600; }
+.pa-app .rank-segmented button.active, .pa-segment button.is-on, html.pa-html:not(.playoff-light) .pa-segment button.is-on { background: var(--pa-text) !important; color: var(--pa-bg) !important; box-shadow: none; }
+
+/* Draft filters: position chips with a color square, then a sideways row of NFL teams */
+.pa-app .playoff-filters .rank-segmented { background: none; padding: 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pa-app .playoff-filters .rank-segmented button { background: var(--pa-card-strong); flex: none; width: auto; padding: 0 12px; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; }
+.pa-app .pos-chip:not(.pos-all)::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--pos-def); }
+.pa-app .pos-chip.pos-qb::before { background: var(--pos-qb); } .pa-app .pos-chip.pos-rb::before { background: var(--pos-rb); } .pa-app .pos-chip.pos-wr::before { background: var(--pos-wr); }
+.pa-app .pos-chip.pos-te::before { background: var(--pos-te); } .pa-app .pos-chip.pos-k::before { background: var(--pos-k); }
+.pa-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -16px; padding: 0 16px; -webkit-overflow-scrolling: touch; }
+.pa-chips::-webkit-scrollbar, .pa-app .playoff-filters .rank-segmented::-webkit-scrollbar { display: none; }
+.pa-chips button { flex: none; width: auto !important; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 9px; border: none; box-shadow: none; background: var(--pa-card-strong); color: var(--pa-muted); font-size: 0.85rem; font-weight: 600; }
+.pa-chips button.is-on { background: var(--pa-text) !important; color: var(--pa-bg) !important; }
+.pa-chips .team-mark-badge { border-radius: 2px; }
+
+/* Position colors: solid tags with white text, and the draft board filled in like the real sticker board */
+.pa-app .playoff-pos, .pa-app .slot-badge { color: #fff; }
+.pa-app .slot-badge.pos-flx { background: var(--pos-k); }
+.pa-app .playoff-board { border-collapse: separate; border-spacing: 4px; font-size: 0.72rem; }
+.pa-app .playoff-board th, .pa-app .playoff-board td { border: none; min-width: 84px; padding: 6px; border-radius: 6px; }
+.pa-app .playoff-board td:not(:first-child) { background: var(--pa-card-strong); height: 44px; }
+.pa-app .playoff-board td.has-pick { background: var(--pos-def); color: #fff; border-left: none; }
+.pa-app .playoff-board td.pos-qb { background: var(--pos-qb); } .pa-app .playoff-board td.pos-rb { background: var(--pos-rb); }
+.pa-app .playoff-board td.pos-wr { background: var(--pos-wr); } .pa-app .playoff-board td.pos-te { background: var(--pos-te); } .pa-app .playoff-board td.pos-k { background: var(--pos-k); }
+.pa-app .playoff-board td.has-pick small { color: rgba(255, 255, 255, 0.85); }
+.pa-app .playoff-board td.is-out { opacity: 0.4; }
+.pa-app .playoff-board th { color: var(--pa-muted); font-weight: 700; background: none; }
+.pa-app .playoff-board th.on-clock { color: var(--pa-yellow-text); }
+
+/* The clock: yellow ring around it when it's your pick */
+.pa-app .playoff-clock { background: var(--pa-card); }
+.pa-app .playoff-clock.is-me { box-shadow: 0 0 0 2px var(--pa-yellow) !important; }
+.pa-app .playoff-clock-chips span, .pa-app .playoff-clock-chips span.is-hot { background: none; padding: 0; color: var(--pa-muted); font-weight: 600; }
+.pa-app .playoff-clock-chips span.is-hot { color: var(--pa-yellow-text); }
+
+/* League header: flat card, no glow or football watermark */
+.pa-app .playoff-hero, html.playoff-light .pa-app .playoff-hero { background: var(--pa-card); color: var(--pa-text); box-shadow: none; border-radius: 18px; }
+.pa-app .playoff-hero::after { content: none; }
+.pa-app .playoff-hero h1 { color: var(--pa-text); font-size: 2rem; line-height: 1; }
+.pa-app .playoff-hero-kicker { color: var(--pa-muted) !important; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+.pa-app .playoff-hero-meta > * { background: var(--pa-card-strong) !important; color: var(--pa-text) !important; border: none !important; }
+.pa-app .playoff-clock, .pa-app .playoff-clock.is-me, html.playoff-light .pa-app .playoff-clock.is-me { background: var(--pa-card); border: none; }
+.pa-app .playoff-clock::before { content: none; }
+.pa-app .playoff-clock-chips span { text-transform: none; letter-spacing: 0; font-size: 0.82rem; }
+.pa-app .timer-ring-bar { stroke: var(--pa-text); }
+.pa-app .timer-ring.is-mid .timer-ring-bar { stroke: var(--pa-yellow); }
+.pa-app .timer-ring.is-low .timer-ring-bar { stroke: var(--pa-red); }
+.pa-app .ticker-item { background: var(--pa-card); border: none; }
+.pa-app .ticker-item small { text-transform: none; letter-spacing: 0; }
+.pa-app .ticker-item.is-mine, .pa-app .ticker-item.is-now { background: var(--pa-card); box-shadow: 0 0 0 2px var(--pa-yellow); border: none; }
+.pa-app .ticker-item.is-mine small, .pa-app .ticker-item.is-now small { color: var(--pa-yellow-text); }
+.pa-app .playoff-players li { border-color: var(--pa-line); }
+.pa-app .playoff-players button { background: var(--pa-yellow); color: #000; border: none; box-shadow: none; }
+.pa-app .playoff-players button:disabled { background: var(--pa-card-strong); color: var(--pa-muted); }

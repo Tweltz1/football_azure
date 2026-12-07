@@ -14,7 +14,7 @@ const PROVIDERS = { apple: 'Apple', google: 'Google', email: 'Email' };
 
 export default function PlayoffAccount() {
   const { user } = useAuth() || {};
-  const [theme, toggleTheme] = usePlayoffTheme();
+  const [, , chooseTheme, themeChoice] = usePlayoffTheme();
   const [alerts, setAlerts] = useState(null); // null = checking
   const [alertNote, setAlertNote] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -74,8 +74,8 @@ export default function PlayoffAccount() {
         <div className="pa-row">
           <span className="pa-row-main"><strong>Appearance</strong></span>
           <div className="pa-segment" role="radiogroup" aria-label="Appearance">
-            {['dark', 'light'].map((t) => (
-              <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? 'is-on' : ''} onClick={() => { if (theme !== t) { haptic('select'); toggleTheme(); } }}>{t === 'dark' ? 'Dark' : 'Light'}</button>
+            {[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([t, label]) => (
+              <button key={t} type="button" role="radio" aria-checked={themeChoice === t} className={themeChoice === t ? 'is-on' : ''} onClick={() => { if (themeChoice !== t) { haptic('select'); chooseTheme(t); } }}>{label}</button>
             ))}
           </div>
         </div>

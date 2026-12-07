@@ -18,8 +18,15 @@ export function applyPlayoffTheme(theme = playoffTheme()) {
   root.style.colorScheme = theme;
 }
 
+/** 'light', 'dark', or 'auto' (follow the phone). */
+export function playoffThemeChoice() {
+  try { const saved = window.localStorage.getItem(KEY); if (saved === 'light' || saved === 'dark') return saved; } catch (e) { /* private mode */ }
+  return 'auto';
+}
+
 export function usePlayoffTheme() {
   const [theme, setTheme] = useState(playoffTheme);
+  const [choice, setChoiceState] = useState(playoffThemeChoice);
   useEffect(() => {
     applyPlayoffTheme(theme);
     return () => { document.documentElement.classList.remove('playoff-light'); document.documentElement.style.colorScheme = ''; };
@@ -28,6 +35,12 @@ export function usePlayoffTheme() {
     const next = theme === 'light' ? 'dark' : 'light';
     try { window.localStorage.setItem(KEY, next); } catch (e) { /* private mode */ }
     setTheme(next);
+    setChoiceState(next);
   };
-  return [theme, toggle];
+  const choose = (c) => {
+    try { if (c === 'auto') window.localStorage.removeItem(KEY); else window.localStorage.setItem(KEY, c); } catch (e) { /* private mode */ }
+    setChoiceState(c);
+    setTheme(playoffTheme());
+  };
+  return [theme, toggle, choose, choice];
 }

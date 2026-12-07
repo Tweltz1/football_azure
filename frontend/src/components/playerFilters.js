@@ -1,5 +1,7 @@
 // Team picker and "team, then position" sort for the Playoff League player lists (real and mock draft).
 import React from 'react';
+import TeamMark from './TeamMark';
+import { inPlayoffApp } from '../playoffapp/native';
 
 const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 const posRank = (p) => { const i = POS_ORDER.indexOf(p === 'DST' ? 'DEF' : p); return i < 0 ? 9 : i; };
@@ -16,6 +18,16 @@ export function byTeam(players, team, sort) {
 }
 
 export function TeamFilters({ teams, team, setTeam, sort, setSort }) {
+  // In the iPhone app: a row of team buttons you swipe sideways (tap one, tap again to clear), plus the sort.
+  if (inPlayoffApp()) {
+    return (
+      <div className="pa-chips" role="group" aria-label="NFL team">
+        <button type="button" className={!team ? 'is-on' : ''} onClick={() => setTeam('')}>All teams</button>
+        {teams.map((t) => <button key={t} type="button" className={team === t ? 'is-on' : ''} onClick={() => setTeam(team === t ? '' : t)}><TeamMark team={t} size={10} />{t}</button>)}
+        <button type="button" className={sort === 'team' ? 'is-on' : ''} onClick={() => setSort(sort === 'team' ? 'best' : 'team')}>Sort by team</button>
+      </div>
+    );
+  }
   return (
     <div className="playoff-row playoff-team-filters">
       <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="NFL team">
