@@ -86,8 +86,9 @@ export default function PlayoffAccount() {
         {nameNote && <p className="pa-row-note">{nameNote}</p>}
       </section>
 
-      <h2 className="pa-group-title">Draft night</h2>
+      <h2 className="pa-group-title">{alerts === 'none' ? 'Settings' : 'Draft night'}</h2>
       <section className="pa-group">
+        {alerts !== 'none' && (
         <div className="pa-row">
           <span className="pa-row-icon"><BellIcon size={20} /></span>
           <span className="pa-row-main"><strong>Pick alerts</strong><small>A tap when the draft starts and when you're on the clock</small></span>
@@ -95,6 +96,7 @@ export default function PlayoffAccount() {
             <button type="button" role="switch" aria-checked={alerts === 'on'} aria-label="Pick alerts" className={`pa-switch${alerts === 'on' ? ' is-on' : ''}`} disabled={alerts === null} onClick={flipAlerts}><span /></button>
           )}
         </div>
+        )}
         {alertNote && <p className="pa-row-note">{alertNote}</p>}
         <div className="pa-row">
           <span className="pa-row-main"><strong>Appearance</strong></span>

@@ -14,6 +14,8 @@ export function playoffTheme() {
 /** Puts the class on <html> so the page background and form controls switch too. */
 export function applyPlayoffTheme(theme = playoffTheme()) {
   const root = document.documentElement;
+  // pa-html turns on the Fantasy Playoff Showdown look (playoffapp/PlayoffApp.css), on the website too.
+  root.classList.add('pa-html');
   root.classList.toggle('playoff-light', theme === 'light');
   root.style.colorScheme = theme;
   // iPhone app: match the status bar (clock, battery) and system sheets to the chosen look.
@@ -29,20 +31,31 @@ export function playoffThemeChoice() {
   return 'auto';
 }
 
+// Playoff pages on screen right now. Several use this hook at once (page shell, Account), so the look comes off
+// only when the last one closes (website: leaving for another Hood League page).
+let mounted = 0;
+const inShowdownApp = () => typeof navigator !== 'undefined' && /\bPlayoffApp\b/.test(navigator.userAgent || '');
+
 export function usePlayoffTheme() {
   const [theme, setTheme] = useState(playoffTheme);
   const [choice, setChoiceState] = useState(playoffThemeChoice);
+  useEffect(() => { applyPlayoffTheme(theme); }, [theme]);
   useEffect(() => {
-    applyPlayoffTheme(theme);
-    // The iPhone app is playoff pages only, so its look stays put between screens (Account -> Leagues).
-    if (document.documentElement.classList.contains('pa-html')) return undefined;
-    return () => { document.documentElement.classList.remove('playoff-light'); document.documentElement.style.colorScheme = ''; };
-  }, [theme]);
-  // On Auto, follow the phone when it switches between light and dark.
+    mounted += 1;
+    return () => {
+      mounted -= 1;
+      // The iPhone app is playoff pages only, so its look stays put between screens (Account -> Leagues).
+      if (mounted > 0 || inShowdownApp()) return;
+      const root = document.documentElement;
+      root.classList.remove('playoff-light', 'pa-html');
+      root.style.colorScheme = '';
+    };
+  }, []);
+  // On Auto, follow the phone or computer when it switches between light and dark.
   useEffect(() => {
     if (choice !== 'auto' || !window.matchMedia) return undefined;
     const mq = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = () => setTheme(playoffTheme());
+    const onChange = () => { if (playoffThemeChoice() === 'auto') { setTheme(playoffTheme()); applyPlayoffTheme(); } };
     if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
     return () => { if (mq.removeEventListener) mq.removeEventListener('change', onChange); else if (mq.removeListener) mq.removeListener(onChange); };
   }, [choice]);

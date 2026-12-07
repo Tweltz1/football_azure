@@ -468,3 +468,28 @@ html.pa-html body::before { background: var(--pa-bg); }
 .pa-name-form input { flex: 1; min-width: 0; width: auto !important; height: 40px; padding: 0 12px; border-radius: 10px; border: none; background: var(--pa-card-strong); color: var(--pa-text); font-size: 1rem; }
 .pa-name-form .pa-name-save { flex: none; width: auto !important; height: 40px; padding: 0 16px; border-radius: 10px; border: none; background: var(--pa-yellow, #ffd60a); color: #000; font-weight: 700; }
 .pa-kicker-link { color: inherit; text-decoration: none; }
+
+/* =====================================================================================================
+   Website (hood-league.com/playoffs, .pa-web): the same screens and look as the app. On phones it reads like
+   the app; on computers the league pages get more room, the tab bar stays centered under them and sheets
+   open as centered windows. ESPN logos and the money pages are website only.
+   ===================================================================================================== */
+html.pa-html .playoff-shell, html.pa-html.playoff-light .playoff-shell { background: var(--pa-bg); }
+.pa-web .pa-main { padding-top: 4px; }
+.pa-web .pa-screen { max-width: 640px; width: 100%; margin: 0 auto; }
+.pa-web .pa-navbar.is-sticky { padding-top: 4px; }
+.pa-web .pa-league:hover, .pa-web .pa-action:hover { background: var(--pa-card-strong); }
+.pa-web .pa-league, .pa-web .pa-action, .pa-web .pa-row-link, .pa-web .pa-row-btn { cursor: pointer; }
+.pa-web-foot { margin: 6px 0 0; text-align: center; color: var(--pa-muted); font-size: 0.8rem; }
+.pa-web-foot a { color: var(--pa-muted); }
+@media (min-width: 760px) {
+  .pa-web .pa-main { max-width: 1180px; padding: 4px 24px 110px; }
+  .pa-web .pa-navbar.is-sticky { margin: 0 -24px; padding: 4px 24px; }
+  .pa-web .playoff-tabbar { padding-left: max(6px, calc((100vw - 640px) / 2)); padding-right: max(6px, calc((100vw - 640px) / 2)); }
+  .pa-web .playoff-more-sheet { left: auto; right: max(10px, calc((100vw - 640px) / 2)); width: 280px; }
+  .pa-web .pa-sheet-wrap { align-items: center; }
+  .pa-web .pa-sheet { max-width: 460px; border-radius: 22px; padding-bottom: 22px; animation: pa-fade 0.2s ease both; }
+  .pa-web .pa-sheet-handle { display: none; }
+  .pa-welcome-inner { min-height: 0; padding-top: 8vh; }
+  .pa-signin { margin-top: 10px; }
+}

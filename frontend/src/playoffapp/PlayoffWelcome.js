@@ -4,10 +4,10 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { signIn } from '../AuthContext';
-import { hasAppleSheet } from '../native/authSession';
+import { hasAppleSheet, inApp } from '../native/authSession';
 import EmailSignIn from '../components/EmailSignIn';
 import { usePlayoffTheme } from '../components/playoffTheme';
-import { APP_NAME, haptic } from './native';
+import { APP_NAME, haptic, inPlayoffApp } from './native';
 import { GoogleLogo } from './icons';
 import { AppleGlyph } from '../party/AppleSignIn';
 import './PlayoffApp.css';
@@ -56,7 +56,7 @@ export default function PlayoffWelcome() {
         </header>
 
         <div className="pa-signin">
-          {hasAppleSheet() && (
+          {(hasAppleSheet() || (!inApp() && !inPlayoffApp())) && (
             <button type="button" className="pa-btn pa-btn-apple" onClick={() => go('apple')}>
               <AppleGlyph className="pa-apple-logo" />Sign in with Apple
             </button>

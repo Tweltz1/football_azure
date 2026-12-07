@@ -114,12 +114,7 @@ function App() {
     // Playoff league pages get a plain loading screen, not the Hood League mountain.
     if (isPlayoffPath(window.location.pathname)) {
       applyPlayoffTheme();
-      return (
-        <div className="playoff-login playoff-loading" aria-busy="true">
-          <div className="playoff-login-mark" aria-hidden="true">🏆</div>
-          <p>Loading your playoff league…</p>
-        </div>
-      );
+      return <div className="pa-splash" aria-busy="true"><AppMark size={76} /></div>;
     }
     return (
       <div className="loading-screen">
@@ -176,7 +171,7 @@ function App() {
   if (playoffElsewhere && isPlayoffPath(window.location.pathname)) window.history.replaceState(null, '', '/playoff-app');
 
   // A playoff league link opens without signing in; the page asks for sign-in unless the organizer opened it to everyone.
-  if (!user && /^\/playoffs\/(?!join\/)[a-z0-9-]{6,40}\/?$/i.test(window.location.pathname)) {
+  if (!user && /^\/playoffs\/(?!join\/|account\/?$)[a-z0-9-]{6,40}\/?$/i.test(window.location.pathname)) {
     return <Router><PlayoffsApp /></Router>;
   }
 
