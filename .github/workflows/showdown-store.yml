@@ -1,0 +1,44 @@
+# Fantasy Playoff Showdown in App Store Connect (scripts/showdown-store/), with the TestFlight upload's API key.
+# Runs each script named in scripts/showdown-store/run.txt, one per line, in order. Prints states only, never keys.
+name: Showdown App Store
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-5dst71']
+    paths:
+      - 'scripts/showdown-store/**'
+      - '.github/workflows/showdown-store.yml'
+
+concurrency:
+  group: showdown-store
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APP_REVIEW_FIRST_NAME: ${{ secrets.APP_REVIEW_FIRST_NAME }}
+          APP_REVIEW_LAST_NAME: ${{ secrets.APP_REVIEW_LAST_NAME }}
+          APP_REVIEW_PHONE: ${{ secrets.APP_REVIEW_PHONE }}
+          APP_REVIEW_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
+        run: |
+          set -e
+          while read -r line; do
+            script=$(echo "$line" | tr -cd 'a-z0-9-')
+            [ -z "$script" ] && continue
+            echo "=== $script"
+            node "scripts/showdown-store/$script.js"
+          done < scripts/showdown-store/run.txt
