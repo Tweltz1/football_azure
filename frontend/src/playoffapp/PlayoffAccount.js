@@ -20,6 +20,9 @@ export default function PlayoffAccount() {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameNote, setNameNote] = useState('');
 
   useEffect(() => {
     alertStatus().then((s) => setAlerts(s === 'none' ? 'none' : s === 'granted' && alertsSaved() ? 'on' : 'off'));
@@ -31,6 +34,19 @@ export default function PlayoffAccount() {
     if (alerts === 'on') { await turnOffDraftAlerts(); setAlerts('off'); return; }
     const r = await turnOnDraftAlerts();
     if (r.ok) { setAlerts('on'); haptic('success'); } else setAlertNote(r.reason);
+  };
+
+  const startName = () => { haptic('select'); setNameDraft(user?.displayName || ''); setNameNote(''); setEditingName(true); };
+  const saveName = async (event) => {
+    event.preventDefault();
+    const next = nameDraft.trim().slice(0, 40);
+    if (!next) { setNameNote('Type the name your league should see.'); return; }
+    setBusy(true);
+    const { error: err } = await supabase.auth.updateUser({ data: { display_name: next } });
+    setBusy(false);
+    if (err) { setNameNote(err.message || 'Could not save. Try again.'); haptic('error'); return; }
+    haptic('success');
+    setEditingName(false);
   };
 
   const remove = async () => {
@@ -55,10 +71,19 @@ export default function PlayoffAccount() {
       <header className="pa-largetitle"><h1>Account</h1></header>
 
       <section className="pa-group">
-        <div className="pa-row pa-me">
-          <span className="pa-me-avatar" aria-hidden="true">{String(user?.userDetails || '?').slice(0, 1).toUpperCase()}</span>
-          <span><strong>{user?.userDetails || 'Signed in'}</strong><small>{user?.email || ''}{user?.identityProvider ? ` · ${PROVIDERS[user.identityProvider] || user.identityProvider}` : ''}</small></span>
-        </div>
+        {editingName ? (
+          <form className="pa-row pa-name-form" onSubmit={saveName}>
+            <input value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="Your name" maxLength={40} autoFocus autoComplete="name" aria-label="Your name" />
+            <button type="submit" className="pa-name-save" disabled={busy}>Save</button>
+          </form>
+        ) : (
+          <button type="button" className="pa-row pa-me pa-row-link" onClick={startName} aria-label="Change your name">
+            <span className="pa-me-avatar" aria-hidden="true">{String(user?.displayName || user?.email || user?.userDetails || '?').slice(0, 1).toUpperCase()}</span>
+            <span className="pa-row-main"><strong>{user?.displayName || 'Add your name'}</strong><small>{user?.email || ''}{user?.identityProvider ? ` · ${PROVIDERS[user.identityProvider] || user.identityProvider}` : ''}</small></span>
+            <ChevronRight size={18} />
+          </button>
+        )}
+        {nameNote && <p className="pa-row-note">{nameNote}</p>}
       </section>
 
       <h2 className="pa-group-title">Draft night</h2>

@@ -19,6 +19,8 @@ const toAppUser = (supabaseUser) => {
   return {
     userId: supabaseUser.id,
     userDetails: meta.user_name || meta.preferred_username || meta.full_name || meta.name || supabaseUser.email || 'Player',
+    // A real name to greet people with (the one they typed in the playoff app, else the one Apple/Google shared).
+    displayName: String(meta.display_name || meta.full_name || meta.name || '').trim(),
     identityProvider: supabaseUser.app_metadata?.provider || null,
     email: supabaseUser.email || null,
   };
@@ -165,7 +167,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       // Token refreshes fire this too; keep the same object so pages don't reload their data.
-      setUser((current) => (current?.userId === nextUser?.userId ? current : nextUser));
+      setUser((current) => (current?.userId === nextUser?.userId && current?.displayName === nextUser?.displayName ? current : nextUser));
     });
 
     return () => {
