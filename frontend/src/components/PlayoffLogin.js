@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { signIn } from '../AuthContext';
-import { hasAppleSheet } from '../native/authSession';
+import { hasAppleSheet, inApp } from '../native/authSession';
 import EmailSignIn from './EmailSignIn';
 import './Playoffs.css';
 import { usePlayoffTheme } from './playoffTheme';
@@ -44,7 +44,7 @@ export default function PlayoffLogin() {
           <button type="button" className="playoff-google" onClick={() => signIn('google')}>
             <span aria-hidden="true" className="playoff-g">G</span> Continue with Google
           </button>
-          {hasAppleSheet() && <button type="button" className="playoff-apple" onClick={() => signIn('apple')}> Continue with Apple</button>}
+          {(!inApp() || hasAppleSheet()) && <button type="button" className="playoff-apple" onClick={() => signIn('apple')}> Continue with Apple</button>}
         </div>
         <p className="playoff-login-or">or use your email</p>
         <EmailSignIn />

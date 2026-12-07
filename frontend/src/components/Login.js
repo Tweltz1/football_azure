@@ -13,14 +13,15 @@ import { HOOD_GAMES_PATH, inGamesApp } from '../native/gamesApp';
 import { chooseSavedUser, clearSignedOut, guestUser, offlineUser, savedProfiles } from '../offline/storage';
 import StudioCredit from './StudioCredit';
 import EmailSignIn from './EmailSignIn';
-import { hasAppleSheet } from '../native/authSession';
+import { hasAppleSheet, inApp } from '../native/authSession';
 
 const Login = () => {
   const params = new URLSearchParams(window.location.search);
   const hasInvite = params.has('join');
   const online = useOnline();
-  // Sign in with Apple: only in iPhone app builds that have Apple's own sign-in sheet (App Store guideline 4.8).
-  const appleSheet = hasAppleSheet();
+  // Sign in with Apple: on the website (Apple's web sign-in), and in iPhone app builds that have Apple's own sheet.
+  // Same Apple ID = same account in the apps and on the site.
+  const appleSheet = !inApp() || hasAppleSheet();
   // Before anything else: football or games. An invite link goes straight to football, and so does the
   // Weltzcraft Games app, whose games hub already asked.
   const [football, setFootball] = useState(() => hasInvite || params.has('football') || inGamesApp() || window.location.pathname !== '/');
