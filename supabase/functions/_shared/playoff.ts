@@ -667,7 +667,7 @@ export function view(l: PlayoffLeague, userId: string) {
 
 const summary = (l: PlayoffLeague, userId: string) => {
   const mine = l.teams.find((t) => t.ownerId === userId);
-  // For the league cards in the Weltzcraft Playoffs app: where you stand, or that it's your pick.
+  // For the league cards in the Fantasy Playoff Showdown app: where you stand, or that it's your pick.
   const row = mine && l.draft.status === 'done' ? standings(l).find((r) => r.teamId === mine.id) : null;
   return {
     id: l.id, name: l.name, season: l.season, status: l.draft.status, teams: l.teams.length,
@@ -686,7 +686,7 @@ export interface PlayoffDeps {
   players?: () => Player[];
   /** Live NFL playoff race (standings + odds); null when offline. */
   nflRace?: (season: number) => Promise<NflRace | null>;
-  /** Phone alerts in the Weltzcraft Playoffs app (draft started, you're on the clock). Never throws. */
+  /** Phone alerts in the Fantasy Playoff Showdown app (draft started, you're on the clock). Never throws. */
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
 }
 

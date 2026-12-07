@@ -1,6 +1,6 @@
 {
   "appId": "com.weltzcraft.playoffs",
-  "appName": "Weltzcraft Playoffs",
+  "appName": "Fantasy Playoff Showdown",
   "webDir": "../frontend/build",
   "server": {
     "appStartPath": "playoffs"

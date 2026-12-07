@@ -3,12 +3,12 @@ import Capacitor
 import AuthenticationServices
 import UserNotifications
 
-// Weltzcraft Playoffs: registers the app's own native plugins with the web view.
+// Fantasy Playoff Showdown: registers the app's own native plugins with the web view.
 class PlayoffViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(AuthSessionPlugin())
         bridge?.registerPluginInstance(PushPlugin())
-        bridge?.registerPluginInstance(HapticsPlugin())
+        bridge?.registerPluginInstance(ShowdownHapticsPlugin())
         // Feels like an app, not a web page: no rubber-band zoom, no link previews on long press.
         webView?.allowsLinkPreview = false
         webView?.scrollView.pinchGestureRecognizer?.isEnabled = false
@@ -18,9 +18,9 @@ class PlayoffViewController: CAPBridgeViewController {
 // MARK: - Haptics
 // Taps you can feel: tab switches, your pick landing, "you're on the clock".
 // JS: frontend/src/playoffapp/native.js
-@objc(HapticsPlugin)
-public class HapticsPlugin: CAPPlugin, CAPBridgedPlugin {
-    public let identifier = "HapticsPlugin"
+@objc(ShowdownHapticsPlugin)
+public class ShowdownHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ShowdownHapticsPlugin"
     public let jsName = "Haptics"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "tap", returnType: CAPPluginReturnPromise),

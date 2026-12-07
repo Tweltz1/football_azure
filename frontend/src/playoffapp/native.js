@@ -1,12 +1,12 @@
-// Weltzcraft Playoffs iPhone app (ios-playoff-app/): the playoff league pages with an app look, native haptics,
+// Fantasy Playoff Showdown iPhone app (ios-playoff-app/): the playoff league pages with an app look, native haptics,
 // Apple's own sign-in sheet and "you're on the clock" alerts. Its web view adds "PlayoffApp" to the user agent
 // (capacitor.config.json appendUserAgent), which is how the pages know they're inside it.
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 
-export const APP_NAME = 'Weltzcraft Playoffs';
+export const APP_NAME = 'Fantasy Playoff Showdown';
 
-/** True inside the Weltzcraft Playoffs iPhone app. */
+/** True inside the Fantasy Playoff Showdown iPhone app. */
 export const inPlayoffApp = () => typeof navigator !== 'undefined' && /\bPlayoffApp\b/.test(navigator.userAgent || '');
 
 const plugins = () => (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins) || {};

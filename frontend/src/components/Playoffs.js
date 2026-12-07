@@ -39,7 +39,7 @@ const POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 const money = (n) => `$${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const errText = (e) => (typeof e?.response?.data === 'string' && e.response.data) || e?.message || 'Something went wrong.';
 const api = (path) => `${API_BASE_URL}/playoff${path}`;
-// Neither iPhone app (Hood League, Weltzcraft Playoffs) shows money: buy-ins, payouts and Venmo are website only.
+// Neither iPhone app (Hood League, Fantasy Playoff Showdown) shows money: buy-ins, payouts and Venmo are website only.
 const showMoney = () => !inApp() && !inPlayoffApp();
 
 export const venmoLink = (handle, amount, note) => `https://venmo.com/${encodeURIComponent(handle)}?txn=pay&amount=${encodeURIComponent(amount)}&note=${encodeURIComponent(note)}`;
@@ -48,7 +48,7 @@ export const venmoLink = (handle, amount, note) => `https://venmo.com/${encodeUR
 
 export const isPlayoffPath = (path) => /^\/playoffs(\/|$)/.test(path || '');
 
-// Weltzcraft Playoffs iPhone app: no website header; its own Leagues home, Account screen and navigation bars.
+// Fantasy Playoff Showdown iPhone app: no website header; its own Leagues home, Account screen and navigation bars.
 function PlayoffPhoneApp() {
   const navigate = useNavigate();
   usePlayoffTheme();
@@ -347,7 +347,7 @@ export function PlayoffLeaguePage() {
   );
 }
 
-// Weltzcraft Playoffs app: iPhone-style bar with Back to Leagues.
+// Fantasy Playoff Showdown app: iPhone-style bar with Back to Leagues.
 function AppNavBar() {
   return (
     <nav className="pa-navbar is-sticky">

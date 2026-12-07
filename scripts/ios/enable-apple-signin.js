@@ -31,7 +31,7 @@ async function api(path, init = {}) {
   if (!BUNDLE) throw new Error('BUNDLE is not set');
   const found = await api(`/bundleIds?filter[identifier]=${BUNDLE}&include=bundleIdCapabilities&limit=20`);
   let app = (found.data || []).find((b) => b.attributes.identifier === BUNDLE);
-  // CREATE=1 (a new app, like Weltzcraft Playoffs): register the App ID first. NAME is the name it gets there.
+  // CREATE=1 (a new app, like Fantasy Playoff Showdown): register the App ID first. NAME is the name it gets there.
   if (!app && process.env.CREATE === '1') {
     const made = await api('/bundleIds', {
       method: 'POST',
