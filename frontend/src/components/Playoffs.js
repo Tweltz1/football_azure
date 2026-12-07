@@ -987,25 +987,55 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   );
 }
 
+const HIDDEN_KEY = 'playoff-chat-hidden';
+const hiddenPeople = () => { try { return JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
+
+/** Draft chat. Tap a message to report it, hide that person's messages on this device, or delete your own (organizer: any). */
 function DraftChat({ league, act }) {
+  const { user } = useAuth() || {};
   const [text, setText] = useState('');
+  const [open, setOpen] = useState(null);
+  const [hidden, setHidden] = useState(hiddenPeople);
   const listRef = React.useRef(null);
-  const lines = league.chat || [];
+  const lines = (league.chat || []).filter((c) => !c.userId || !hidden.includes(c.userId));
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [lines.length]);
   const send = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
     if (await act('chat', { text: text.trim() })) setText('');
   };
+  const hide = (c) => {
+    const next = [...new Set([...hidden, c.userId])];
+    try { window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(next)); } catch (e) { /* private mode */ }
+    setHidden(next);
+    setOpen(null);
+  };
+  const mine = (c) => user?.userId && c.userId === user.userId;
   return (
     <div className="playoff-chat">
       <h2>Chat</h2>
       <ul ref={listRef} className="playoff-chat-list">
         {lines.map((c) => (
-          <li key={c.id}><strong>{c.name}</strong> <span>{c.text}</span> <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></li>
+          <li key={c.id}>
+            <button type="button" className="playoff-chat-line" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
+              <strong>{c.name}</strong> <span>{c.text}</span> <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>
+            </button>
+            {open === c.id && (
+              <span className="playoff-chat-actions">
+                {(mine(c) || league.isCommissioner) && <button type="button" onClick={() => { setOpen(null); act('chat/delete', { messageId: c.id }, 'Message deleted'); }}>Delete</button>}
+                {!mine(c) && <button type="button" onClick={() => { setOpen(null); act('chat/report', { messageId: c.id }, 'Reported. The message is gone and we\'ll review it.'); }}>Report</button>}
+                {!mine(c) && c.userId && <button type="button" onClick={() => hide(c)}>Hide {c.name}</button>}
+              </span>
+            )}
+          </li>
         ))}
         {!lines.length && <li className="playoff-muted">No messages yet. Talk some trash.</li>}
       </ul>
+      {hidden.length > 0 && (
+        <button type="button" className="playoff-link playoff-chat-unhide" onClick={() => { try { window.localStorage.removeItem(HIDDEN_KEY); } catch (e) { /* private mode */ } setHidden([]); }}>
+          Show hidden people ({hidden.length})
+        </button>
+      )}
       <form className="playoff-row" onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="Say something" aria-label="Chat message" />
         <button type="submit" disabled={!text.trim()}>Send</button>

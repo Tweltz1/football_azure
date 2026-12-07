@@ -302,6 +302,14 @@ test('pick clock: auto-picks the best player left when time runs out; pause hold
   l = (await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'nice pick' }))!.body as PlayoffLeague;
   assert.equal(l.chat!.at(-1)!.text, 'nice pick');
   assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'again' }))!.status, 400);
+  // Chat safety (App Store 1.2): slurs are refused; a reported message leaves the chat and is kept for review only.
+  w.tick(2000);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'just kys' }))!.status, 400);
+  const line = l.chat!.at(-1)!;
+  l = (await w.call('boss', 'POST', `playoff/${id}/chat/report`, { messageId: line.id }))!.body as PlayoffLeague;
+  assert.ok(!l.chat!.some((c) => c.id === line.id));
+  assert.equal((l as unknown as { chatReports?: unknown }).chatReports, undefined);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/delete`, { messageId: line.id }))!.status, 400);
 });
 
 test('bowl games from ESPN: last games by date, finals fill scores, draft order follows', async () => {
