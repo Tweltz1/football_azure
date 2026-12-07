@@ -3,6 +3,7 @@ import SetPassword from './components/SetPassword';
 import { supabase } from './supabaseClient';
 import { chosenUser, forgetChosenUser, forgetLastUser, guestUser, isSignedOut, lastSignedInUser, markSignedOut, offlineUser, rememberLastUser } from './offline/storage';
 import * as nativeSignIn from './native/authSession';
+import * as googleSignIn from './native/googleSignIn';
 import { clearReads } from './offline/readCache';
 import { prefetchPages } from './offline/prefetch';
 
@@ -38,6 +39,8 @@ const offlineFallback = (error) => {
 export const signIn = async (provider) => {
   const queryParams = provider === 'google' ? { prompt: 'select_account' } : undefined;
   if (!nativeSignIn.inApp()) {
+    // Google straight from hood-league.com, so Google's chooser names the site, not the database address.
+    if (provider === 'google' && await googleSignIn.canUseDirect()) return googleSignIn.startWebSignIn(window.location.href);
     return supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: window.location.origin + window.location.pathname + window.location.search, queryParams },
@@ -55,6 +58,9 @@ export const signIn = async (provider) => {
         await supabase.auth.updateUser({ data: { full_name: apple.fullName } }).catch(() => {});
       }
       return signedIn;
+    }
+    if (provider === 'google' && await googleSignIn.canUseDirect({ app: true })) {
+      return await googleSignIn.appSignIn(nativeSignIn.openSignIn);
     }
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,

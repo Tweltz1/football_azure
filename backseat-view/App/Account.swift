@@ -129,7 +129,78 @@ final class StorkAccount: NSObject, ObservableObject {
         }
     }
 
+    /// The Google web client Supabase uses (public: it's in every Google sign-in link).
+    private static let googleClientID = "702751253649-jb32iprmrugdkg2b3qclkoc0atkb5jvd.apps.googleusercontent.com"
+
+    /// True once hood-league.com/auth/google-config.json says Google sign-in goes straight through hood-league.com.
+    private static func googleDirectOn() async -> Bool {
+        guard let url = URL(string: "https://hood-league.com/auth/google-config.json") else { return false }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+        request.httpMethod = "GET"
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return json["direct"] as? Bool == true
+    }
+
     func signInWithGoogle() {
+        Task { @MainActor in
+            if await Self.googleDirectOn() { self.signInWithGoogleDirect() } else { self.signInWithGoogleViaSupabase() }
+        }
+    }
+
+    /// Google's own page, coming back through hood-league.com/auth/google, so Google's chooser says
+    /// "to continue to hood-league.com" instead of the database's supabase.co address. Supabase then trades
+    /// Google's ID token for a session (same as Sign in with Apple).
+    private func signInWithGoogleDirect() {
+        let raw = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        let state = "sv." + (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        var parts = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")
+        parts?.queryItems = [
+            URLQueryItem(name: "client_id", value: Self.googleClientID),
+            URLQueryItem(name: "redirect_uri", value: "https://hood-league.com/auth/google"),
+            URLQueryItem(name: "response_type", value: "id_token"),
+            URLQueryItem(name: "scope", value: "openid email profile"),
+            URLQueryItem(name: "nonce", value: SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()),
+            URLQueryItem(name: "state", value: state),
+            URLQueryItem(name: "prompt", value: "select_account"),
+        ]
+        guard let url = parts?.url else { return }
+        let web = ASWebAuthenticationSession(url: url, callbackURLScheme: "storkview") { [weak self] callback, error in
+            Task { @MainActor in
+                guard let self else { return }
+                self.webSession = nil
+                guard let callback else {
+                    if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin {
+                        self.message = "Couldn't sign in with Google. \(error?.localizedDescription ?? "")"
+                    }
+                    return
+                }
+                var fields: [String: String] = [:]
+                for part in (callback.fragment ?? callback.query ?? "").split(separator: "&") {
+                    let pair = part.split(separator: "=", maxSplits: 1).map { String($0).removingPercentEncoding ?? String($0) }
+                    if pair.count == 2 { fields[pair[0]] = pair[1] }
+                }
+                if fields["error"] == "access_denied" { return }
+                guard let token = fields["id_token"], fields["state"] == state else {
+                    self.message = "Google sign-in didn't finish. \(fields["error_description"]?.replacingOccurrences(of: "+", with: " ") ?? fields["error"] ?? "")"
+                    return
+                }
+                await self.run {
+                    let json = try await self.auth("token?grant_type=id_token", ["provider": "google", "id_token": token, "nonce": raw])
+                    try self.adopt(json, provider: "Google")
+                    await self.refreshProfile()
+                    await self.afterSignIn()
+                }
+            }
+        }
+        web.presentationContextProvider = self
+        web.prefersEphemeralWebBrowserSession = false
+        webSession = web
+        if !web.start() { webSession = nil; message = "Couldn't open Google sign-in." }
+    }
+
+    private func signInWithGoogleViaSupabase() {
         guard let base = Self.base, var parts = URLComponents(url: base.appendingPathComponent("auth/v1/authorize"), resolvingAgainstBaseURL: false) else { return }
         parts.queryItems = [
             URLQueryItem(name: "provider", value: "google"),

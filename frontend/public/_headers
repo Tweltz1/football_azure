@@ -3,6 +3,11 @@
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache
 
+# The iPhone apps check whether Google sign-in goes straight through hood-league.com (src/native/googleSignIn.js).
+/auth/google-config.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
 
 # Security for every page: browsers always use https, and other sites can't show these pages inside a
 # frame (stops click-jacking on sign-in, leagues and Curbsy). The iPhone apps load their own copy, so they're unaffected.
