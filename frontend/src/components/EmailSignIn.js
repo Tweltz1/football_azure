@@ -37,13 +37,16 @@ const EmailSignIn = ({ disabled = false }) => {
         if (error) {
           setMessage(/confirm/i.test(error.message)
             ? 'Confirm your email first: open the link we sent you, then sign in.'
-            : 'That email and password don\'t match. New here? Create an account. Used to sign in with GitHub? Tap "Forgot password" to set one.');
+            : 'That email and password don\'t match. Signed up with Apple or Google? Use that button instead, or tap "Forgot password" to add a password to the same account. New here? Create an account.');
         }
         // Signed in: the page switches by itself.
       } else if (mode === 'signup') {
         const { data, error } = await signUpWithEmail(email, password, name);
         if (error) setMessage(error.message || 'Couldn\'t create the account.');
-        else if (!data?.session) setNote(`Check ${email.trim()} for a link to confirm your email, then sign in here.`);
+        // Supabase answers a sign-up for an email that already has an account with no sign-in methods (and sends nothing).
+        else if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMessage('This email already has an account. If you signed up with Apple or Google, use that button. To use a password instead, tap "Forgot password".');
+        } else if (!data?.session) setNote(`Check ${email.trim()} for a link to confirm your email, then sign in here.`);
       } else {
         const { error } = await sendPasswordReset(email);
         if (error) setMessage(error.message || 'Couldn\'t send the email.');

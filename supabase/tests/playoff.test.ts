@@ -207,6 +207,7 @@ test('bowl games: random draw, member trade offers, organizer swap', async () =>
   const w = world();
   await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
   const id = 'league123';
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'a' }] }))!.status, 400);
   let r = await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] });
   const [a, b, c] = (r!.body as PlayoffLeague).teams;
   assert.equal((await w.call('boss', 'POST', `playoff/${id}/settings`, { bowls: ['Rose', 'Sugar'] }))!.status, 200);
