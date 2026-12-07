@@ -1813,10 +1813,10 @@ function Setup({ league, act }) {
           <input type="checkbox" checked={!!league.publicView} onChange={(e) => act('settings', { publicView: e.target.checked }, e.target.checked ? 'Anyone with the link can look now.' : 'Only league members can look now.')} />
           <span><strong>Let anyone look</strong> (view only, no sign-in): {siteOrigin()}/playoffs/{league.id}. Turn it off any time.</span>
         </label>
-        <label className="playoff-check">
+        {(league.featured || league.canFeature) && <label className="playoff-check">
           <input type="checkbox" checked={!!league.featured} onChange={(e) => act('settings', { featured: e.target.checked }, e.target.checked ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')} />
           <span><strong>Show in everyone's Playoffs list</strong> (signed-in people see it under Your playoff leagues, view only).</span>
-        </label>
+        </label>}
       </section>
 
       <form className="playoff-card" onSubmit={saveBasics}>

@@ -729,6 +729,21 @@ export interface PlayoffDeps {
   nflRace?: (season: number) => Promise<NflRace | null>;
   /** Phone alerts in the Fantasy Playoff Showdown app (draft started, you're on the clock). Never throws. */
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
+  /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
+  demoLeagueId?: string;
+}
+
+/** The demo league on hood-league.com/playoffs (frontend PlayoffWelcome.js DEMO_LEAGUE). */
+const DEMO_LEAGUE_ID = 'rcd9bwnzbd28';
+/** Who may feature a league: the demo league's organizer (Weltzcraft). No account id is kept in the code. */
+async function featureOwner(deps: PlayoffDeps): Promise<string | null> {
+  const demo = await deps.store.get(deps.demoLeagueId ?? DEMO_LEAGUE_ID).catch(() => null);
+  return demo?.league.commissionerId ?? null;
+}
+/** view() plus, for the organizer, whether they may feature it (the Setup checkbox only shows then). */
+async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string) {
+  const v = view(l, userId);
+  return v.isCommissioner ? { ...v, canFeature: (await featureOwner(deps)) === userId } : v;
 }
 
 /** Where the draft stands, to compare before and after a save. */
@@ -790,7 +805,7 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     league.updatedAt = ctx.now().toISOString();
     if (await deps.store.put(league, found.version, membersOf(league))) {
       await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
-      return ok(view(league, ctx.userId!));
+      return ok(await viewFor(deps, league, ctx.userId!));
     }
     await new Promise((r) => setTimeout(r, 30 + Math.random() * 120));
   }
@@ -934,7 +949,10 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
 
   if (!id && method === 'GET') {
     const list = await deps.store.listFor(userId);
-    const featured = (await deps.store.listFeatured?.().catch(() => []) ?? []).filter((f) => f.featured && !list.some((l) => l.id === f.id));
+    // Only leagues Weltzcraft featured show up for everyone (a league anyone else marked featured is ignored).
+    const owner = await featureOwner(deps);
+    const featured = (await deps.store.listFeatured?.().catch(() => []) ?? [])
+      .filter((f) => f.featured && !!owner && f.commissionerId === owner && !list.some((l) => l.id === f.id));
     return ok([...list.map((l) => ({ ...summary(l, userId), ...(l.featured ? { featured: true } : {}) })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       ...featured.map((l) => ({ ...summary(l, userId), featured: true }))]);
   }
@@ -981,11 +999,11 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     // stored, never an auto-pick that wasn't saved.
     if (dirty && !(await deps.store.put(league, found.version, membersOf(league)).catch(() => false))) {
       const fresh = await deps.store.get(id);
-      if (fresh) return ok(view(fresh.league, userId));
+      if (fresh) return ok(await viewFor(deps, fresh.league, userId));
     }
     // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
     if (dirty) await sendAlerts(deps, draftAlerts(clockBefore, league, null));
-    return ok(view(league, userId));
+    return ok(await viewFor(deps, league, userId));
   }
   if (!action && method === 'DELETE') {
     const found = await deps.store.get(id);
@@ -1045,9 +1063,11 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   const now = () => ctx.now().toISOString();
 
   switch (action) {
-    case 'settings':
+    case 'settings': {
+      const mayFeature = body.featured === true ? (await featureOwner(deps)) === userId : true;
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
+        if (body.featured === true && !l.featured && !mayFeature) return forbidden('Only Weltzcraft can show a league in everyone\'s list.');
         if ('name' in body) { const n = str(body.name, 80); if (!n) return bad('Give the league a name.'); l.name = n; }
         if ('publicView' in body) l.publicView = body.publicView === true;
         if ('featured' in body) l.featured = body.featured === true;
@@ -1057,6 +1077,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if ('playoffTeams' in body) l.playoffTeamsManual = body.playoffTeamsAuto !== true && s.playoffTeams.length > 0;
         l.settings = s;
       });
+    }
     case 'teams':
       // Organizer adds, renames and removes fantasy teams, with each team's bowl game for the draft order.
       return mutate(ctx, deps, id, (l) => {
