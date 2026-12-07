@@ -1,0 +1,16 @@
+name: playoff web probe
+on: push
+permissions: { contents: write }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          B=https://nkwedlskhnojseeroezm.supabase.co/functions/v1/api/playoff
+          curl -s -A "Mozilla/5.0" "$B/rcd9bwnzbd28" -o demo.json
+          curl -s -A "Mozilla/5.0" "$B/nfl" -o nfl.json
+          ls -la
+          git config user.name github-actions; git config user.email actions@github.com
+          git add demo.json nfl.json; git commit -m data; git push
