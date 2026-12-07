@@ -24,7 +24,18 @@ public class ShowdownHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Haptics"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "tap", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appearance", returnType: CAPPluginReturnPromise),
     ]
+
+    /// style: light | dark | auto. Sets the whole app's look so the status bar matches the page.
+    @objc func appearance(_ call: CAPPluginCall) {
+        let style = call.getString("style") ?? "auto"
+        DispatchQueue.main.async {
+            let ui: UIUserInterfaceStyle = style == "light" ? .light : style == "dark" ? .dark : .unspecified
+            self.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = ui
+            call.resolve()
+        }
+    }
 
     /// style: light | medium | heavy | success | warning | error | select
     @objc func tap(_ call: CAPPluginCall) {

@@ -120,7 +120,7 @@ export default function PlayoffAppHome() {
   const mine = (leagues || []).filter((l) => !l.featured);
   const demos = (leagues || []).filter((l) => l.featured);
   const myTurn = mine.find((l) => l.myTurn);
-  const first = String(user?.userDetails || '').split(/[\s@]/)[0];
+  const first = String(user?.displayName || '').split(/\s/)[0];
   // A guest who came in through the demo league and tapped back to Leagues: sign in first.
   if (!user) return <PlayoffWelcome />;
 
@@ -128,11 +128,11 @@ export default function PlayoffAppHome() {
     <div className="pa-screen pa-home">
       <header className="pa-largetitle">
         <div>
-          <p className="pa-kicker">{first ? `Hey ${first}` : 'Playoff fantasy football'}</p>
+          <p className="pa-kicker">{first ? `Hey ${first}` : <Link to="/playoffs/account" className="pa-kicker-link">Hey there, add your name</Link>}</p>
           <h1>Leagues</h1>
         </div>
         <Link to="/playoffs/account" className="pa-avatar-btn" aria-label="Account and settings" onClick={() => haptic('select')}>
-          {user?.userDetails ? initials(user.userDetails) : <PersonIcon size={20} />}
+          {user?.displayName || user?.userDetails ? initials(user.displayName || user.userDetails) : <PersonIcon size={20} />}
         </Link>
       </header>
 
