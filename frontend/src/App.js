@@ -19,6 +19,8 @@ import PlayoffWelcome from './playoffapp/PlayoffWelcome';
 import { AppMark } from './playoffapp/icons';
 import StudioCredit from './components/StudioCredit';
 import MoreFromWeltzcraft from './components/MoreFromWeltzcraft';
+import GetPlayoffApp from './components/GetPlayoffApp';
+import { inApp as inNativeApp } from './native/authSession';
 import GamesPage from './games/GamesPage';
 import RacePage from './games/race/RacePage';
 import { DraftHistoryDetail, DraftHistoryList } from './components/DraftHistory';
@@ -168,6 +170,11 @@ function App() {
     );
   }
 
+  // Hood League's own iPhone app (and Weltzcraft Games): the playoff league lives in its own app, so playoff
+  // pages show a card for Fantasy Playoff Showdown instead (App Store 4.3).
+  const playoffElsewhere = inNativeApp() && !inPlayoffApp();
+  if (playoffElsewhere && isPlayoffPath(window.location.pathname)) window.history.replaceState(null, '', '/playoff-app');
+
   // A playoff league link opens without signing in; the page asks for sign-in unless the organizer opened it to everyone.
   if (!user && /^\/playoffs\/(?!join\/)[a-z0-9-]{6,40}\/?$/i.test(window.location.pathname)) {
     return <Router><PlayoffsApp /></Router>;
@@ -204,7 +211,7 @@ function App() {
             <NavLink to="/create-league">Create</NavLink>
             <NavLink to="/start-sit"><span className="nav-long">Start/Sit &amp; Trades</span><span className="nav-short nav-two-line">Start/Sit &amp; Trade</span></NavLink>
             <NavLink to="/rankings">Rankings</NavLink>
-            <a href="/playoffs">Playoffs</a>
+            {playoffElsewhere ? <NavLink to="/playoff-app">Playoffs</NavLink> : <a href="/playoffs">Playoffs</a>}
             <NavLink to="/games">Games</NavLink>
             {inGamesApp() && <a href={HOOD_GAMES_PATH}>Weltzcraft Games</a>}
             <NavLink to="/history">History</NavLink>
@@ -227,6 +234,7 @@ function App() {
             <Route path="/profile" element={<Profile userId={userId} />} />
             <Route path="/start-sit" element={<StartSit userId={userId} />} />
             <Route path="/rankings" element={<Rankings userId={userId} />} />
+            <Route path="/playoff-app" element={<GetPlayoffApp />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="/games/race" element={<RacePage />} />
             <Route path="/history" element={<DraftHistoryList userId={userId} />} />

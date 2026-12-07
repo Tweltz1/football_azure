@@ -63,7 +63,7 @@ Account > Delete account deletes the account right away. Team logos are plain co
 (async () => {
   const app = (await api(`/v1/apps?filter[bundleId]=${BUNDLE}`)).data[0];
   console.log(`App ${app.id} ${app.attributes.name}`);
-  let v = (await api(`/v1/apps/${app.id}/appStoreVersions?limit=5`)).data.find((x) => x.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
+  let v = (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=5`)).data.find((x) => x.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
   if (!v) throw new Error('no version being prepared');
 
   await step('version number + copyright', async () => {

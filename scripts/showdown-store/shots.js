@@ -13,7 +13,7 @@ const WATCH_TYPES = { '410x502': 'APP_WATCH_ULTRA', '422x514': 'APP_WATCH_ULTRA'
 
 (async () => {
   const app = (await api('/v1/apps?filter[bundleId]=com.weltzcraft.playoffs')).data[0];
-  const v = (await api(`/v1/apps/${app.id}/appStoreVersions?limit=5`)).data.find((x) => x.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
+  const v = (await api(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=5`)).data.find((x) => x.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
   if (!v) throw new Error('no version being prepared');
   const loc = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === 'en-US');
   for (const kind of ['iphone', 'ipad', 'watch']) {
