@@ -119,7 +119,7 @@ button:disabled{opacity:.55;cursor:default}
         '<p class="fine" id="nocare">Without it, your web address renews by itself once a year at the price shown above, on the same card. You can cancel that any time.</p></section>' +
       '<section class="card"><h2>Your total</h2><ul class="sum" id="sum"></ul>' +
         '<button class="go" id="pay">Continue to payment →</button><div id="perr"></div>' +
-        '<p class="fine">You pay half of the $500 Starter site now and half when it launches. Nothing goes live and no domain is bought until we\'ve checked your site. Rather talk first? <a href="/?site=' + esc(a.t) + '&sn=' + encodeURIComponent(a.n) + '&st=' + encodeURIComponent(a.town || '') + '&sp=' + esc(slug) + '#contact">Send us a message</a>.</p></section>';
+        '<p class="fine">You pay half of the $500 Starter site now and half when it launches. Nothing goes live and no domain is bought until we\'ve checked your site. By paying you agree to our <a href="/terms">website terms</a>, including refunds and cancelling. Rather talk first? <a href="/?site=' + esc(a.t) + '&sn=' + encodeURIComponent(a.n) + '&st=' + encodeURIComponent(a.town || '') + '&sp=' + esc(slug) + '#contact">Send us a message</a>.</p></section>';
     drawItems(); total();
     // Real details the builder already knows (e.g. read from the business's Facebook page).
     if (a.phone) $('ph').value = a.phone;
