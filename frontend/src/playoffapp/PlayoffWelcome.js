@@ -8,7 +8,8 @@ import { hasAppleSheet } from '../native/authSession';
 import EmailSignIn from '../components/EmailSignIn';
 import { usePlayoffTheme } from '../components/playoffTheme';
 import { APP_NAME, haptic } from './native';
-import { AppleLogo, GoogleLogo } from './icons';
+import { GoogleLogo } from './icons';
+import { AppleGlyph } from '../party/AppleSignIn';
 import './PlayoffApp.css';
 
 // The public demo league (a replay of last season's playoffs). View only, no sign-in needed.
@@ -57,7 +58,7 @@ export default function PlayoffWelcome() {
         <div className="pa-signin">
           {hasAppleSheet() && (
             <button type="button" className="pa-btn pa-btn-apple" onClick={() => go('apple')}>
-              <AppleLogo /> Sign in with Apple
+              <AppleGlyph className="pa-apple-logo" />Sign in with Apple
             </button>
           )}
           <button type="button" className="pa-btn pa-btn-google" onClick={() => go('google')}>

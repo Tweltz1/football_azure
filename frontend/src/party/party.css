@@ -968,3 +968,10 @@
 #lc-root .wg-more-ways a { color: inherit; font-weight: 700; }
 #lc-root .wg-share-bar { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); z-index: 20; display: flex; gap: 8px; }
 #lc-root .wg-share-bar .lc-btn { padding: 10px 16px; font-size: 16px; }
+
+/* Sign in with Apple, styled per Apple's Human Interface Guidelines: black button, white Apple logo from the
+   system font, system font title, same height as the Google button next to it. */
+#lc-root .lcp-apple-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+#lc-root .lcp-apple { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; font: 600 16px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #fff; background: #000; border: 1px solid #000; border-radius: 999px; cursor: pointer; }
+#lc-root .lcp-apple-logo { font: 400 19px -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; line-height: 1; margin-top: -3px; }
+#lc-root .lcp-apple-why { font-size: 12px; opacity: 0.8; }
