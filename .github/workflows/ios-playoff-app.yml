@@ -120,7 +120,9 @@ jobs:
             xcrun simctl io "$DEV" screenshot "shots/$TAG-app-open.png"
             # The app's console (web page errors show up here) for bug hunting.
             xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "App"' > "shots/$TAG-app-log.txt" 2>&1 || true
-            xcrun simctl terminate "$DEV" com.weltzcraft.playoffs
+            # Still running? If not, keep the crash report so the cause shows up in the screenshots branch.
+            xcrun simctl terminate "$DEV" com.weltzcraft.playoffs || echo "::warning::The app was not running after 20 s (crashed?)"
+            find ~/Library/Logs/DiagnosticReports -name '*App*' -newermt "$START" -exec cp {} shots/ \; 2>/dev/null || true
             sleep 3
             xcrun simctl io "$DEV" screenshot "shots/$TAG-home-screen.png"
             xcrun simctl shutdown "$DEV"
