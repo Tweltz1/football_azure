@@ -13,6 +13,7 @@ final class StorkAccount: NSObject, ObservableObject {
     static let shared = StorkAccount()
 
     @Published private(set) var email: String?
+    @Published private(set) var name: String?
     @Published private(set) var provider: String?
     @Published private(set) var lastBackup: Date?
     @Published private(set) var busy = false
@@ -27,13 +28,33 @@ final class StorkAccount: NSObject, ObservableObject {
         var expires: Date
         var email: String?
         var provider: String
+        var name: String?
     }
 
     private var session: Session? {
         didSet {
             Keychain.save(session.flatMap { try? JSONEncoder().encode($0) }, as: "storkSession")
-            email = session?.email
-            provider = session?.provider
+            showSession()
+        }
+    }
+
+    /// Copies who is signed in to the published values. Also called from init, where didSet doesn't run
+    /// (that's why a reopened app showed "with your account" instead of the email).
+    private func showSession() {
+        email = session?.email
+        name = session?.name
+        provider = session?.provider
+    }
+
+    /// What follows "Signed in as": the person's name, else their email, else which account.
+    /// Apple's "Hide My Email" relay address means nothing to the person, so it's skipped.
+    var signedInAs: String {
+        if let name, !name.isEmpty { return name }
+        if let email, !email.isEmpty, !email.lowercased().hasSuffix("privaterelay.appleid.com") { return email }
+        switch provider {
+        case "Apple": return "your Apple Account"
+        case "Google": return "your Google account"
+        default: return email ?? "your account"
         }
     }
     private var appleNonce: String?
@@ -59,7 +80,17 @@ final class StorkAccount: NSObject, ObservableObject {
         super.init()
         if let data = Keychain.load("storkSession"), let saved = try? JSONDecoder().decode(Session.self, from: data) {
             session = saved
+            showSession()
         }
+        #if DEBUG || targetEnvironment(simulator)
+        // Screenshot runs can show a signed-in account with -demoAccount "Name" (simulator only, never sent anywhere).
+        if let demo = UserDefaults.standard.string(forKey: "demoAccount") {
+            session = Session(access: "", refresh: "", expires: .distantFuture, email: nil, provider: "Apple", name: demo.isEmpty ? nil : demo)
+            showSession()
+            lastBackup = Date().addingTimeInterval(-3 * 60)
+            return
+        }
+        #endif
         lastBackup = UserDefaults.standard.object(forKey: "accountLastBackup") as? Date
     }
 
@@ -69,7 +100,7 @@ final class StorkAccount: NSObject, ObservableObject {
     func prepare(_ request: ASAuthorizationAppleIDRequest) {
         let raw = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
         appleNonce = raw
-        request.requestedScopes = [.email]
+        request.requestedScopes = [.fullName, .email]
         request.nonce = SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -82,9 +113,17 @@ final class StorkAccount: NSObject, ObservableObject {
             guard let cred = auth.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = cred.identityToken, let token = String(data: tokenData, encoding: .utf8),
                   let nonce = appleNonce else { message = "Apple didn't send a sign-in token."; return }
+            // Apple only shares the name the first time someone signs in to the app, so save it to the account.
+            let given = cred.fullName.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }
             Task { await run {
                 let json = try await self.auth("token?grant_type=id_token", ["provider": "apple", "id_token": token, "nonce": nonce])
                 try self.adopt(json, provider: "Apple")
+                if let given, !given.trimmingCharacters(in: .whitespaces).isEmpty {
+                    self.session?.name = given
+                    await self.saveName(given)
+                } else {
+                    await self.refreshProfile()
+                }
                 await self.afterSignIn()
             } }
         }
@@ -122,6 +161,7 @@ final class StorkAccount: NSObject, ObservableObject {
                     let expires = Double(fields["expires_in"] ?? "") ?? 3600
                     self.session = Session(access: access, refresh: refresh, expires: Date().addingTimeInterval(expires - 60),
                                            email: Self.email(fromJWT: access), provider: "Google")
+                    await self.refreshProfile()
                     await self.afterSignIn()
                 }
             }
@@ -210,7 +250,46 @@ final class StorkAccount: NSObject, ObservableObject {
         let expires = (json["expires_in"] as? Double) ?? 3600
         let user = json["user"] as? [String: Any]
         session = Session(access: access, refresh: refresh, expires: Date().addingTimeInterval(expires - 60),
-                          email: (user?["email"] as? String) ?? Self.email(fromJWT: access), provider: provider)
+                          email: (user?["email"] as? String) ?? Self.email(fromJWT: access), provider: provider,
+                          name: Self.name(from: user))
+    }
+
+    private static func name(from user: [String: Any]?) -> String? {
+        let meta = user?["user_metadata"] as? [String: Any]
+        for key in ["full_name", "name"] {
+            if let value = (meta?[key] as? String)?.trimmingCharacters(in: .whitespaces), !value.isEmpty { return value }
+        }
+        return nil
+    }
+
+    /// Fills in the name and email from the account (for phones signed in before names were shown,
+    /// and for Google, whose name comes in the account details). Quiet if it fails.
+    func refreshProfile() async {
+        guard signedIn, let user = try? await userRequest("GET") else { return }
+        if let name = Self.name(from: user) { session?.name = name }
+        if let email = user["email"] as? String, !email.isEmpty { session?.email = email }
+    }
+
+    /// Keeps the Apple name on the account, so another phone signing in shows it too. Quiet if it fails.
+    private func saveName(_ name: String) async {
+        _ = try? await userRequest("PUT", ["data": ["full_name": name]])
+    }
+
+    private func userRequest(_ method: String, _ body: [String: Any]? = nil) async throws -> [String: Any] {
+        guard let base = Self.base, let key = Self.key, let url = URL(string: "auth/v1/user", relativeTo: base) else {
+            throw AccountError(text: "Sign-in isn't available in this version.")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue(key, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer " + (try await freshToken()), forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard ((response as? HTTPURLResponse)?.statusCode ?? 0) < 300 else { throw AccountError(text: "") }
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
     private func auth(_ path: String, _ body: [String: Any]) async throws -> [String: Any] {
@@ -349,7 +428,7 @@ struct AccountSection: View {
     var body: some View {
         Section {
             if account.signedIn {
-                LabeledContent("Signed in", value: account.email ?? "with \(account.provider ?? "your account")")
+                LabeledContent("Signed in as", value: account.signedInAs)
                 if let last = account.lastBackup {
                     LabeledContent("Last backup") { Text(last, style: .relative) + Text(" ago") }
                 }
@@ -377,6 +456,7 @@ struct AccountSection: View {
                  ? "Your sleep log and settings back up to your account, so a new phone gets them back when you sign in. Clips, photos and the baby's picture and sound are never uploaded."
                  : "Sign in to back up your sleep log and settings, and get them back on a new phone. You don't need an account to use Stork View.")
         }
+        .task { if account.signedIn && account.name == nil { await account.refreshProfile() } }
         .confirmationDialog("Delete your Stork View account?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) { account.deleteAccount() }
         } message: {

@@ -125,6 +125,10 @@ jobs:
             xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -startTab "$t" -mode ""
             sleep 5; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/tab-$t.png"
           done
+          for who in "Alex Parker" ""; do
+            xcrun simctl launch --terminate-running-process "$DEV" com.tweltz1.backseatview -startTab 3 -mode "" -moreScroll account -demoAccount "$who"
+            sleep 6; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/account-$(echo "${who:-noname}" | tr " " "-").png"
+          done
           # Small copies in the log too (artifact downloads aren't reachable from every machine).
           set +x
           for f in "$RUNNER_TEMP"/shots/*.png; do

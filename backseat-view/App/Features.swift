@@ -821,6 +821,7 @@ struct MoreTab: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroller in
             Form {
                 Section {
                     Toggle("Auto-soothe when the baby fusses or cries", isOn: $autoSoothe)
@@ -870,7 +871,7 @@ struct MoreTab: View {
                     Text("When your iPhone is the Baby phone and it's locked, a crying alert shows on your Watch. If the Watch is off your wrist, the alert plays on the iPhone in the baby's room instead.")
                         .font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Apple Watch") }
-                AccountSection()
+                AccountSection().id("account")
                 Section {
                     Button { showGuide = true } label: { Label("Setup guide", systemImage: "book.fill") }
                     Link(destination: URL(string: "https://weltzcraft.com/storkview/privacy")!) { Label("Privacy policy", systemImage: "hand.raised.fill") }
@@ -879,6 +880,13 @@ struct MoreTab: View {
                     Text("Stork View is not a medical or safety device. Check on your baby in person, and never leave a child alone in a car.")
                 }
                 Section { StudioCredit() }
+            }
+            .onAppear {
+                // Screenshot runs can open the More tab at the Account section with -moreScroll account.
+                if let spot = UserDefaults.standard.string(forKey: "moreScroll") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { scroller.scrollTo(spot, anchor: .top) }
+                }
+            }
             }
             .navigationTitle("More")
             .sheet(isPresented: $showGuide) { SetupGuide() }
