@@ -6,6 +6,7 @@ on:
     paths: ['.github/workflows/playoff-app-probe.yml']
 jobs:
   probe:
+    permissions: { contents: write }
     runs-on: ubuntu-latest
     steps:
       - run: |
@@ -14,5 +15,6 @@ jobs:
           curl -fsS $B/rcd9bwnzbd28/mock -o out/mock.json || true
           curl -fsS $B/nfl/2025 -o out/nfl.json || true
           ls -la out
-      - uses: actions/upload-artifact@v4
-        with: { name: probe, path: out/ }
+          cd out && git init -q -b playoff-app-probe-data && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" playoff-app-probe-data
