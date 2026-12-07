@@ -71,7 +71,7 @@ html.pa-html button, html.pa-html input { font-family: inherit; }
 }
 .pa-welcome-head { text-align: center; display: grid; justify-items: center; gap: 6px; animation: pa-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
 .pa-welcome-head svg { filter: drop-shadow(0 12px 30px rgba(245, 184, 74, 0.35)); }
-.pa-welcome-head h1 { margin: 4px 0 0; font-size: 1.85rem; font-weight: 800; letter-spacing: -0.02em; }
+.pa-welcome-head h1 { color: #fff; margin: 4px 0 0; font-size: 1.85rem; font-weight: 800; letter-spacing: -0.02em; }
 .pa-welcome-tag { margin: 0; color: rgba(235, 240, 255, 0.78); font-size: 0.98rem; line-height: 1.4; max-width: 330px; }
 .pa-welcome-tag strong { color: #fff; }
 .pa-features { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; animation: pa-rise 0.6s 0.08s cubic-bezier(.2,.8,.2,1) both; }
@@ -102,11 +102,17 @@ html.pa-html button, html.pa-html input { font-family: inherit; }
 .pa-btn:disabled { opacity: 0.45; }
 .pa-btn-apple { background: #fff; color: #000; }
 .pa-btn-google { background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.16); }
+/* The welcome screen is always dark, even when the phone is in light mode: keep its text and buttons light. */
+.pa-welcome .pa-btn-google { background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.16) !important; }
+.pa-welcome .pa-btn-apple { background: #fff !important; color: #000 !important; }
+.pa-welcome .pa-demo-link { color: #ffd97a !important; }
+.pa-welcome .pa-email label, .pa-welcome .pa-email p, .pa-welcome .pa-email a, .pa-welcome .pa-email button:not([type="submit"]) { color: rgba(235, 240, 255, 0.85); }
+html.pa-html:has(.pa-welcome), html.pa-html:has(.pa-welcome) body { background: #0e1630; }
 .pa-btn-gold { background: linear-gradient(180deg, var(--pa-gold-2), var(--pa-gold)); color: var(--pa-gold-ink); }
 .pa-btn-danger { background: var(--pa-red); color: #fff; }
 .pa-btn-plain { background: var(--pa-card-strong); color: var(--pa-text); border: 1px solid var(--pa-line); }
 .pa-text-btn { background: none; border: none; box-shadow: none; color: var(--pa-gold); font-weight: 600; font-size: 0.98rem; padding: 8px 4px; min-height: 40px; }
-.pa-welcome .pa-text-btn { color: rgba(235, 240, 255, 0.85); }
+.pa-welcome .pa-text-btn { color: rgba(235, 240, 255, 0.85) !important; }
 
 /* ---- Screens ---------------------------------------------------------------- */
 .pa-app { min-height: 100vh; background: var(--pa-bg); color: var(--pa-text); }
@@ -270,3 +276,17 @@ html.pa-html.playoff-light .pa-app .playoff-tabbar { background: rgba(249, 249, 
 @media (prefers-reduced-motion: reduce) {
   .pa-welcome-glow, .pa-badge.is-turn, .pa-turn-dot, .pa-skeleton { animation: none; }
 }
+
+/* Email sign-in on the (always dark) welcome screen */
+.pa-welcome .pa-email label { color: rgba(235, 240, 255, 0.85); }
+.pa-welcome .pa-email input { background: rgba(255, 255, 255, 0.95); color: #111; border: none; min-height: 46px; border-radius: 12px; }
+.pa-welcome .pa-email button[type="submit"] {
+  width: 100%; min-height: 50px; border: none !important; border-radius: 14px; font-weight: 700; font-size: 1rem;
+  background: linear-gradient(180deg, #ffd97a, #f5b84a) !important; color: #2a1a00 !important; opacity: 1;
+}
+.pa-welcome .pa-email button[type="submit"]:disabled { opacity: 0.6; }
+.pa-welcome .email-signin-switch button { background: none !important; border: none !important; box-shadow: none !important; color: #ffd97a !important; text-decoration: none; font-weight: 600; }
+.pa-welcome .email-signin-switch { color: rgba(235, 240, 255, 0.6); }
+.pa-welcome .email-signin-message { color: #ffb4b4; }
+.pa-welcome .email-signin-note { color: #b7f5d0; }
+.pa-welcome .pa-email > .pa-text-btn { background: none !important; border: none !important; box-shadow: none !important; }
