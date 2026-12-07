@@ -6,7 +6,7 @@ const { api, step } = require('./asc');
 const one = (type, id) => ({ data: { type, id } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const APP = '6830993432';
-const MIN = 77;
+const MIN = 80; // first build with PR #648
 const NOTE = '\n\nSIGN IN WITH APPLE (fix for the 1.0 build 53 rejection, guideline 4): the button is now the standard black "Sign in with Apple" button with Apple\'s own system logo (San Francisco font glyph), no custom-drawn logo and no circle around it. It shows on the Games home screen, the Party phone screen and the Tabletop screen.';
 
 (async () => {
@@ -22,7 +22,24 @@ const NOTE = '\n\nSIGN IN WITH APPLE (fix for the 1.0 build 53 rejection, guidel
   });
   const v = (await api(`/v1/apps/${APP}/appStoreVersions?limit=5`)).data.find((x) => x.attributes.versionString === '1.0');
   console.log(`version 1.0: ${v.attributes.appStoreState}`);
-  if (['WAITING_FOR_REVIEW', 'IN_REVIEW', 'READY_FOR_SALE'].includes(v.attributes.appStoreState)) { console.log('nothing to do'); return; }
+  const att0 = (await api(`/v1/appStoreVersions/${v.id}/build`)).data;
+  console.log(`attached build: ${att0 ? att0.attributes.version : 'none'}`);
+  if (['IN_REVIEW', 'READY_FOR_SALE'].includes(v.attributes.appStoreState)) { console.log('nothing to do'); return; }
+  if (v.attributes.appStoreState === 'WAITING_FOR_REVIEW') {
+    if (att0 && Number(att0.attributes.version) >= MIN) { console.log('already waiting with the fixed build'); return; }
+    await step('pull back from review', async () => {
+      const subs = (await api(`/v1/reviewSubmissions?filter[app]=${APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW&limit=5`)).data;
+      for (const s of subs) await api(`/v1/reviewSubmissions/${s.id}`, { method: 'PATCH', body: { data: { type: 'reviewSubmissions', id: s.id, attributes: { canceled: true } } } });
+      for (let i = 0; i < 40; i++) {
+        await sleep(15000);
+        const st = (await api(`/v1/appStoreVersions/${v.id}`)).data.attributes.appStoreState;
+        const busy = (await api(`/v1/reviewSubmissions?filter[app]=${APP}&filter[platform]=IOS&filter[state]=CANCELING,WAITING_FOR_REVIEW&limit=5`)).data.length;
+        console.log(`  version ${st}, still canceling: ${busy}`);
+        if (st !== 'WAITING_FOR_REVIEW' && !busy) return st;
+      }
+      throw new Error('still canceling');
+    });
+  }
   await step('attach build', async () => {
     if (b.attributes.usesNonExemptEncryption !== false)
       await api(`/v1/builds/${b.id}`, { method: 'PATCH', body: { data: { type: 'builds', id: b.id, attributes: { usesNonExemptEncryption: false } } } });
