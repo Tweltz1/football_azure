@@ -44,7 +44,7 @@ function world(extra: Record<string, unknown> = {}) {
   };
   let stats: Record<number, unknown[]> = {};
   let race: NflRace | null = null;
-  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race, ...extra };
+  const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race, demoLeagueId: 'league123', ...extra };
   const call = async (user: string | null, method: string, path: string, body?: unknown) => {
     const ctx = {
       userId: user, displayName: user ? `Name ${user}` : null, now: () => new Date(clock),
@@ -114,6 +114,14 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   assert.equal(((await w.call('boss', 'GET', 'playoff'))!.body as unknown[]).length, 1);
   assert.equal((await w.call('newbie', 'POST', `playoff/${id}/chat`, { text: 'hi' }))!.status, 403);
   await w.call('boss', 'POST', `playoff/${id}/settings`, { featured: false });
+  // Only the demo league's organizer may feature a league; one marked featured some other way is not listed.
+  const w2 = world({ demoLeagueId: 'demo-elsewhere' });
+  const other = ((await w2.call('sneaky', 'POST', 'playoff', { name: 'Spam league' }))!.body as PlayoffLeague).id;
+  const tried = (await w2.call('sneaky', 'POST', `playoff/${other}/settings`, { featured: true }))!;
+  assert.equal(tried.status, 403);
+  w2.rows.get(other)!.league.featured = true;
+  assert.deepEqual((await w2.call('newbie', 'GET', 'playoff'))!.body, []);
+  assert.equal(((await w2.call('sneaky', 'GET', `playoff/${other}`))!.body as { canFeature?: boolean }).canFeature, false);
   // Owners rename their own team; others can't.
   const patTeam = (await w.call('pat', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
   const pid = patTeam.myTeamId!;
