@@ -1,0 +1,18 @@
+# Temporary: saves the public demo playoff league's API answers so the playoff app's screenshots use real data.
+name: Playoff app probe
+on:
+  push:
+    branches: [claude/project-thread-5dst71]
+    paths: ['.github/workflows/playoff-app-probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out; B=https://nkwedlskhnojseeroezm.supabase.co/functions/v1/api/playoff
+          curl -fsS $B/rcd9bwnzbd28 -o out/league.json || true
+          curl -fsS $B/rcd9bwnzbd28/mock -o out/mock.json || true
+          curl -fsS $B/nfl/2025 -o out/nfl.json || true
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: out/ }
