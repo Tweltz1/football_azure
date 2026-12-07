@@ -675,6 +675,8 @@ const summary = (l: PlayoffLeague, userId: string) => {
     draftAt: l.settings.draftAt, updatedAt: l.updatedAt,
     ...(row ? { myPlace: row.place, myPoints: Math.round(row.total * 10) / 10 } : {}),
     ...(mine && l.draft.status === 'live' ? { myTurn: teamOnClock(l) === mine.id, picksMade: l.draft.picks.length, totalPicks: totalPicks(l) } : {}),
+    // The app's league card shows your roster filling up: one square per spot, colored by the player's position.
+    ...(mine && l.draft.status !== 'setup' ? { slots: l.settings.slots, myPositions: l.draft.picks.filter((p) => p.teamId === mine.id).map((p) => p.player.position) } : {}),
   };
 };
 
