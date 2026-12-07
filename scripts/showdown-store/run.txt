@@ -1,4 +1,2 @@
-listing
-shots
 submit
 look
