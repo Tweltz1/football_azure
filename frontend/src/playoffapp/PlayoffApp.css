@@ -536,13 +536,16 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .pa-order-move button:disabled { opacity: 0.35; }
 
 /* Walk-up GIF: plays across the top of the clock card while that team is on the clock (not for the picker). */
-.walkup-gif { display: block; width: 100%; height: auto; max-height: 170px; object-fit: cover; border-radius: 10px; margin: 0 0 12px; background: var(--pa-card-strong); }
+.pa-app .playoff-clock.has-walkup { flex-wrap: wrap; }
+.pa-app .playoff-clock.has-walkup .playoff-clock-main { flex: 1 1 0; min-width: 0; }
+.walkup-wrap { flex: 0 0 100%; margin-bottom: 2px; }
+.walkup-gif { display: block; width: auto; height: auto; max-width: 100%; max-height: 180px; border-radius: 10px; }
 .walkup-preview { display: block; width: 100%; max-width: 260px; height: auto; border-radius: 10px; margin: 6px 0 8px; }
 .team-look .gif-picker { margin-top: 8px; }
 
 /* Pick reactions: plain emoji buttons with a count, yours filled in. */
 .pick-react { display: flex; gap: 6px; margin-top: 8px; }
-.pick-react button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; min-width: 52px; padding: 0 12px; border: none; border-radius: 10px; background: var(--pa-card-strong); color: var(--pa-text); font-size: 1.05rem; box-shadow: none; }
+.pick-react button { flex: none; width: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; min-width: 52px; padding: 0 12px; border: none; border-radius: 10px; background: var(--pa-card-strong); color: var(--pa-text); font-size: 1.05rem; box-shadow: none; }
 .pick-react button b { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pick-react button.is-on { background: var(--pa-text); color: var(--pa-bg); }
 .pick-react button:disabled { opacity: 0.6; }

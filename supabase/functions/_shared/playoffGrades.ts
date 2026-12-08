@@ -141,6 +141,26 @@ const LINES: Record<string, string[]> = {
     'Drafted only from the {c}. One Super Bowl team is guaranteed to matter here.',
     'All {c}, all the time. A strong opinion about half of the bracket.',
   ],
+  qbLate: [
+    'Waited until round {r} for a quarterback. {p} has something to prove.',
+    'No quarterback until round {r}. {p} heard about it and is fired up.',
+    'Round {r} quarterback. Either genius or a long January for {p}.',
+    'Let every other team take a quarterback first, then grabbed {p} in round {r}. Cool as ice.',
+  ],
+  qbEarly: [
+    'A quarterback with pick {n}. {p} had better throw it forty times a game.',
+    'Opened with {p}. Every great team starts under center, or so they say.',
+    'Pick {n} on {p}. The rest of this roster is counting on that arm.',
+    'Took {p} at {n}. A quarterback first, questions later.',
+  ],
+  anchor: [
+    'Built around {p}. A fine place to start, and the whole plan.',
+    'Everything rides on {p}, the round one pick. No pressure.',
+    '{p} in round one, then vibes. So far so good.',
+    'Started with {p} and never looked back. Maybe should have looked back once.',
+    'First pick {p}. The {t} better play a lot of football.',
+    'Leaning on {p} and the {t}. A simple plan, and simple plans work.',
+  ],
   gradeA: [
     'Clean draft. Nobody wants to admit it, but it is true.',
     'Top of the class. The rest of the league is checking this roster twice.',
@@ -247,7 +267,10 @@ export function draftGrades(input: GradeInput): TeamGrade[] {
       if (p.player.position === 'K' || p.player.position === 'DEF' || p.auto) continue;
       const s = p.n + 1; const r = rankOf(p);
       if (r - s >= Math.max(12, s * 0.6) && r < worst) out.push({ key: 'reach', weight: 30 + Math.min(40, (r - s) / 2), fill: base });
-      if (s - r >= Math.max(10, r * 0.8)) out.push({ key: 'steal', weight: 28 + Math.min(40, (s - r) / 2), fill: base });
+      if (p.player.position === 'QB' && p.round >= Math.max(5, rounds - 3)) out.push({ key: 'qbLate', weight: 24 + p.round, fill: base });
+      if (p.player.position === 'QB' && p.round === 1) out.push({ key: 'qbEarly', weight: 12, fill: base });
+      if (p.round === 1) out.push({ key: 'anchor', weight: 6, fill: { ...base, t: nick(p.player.team) } });
+      if (s - r >= Math.max(8, r * 0.6)) out.push({ key: 'steal', weight: 28 + Math.min(40, (s - r) / 2), fill: base });
     }
     const byTeam = new Map<string, number>();
     for (const p of mine) byTeam.set(p.player.team, (byTeam.get(p.player.team) ?? 0) + 1);
@@ -276,8 +299,8 @@ export function draftGrades(input: GradeInput): TeamGrade[] {
   const lines = new Map<string, string>();
   for (const g of order) {
     const list = facts.get(g.teamId)!;
-    const fresh = list.filter((f) => !usedKeys.has(f.key) || f.key.startsWith('grade'));
-    const tries = [...fresh, ...list.filter((f) => !fresh.includes(f))];
+    const specific = list.filter((f) => !f.key.startsWith('grade'));
+    const tries = [...specific.filter((f) => !usedKeys.has(f.key)), ...specific.filter((f) => usedKeys.has(f.key)), ...list.filter((f) => f.key.startsWith('grade'))];
     let line = '';
     for (const f of tries) {
       const variants = shuffled(LINES[f.key].map((_, i) => i), `${input.id}:${f.key}:${g.teamId}`);

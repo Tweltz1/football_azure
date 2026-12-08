@@ -1203,7 +1203,7 @@ function DraftGrades({ league, teamName, go, mineOnly = false }) {
   if (!grades.length) return null;
   const mine = grades.find((g) => g.teamId === league.myTeamId);
   const row = (g) => (
-    <li key={g.teamId} className={g.teamId === league.myTeamId ? 'is-me' : ''}>
+    <li key={g.teamId} className={g.teamId === league.myTeamId && !mineOnly ? 'is-me' : ''}>
       <TeamAvatar id={g.teamId} name={teamName(g.teamId)} size={34} />
       <span className="grade-text"><strong>{teamName(g.teamId)}</strong><span>{g.line}</span></span>
       <span className={`grade-mark ${gradeTone(g.grade)}`}>{g.grade}</span>
@@ -1376,8 +1376,8 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   return (
     <>
       {draft.status === 'live' && (
-        <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}`}>
-          {walkup && !myTurn && <img key={`${league.onClock}-${pickCount}`} className="walkup-gif" src={walkup.url} alt={`${teamName(league.onClock)} walk-up GIF`} width={walkup.w} height={walkup.h} />}
+        <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}${walkup && !myTurn ? ' has-walkup' : ''}`}>
+          {walkup && !myTurn && <div className="walkup-wrap"><img key={`${league.onClock}-${pickCount}`} className="walkup-gif" src={walkup.url} alt={`${teamName(league.onClock)} walk-up GIF`} /></div>}
           <div className="playoff-clock-main">
             <TeamAvatar id={league.onClock} name={teamName(league.onClock)} size={52} />
             <div className="playoff-clock-text">
