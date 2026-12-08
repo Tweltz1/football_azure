@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { ComponentProps } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { lift, PRIVACY_URL, ScreenHeader, SectionTitle, StudioCredit, SUPPORT_EMAIL, tap } from '../../components/ui';
+import { lift, PRIVACY_URL, TERMS_URL, ScreenHeader, SectionTitle, StudioCredit, SUPPORT_EMAIL, tap } from '../../components/ui';
 import { useFamily } from '../../lib/family';
 import { WEEKDAYS } from '../../lib/mealPlan';
 import { usePlan } from '../../lib/plan';
@@ -81,6 +81,7 @@ export default function ProfileScreen() {
             onPress: () => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Shop Stride feedback')}`),
           },
           { icon: 'shield-checkmark', label: 'Privacy', onPress: () => Linking.openURL(PRIVACY_URL) },
+          { icon: 'document-text', label: 'Terms', onPress: () => Linking.openURL(TERMS_URL) },
         ])}
         <Text style={{ color: t.textMuted, fontSize: 12, textAlign: 'center', marginTop: 16 }}>
           Shop Stride {Constants.expoConfig?.version ?? ''}
