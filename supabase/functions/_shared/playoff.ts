@@ -94,6 +94,9 @@ export const TEAM_BADGES = ['football', 'star', 'bolt', 'flame', 'crown', 'troph
   'grumpy', 'shades', 'sleepy', 'crybaby', 'hotdog', 'taco', 'pizza', 'nacho', 'donut', 'drumstick', 'cheese', 'couch', 'goat', 'sloth', 'llama', 'duck', 'shark', 'bear', 'owl', 'frog', 'robot', 'alien', 'ghost', 'ufo', 'rocket', 'whistle', 'trophy', 'stache', 'cactus', 'snail', 'egg', 'banana'];
 export interface Settings {
   draftAt: string;
+  /** The draft's real start time (ISO) and the organizer's time zone, for the day-of and one-hour reminders. */
+  draftStartAt?: string;
+  draftTz?: string;
   slots: string[];
   scoring: 'std' | 'half' | 'ppr';
   /** The organizer's changes to the preset's values (playoffScoring.ts keys). Empty = Sleeper's own points. */
@@ -175,6 +178,8 @@ export interface PlayoffLeague {
   viewers: string[];
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
+  /** Timed alerts already sent: draft reminders (for this start time) and NFL games whose kickoff alert went out. */
+  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[] };
   playoffTeamsAutoAt?: string | null;
   /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
   sbKickoff?: string | null;
@@ -191,6 +196,8 @@ export interface PlayoffStore {
   listFor(userId: string): Promise<PlayoffLeague[]>;
   /** Leagues the organizer chose to show to everyone. */
   listFeatured?(): Promise<PlayoffLeague[]>;
+  /** Every league touched in the last few months, for the timed alerts (draft reminders, kickoffs). */
+  listActive?(): Promise<{ league: PlayoffLeague; version: number }[]>;
   findByCode(code: string): Promise<{ league: PlayoffLeague; version: number } | null>;
   remove(id: string): Promise<void>;
   /** Earlier saved copies of the league, newest first (the database keeps one per save). */
@@ -974,6 +981,91 @@ async function pushLiveCards(deps: PlayoffDeps, beforeKey: string, l: PlayoffLea
   if (targets.length) await deps.liveCard.send(targets).catch(() => []);
 }
 
+// ---- Timed alerts (run every few minutes by the database's cron calling POST playoff/tick) ----
+const KICKOFF_LEAD_MS = 30 * 60 * 1000;
+/** How the draft time reads in the organizer's time zone, e.g. "7:00 PM". */
+function draftClock(l: PlayoffLeague): string {
+  const t = l.settings.draftStartAt ? new Date(l.settings.draftStartAt) : null;
+  if (!t) return '';
+  try { return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: l.settings.draftTz || 'America/Chicago' }); } catch { return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); }
+}
+/** Draft day (from 8 hours before) and one hour before, once each per start time. Changes the league when it sends. */
+export function draftReminders(l: PlayoffLeague, nowMs: number) {
+  const notes: { userIds: string[]; title: string; body: string; path: string }[] = [];
+  const at = Date.parse(l.settings.draftStartAt ?? '');
+  if (l.draft.status !== 'setup' || !Number.isFinite(at) || nowMs >= at + 15 * 60 * 1000) return notes;
+  const r = (l.reminders ??= {});
+  if (r.draftKey !== l.settings.draftStartAt) { r.draftKey = l.settings.draftStartAt; r.day = false; r.hour = false; }
+  const who = [...new Set([l.commissionerId, ...l.teams.map((t) => t.ownerId).filter((x): x is string => !!x)])];
+  const path = `/playoffs/${l.id}`;
+  const left = at - nowMs;
+  if (left <= 70 * 60 * 1000) {
+    if (!r.hour) notes.push({ userIds: who, title: `${l.name}: draft in 1 hour`, body: `The playoff draft starts at ${draftClock(l)}. Set your queue now.`, path });
+    r.hour = true; r.day = true;
+  } else if (left <= 8 * 3600 * 1000 && !r.day) {
+    notes.push({ userIds: who, title: `Draft day: ${l.name}`, body: `The playoff draft starts today at ${draftClock(l)}.`, path });
+    r.day = true;
+  }
+  return notes;
+}
+/** Kickoff alerts: 30 minutes before each NFL playoff game, to owners with players in it. Changes the league when it sends. */
+export function kickoffAlerts(l: PlayoffLeague, nowMs: number) {
+  const notes: { userIds: string[]; title: string; body: string; path: string }[] = [];
+  if (l.draft.status !== 'done') return notes;
+  const r = (l.reminders ??= {});
+  const sent = new Set(r.games ?? []);
+  for (const g of l.nflGames ?? []) {
+    const kick = Date.parse(g.date);
+    if (g.state !== 'pre' || sent.has(g.id) || !Number.isFinite(kick) || nowMs < kick - KICKOFF_LEAD_MS || nowMs >= kick) continue;
+    sent.add(g.id);
+    for (const t of l.teams) {
+      if (!t.ownerId) continue;
+      const mine = l.draft.picks.filter((p) => p.teamId === t.id && (p.player.team === g.home || p.player.team === g.away));
+      if (!mine.length) continue;
+      const names = mine.map((p) => p.player.name.split(' ').slice(-1)[0]);
+      notes.push({ userIds: [t.ownerId], title: `Kickoff soon: ${g.away} at ${g.home}`, body: `${mine.length === 1 ? 'Your player' : `${mine.length} of your players`}: ${names.join(', ')}. ${l.name}.`, path: `/playoffs/${l.id}` });
+    }
+  }
+  r.games = [...sent].slice(-40);
+  return notes;
+}
+let lastTick = 0;
+/** One pass over active leagues: draft reminders, then kickoff alerts (playoff schedule from ESPN, once per pass). */
+export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }, deps: PlayoffDeps): Promise<{ leagues: number; alerts: number; skipped?: boolean }> {
+  const nowMs = ctx.now().getTime();
+  if (nowMs - lastTick < 60_000) return { leagues: 0, alerts: 0, skipped: true };
+  lastTick = nowMs;
+  const all = (await deps.store.listActive?.().catch(() => [])) ?? [];
+  let alerts = 0;
+  // The playoff schedule, fetched once and shared: only when some league is drafted and it's playoff season.
+  const month = ctx.now().getUTCMonth();
+  let boards: Partial<Record<Round, NflPlayoffGame[]>> | null = null;
+  if (all.some(({ league }) => league.draft.status === 'done') && (month === 0 || month === 1)) {
+    boards = {};
+    for (const round of ROUNDS) {
+      const season = all.find(({ league }) => league.draft.status === 'done')!.league.season;
+      try { boards[round] = parsePlayoffGames(await ctx.fetchJson(`${ESPN_NFL}?seasontype=3&week=${ESPN_WEEK[round]}&dates=${season}`), round); } catch { /* keep what the league has */ }
+    }
+  }
+  for (const { league, version } of all) {
+    const before = JSON.stringify(league.reminders ?? {});
+    const gamesBefore = JSON.stringify(league.nflGames ?? []);
+    if (boards && league.draft.status === 'done') {
+      for (const round of ROUNDS) {
+        const games = boards[round];
+        if (games?.length) league.nflGames = [...(league.nflGames ?? []).filter((g) => g.round !== round), ...games].sort((a, b) => a.date.localeCompare(b.date));
+      }
+    }
+    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs)];
+    if (JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
+    // Send only what this pass saved, so two passes never double up.
+    if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;
+    await sendAlerts(deps, notes);
+    alerts += notes.length;
+  }
+  return { leagues: all.length, alerts };
+}
+
 async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlerts>) {
   if (!deps.notify) return;
   for (const n of notes) await deps.notify(n.userIds, { title: n.title, body: n.body, path: n.path });
@@ -1018,6 +1110,11 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
 function parseSettings(body: Body, current: Settings, draftStarted: boolean): Settings | string {
   const s = clone(current);
   if ('draftAt' in body) s.draftAt = str(body.draftAt, 40);
+  if ('draftStartAt' in body) {
+    const t = Date.parse(String(body.draftStartAt ?? ''));
+    s.draftStartAt = Number.isFinite(t) ? new Date(t).toISOString() : undefined;
+    s.draftTz = s.draftStartAt ? str(body.draftTz, 60) || undefined : undefined;
+  }
   if ('scoring' in body) {
     const sc = str(body.scoring);
     if (!['std', 'half', 'ppr'].includes(sc)) return 'Scoring must be standard, half PPR or PPR.';
@@ -1121,6 +1218,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   }
   // Public (no sign-in needed): nothing private in it.
   // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
+  // Timed alerts, called every 5 minutes by pg_cron (no sign-in; it only sends alerts that are due, once).
+  if (parts[1] === 'tick' && method === 'POST' && !parts[2]) return ok(await playoffTick(ctx, deps));
   if (parts[1] === 'nfl' && method === 'GET') {
     const season = Math.trunc(Number(parts[2])) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
     const race = deps.nflRace ? await deps.nflRace(season).catch(() => null) : null;

@@ -903,6 +903,12 @@ export function createPlayoffStore(db: SupabaseClient): PlayoffStore {
       if (error) throw error;
       return (data ?? []).map((r) => r.data as PlayoffLeague);
     },
+    async listActive() {
+      const since = new Date(Date.now() - 150 * 86_400_000).toISOString();
+      const { data, error } = await db.from('playoff_leagues').select('data, version').gte('updated_at', since).limit(500);
+      if (error) throw error;
+      return (data ?? []).map((r) => ({ league: r.data as PlayoffLeague, version: Number(r.version) }));
+    },
     async findByCode(code) {
       const { data, error } = await db.from('playoff_leagues').select('data, version').eq('join_code', code).maybeSingle();
       if (error) throw error;

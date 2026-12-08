@@ -5,7 +5,7 @@ import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -980,6 +980,39 @@ test('opening a league answers right away; slow outside refreshes run after the 
   await Promise.all(jobs);
   assert.ok(w.rows.get(id)!.league.viewers.includes('newbie'));
   assert.ok(w.rows.get(id)!.league.bowlsTriedAt);
+});
+
+test('timed alerts: draft day, one hour before, kickoffs for owners with players in the game, each once', () => {
+  const at = Date.parse('2027-01-10T01:00:00Z');
+  const l = {
+    id: 'L', name: 'Dads', commissionerId: 'boss', draft: { status: 'setup', picks: [], order: [] },
+    settings: { draftStartAt: new Date(at).toISOString(), draftTz: 'America/Chicago' },
+    teams: [{ id: 't1', ownerId: 'pat', name: 'P' }, { id: 't2', ownerId: 'sam', name: 'S' }],
+  } as unknown as PlayoffLeague;
+  assert.equal(draftReminders(l, at - 10 * 3600e3).length, 0);
+  let n = draftReminders(l, at - 7 * 3600e3);
+  assert.equal(n.length, 1);
+  assert.match(n[0].body, /7:00 PM/);
+  assert.deepEqual(n[0].userIds.sort(), ['boss', 'pat', 'sam']);
+  assert.equal(draftReminders(l, at - 3 * 3600e3).length, 0);
+  n = draftReminders(l, at - 50 * 60e3);
+  assert.match(n[0].title, /1 hour/);
+  assert.equal(draftReminders(l, at - 40 * 60e3).length, 0);
+  // A new start time starts over.
+  l.settings.draftStartAt = new Date(at + 86_400_000).toISOString();
+  assert.equal(draftReminders(l, at + 86_400_000 - 30 * 60e3).length, 1);
+  // Kickoffs.
+  const k = Date.parse('2027-01-11T18:00:00Z');
+  Object.assign(l, { draft: { status: 'done', order: [], picks: [
+    { n: 1, round: 1, teamId: 't1', player: { id: 'a', name: 'Josh Allen', position: 'QB', team: 'BUF' } },
+    { n: 2, round: 1, teamId: 't2', player: { id: 'b', name: 'Patrick Mahomes', position: 'QB', team: 'KC' } },
+  ] }, nflGames: [{ id: 'g1', round: 'WC', date: new Date(k).toISOString(), state: 'pre', detail: '', home: 'BUF', away: 'DEN', homeScore: null, awayScore: null }] });
+  assert.equal(kickoffAlerts(l, k - 40 * 60e3).length, 0);
+  n = kickoffAlerts(l, k - 25 * 60e3);
+  assert.equal(n.length, 1);
+  assert.deepEqual(n[0].userIds, ['pat']);
+  assert.match(n[0].body, /Allen/);
+  assert.equal(kickoffAlerts(l, k - 20 * 60e3).length, 0);
 });
 
 test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
