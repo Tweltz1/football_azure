@@ -2,6 +2,7 @@ import { supabase } from '../supabaseClient';
 import { isLookCode } from './look';
 import { signIn } from '../AuthContext';
 import { hasAppleSheet, inApp } from '../native/authSession';
+import { canUseDirect, startWebSignIn } from '../native/googleSignIn';
 
 // Saved characters live on the Google account (Supabase auth user metadata), so no new table is needed.
 // If the player has no party character yet but does have a Hood Protocol look, that one is offered.
@@ -45,6 +46,7 @@ export const signInWithGoogle = async (returnTo) => {
     if (result) window.location.reload();
     return result;
   }
+  if (await canUseDirect()) return startWebSignIn(returnTo);
   return supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: returnTo, queryParams: { prompt: 'select_account' } },

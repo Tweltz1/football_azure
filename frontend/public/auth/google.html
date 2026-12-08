@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Signing in…</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0b0e; color: #e8e8ea; font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { height: 100%; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<main><p id="msg">Signing in…</p></main>
+<script>
+// Google sends people back here after "Sign in with Google" (see src/native/googleSignIn.js). Google names this
+// page's address (hood-league.com) on its account chooser, instead of the database's supabase.co address.
+// The iPhone apps opened Google in Apple's sign-in sheet: hand the answer back to the app. The website: back to
+// the page that started sign-in, which finishes it.
+(function () {
+  var hash = window.location.hash.replace(/^#/, '');
+  var params = new URLSearchParams(hash);
+  var state = params.get('state') || '';
+  var APPS = { app: 'com.hoodleague.draft://auth', sv: 'storkview://auth' };
+  var kind = state.split('.')[0];
+  if (APPS[kind]) {
+    window.location.replace(APPS[kind] + '#' + hash);
+    document.getElementById('msg').textContent = 'Going back to the app…';
+    return;
+  }
+  var back = '/';
+  try {
+    var pending = JSON.parse(window.sessionStorage.getItem('hl-google') || 'null');
+    if (pending && typeof pending.returnTo === 'string' && pending.returnTo.charAt(0) === '/' && pending.returnTo.charAt(1) !== '/') back = pending.returnTo;
+    window.sessionStorage.setItem('hl-google-back', hash);
+  } catch (e) { /* storage off: the page just opens signed out */ }
+  window.location.replace(back);
+})();
+</script>
+</body>
+</html>

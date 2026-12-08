@@ -5,7 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { useAuth } from '../AuthContext';
-import { haptic } from './native';
+import { haptic, inPlayoffApp } from './native';
+import { SITE } from './PlayoffWelcome';
 import PlayoffWelcome from './PlayoffWelcome';
 import { ChevronRight, EyeIcon, PersonIcon, PlusIcon, TicketIcon, TrophyIcon } from './icons';
 
@@ -187,6 +188,10 @@ export default function PlayoffAppHome() {
           <li><strong>Most points after the Super Bowl wins.</strong> Plus weekly challenges along the way.</li>
         </ol>
       </section>
+
+      {!inPlayoffApp() && (
+        <p className="pa-web-foot"><a href="/">Hood League</a> · <a href={`${SITE}/privacy.html`}>Privacy</a> · <a href={`${SITE}/terms.html`}>Terms</a></p>
+      )}
 
       {sheet === 'join' && (
         <Sheet title="Join a league" onClose={() => setSheet(null)}>

@@ -6,8 +6,7 @@
 // a gambling risk at App Review. They stay on the website.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { signOut, useAuth } from '../AuthContext';
-import PlayoffLogin from './PlayoffLogin';
+import { useAuth } from '../AuthContext';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { inApp } from '../native/authSession';
@@ -71,29 +70,23 @@ function PlayoffPhoneApp() {
 }
 
 export function PlayoffsApp() {
-  const { user } = useAuth() || {};
-  const [theme, toggleTheme] = usePlayoffTheme();
   if (inPlayoffApp()) return <PlayoffPhoneApp />;
+  return <PlayoffWebApp />;
+}
+
+// The website (hood-league.com/playoffs): the same screens and look as the iPhone app, sized for phones and
+// computers. Money (buy-in, payouts, Venmo) and ESPN team logos stay website only.
+function PlayoffWebApp() {
+  usePlayoffTheme();
   return (
-    <div className="playoff-shell">
-      <header className="playoff-bar">
-        <Link to="/playoffs" className="playoff-brand" aria-label="Playoff leagues">
-          <span className="playoff-brand-mark" aria-hidden="true">🏆</span>
-          <span><strong>Playoff League</strong><small>by Hood League</small></span>
-        </Link>
-        <div className="playoff-bar-right">
-          <button type="button" className="playoff-theme" onClick={toggleTheme} aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} title={theme === 'light' ? 'Dark mode' : 'Light mode'}>
-            {theme === 'light' ? '🌙' : '☀️'}
-          </button>
-          <a href="/" className="playoff-back">Hood League</a>
-          {user && <button type="button" className="playoff-link" onClick={signOut}>Log out</button>}
-        </div>
-      </header>
-      <main className="playoff-main">
+    <div className="playoff-shell pa-app pa-web">
+      <main className="pa-main">
         <Routes>
-          <Route path="/playoffs" element={<PlayoffsHome />} />
+          <Route path="/playoffs" element={<PlayoffAppHome />} />
+          <Route path="/playoffs/account" element={<PlayoffAccount />} />
           <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
           <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
+          <Route path="*" element={<PlayoffAppHome />} />
         </Routes>
       </main>
     </div>
@@ -101,85 +94,6 @@ export function PlayoffsApp() {
 }
 
 // ---- League list ---------------------------------------------------------------
-
-export function PlayoffsHome() {
-  const navigate = useNavigate();
-  const [leagues, setLeagues] = useState(null);
-  const [error, setError] = useState('');
-  const [name, setName] = useState('');
-  const [link, setLink] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    axios.get(api('')).then((r) => setLeagues(r.data)).catch((e) => { setLeagues([]); setError(errText(e)); });
-  }, []);
-
-  const create = async (event) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    setBusy(true);
-    try {
-      const r = await axios.post(api(''), { name: name.trim() });
-      navigate(`/playoffs/${r.data.id}`);
-    } catch (e) { setError(errText(e)); setBusy(false); }
-  };
-
-  const open = async (event) => {
-    event.preventDefault();
-    const text = link.trim();
-    const byLink = /\/playoffs\/([a-z0-9]{6,40})\/?(?:[?#].*)?$/i.exec(text);
-    if (byLink && byLink[1].toLowerCase() !== 'join') { navigate(`/playoffs/${byLink[1].toLowerCase()}?join=1`); return; }
-    const code = (/\/join\/([a-z0-9-]+)/i.exec(text) || [null, text])[1];
-    navigate(`/playoffs/join/${encodeURIComponent(code.replace(/[^a-z0-9]/gi, ''))}`);
-  };
-
-  return (
-    <div className="playoff-page">
-      <section className="playoff-intro">
-        <h1>Playoff league</h1>
-        <p className="playoff-muted">Draft one team of players from NFL playoff teams. No bench, no waivers. Points add up every round through the Super Bowl.</p>
-      </section>
-
-      {error && <p className="playoff-error">{error}</p>}
-
-      <section className="playoff-card">
-        <h2>Your playoff leagues</h2>
-        {leagues === null && <p className="playoff-muted">Loading...</p>}
-        {leagues && !leagues.length && <p className="playoff-muted">None yet. Join with your organizer's code, or start one below.</p>}
-        <ul className="playoff-list">
-          {(leagues || []).map((l) => (
-            <li key={l.id}>
-              <Link to={`/playoffs/${l.id}`}>
-                <strong>{l.name}</strong>
-                <span>{l.season} season · {l.teams} teams · {l.status === 'setup' ? 'Draft not started' : l.status === 'live' ? 'Drafting now' : 'Drafted'}
-                  {l.myTeam ? ` · You: ${l.myTeam}` : ''}{l.isCommissioner ? ' · Organizer' : ''}{l.featured ? ' · Demo, view only' : ''}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="playoff-two">
-        <form className="playoff-card" onSubmit={open}>
-          <h2>Join a league</h2>
-          <p className="playoff-muted">Type the code from your organizer (or paste their link).</p>
-          <div className="playoff-row">
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="League code, like K7QP3M" aria-label="League code or link" autoCapitalize="characters" autoCorrect="off" />
-            <button type="submit" className="playoff-primary" disabled={!link.trim()}>Join</button>
-          </div>
-        </form>
-        <form className="playoff-card" onSubmit={create}>
-          <h2>Start a playoff league</h2>
-          <p className="playoff-muted">You'll be the organizer: you set it up and run the draft.</p>
-          <div className="playoff-row">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="League name" maxLength={80} aria-label="League name" />
-            <button type="submit" className="playoff-primary" disabled={busy || !name.trim()}>Create</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
 
 // ---- Join link: hood-league.com/playoffs/join/CODE ----------------------------
 
@@ -249,18 +163,17 @@ export function PlayoffLeaguePage() {
     } catch (e) { setError(errText(e)); haptic('error'); return false; }
   }, [leagueId]);
 
-  if (needLogin) return inPlayoffApp() ? <PlayoffWelcome /> : <PlayoffLogin />;
+  if (needLogin) return <PlayoffWelcome />;
   if (!league) {
     return (
       <div className="playoff-page">
-        {inPlayoffApp() && <AppNavBar />}
+        <AppNavBar />
         {error ? <p className="playoff-error">{error} <Link to="/playoffs">Back to playoff leagues</Link></p> : <p className="playoff-muted">Loading playoff league...</p>}
       </div>
     );
   }
 
-  const phone = inPlayoffApp();
-  const main = [['home', 'Home', '🏠', HomeIcon], ['myteam', 'My team', '⭐', ShieldIcon], ['draft', 'Draft', '📋', DraftIcon], ['standings', 'Standings', '🏆', TrophyIcon]];
+  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], ['draft', 'Draft', DraftIcon], ['standings', 'Standings', TrophyIcon]];
   const more = [
     ['rosters', 'All teams'],
     ['mock', 'Mock draft'],
@@ -280,7 +193,7 @@ export function PlayoffLeaguePage() {
 
   return (
     <div className="playoff-page playoff-league">
-      {phone && <AppNavBar />}
+      <AppNavBar />
       <OnClockBuzz league={league} />
       <header className="playoff-top playoff-hero">
         <div className="playoff-hero-main">
@@ -334,13 +247,13 @@ export function PlayoffLeaguePage() {
         </div>
       )}
       <nav className="playoff-tabbar" aria-label="Playoff league sections">
-        {main.map(([key, label, icon, Icon]) => (
+        {main.map(([key, label, Icon]) => (
           <button key={key} type="button" className={current === key ? 'active' : ''} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
-            <span aria-hidden="true">{phone ? <Icon size={23} /> : icon}</span>{label}
+            <span aria-hidden="true"><Icon size={23} /></span>{label}
           </button>
         ))}
         <button type="button" className={inMore || moreOpen ? 'active' : ''} aria-expanded={moreOpen} onClick={() => { haptic('select'); setMoreOpen(!moreOpen); }}>
-          <span aria-hidden="true">{phone ? <MoreIcon size={23} /> : '☰'}</span>More
+          <span aria-hidden="true"><MoreIcon size={23} /></span>More
         </button>
       </nav>
     </div>
@@ -445,7 +358,7 @@ function Overview({ league, act, teamName, go }) {
   return (
     <>
       {needsJoin && <ClaimTeam league={league} act={act} />}
-      {inPlayoffApp() && status === 'done' && <GameDay league={league} row={row} />}
+      {status === 'done' && <GameDay league={league} row={row} />}
 
       {status === 'setup' && league.joinCode && (
         <section className="playoff-card playoff-invite">
@@ -1813,10 +1726,10 @@ function Setup({ league, act }) {
           <input type="checkbox" checked={!!league.publicView} onChange={(e) => act('settings', { publicView: e.target.checked }, e.target.checked ? 'Anyone with the link can look now.' : 'Only league members can look now.')} />
           <span><strong>Let anyone look</strong> (view only, no sign-in): {siteOrigin()}/playoffs/{league.id}. Turn it off any time.</span>
         </label>
-        <label className="playoff-check">
+        {(league.featured || league.canFeature) && <label className="playoff-check">
           <input type="checkbox" checked={!!league.featured} onChange={(e) => act('settings', { featured: e.target.checked }, e.target.checked ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')} />
           <span><strong>Show in everyone's Playoffs list</strong> (signed-in people see it under Your playoff leagues, view only).</span>
-        </label>
+        </label>}
       </section>
 
       <form className="playoff-card" onSubmit={saveBasics}>
@@ -1951,4 +1864,4 @@ function Backups({ league, act }) {
   );
 }
 
-export default PlayoffsHome;
+export default PlayoffsApp;

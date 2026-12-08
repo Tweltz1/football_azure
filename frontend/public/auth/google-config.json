@@ -1,0 +1,4 @@
+{
+  "direct": true,
+  "note": "Google sign-in goes straight to Google and back through hood-league.com/auth/google (weltzcraft.com/auth/google for Curbsy and Stork View). Set false to fall back to the old Supabase page."
+}
