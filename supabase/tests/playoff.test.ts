@@ -5,7 +5,7 @@ import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -1146,4 +1146,64 @@ test('draft order follows bowl scores the moment the last score is in, typed by 
   await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
   l = (await w.call('boss', 'POST', `playoff/${id}/start`, {}))!.body as PlayoffLeague;
   assert.deepEqual(l.draft.order, [a, b, c]);
+});
+
+test('bowl tiebreaks: same total goes to the higher single-team score (45-5 beats 25-25), then the most total yards', () => {
+  const l = { teams: [
+    { id: 'even', bowlPoints: 50, bowlHigh: 25, bowlYards: 900 },
+    { id: 'blowout', bowlPoints: 50, bowlHigh: 45, bowlYards: 500 },
+    { id: 'yardsA', bowlPoints: 40, bowlHigh: 30, bowlYards: 700 },
+    { id: 'yardsB', bowlPoints: 40, bowlHigh: 30, bowlYards: 810 },
+    { id: 'top', bowlPoints: 70, bowlHigh: 40, bowlYards: 600 },
+  ] } as unknown as PlayoffLeague;
+  assert.deepEqual(bowlOrder(l), ['top', 'blowout', 'even', 'yardsB', 'yardsA']);
+});
+
+test('bowl picks: one team locked in by kickoff, the others can still switch to games that have not started', async () => {
+  const w = world();
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/join`, { name: 'Boss' });
+  await w.call('ann', 'POST', `playoff/${id}/join`, { name: 'Ann' });
+  await w.call('bob', 'POST', `playoff/${id}/join`, { name: 'Bob' });
+  const g = (gid: string, name: string, date: string, state: 'pre' | 'in' | 'post') => ({ id: gid, name, date, matchup: 'A vs B', state, total: null, high: null, yards: null });
+  const row = w.rows.get(id)!;
+  // Clock is 2027-01-08T23:00Z: the Sugar Bowl is being played, the rest are later.
+  row.league.bowlGames = [g('1', 'Sugar Bowl', '2027-01-08T22:00Z', 'in'), g('2', 'Rose Bowl', '2027-01-09T18:00Z', 'pre'),
+    g('3', 'Orange Bowl', '2027-01-10T18:00Z', 'pre'), g('4', 'Cotton Bowl', '2027-01-10T22:00Z', 'pre'), g('5', 'Fiesta Bowl', '2027-01-11T01:00Z', 'pre')];
+  row.league.settings.bowls = ['Sugar Bowl', 'Rose Bowl', 'Orange Bowl', 'Cotton Bowl', 'Fiesta Bowl'];
+  const l = row.league;
+  const team = (u: string) => l.teams.find((t) => t.ownerId === u)!;
+  team('ann').bowl = 'Sugar Bowl'; team('bob').bowl = 'Rose Bowl'; team('boss').bowl = 'Orange Bowl';
+  // Ann's game kicked off: she is locked in.
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Cotton Bowl' }))!.status, 400);
+  // Bob still switches to an open game, and again, but not into the game that started.
+  let r = await w.call('bob', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Cotton Bowl' });
+  assert.equal(r!.status, 200);
+  r = await w.call('bob', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Fiesta Bowl' });
+  assert.equal((r!.body as PlayoffLeague).teams.find((t) => t.ownerId === 'bob')!.bowl, 'Fiesta Bowl');
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/bowls/pick`, { bowl: 'Sugar Bowl' }))!.status, 400);
+  // Trades between two teams whose games haven't started still work.
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: team('boss').id }))!.status, 200);
+});
+
+test('chat @mentions also find people by name (full, or a first name nobody shares) and the organizer without a team', async () => {
+  const sent: { userIds: string[]; title: string }[] = [];
+  const w = world({ notify: async (userIds: string[], note: { title: string }) => { sent.push({ userIds, ...note }); return userIds.length; } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  await w.call('bob', 'POST', `playoff/${id}/join`, {});
+  const row = w.rows.get(id)!;
+  row.league.commissionerName = 'Tyler W';
+  row.league.teams.find((t) => t.ownerId === 'ann')!.ownerName = 'Ann Lee';
+  row.league.teams.find((t) => t.ownerId === 'bob')!.ownerName = 'Bob Ray';
+  const mentioned = async (text: string) => { sent.length = 0; w.tick(2000); await w.call('bob', 'POST', `playoff/${id}/chat`, { text }); return sent.filter((s) => s.title.includes('mentioned')).flatMap((s) => s.userIds).sort(); };
+  assert.deepEqual(await mentioned('@Ann Lee nice'), ['ann']);
+  assert.deepEqual(await mentioned('hey @ann what up'), ['ann']);
+  assert.deepEqual(await mentioned('@tyler when is the draft'), ['boss']);
+  assert.deepEqual(await mentioned('@annie hi'), []);
+  // Test alert from Account says how many phones it reached.
+  const t = await w.call('ann', 'POST', 'playoff/alerts-test', {});
+  assert.deepEqual(t!.body, { sent: 1 });
 });

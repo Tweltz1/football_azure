@@ -531,3 +531,6 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .pa-picture-cols small { color: var(--pa-muted); font-size: 0.75rem; }
 .pa-seed { width: 12px; color: var(--pa-muted); font-variant-numeric: tabular-nums; }
 .pa-pct { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+.pa-order-move { display: flex; gap: 6px; }
+.pa-order-move button { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--pa-card-strong); color: inherit; font-size: 1.05rem; font-weight: 700; }
+.pa-order-move button:disabled { opacity: 0.35; }

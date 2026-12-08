@@ -498,26 +498,50 @@ function draftOrderState(league) {
 }
 
 // The draft order the bowl scores set so far (or the organizer's order), with each team's bowl total.
-function DraftOrderCard({ league, go }) {
+// The organizer can change it right here: move teams up or down, or go back to bowl-score order.
+function DraftOrderCard({ league, go, act }) {
   const { manual, order, played, settled } = draftOrderState(league);
-  if (!order.length || (!manual && !league.teams.some((t) => t.bowl))) return null;
+  const [editing, setEditing] = useState(false);
+  const comm = league.isCommissioner && act;
+  if (!order.length || (!manual && !comm && !league.teams.some((t) => t.bowl))) return null;
+  const move = (i, d) => {
+    const ids = order.map((t) => t.id);
+    const j = i + d;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    act('order', { order: ids });
+  };
+  const ranked = settled || editing;
   return (
     <section className="playoff-card pa-order-card">
       <div className="playoff-head">
         <h2>Draft order</h2>
-        <button type="button" className="playoff-link" onClick={() => go('bowls')}>Bowl games</button>
+        {comm
+          ? <button type="button" className="playoff-link" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Change order'}</button>
+          : <button type="button" className="playoff-link" onClick={() => go('bowls')}>Bowl games</button>}
       </div>
-      <p className="playoff-muted">{manual ? 'Set by the organizer.' : !settled ? `Not set yet. This is the order from bowl scores so far (${played} of ${league.teams.length} played). It's final once every bowl game is played; highest score picks first.` : 'Bowl scores are in. Highest score picks first.'}</p>
+      <p className="playoff-muted">{editing ? 'Move teams up or down. Your order stays until you go back to bowl scores.' : manual ? 'Set by the organizer.' : !settled ? `Not set yet. This is the order from bowl scores so far (${played} of ${league.teams.length} played). It's final once every bowl game is played; highest score picks first. Ties go to the higher single-team score, then the most total yards.` : 'Bowl scores are in. Highest score picks first.'}</p>
       <ol className="pa-order">
         {order.map((t, i) => (
           <li key={t.id} className={t.id === league.myTeamId ? 'is-me' : ''}>
-            <span className="pa-order-n">{settled || t.bowlPoints != null ? i + 1 : '-'}</span>
+            <span className="pa-order-n">{ranked || t.bowlPoints != null ? i + 1 : '-'}</span>
             <TeamAvatar id={t.id} name={t.name} size={26} />
             <span className="pa-order-name"><strong>{t.name}</strong><small>{t.bowl || 'No bowl yet'}</small></span>
-            <span className="pa-order-pts">{t.bowlPoints != null ? t.bowlPoints : '-'}</span>
+            {editing
+              ? <span className="pa-order-move">
+                  <button type="button" aria-label={`Move ${t.name} up`} onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
+                  <button type="button" aria-label={`Move ${t.name} down`} onClick={() => move(i, 1)} disabled={i === order.length - 1}>↓</button>
+                </span>
+              : <span className="pa-order-pts">{t.bowlPoints != null ? t.bowlPoints : '-'}</span>}
           </li>
         ))}
       </ol>
+      {editing && (
+        <div className="playoff-row">
+          {manual && <button type="button" onClick={() => act('order', { mode: 'bowl' }, 'Back to bowl-score order.')}>Use bowl scores</button>}
+          <button type="button" onClick={() => act('order', { mode: 'random' }, 'Shuffled.')}>Random</button>
+        </div>
+      )}
     </section>
   );
 }
@@ -674,7 +698,7 @@ function Overview({ league, act, teamName, go }) {
         </section>
       )}
 
-      {status === 'setup' && <DraftOrderCard league={league} go={go} />}
+      {status === 'setup' && <DraftOrderCard league={league} go={go} act={act} />}
       {status === 'setup' && <PlayoffPicture league={league} go={go} />}
 
       {status === 'setup' && (
@@ -1513,9 +1537,13 @@ function DraftChat({ league, act }) {
   const before = text.slice(0, caret);
   const at = before.lastIndexOf('@');
   const query = at >= 0 && (at === 0 || /\s/.test(before[at - 1])) ? before.slice(at + 1) : null;
-  const teams = league.teams.filter((t) => t.id !== league.myTeamId);
+  // Teams (found by team or owner name), plus the organizer by name when they don't have a team.
+  const bossHasTeam = league.teams.some((t) => t.ownerId && t.ownerId === league.commissionerId);
+  const boss = !bossHasTeam && !league.isCommissioner && league.commissionerName && !league.commissionerName.includes('@')
+    ? [{ id: `boss-${league.id}`, name: league.commissionerName, ownerName: 'Organizer' }] : [];
+  const teams = [...league.teams.filter((t) => t.id !== league.myTeamId), ...boss];
   const matches = query != null && query.length <= 30 && !/\n/.test(query)
-    ? teams.filter((t) => t.name.toLowerCase().includes(query.toLowerCase())).slice(0, 6) : [];
+    ? teams.filter((t) => [t.name, t.ownerName].some((n) => n && n.toLowerCase().includes(query.toLowerCase()))).slice(0, 6) : [];
   const exact = matches.length === 1 && matches[0].name.toLowerCase() === (query || '').toLowerCase();
   const mention = (t) => {
     const next = `${text.slice(0, at)}@${t.name} ${text.slice(caret)}`;
@@ -1525,7 +1553,7 @@ function DraftChat({ league, act }) {
     requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
   };
   const myName = league.teams.find((t) => t.id === league.myTeamId)?.name;
-  const names = league.teams.map((t) => t.name).sort((a, b) => b.length - a.length);
+  const names = [...league.teams.map((t) => t.name), ...(league.commissionerName && !league.commissionerName.includes('@') ? [league.commissionerName] : [])].sort((a, b) => b.length - a.length);
   const withMentions = (str) => {
     const out = [];
     let rest = str;
@@ -2196,7 +2224,7 @@ function Bowls({ league, act, teamName }) {
             <p>Your game, the <strong>{myTeam.bowl}</strong>, already kicked off, so it's locked in.{myTeam.bowlPoints != null ? ` Final total: ${myTeam.bowlPoints}.` : ''}</p>
           ) : (
             <>
-              <p className="playoff-muted">You have the <strong>{myTeam.bowl}</strong>. Pick any open game below. You can switch as often as you like until kickoff.</p>
+              <p className="playoff-muted">{myTeam.bowl ? <>You have the <strong>{myTeam.bowl}</strong>. </> : "You don't have a bowl game yet. "}Pick any open game below. You can switch as often as you like until kickoff. Other teams' games kicking off doesn't lock yours.</p>
               <ul className="playoff-paylist playoff-bowl-pick">
                 {drawList.map((g) => {
                   const holder = league.teams.find((t) => t.bowl === g.name);
@@ -2220,12 +2248,12 @@ function Bowls({ league, act, teamName }) {
       {(offers.length > 0 || (myTeam && open && assigned)) && (
         <section className="playoff-card">
           <h2>Bowl trades</h2>
-          {myTeam && open && assigned && (
+          {myTeam && open && assigned && myTeam.bowl && !bowlLocked(gameOf(myTeam.bowl)) && (
             <div className="playoff-row">
               <span>Trade my {myTeam.bowl || 'bowl'} with</span>
               <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Team to trade with">
                 <option value="">choose a team</option>
-                {league.teams.filter((t) => t.id !== myTeam.id && t.bowl).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.bowl})</option>)}
+                {league.teams.filter((t) => t.id !== myTeam.id && t.bowl && !bowlLocked(gameOf(t.bowl))).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.bowl})</option>)}
               </select>
               <button type="button" className="playoff-primary" disabled={!target} onClick={async () => { if (await act('bowls/offer', { toTeamId: target }, 'Trade offered.')) setTarget(''); }}>Offer trade</button>
             </div>
