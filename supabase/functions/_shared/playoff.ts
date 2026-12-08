@@ -60,7 +60,9 @@ export interface BowlOffer { id: string; fromTeam: string; toTeam: string; at: s
 
 export interface PlayoffTeamSeed { team: string; seed: number; conf: 'AFC' | 'NFC' }
 export interface PickedPlayer { id: string; name: string; position: string; team: string }
-export interface Pick { n: number; round: number; teamId: string; player: PickedPlayer; slot: string; at: string; by: string; auto?: boolean }
+export interface Pick { n: number; round: number; teamId: string; player: PickedPlayer; slot: string; at: string; by: string; auto?: boolean;
+  /** Set when the organizer swapped the player after the pick: who it was before. */
+  fixedFrom?: string }
 export interface ChatLine { id: string; userId: string; name: string; text: string; at: string }
 export const MAX_TEAMS = 40;
 export interface FantasyTeam {
@@ -78,7 +80,14 @@ export interface FantasyTeam {
   paid: 'no' | 'marked' | 'yes';
   paidAt: string | null;
   prediction: { winner: string; winnerScore: number; loserScore: number } | null;
+  /** The team's badge color (one of TEAM_COLORS); unset = a color picked from the team id. */
+  color?: string;
+  /** The team's badge picture (one of TEAM_BADGES); unset = the team's initials. */
+  badge?: string;
 }
+/** Colors and built-in pictures a team can pick for its badge (no uploads, so nothing to moderate). */
+export const TEAM_COLORS = ['#5b3fe0', '#0f8a57', '#d9480f', '#1971c2', '#c2255c', '#2b8a3e', '#e67700', '#7048e8', '#0c8599', '#a61e4d', '#5c940d', '#364fc7', '#e03131', '#212529', '#f08c00', '#862e9c'];
+export const TEAM_BADGES = ['football', 'star', 'bolt', 'flame', 'crown', 'trophy', 'mountain', 'wave', 'paw', 'target', 'anchor', 'skull'];
 export interface Settings {
   draftAt: string;
   slots: string[];
@@ -122,6 +131,8 @@ export interface PlayoffLeague {
     clockAt?: string | null;
     /** Seconds left on a paused clock. */
     pausedLeft?: number | null;
+    /** The organizer paused the draft: only the organizer can pick until it resumes. Works with or without a timer. */
+    hold?: boolean;
   };
   chat?: ChatLine[];
   /** When each member last got a chat alert for this league (alerts are spaced out so a busy chat doesn't buzz all night). */
@@ -429,8 +440,9 @@ export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]):
 function addPick(l: PlayoffLeague, teamId: string, player: PickedPlayer, slot: string, at: string, by: string, auto = false) {
   const n = l.draft.picks.length;
   l.draft.picks.push({ n, round: Math.floor(n / l.draft.order.length) + 1, teamId, player, slot, at, by, ...(auto ? { auto: true } : {}) });
-  l.draft.clockAt = at;
-  l.draft.pausedLeft = null;
+  // While the organizer holds the draft, the next team's clock waits too.
+  l.draft.clockAt = l.draft.hold ? null : at;
+  l.draft.pausedLeft = l.draft.hold ? (l.settings.pickSeconds || null) : null;
   if (l.draft.picks.length >= totalPicks(l)) { l.draft.status = 'done'; l.draft.doneAt = at; l.draft.clockAt = null; l.pointsUpdatedAt = null; }
 }
 
@@ -697,7 +709,7 @@ export function view(l: PlayoffLeague, userId: string) {
     myTeamId: myTeam?.id ?? null,
     onClock: teamOnClock(l),
     clockLeft: clockLeft(l, Date.now()),
-    paused: l.draft.status === 'live' && !l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0,
+    paused: l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0)),
     chat: (l.chat ?? []).slice(-100),
     totalPicks: totalPicks(l),
     standings: standings(l),
@@ -1180,6 +1192,23 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (l.teams.some((t) => t.id !== team.id && t.name.toLowerCase() === name.toLowerCase())) return bad(`There's already a team called ${name}.`);
         team.name = name;
       });
+    case 'look':
+      // A team's owner (or the organizer) picks the team's badge color and picture.
+      return mutate(ctx, deps, id, (l) => {
+        const team = l.teams.find((t) => t.id === str(body.teamId));
+        if (!team) return bad('Pick a team.');
+        if (team.ownerId !== userId && !isComm(l)) return forbidden();
+        if ('color' in body) {
+          const c = str(body.color).toLowerCase();
+          if (c && !TEAM_COLORS.includes(c)) return bad('Pick one of the colors.');
+          if (c) team.color = c; else delete team.color;
+        }
+        if ('badge' in body) {
+          const b = str(body.badge);
+          if (b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
+          if (b) team.badge = b; else delete team.badge;
+        }
+      });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));
@@ -1225,6 +1254,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const team = l.teams.find((t) => t.id === teamId);
         if (!team) return bad('Nobody is on the clock.');
         if (!isComm(l) && team.ownerId !== userId) return forbidden(`It's ${team.name}'s pick.`);
+        if (!isComm(l) && l.draft.hold) return bad('The organizer paused the draft. Picks open again when it resumes.');
         let player: PickedPlayer | null = null;
         const custom = body.custom && typeof body.custom === 'object' ? body.custom as Body : null;
         if (custom) {
@@ -1260,20 +1290,22 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         for (const k of Object.keys(l)) delete (l as unknown as Record<string, unknown>)[k];
         Object.assign(l, clone(backup.league), keep);
         // A live draft restarts the clock for the team that's up, so nobody gets auto-picked right away.
-        if (l.draft.status === 'live') { l.draft.clockAt = now(); l.draft.pausedLeft = null; }
+        if (l.draft.status === 'live') { l.draft.clockAt = l.draft.hold ? null : now(); l.draft.pausedLeft = null; }
       });
     }
     case 'pause':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
         if (l.draft.status !== 'live') return bad('The draft is not running.');
-        if (!l.settings.pickSeconds) return bad('Turn on a pick timer first.');
+        const secs = l.settings.pickSeconds ?? 0;
         if (body.resume === true) {
-          const left = l.draft.pausedLeft ?? l.settings.pickSeconds;
-          l.draft.clockAt = new Date(ctx.now().getTime() - (l.settings.pickSeconds - left) * 1000).toISOString();
+          l.draft.hold = false;
+          const left = l.draft.pausedLeft ?? secs;
+          l.draft.clockAt = new Date(ctx.now().getTime() - Math.max(0, secs - left) * 1000).toISOString();
           l.draft.pausedLeft = null;
-        } else if (l.draft.clockAt) {
-          l.draft.pausedLeft = clockLeft(l, ctx.now().getTime());
+        } else {
+          l.draft.hold = true;
+          if (l.draft.clockAt) l.draft.pausedLeft = secs ? clockLeft(l, ctx.now().getTime()) : null;
           l.draft.clockAt = null;
         }
       });
@@ -1307,6 +1339,46 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         l.chat = [...(l.chat ?? []), line].slice(-200);
         chatNotes = chatAlerts(l, line, ctx.now().getTime());
       }).then(async (res) => { if (res.status === 200) await sendAlerts(deps, chatNotes); return res; });
+    case 'fix':
+      // Organizer swaps the player on any pick already made (someone tapped the wrong name). Nothing else moves.
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        const pick = l.draft.picks.find((p) => p.n === Number(body.n));
+        if (!pick) return bad('That pick was not found.');
+        const team = l.teams.find((t) => t.id === pick.teamId);
+        let player: PickedPlayer | null = null;
+        const custom = body.custom && typeof body.custom === 'object' ? body.custom as Body : null;
+        if (custom) {
+          const name = str(custom.name, 60);
+          const position = slotPos(str(custom.position).toUpperCase());
+          const nfl = str(custom.team).toUpperCase();
+          if (!name || !['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].includes(position) || !NFL_TEAMS.includes(nfl)) return bad('Give the player a name, position and NFL team.');
+          player = { id: `custom-${shortId()}`, name, position, team: nfl };
+        } else {
+          const p = poolOf(ctx, deps).find((x: Player) => x.id === str(body.playerId));
+          if (!p) return bad('Pick a player from the list.');
+          player = { id: p.id, name: p.name, position: slotPos(p.position), team: p.team };
+        }
+        if (player.id === pick.player.id) return bad(`${player.name} is already that pick.`);
+        if (!l.settings.playoffTeams.some((t) => t.team === player!.team)) return bad(`${player.team} is not a playoff team.`);
+        const others = l.draft.picks.filter((p) => p !== pick);
+        if (others.some((p) => p.player.id === player!.id)) {
+          if (!sharedPositions(l, poolOf(ctx, deps)).has(player.position)) return bad(`${player.name} was already drafted.`);
+          if (others.some((p) => p.teamId === pick.teamId && p.player.id === player!.id)) return bad(`${team?.name ?? 'That team'} already has ${player.name}.`);
+        }
+        // Same roster spot if he fits it, otherwise another open spot on that team.
+        let slot: string | null = pick.slot === player.position || (pick.slot === 'FLX' && FLEX_OK.includes(player.position)) ? pick.slot : null;
+        if (!slot) {
+          const was = l.draft.picks;
+          l.draft.picks = others;
+          slot = openSlotFor(l, pick.teamId, player.position);
+          l.draft.picks = was;
+        }
+        if (!slot) return bad(`${team?.name ?? 'That team'} has no open spot for a ${player.position}. Pick a ${pick.slot === 'FLX' ? 'RB, WR or TE' : pick.slot}.`);
+        const old = pick.player;
+        if (!others.some((p) => p.player.id === old.id)) { delete l.points[old.id]; delete l.yards[old.id]; }
+        pick.player = player; pick.slot = slot; pick.fixedFrom = old.name;
+      });
     case 'undo':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
@@ -1314,7 +1386,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const last = l.draft.picks.pop()!;
         delete l.points[last.player.id]; delete l.yards[last.player.id];
         if (l.draft.status === 'done') { l.draft.status = 'live'; l.draft.doneAt = null; }
-        l.draft.clockAt = now(); l.draft.pausedLeft = null;
+        l.draft.clockAt = l.draft.hold ? null : now(); l.draft.pausedLeft = l.draft.hold ? (l.settings.pickSeconds || null) : null;
       });
     case 'reset':
       return mutate(ctx, deps, id, (l) => {

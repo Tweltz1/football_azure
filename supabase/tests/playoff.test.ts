@@ -784,3 +784,59 @@ test('round alerts: each owner hears their place when a round goes final; the la
   l.roundsFinal = { WC: true, DIV: true, CONF: true, SB: true };
   assert.equal(roundAlerts({ WC: true, DIV: true, CONF: true }, l)[0].title, 'Fam is final');
 });
+
+test('organizer draft controls: pause without a timer, pick for a team, fix a wrong pick', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'FLX'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  const [a] = l.teams;
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: l.teams.map((t) => t.id) });
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: a.id });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  // Pause works with no pick timer; the member can't pick, the organizer can pick for them.
+  l = (await w.call('boss', 'POST', `playoff/${id}/pause`))!.body as PlayoffLeague;
+  assert.equal((l as PlayoffLeague & { paused: boolean }).paused, true);
+  const held = await w.call('pat', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' });
+  assert.equal(held!.status, 400);
+  assert.match(String(held!.body), /paused/);
+  l = (await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' }))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks[0].teamId, a.id);
+  assert.equal((l as PlayoffLeague & { paused: boolean }).paused, true);
+  await w.call('boss', 'POST', `playoff/${id}/pause`, { resume: true });
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  l = (await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-3' }))!.body as PlayoffLeague;
+  // Fix: only the organizer; swap the QB for another QB; a taken player or a wrong-position player is refused.
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/fix`, { n: 0, playerId: 'sleeper-4' }))!.status, 403);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/fix`, { n: 0, playerId: 'sleeper-2' }))!.status, 400);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/fix`, { n: 0, playerId: 'sleeper-BUF' }))!.status, 400);
+  // B's FLX pick (James Cook) becomes Rashee Rice (WR fits FLX); B's QB pick stays.
+  l = (await w.call('boss', 'POST', `playoff/${id}/fix`, { n: 2, playerId: 'sleeper-6' }))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks[2].player.name, 'Rashee Rice');
+  assert.equal(l.draft.picks[2].fixedFrom, 'James Cook');
+  assert.equal(l.draft.picks[2].slot, 'FLX');
+  // James Cook is back on the list.
+  const pool = (await w.call('pat', 'GET', `playoff/${id}/players`))!.body as { id: string }[];
+  assert.ok(pool.some((p) => p.id === 'sleeper-3'));
+});
+
+test('team look: owner or organizer picks a badge color and picture from the built-in lists', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  const [a, b] = l.teams;
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: a.id });
+  l = (await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: a.id, color: '#E03131', badge: 'bolt' }))!.body as PlayoffLeague;
+  assert.equal(l.teams[0].color, '#e03131');
+  assert.equal(l.teams[0].badge, 'bolt');
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: b.id, color: '#e03131' }))!.status, 403);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: a.id, color: 'red' }))!.status, 400);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: a.id, badge: 'https://x/y.png' }))!.status, 400);
+  l = (await w.call('boss', 'POST', `playoff/${id}/look`, { teamId: a.id, badge: '' }))!.body as PlayoffLeague;
+  assert.equal(l.teams[0].badge, undefined);
+  // Saving the team list keeps the look.
+  l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: l.teams.map((t) => ({ id: t.id, name: t.name })) }))!.body as PlayoffLeague;
+  assert.equal(l.teams[0].color, '#e03131');
+});
