@@ -1,0 +1,7100 @@
+[
+  {
+    "file" : "00.jpg",
+    "labels" : [
+      {
+        "conf" : 0.98797112703323364,
+        "label" : "fn:butter",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.97746604681015015,
+        "label" : "fn:milk",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.85611522197723389,
+        "label" : "container",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.8551211953163147,
+        "label" : "bottle",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.79828041791915894,
+        "label" : "jar",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.62130653858184814,
+        "label" : "appliance",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.62130653858184814,
+        "label" : "machine",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.62130647897720337,
+        "label" : "refrigerator",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.48880919814109802,
+        "label" : "food",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.48880919814109802,
+        "label" : "condiment",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.48880919814109802,
+        "label" : "seasonings",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.47883829474449158,
+        "label" : "drink",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.47883829474449158,
+        "label" : "liquid",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.47883826494216919,
+        "label" : "soda",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.36274048686027527,
+        "label" : "structure",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.36273676156997681,
+        "label" : "wood_processed",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.29843518137931824,
+        "label" : "material",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.29843011498451233,
+        "label" : "raw_glass",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.29342353343963623,
+        "label" : "carton",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.27150768041610718,
+        "label" : "plant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.26479107141494751,
+        "label" : "decorative_plant",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.23433859646320343,
+        "label" : "housewares",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.19522163271903992,
+        "label" : "extinguisher",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.19470462203025818,
+        "label" : "conveyance",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19470404088497162,
+        "label" : "portal",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19470332562923431,
+        "label" : "door",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19422020018100739,
+        "label" : "interior_room",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17018871009349823,
+        "label" : "bathroom",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16919182240962982,
+        "label" : "washbasin",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16295395791530609,
+        "label" : "tool",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16295395791530609,
+        "label" : "toilet_seat",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15548613667488098,
+        "label" : "kitchen",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15465644001960754,
+        "label" : "tableware",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15465644001960754,
+        "label" : "utensil",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1545720249414444,
+        "label" : "cup",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1543196439743042,
+        "label" : "kitchen_sink",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15105573832988739,
+        "label" : "foliage",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14404542744159698,
+        "label" : "textile",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.12587149441242218,
+        "label" : "sign",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10410162061452866,
+        "label" : "meat",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10367349535226822,
+        "label" : "hotdog",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "meg",
+      "Butter",
+      "SALTED",
+      "pand",
+      "MasterFoods",
+      "ZINZ",
+      "OMATO",
+      "Walties"
+    ]
+  },
+  {
+    "file" : "01.jpg",
+    "labels" : [
+      {
+        "conf" : 0.90179175138473511,
+        "label" : "container",
+        "tiles" : 28
+      },
+      {
+        "conf" : 0.88570308685302734,
+        "label" : "bottle",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.57657420635223389,
+        "label" : "refrigerator",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.57657420635223389,
+        "label" : "appliance",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.57657420635223389,
+        "label" : "machine",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.54698973894119263,
+        "label" : "carton",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.47951552271842957,
+        "label" : "drink",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.47951552271842957,
+        "label" : "liquid",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.47947174310684204,
+        "label" : "liquor",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.41125902533531189,
+        "label" : "housewares",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.39216166734695435,
+        "label" : "soda",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.36574000120162964,
+        "label" : "interior_room",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.36574000120162964,
+        "label" : "interior_shop",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.33690720796585083,
+        "label" : "material",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.33665424585342407,
+        "label" : "textile",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.22044472396373749,
+        "label" : "seasonings",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22044472396373749,
+        "label" : "food",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22044467926025391,
+        "label" : "condiment",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.19414740800857544,
+        "label" : "cart",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19414740800857544,
+        "label" : "vehicle",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19414740800857544,
+        "label" : "shopping_cart",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.17154687643051147,
+        "label" : "jar",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.17134489119052887,
+        "label" : "curtain",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16214704513549805,
+        "label" : "structure",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16209518909454346,
+        "label" : "wood_processed",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Splas",
+      "MAE RO",
+      "THREAD",
+      "DESTOL",
+      "NOLA OIL",
+      "2610",
+      "FAT FREE",
+      "skim milk",
+      "GAL (3.78 L) dig"
+    ]
+  },
+  {
+    "file" : "02.jpg",
+    "labels" : [
+      {
+        "conf" : 0.96378147602081299,
+        "label" : "refrigerator",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.96378147602081299,
+        "label" : "appliance",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.96378147602081299,
+        "label" : "machine",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.93318867683410645,
+        "label" : "container",
+        "tiles" : 31
+      },
+      {
+        "conf" : 0.93072843551635742,
+        "label" : "bottle",
+        "tiles" : 31
+      },
+      {
+        "conf" : 0.88819050788879395,
+        "label" : "structure",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.86657065153121948,
+        "label" : "wood_processed",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.81739109754562378,
+        "label" : "cabinet",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.81739109754562378,
+        "label" : "furniture",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.8025367259979248,
+        "label" : "jar",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.79228276014328003,
+        "label" : "carton",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.53233593702316284,
+        "label" : "drink",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.53233593702316284,
+        "label" : "liquid",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.53232836723327637,
+        "label" : "soda",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.43867555260658264,
+        "label" : "oven",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.4386381208896637,
+        "label" : "microwave",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.23124812543392181,
+        "label" : "food",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.23124793171882629,
+        "label" : "seasonings",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.2312479168176651,
+        "label" : "condiment",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.23029327392578125,
+        "label" : "utensil",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.23016814887523651,
+        "label" : "tableware",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.21321412920951843,
+        "label" : "material",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.2125069797039032,
+        "label" : "raw_glass",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.21093036234378815,
+        "label" : "interior_room",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.21093036234378815,
+        "label" : "kitchen",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.21086284518241882,
+        "label" : "kitchen_countertop",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.20981724560260773,
+        "label" : "bowl",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18397827446460724,
+        "label" : "juice",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.1714022159576416,
+        "label" : "cup",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14717090129852295,
+        "label" : "interior_shop",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14554151892662048,
+        "label" : "people",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14554086327552795,
+        "label" : "adult",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14047837257385254,
+        "label" : "housewares",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1368003636598587,
+        "label" : "cardboard_box",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10427626222372055,
+        "label" : "stove",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10358967632055283,
+        "label" : "liquor",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Ha",
+      "TASTE YOU",
+      "LOVEL",
+      "HOT SEN",
+      "CHALE 803H",
+      "INFERNO",
+      "Spacenhuc™",
+      "system",
+      "HE",
+      "KIKA",
+      "40% MORE",
+      "French's",
+      "ELLOW",
+      "ASSIC.",
+      "i Sauce",
+      "he Boss!"
+    ]
+  },
+  {
+    "file" : "03.jpg",
+    "labels" : [
+      {
+        "conf" : 0.87908512353897095,
+        "label" : "container",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.78736603260040283,
+        "label" : "carton",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.74688130617141724,
+        "label" : "bottle",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.73239314556121826,
+        "label" : "material",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.73237282037734985,
+        "label" : "raw_glass",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.71602523326873779,
+        "label" : "interior_shop",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.71602523326873779,
+        "label" : "interior_room",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.6328621506690979,
+        "label" : "jar",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.60865640640258789,
+        "label" : "structure",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.60816073417663574,
+        "label" : "conveyance",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.60816073417663574,
+        "label" : "portal",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.60816073417663574,
+        "label" : "window",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.4845518171787262,
+        "label" : "machine",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.4845518171787262,
+        "label" : "appliance",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.4845518171787262,
+        "label" : "refrigerator",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.43805024027824402,
+        "label" : "sign",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30337139964103699,
+        "label" : "wood_processed",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.26885026693344116,
+        "label" : "utensil",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.26885023713111877,
+        "label" : "tableware",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.26871022582054138,
+        "label" : "cup",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18587291240692139,
+        "label" : "people",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18585167825222015,
+        "label" : "adult",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16645544767379761,
+        "label" : "document",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16645437479019165,
+        "label" : "printed_page",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.129710853099823,
+        "label" : "art",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12213105708360672,
+        "label" : "illustrations",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10689575225114822,
+        "label" : "decoration",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10689568519592285,
+        "label" : "frame",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10662966966629028,
+        "label" : "plate",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1039452850818634,
+        "label" : "cardboard_box",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10233952850103378,
+        "label" : "handwriting",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10215061902999878,
+        "label" : "drink",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10215061902999878,
+        "label" : "liquid",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1020246297121048,
+        "label" : "soda",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "04.jpg",
+    "labels" : [
+      {
+        "conf" : 0.92614203691482544,
+        "label" : "optical_equipment",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.92614203691482544,
+        "label" : "sunglasses",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.90369397401809692,
+        "label" : "people",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.90369397401809692,
+        "label" : "adult",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.58963137865066528,
+        "label" : "fn:eggs",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.58842122554779053,
+        "label" : "sky",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.58842122554779053,
+        "label" : "outdoor",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.58842116594314575,
+        "label" : "blue_sky",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.39636442065238953,
+        "label" : "document",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.39630725979804993,
+        "label" : "handwriting",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.3950003981590271,
+        "label" : "cord",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.34107789397239685,
+        "label" : "art",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.34107246994972229,
+        "label" : "decoration",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.34107241034507751,
+        "label" : "tattoo",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.30110305547714233,
+        "label" : "structure",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.30110293626785278,
+        "label" : "sign",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.29127439856529236,
+        "label" : "printed_page",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15337014198303223,
+        "label" : "toy",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15337011218070984,
+        "label" : "stuffed_animals",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12768000364303589,
+        "label" : "sticky_note",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12279725074768066,
+        "label" : "material",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1227831095457077,
+        "label" : "textile",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12127456068992615,
+        "label" : "illustrations",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10988935828208923,
+        "label" : "frozen",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10988935828208923,
+        "label" : "water",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10988935828208923,
+        "label" : "snow",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10988935828208923,
+        "label" : "liquid",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "05.jpg",
+    "labels" : [
+      {
+        "conf" : 0.86312609910964966,
+        "label" : "land",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.86312609910964966,
+        "label" : "grass",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.86312609910964966,
+        "label" : "outdoor",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.786834716796875,
+        "label" : "structure",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.78676700592041016,
+        "label" : "cage",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.60635524988174438,
+        "label" : "animal",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.60635524988174438,
+        "label" : "mammal",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.60622197389602661,
+        "label" : "dog",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.60622197389602661,
+        "label" : "canine",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.55510807037353516,
+        "label" : "husky",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.46115672588348389,
+        "label" : "clothing",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.461139976978302,
+        "label" : "footwear",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.45881208777427673,
+        "label" : "malamute",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.45116826891899109,
+        "label" : "sock",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.44756677746772766,
+        "label" : "jeans",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.42666280269622803,
+        "label" : "wood_processed",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.36896753311157227,
+        "label" : "fence",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.31986647844314575,
+        "label" : "wood_natural",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30957439541816711,
+        "label" : "shoes",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30946344137191772,
+        "label" : "sneaker",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30202153325080872,
+        "label" : "material",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.25083675980567932,
+        "label" : "sport",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.25083675980567932,
+        "label" : "recreation",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.24604998528957367,
+        "label" : "ballgames",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.24604997038841248,
+        "label" : "baseball",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20849275588989258,
+        "label" : "plant",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20831295847892761,
+        "label" : "foliage",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18668292462825775,
+        "label" : "ungulates",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17450883984565735,
+        "label" : "goat",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1587560772895813,
+        "label" : "textile",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.13078519701957703,
+        "label" : "sports_equipment",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13020461797714233,
+        "label" : "sheep",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12809380888938904,
+        "label" : "ball",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11349710822105408,
+        "label" : "ferret",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "06.jpg",
+    "labels" : [
+      {
+        "conf" : 0.96083974838256836,
+        "label" : "outdoor",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.96083968877792358,
+        "label" : "land",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.96083706617355347,
+        "label" : "grass",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.95408010482788086,
+        "label" : "people",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.95361870527267456,
+        "label" : "adult",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.91221195459365845,
+        "label" : "structure",
+        "tiles" : 22
+      },
+      {
+        "conf" : 0.87966513633728027,
+        "label" : "optical_equipment",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.8796650767326355,
+        "label" : "sunglasses",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.87808507680892944,
+        "label" : "domicile",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.87808507680892944,
+        "label" : "tent",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.85607004165649414,
+        "label" : "chalkboard",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.80186641216278076,
+        "label" : "clothing",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.798378586769104,
+        "label" : "jeans",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.72215712070465088,
+        "label" : "wood_processed",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.61020493507385254,
+        "label" : "plant",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.61015915870666504,
+        "label" : "foliage",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.59186840057373047,
+        "label" : "crowd",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.58175855875015259,
+        "label" : "fence",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.55101382732391357,
+        "label" : "jacket",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.50714957714080811,
+        "label" : "container",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.50710183382034302,
+        "label" : "bucket",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.49516257643699646,
+        "label" : "music",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.49515211582183838,
+        "label" : "speakers_music",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.44770732522010803,
+        "label" : "wood_natural",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.4398791491985321,
+        "label" : "basket_container",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.42519596219062805,
+        "label" : "footwear",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.42306947708129883,
+        "label" : "sock",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.40306079387664795,
+        "label" : "luggage",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.39846563339233398,
+        "label" : "purse",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.38618740439414978,
+        "label" : "material",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.38618722558021545,
+        "label" : "textile",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.35309550166130066,
+        "label" : "suit",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.34414497017860413,
+        "label" : "shoes",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.34398806095123291,
+        "label" : "sneaker",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.33499118685722351,
+        "label" : "sign",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.33489418029785156,
+        "label" : "scarf",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.32891875505447388,
+        "label" : "decorative_plant",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.32024580240249634,
+        "label" : "animal",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.32017567753791809,
+        "label" : "mammal",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.32017448544502258,
+        "label" : "cat",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.32017448544502258,
+        "label" : "feline",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.32009392976760864,
+        "label" : "adult_cat",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.29833292961120605,
+        "label" : "shrub",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.28474229574203491,
+        "label" : "document",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.28474190831184387,
+        "label" : "handwriting",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.27880114316940308,
+        "label" : "banner",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.26551800966262817,
+        "label" : "rocks",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19172993302345276,
+        "label" : "barrel",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18664379417896271,
+        "label" : "backpack",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.16485975682735443,
+        "label" : "path",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1636129766702652,
+        "label" : "child",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.15582163631916046,
+        "label" : "sandal",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15491575002670288,
+        "label" : "art",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15421578288078308,
+        "label" : "painting",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15209825336933136,
+        "label" : "camera",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15001851320266724,
+        "label" : "branch",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.12776316702365875,
+        "label" : "umbrella",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12776316702365875,
+        "label" : "utensil",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12504296004772186,
+        "label" : "conveyance",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12496630102396011,
+        "label" : "portal",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12486660480499268,
+        "label" : "cord",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12486643344163895,
+        "label" : "leash",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12362284958362579,
+        "label" : "window",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11648788303136826,
+        "label" : "kitten",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11391569674015045,
+        "label" : "cardboard_box",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.11329899728298187,
+        "label" : "brick",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10026106983423233,
+        "label" : "hoodie",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10005313903093338,
+        "label" : "eyeglasses",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "RBE",
+      "A great",
+      "aNaP",
+      "CRUB & BLANKET",
+      "Klan 5 m"
+    ]
+  },
+  {
+    "file" : "07.jpg",
+    "labels" : [
+      {
+        "conf" : 0.97262954711914062,
+        "label" : "eyeglasses",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.97262954711914062,
+        "label" : "optical_equipment",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.96784102916717529,
+        "label" : "outdoor",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.96784102916717529,
+        "label" : "sky",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.96784090995788574,
+        "label" : "blue_sky",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.93668496608734131,
+        "label" : "people",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.93668496608734131,
+        "label" : "adult",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.92805159091949463,
+        "label" : "fn:pumpkin",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.63355731964111328,
+        "label" : "fn:grapefruit",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.6060594916343689,
+        "label" : "fn:bananas",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.57580018043518066,
+        "label" : "reptile",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.57580018043518066,
+        "label" : "animal",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.57574969530105591,
+        "label" : "lizard",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.57573407888412476,
+        "label" : "gecko",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.55995965003967285,
+        "label" : "fn:squash",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.52302789688110352,
+        "label" : "food",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.5230143666267395,
+        "label" : "vegetable",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.5230136513710022,
+        "label" : "pumpkin",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.42576950788497925,
+        "label" : "fn:crackers",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.39050143957138062,
+        "label" : "fn:juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.38190662860870361,
+        "label" : "clothing",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.38190627098083496,
+        "label" : "hat",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.38190627098083496,
+        "label" : "headgear",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.35856291651725769,
+        "label" : "sunhat",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.32567167282104492,
+        "label" : "jacket",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.32151341438293457,
+        "label" : "structure",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.31911620497703552,
+        "label" : "wood_natural",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.31786522269248962,
+        "label" : "material",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.31786519289016724,
+        "label" : "textile",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.2794090211391449,
+        "label" : "cord",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.26519775390625,
+        "label" : "art",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.26515236496925354,
+        "label" : "illustrations",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.23286019265651703,
+        "label" : "hoodie",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.21240152418613434,
+        "label" : "statue",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17431019246578217,
+        "label" : "shoes",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17431019246578217,
+        "label" : "footwear",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17430803179740906,
+        "label" : "high_heel",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17136935889720917,
+        "label" : "jewelry",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17136935889720917,
+        "label" : "decoration",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.16720561683177948,
+        "label" : "dinosaur",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14959654211997986,
+        "label" : "container",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1495954841375351,
+        "label" : "luggage",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14958812296390533,
+        "label" : "backpack",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1412937343120575,
+        "label" : "tattoo",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.13492684066295624,
+        "label" : "sunglasses",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13335897028446198,
+        "label" : "rocks",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13188913464546204,
+        "label" : "document",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.13079653680324554,
+        "label" : "handwriting",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11899931728839874,
+        "label" : "beanie",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11877275258302689,
+        "label" : "book",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11831998825073242,
+        "label" : "land",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11829301714897156,
+        "label" : "hill",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11292168498039246,
+        "label" : "fruit",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11289998888969421,
+        "label" : "melon",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10974851250648499,
+        "label" : "cantaloupe",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "разв",
+      "VEG"
+    ]
+  },
+  {
+    "file" : "08.jpg",
+    "labels" : [
+      {
+        "conf" : 0.98314356803894043,
+        "label" : "vegetable",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.98314356803894043,
+        "label" : "food",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.9464680552482605,
+        "label" : "zucchini",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.9117923378944397,
+        "label" : "fn:broccoli",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.90791976451873779,
+        "label" : "tomato",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.86435955762863159,
+        "label" : "fn:eggplant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.86245208978652954,
+        "label" : "broccoli",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.86067932844161987,
+        "label" : "eggplant",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.84294384717941284,
+        "label" : "fn:cucumbers",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.77683651447296143,
+        "label" : "structure",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.77683645486831665,
+        "label" : "wood_processed",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.69088387489318848,
+        "label" : "fn:zucchini",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.57780760526657104,
+        "label" : "cucumber",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.35012125968933105,
+        "label" : "fruit",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.34977301955223083,
+        "label" : "avocado",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.30211004614830017,
+        "label" : "fn:bell peppers",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.21848161518573761,
+        "label" : "pepper_veggie",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2184300422668457,
+        "label" : "bell_pepper",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2123788595199585,
+        "label" : "plant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.21237446367740631,
+        "label" : "foliage",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20450429618358612,
+        "label" : "container",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.20436453819274902,
+        "label" : "bottle",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19908952713012695,
+        "label" : "carton",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.18451866507530212,
+        "label" : "utensil",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18451866507530212,
+        "label" : "tableware",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18451811373233795,
+        "label" : "drinking_glass",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17430907487869263,
+        "label" : "citrus_fruit",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16242648661136627,
+        "label" : "lime",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14005115628242493,
+        "label" : "oranges",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12252167612314224,
+        "label" : "wood_natural",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11704280972480774,
+        "label" : "carrot",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11481721699237823,
+        "label" : "onion",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1049395278096199,
+        "label" : "land",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1049395278096199,
+        "label" : "grass",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1049395278096199,
+        "label" : "outdoor",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "READY TO EAT"
+    ]
+  },
+  {
+    "file" : "09.jpg",
+    "labels" : [
+      {
+        "conf" : 0.90025526285171509,
+        "label" : "container",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.89993160963058472,
+        "label" : "bottle",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.88941848278045654,
+        "label" : "fn:juice",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.85586363077163696,
+        "label" : "fn:grapefruit",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.84505641460418701,
+        "label" : "fn:cucumbers",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.77871918678283691,
+        "label" : "food",
+        "tiles" : 22
+      },
+      {
+        "conf" : 0.77853059768676758,
+        "label" : "vegetable",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.76834070682525635,
+        "label" : "carrot",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.74518001079559326,
+        "label" : "fruit",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.74517971277236938,
+        "label" : "citrus_fruit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.73396432399749756,
+        "label" : "fn:limes",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.73276001214981079,
+        "label" : "lime",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.52354937791824341,
+        "label" : "oranges",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.48762425780296326,
+        "label" : "drink",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.48762425780296326,
+        "label" : "liquid",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.48762419819831848,
+        "label" : "juice",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.46069017052650452,
+        "label" : "spinach",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.4148995578289032,
+        "label" : "carton",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.38201737403869629,
+        "label" : "cucumber",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.34350642561912537,
+        "label" : "eggplant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.29059845209121704,
+        "label" : "zucchini",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.28757187724113464,
+        "label" : "machine",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.28757187724113464,
+        "label" : "appliance",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.28411325812339783,
+        "label" : "refrigerator",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.2601827085018158,
+        "label" : "document",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.26018184423446655,
+        "label" : "printed_page",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.20679892599582672,
+        "label" : "jar",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2023734450340271,
+        "label" : "lemon",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.16824829578399658,
+        "label" : "pepper_veggie",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.16824483871459961,
+        "label" : "bell_pepper",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15869651734828949,
+        "label" : "tomato",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.15590281784534454,
+        "label" : "juicer",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13855564594268799,
+        "label" : "material",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.13682764768600464,
+        "label" : "housewares",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.13295808434486389,
+        "label" : "mango",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.12988770008087158,
+        "label" : "raw_glass",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10740483552217484,
+        "label" : "structure",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10739962011575699,
+        "label" : "wood_processed",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10001812875270844,
+        "label" : "handwriting",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Fresh Drawer",
+      "ENJOY MILK THE",
+      "OLD-FASHIONED WAY",
+      "- REFRESHING",
+      "& FULL OF FLAVOR.",
+      "Q: What makes our mik so deligh",
+      "Ac Our mik comes from herds of",
+      "coms that freely graze on gree",
+      "omitures and organic feed tel",
+      "nature hended",
+      "Enley a glass today and tall",
+      "Fresh Drawer"
+    ]
+  },
+  {
+    "file" : "10.jpg",
+    "labels" : [
+      {
+        "conf" : 0.95513641834259033,
+        "label" : "fn:eggplant",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.91714739799499512,
+        "label" : "fn:lettuce",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.89693605899810791,
+        "label" : "vegetable",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.89693605899810791,
+        "label" : "food",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.89693397283554077,
+        "label" : "broccoli",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.85810977220535278,
+        "label" : "zucchini",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.8572736382484436,
+        "label" : "eggplant",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.69662797451019287,
+        "label" : "fn:cucumbers",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.69501608610153198,
+        "label" : "fn:broccoli",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.55786806344985962,
+        "label" : "fruit",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.55786597728729248,
+        "label" : "citrus_fruit",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.55324214696884155,
+        "label" : "lemon",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.52402406930923462,
+        "label" : "fn:zucchini",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.45067429542541504,
+        "label" : "tomato",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.44068709015846252,
+        "label" : "carrot",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.42651253938674927,
+        "label" : "pepper_veggie",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.42592510581016541,
+        "label" : "bell_pepper",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.4209558367729187,
+        "label" : "plant",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.42095443606376648,
+        "label" : "foliage",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.28424811363220215,
+        "label" : "structure",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.28424802422523499,
+        "label" : "wood_processed",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.26477846503257751,
+        "label" : "material",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.26477575302124023,
+        "label" : "raw_glass",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.24412806332111359,
+        "label" : "document",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.24410545825958252,
+        "label" : "printed_page",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.24317289888858795,
+        "label" : "oranges",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22875112295150757,
+        "label" : "cucumber",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.22801545262336731,
+        "label" : "utensil",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.22801545262336731,
+        "label" : "tableware",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.22801534831523895,
+        "label" : "drinking_glass",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15728914737701416,
+        "label" : "land",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15728914737701416,
+        "label" : "grass",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15728914737701416,
+        "label" : "outdoor",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15000295639038086,
+        "label" : "wood_natural",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14200092852115631,
+        "label" : "animal",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12786427140235901,
+        "label" : "frog",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12644213438034058,
+        "label" : "habanero",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11716163903474808,
+        "label" : "textile",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10662273317575455,
+        "label" : "curtain",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10445212572813034,
+        "label" : "arthropods",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10445123165845871,
+        "label" : "insect",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10444096475839615,
+        "label" : "scarab",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Fresh Drawer"
+    ]
+  },
+  {
+    "file" : "11.jpg",
+    "labels" : [
+      {
+        "conf" : 0.95837146043777466,
+        "label" : "fn:juice",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.93674689531326294,
+        "label" : "container",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.93664401769638062,
+        "label" : "bottle",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.83952897787094116,
+        "label" : "fn:limes",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.74678510427474976,
+        "label" : "fruit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.74678510427474976,
+        "label" : "food",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.74678504467010498,
+        "label" : "citrus_fruit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.74581432342529297,
+        "label" : "oranges",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.62784534692764282,
+        "label" : "fn:orange juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.61148589849472046,
+        "label" : "fn:cucumbers",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.59548473358154297,
+        "label" : "machine",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.59548473358154297,
+        "label" : "appliance",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.59548461437225342,
+        "label" : "refrigerator",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.58308941125869751,
+        "label" : "drink",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.58308941125869751,
+        "label" : "liquid",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.58308762311935425,
+        "label" : "juice",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.58212041854858398,
+        "label" : "fn:lemons",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.57315075397491455,
+        "label" : "vegetable",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.55990856885910034,
+        "label" : "spinach",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.53594636917114258,
+        "label" : "housewares",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.53401750326156616,
+        "label" : "zucchini",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.45723119378089905,
+        "label" : "lemon",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.44884392619132996,
+        "label" : "eggplant",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.38677263259887695,
+        "label" : "carrot",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.38236778974533081,
+        "label" : "lime",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.32136973738670349,
+        "label" : "tomato",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.24451856315135956,
+        "label" : "banana",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.23210245370864868,
+        "label" : "cucumber",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.23067884147167206,
+        "label" : "carton",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.21130065619945526,
+        "label" : "pepper_veggie",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.21128067374229431,
+        "label" : "bell_pepper",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.20901992917060852,
+        "label" : "juicer",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1950371265411377,
+        "label" : "mango",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.18444190919399261,
+        "label" : "document",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.18443423509597778,
+        "label" : "printed_page",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.16140177845954895,
+        "label" : "blender",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1595112681388855,
+        "label" : "handwriting",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13851466774940491,
+        "label" : "material",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.13316160440444946,
+        "label" : "jar",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13077366352081299,
+        "label" : "textile",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12929460406303406,
+        "label" : "structure",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12929269671440125,
+        "label" : "wood_processed",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11694268882274628,
+        "label" : "plant",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11694268882274628,
+        "label" : "foliage",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11326134949922562,
+        "label" : "seasonings",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1132608950138092,
+        "label" : "condiment",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11317121982574463,
+        "label" : "raw_glass",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.107977494597435,
+        "label" : "cheese",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Fresh Drawer",
+      "ENJOY MILK TH",
+      "OLD-FASHIONED",
+      "- REFRESHINC",
+      "& FULL OF FLAV",
+      "Q. What makes our mik so",
+      "Ai Our mik comes from he",
+      "cows that freely graze o",
+      "pastures and organic ted",
+      "BEST ATTA",
+      "They a glass today al",
+      "the differene.",
+      "Fresh Drawer"
+    ]
+  },
+  {
+    "file" : "12.jpg",
+    "labels" : [
+      {
+        "conf" : 0.87098687887191772,
+        "label" : "fn:juice",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.82043850421905518,
+        "label" : "fn:cucumbers",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.76892268657684326,
+        "label" : "food",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.7686726450920105,
+        "label" : "vegetable",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.72926604747772217,
+        "label" : "fruit",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.72703462839126587,
+        "label" : "citrus_fruit",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.7267993688583374,
+        "label" : "fn:limes",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.72513353824615479,
+        "label" : "oranges",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.71474999189376831,
+        "label" : "zucchini",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.70741629600524902,
+        "label" : "machine",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.70741629600524902,
+        "label" : "appliance",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.7074161171913147,
+        "label" : "refrigerator",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.70189493894577026,
+        "label" : "spinach",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.58260363340377808,
+        "label" : "fn:lettuce",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.56994062662124634,
+        "label" : "eggplant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.51532787084579468,
+        "label" : "container",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.5080873966217041,
+        "label" : "bottle",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.42059460282325745,
+        "label" : "mango",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.36162263154983521,
+        "label" : "carrot",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.354432612657547,
+        "label" : "drink",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.354432612657547,
+        "label" : "juice",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.354432612657547,
+        "label" : "liquid",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.34539306163787842,
+        "label" : "lime",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.3440532386302948,
+        "label" : "cucumber",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.32221496105194092,
+        "label" : "banana",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.31996595859527588,
+        "label" : "housewares",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.30757436156272888,
+        "label" : "document",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30753770470619202,
+        "label" : "printed_page",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30592584609985352,
+        "label" : "plant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.30591315031051636,
+        "label" : "foliage",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.30462166666984558,
+        "label" : "material",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.30407455563545227,
+        "label" : "raw_glass",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.27254822850227356,
+        "label" : "carton",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.25673359632492065,
+        "label" : "broccoli",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22859753668308258,
+        "label" : "pumpkin",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22855477035045624,
+        "label" : "grapefruit",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22275429964065552,
+        "label" : "avocado",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.21680808067321777,
+        "label" : "pepper_veggie",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2168070375919342,
+        "label" : "bell_pepper",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.21375049650669098,
+        "label" : "jar",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.20744620263576508,
+        "label" : "kiwi",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.18301619589328766,
+        "label" : "mandarine",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17761883139610291,
+        "label" : "tomato",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17153300344944,
+        "label" : "textile",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16909566521644592,
+        "label" : "lemon",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16692300140857697,
+        "label" : "interior_room",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16692300140857697,
+        "label" : "interior_shop",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11830900609493256,
+        "label" : "bean",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11830779910087585,
+        "label" : "green_beans",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10166800767183304,
+        "label" : "structure",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10109382122755051,
+        "label" : "passionfruit",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "K THE",
+      "NED WAY",
+      "HING",
+      "FLAVOR.",
+      "nilk so delightful?",
+      "A. Cormik comes from herds of",
+      "cows that freely graze on green",
+      "pastures and organic feed, the way",
+      "nature intended.",
+      "Milko",
+      "he Mins",
+      "Enjoy a glass today and taste",
+      "the dilterence",
+      "TA MESSES",
+      "Fresh Drawer",
+      "IDY TO",
+      "Fresh Drawer"
+    ]
+  },
+  {
+    "file" : "13.jpg",
+    "labels" : [
+      {
+        "conf" : 0.88404619693756104,
+        "label" : "fn:grapefruit",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.835845947265625,
+        "label" : "vegetable",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.835845947265625,
+        "label" : "food",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.83584564924240112,
+        "label" : "carrot",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.76716601848602295,
+        "label" : "fruit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.76715987920761108,
+        "label" : "citrus_fruit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.76610708236694336,
+        "label" : "oranges",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.7303539514541626,
+        "label" : "fn:cucumbers",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.68305021524429321,
+        "label" : "pepper_veggie",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.68231910467147827,
+        "label" : "bell_pepper",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.61803621053695679,
+        "label" : "tomato",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.6147226095199585,
+        "label" : "eggplant",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.57975172996520996,
+        "label" : "zucchini",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.55098474025726318,
+        "label" : "fn:juice",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.44136688113212585,
+        "label" : "cucumber",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.4106082022190094,
+        "label" : "broccoli",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.39669147133827209,
+        "label" : "drink",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.39669147133827209,
+        "label" : "liquid",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.39669144153594971,
+        "label" : "juice",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.33422231674194336,
+        "label" : "container",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.33409002423286438,
+        "label" : "carton",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.3170623779296875,
+        "label" : "bottle",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30651214718818665,
+        "label" : "document",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30650848150253296,
+        "label" : "printed_page",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30040264129638672,
+        "label" : "machine",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.30040261149406433,
+        "label" : "appliance",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.3003978431224823,
+        "label" : "refrigerator",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.26772758364677429,
+        "label" : "lemon",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.24483345448970795,
+        "label" : "pumpkin",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.23831625282764435,
+        "label" : "material",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.22270415723323822,
+        "label" : "lime",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20848129689693451,
+        "label" : "plant",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20848007500171661,
+        "label" : "foliage",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20710477232933044,
+        "label" : "utensil",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20710469782352448,
+        "label" : "tableware",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20678022503852844,
+        "label" : "spoon",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18475258350372314,
+        "label" : "habanero",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17551112174987793,
+        "label" : "raw_glass",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15887638926506042,
+        "label" : "jar",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.13520964980125427,
+        "label" : "mandarine",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1345532238483429,
+        "label" : "structure",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13455198705196381,
+        "label" : "wood_processed",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13022013008594513,
+        "label" : "drinking_glass",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11053283512592316,
+        "label" : "spinach",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10403680056333542,
+        "label" : "dessert",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10403413325548172,
+        "label" : "pudding",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1011282205581665,
+        "label" : "apple",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Fresh Drawer",
+      "Fresh Drawer"
+    ]
+  },
+  {
+    "file" : "14.jpg",
+    "labels" : [
+      {
+        "conf" : 0.96905612945556641,
+        "label" : "people",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.95488089323043823,
+        "label" : "adult",
+        "tiles" : 22
+      },
+      {
+        "conf" : 0.9072798490524292,
+        "label" : "structure",
+        "tiles" : 28
+      },
+      {
+        "conf" : 0.90420037508010864,
+        "label" : "domicile",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.90420037508010864,
+        "label" : "tent",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.827797532081604,
+        "label" : "crowd",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.79236906766891479,
+        "label" : "clothing",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.75466257333755493,
+        "label" : "hat",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.75466257333755493,
+        "label" : "headgear",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.7546619176864624,
+        "label" : "baseball_hat",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.7332884669303894,
+        "label" : "music",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.7332882285118103,
+        "label" : "speakers_music",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.68181544542312622,
+        "label" : "sign",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.68160367012023926,
+        "label" : "banner",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.66419053077697754,
+        "label" : "conveyance",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.66419053077697754,
+        "label" : "portal",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.66419041156768799,
+        "label" : "window",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.62427389621734619,
+        "label" : "material",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.62426978349685669,
+        "label" : "textile",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.57890409231185913,
+        "label" : "wood_processed",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.56486213207244873,
+        "label" : "jacket",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.55907410383224487,
+        "label" : "machine",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.55907410383224487,
+        "label" : "appliance",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.55906307697296143,
+        "label" : "stove",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.55086612701416016,
+        "label" : "hoodie",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.51229381561279297,
+        "label" : "child",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.50229954719543457,
+        "label" : "utensil",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.50229322910308838,
+        "label" : "tableware",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.48601222038269043,
+        "label" : "furniture",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.48596131801605225,
+        "label" : "table",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.45823374390602112,
+        "label" : "art",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.45820793509483337,
+        "label" : "illustrations",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.4385322630405426,
+        "label" : "jeans",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.42463436722755432,
+        "label" : "bowl",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.40016797184944153,
+        "label" : "apron",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.3781181275844574,
+        "label" : "footwear",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.37810498476028442,
+        "label" : "shoes",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.37369173765182495,
+        "label" : "container",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.3735356330871582,
+        "label" : "carton",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.36338123679161072,
+        "label" : "plate",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.36135607957839966,
+        "label" : "sneaker",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.34477567672729492,
+        "label" : "cup",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.30815815925598145,
+        "label" : "plant",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30811634659767151,
+        "label" : "decorative_plant",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30308538675308228,
+        "label" : "fence",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.29947370290756226,
+        "label" : "basket_container",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.28587496280670166,
+        "label" : "interior_room",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.28587234020233154,
+        "label" : "interior_shop",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.27312791347503662,
+        "label" : "fedora",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.25684437155723572,
+        "label" : "cord",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.25257933139801025,
+        "label" : "suit",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.24851024150848389,
+        "label" : "luggage",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.24062547087669373,
+        "label" : "backpack",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.2402975857257843,
+        "label" : "sandal",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.23847240209579468,
+        "label" : "purse",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.22595691680908203,
+        "label" : "food",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22593770921230316,
+        "label" : "coconut",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.22593770921230316,
+        "label" : "nut",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.21918416023254395,
+        "label" : "umbrella",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.2053307443857193,
+        "label" : "outdoor",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20530885457992554,
+        "label" : "storefront",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20530885457992554,
+        "label" : "building",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.19797444343566895,
+        "label" : "cookware",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19423742592334747,
+        "label" : "sunhat",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.19062076508998871,
+        "label" : "pot_cooking",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.18228510022163391,
+        "label" : "cowboy_hat",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18064400553703308,
+        "label" : "teen",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17861904203891754,
+        "label" : "raw_glass",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.17699092626571655,
+        "label" : "foliage",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14752726256847382,
+        "label" : "street_sign",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14690592885017395,
+        "label" : "chair",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1398969292640686,
+        "label" : "cabinet",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13963732123374939,
+        "label" : "painting",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.1383950412273407,
+        "label" : "consumer_electronics",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13839210569858551,
+        "label" : "computer",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13836497068405151,
+        "label" : "laptop",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13711650669574738,
+        "label" : "chair_other",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13507068157196045,
+        "label" : "light",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1350632905960083,
+        "label" : "lamppost",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12097589671611786,
+        "label" : "pan",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "015E",
+      "авол",
+      "CHARL",
+      "1 FARMERS MARKET LE",
+      "ROMONG CAL FOUN",
+      "(BULES CMMINN"
+    ]
+  },
+  {
+    "file" : "15.jpg",
+    "labels" : [
+      {
+        "conf" : 0.98652428388595581,
+        "label" : "people",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.95291560888290405,
+        "label" : "adult",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.93394958972930908,
+        "label" : "crowd",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.90970343351364136,
+        "label" : "clothing",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.90958338975906372,
+        "label" : "hoodie",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.86741185188293457,
+        "label" : "structure",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.86243331432342529,
+        "label" : "domicile",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.86243331432342529,
+        "label" : "tent",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.75643050670623779,
+        "label" : "jacket",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.68577861785888672,
+        "label" : "cord",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.59771591424942017,
+        "label" : "utensil",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.59657078981399536,
+        "label" : "tableware",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.59632134437561035,
+        "label" : "bowl",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.5664525032043457,
+        "label" : "material",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.56633347272872925,
+        "label" : "textile",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.55733287334442139,
+        "label" : "furniture",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.55730783939361572,
+        "label" : "table",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.52594918012619019,
+        "label" : "wood_processed",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.51995003223419189,
+        "label" : "glove_other",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.51995003223419189,
+        "label" : "glove",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.49034485220909119,
+        "label" : "sign",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.47284772992134094,
+        "label" : "interior_room",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.47167330980300903,
+        "label" : "banner",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.46929433941841125,
+        "label" : "fn:pumpkin",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.46759700775146484,
+        "label" : "container",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.46742254495620728,
+        "label" : "bottle",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.44790637493133545,
+        "label" : "headgear",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.44790583848953247,
+        "label" : "hat",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.43919175863265991,
+        "label" : "kitchen",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.43822681903839111,
+        "label" : "baseball_hat",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.42025241255760193,
+        "label" : "kitchen_faucet",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.39812391996383667,
+        "label" : "optical_equipment",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.39812055230140686,
+        "label" : "eyeglasses",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.37405547499656677,
+        "label" : "art",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.37085720896720886,
+        "label" : "illustrations",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.3562367856502533,
+        "label" : "bathroom",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.35581433773040771,
+        "label" : "washbasin",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.33121871948242188,
+        "label" : "beanie",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.3102010190486908,
+        "label" : "raw_glass",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.30967810750007629,
+        "label" : "fence",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.28069561719894409,
+        "label" : "kitchen_sink",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.28026628494262695,
+        "label" : "luggage",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.2797296941280365,
+        "label" : "housewares",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.27908384799957275,
+        "label" : "purse",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.27322891354560852,
+        "label" : "teen",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.26955384016036987,
+        "label" : "child",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.25937995314598083,
+        "label" : "document",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.25937721133232117,
+        "label" : "handwriting",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.25350058078765869,
+        "label" : "painting",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.2481202632188797,
+        "label" : "cardboard_box",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.24351756274700165,
+        "label" : "outdoor",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.24351164698600769,
+        "label" : "storefront",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.24351164698600769,
+        "label" : "building",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.204814612865448,
+        "label" : "chalkboard",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.19837120175361633,
+        "label" : "plate",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.1892702728509903,
+        "label" : "backpack",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18168768286705017,
+        "label" : "cutting_board",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17167821526527405,
+        "label" : "suit",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17045173048973083,
+        "label" : "carton",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.16597019135951996,
+        "label" : "lab_coat",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16235043108463287,
+        "label" : "cup",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15747031569480896,
+        "label" : "drinking_glass",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15478678047657013,
+        "label" : "jeans",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14804841578006744,
+        "label" : "umbrella",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13691322505474091,
+        "label" : "apron",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10997084528207779,
+        "label" : "scarf",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10869380831718445,
+        "label" : "bathroom_faucet",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10674609988927841,
+        "label" : "restaurant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10166848450899124,
+        "label" : "plant",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "peral",
+      "спаса",
+      "USDA",
+      "UNITED",
+      "AGRICULTU",
+      "OM CASS SOREL",
+      "USDA",
+      "Stin Care Practise",
+      "MIREN",
+      "PROMOTING LOCAL FOOD",
+      "& BUILDING COMMUNITY",
+      "Thanh",
+      "Val",
+      "A",
+      "www.agfec"
+    ]
+  },
+  {
+    "file" : "16.jpg",
+    "labels" : [
+      {
+        "conf" : 0.86288261413574219,
+        "label" : "utensil",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.86288261413574219,
+        "label" : "tableware",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.862862229347229,
+        "label" : "cup",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.40218973159790039,
+        "label" : "people",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.4021831750869751,
+        "label" : "adult",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.37503275275230408,
+        "label" : "consumer_electronics",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.37503275275230408,
+        "label" : "machine",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.27060478925704956,
+        "label" : "material",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.27060461044311523,
+        "label" : "textile",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.23926319181919098,
+        "label" : "clothing",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.23914553225040436,
+        "label" : "glove_other",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.23914553225040436,
+        "label" : "glove",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.23103496432304382,
+        "label" : "plate",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.19698275625705719,
+        "label" : "structure",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.18378645181655884,
+        "label" : "art",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18378643691539764,
+        "label" : "origami",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17938913404941559,
+        "label" : "chopsticks",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17826908826828003,
+        "label" : "wood_processed",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.15267300605773926,
+        "label" : "drink",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15267300605773926,
+        "label" : "liquid",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15267214179039001,
+        "label" : "straw_drinking",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15176555514335632,
+        "label" : "cakestand",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14924497902393341,
+        "label" : "furniture",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14924496412277222,
+        "label" : "table",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1414463073015213,
+        "label" : "curtain",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13123784959316254,
+        "label" : "food",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12935873866081238,
+        "label" : "interior_room",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12935857474803925,
+        "label" : "hospital",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1253444105386734,
+        "label" : "bowl",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11036586761474609,
+        "label" : "dessert",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11035295575857162,
+        "label" : "cake",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11035295575857162,
+        "label" : "baked_goods",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11023976653814316,
+        "label" : "birthday_cake",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10346872359514236,
+        "label" : "tool",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10345463454723358,
+        "label" : "matches",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "17.jpg",
+    "labels" : [
+      {
+        "conf" : 0.92898130416870117,
+        "label" : "plant",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.88799643516540527,
+        "label" : "moss",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.77862972021102905,
+        "label" : "structure",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.778389573097229,
+        "label" : "rocks",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.75514543056488037,
+        "label" : "foliage",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.69044440984725952,
+        "label" : "fn:coconut",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.63965845108032227,
+        "label" : "wood_natural",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.5685153603553772,
+        "label" : "stairs",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.5685153603553772,
+        "label" : "conveyance",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.4589163064956665,
+        "label" : "fn:steak",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.38403105735778809,
+        "label" : "fn:squash",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.33192136883735657,
+        "label" : "ivy",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.30112767219543457,
+        "label" : "branch",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.29287150502204895,
+        "label" : "outdoor",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.29286938905715942,
+        "label" : "land",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.29286938905715942,
+        "label" : "grass",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.20631992816925049,
+        "label" : "liquid",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20631992816925049,
+        "label" : "water",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2063184529542923,
+        "label" : "waterways",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2063184529542923,
+        "label" : "water_body",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20631837844848633,
+        "label" : "creek",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20337671041488647,
+        "label" : "material",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20337657630443573,
+        "label" : "brick",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15690208971500397,
+        "label" : "wood_processed",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13290096819400787,
+        "label" : "vegetation",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13202215731143951,
+        "label" : "forest",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "18.jpg",
+    "labels" : [
+      {
+        "conf" : 0.90234118700027466,
+        "label" : "liquid",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.90233314037322998,
+        "label" : "drink",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.90230423212051392,
+        "label" : "straw_drinking",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.7518308162689209,
+        "label" : "material",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.75182986259460449,
+        "label" : "textile",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.57906723022460938,
+        "label" : "container",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.57898187637329102,
+        "label" : "bottle",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.48599117994308472,
+        "label" : "utensil",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.48599117994308472,
+        "label" : "tableware",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.48598521947860718,
+        "label" : "cup",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.47879296541213989,
+        "label" : "juice",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.34289374947547913,
+        "label" : "food",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.34287756681442261,
+        "label" : "vegetable",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.34266194701194763,
+        "label" : "mushroom",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.3192535936832428,
+        "label" : "fn:orange juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.21974411606788635,
+        "label" : "structure",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.21974055469036102,
+        "label" : "wood_processed",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20714092254638672,
+        "label" : "water",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20714092254638672,
+        "label" : "ice",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20714092254638672,
+        "label" : "frozen",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20328541100025177,
+        "label" : "document",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20328336954116821,
+        "label" : "handwriting",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17836573719978333,
+        "label" : "bucket",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16397884488105774,
+        "label" : "drinking_glass",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14249004423618317,
+        "label" : "cord",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.13040454685688019,
+        "label" : "soda",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11846651881933212,
+        "label" : "jar",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11760681122541428,
+        "label" : "milkshake",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10903214663267136,
+        "label" : "potato",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10390054434537888,
+        "label" : "interior_room",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10389944165945053,
+        "label" : "bathroom",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10382424294948578,
+        "label" : "bath",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10377157479524612,
+        "label" : "cookware",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10371701419353485,
+        "label" : "pot_cooking",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10325781255960464,
+        "label" : "housewares",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1032378077507019,
+        "label" : "broom",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "FRESH",
+      "TASTE",
+      "GUARANIE",
+      "BEST BEFORE ASI",
+      "USR\/MEX10O 108",
+      "NET WT 24gz (680 g)",
+      "OCT GO USA",
+      "ORE USE • KEEP REFROGERATED",
+      "Sparkling",
+      "LEMON"
+    ]
+  },
+  {
+    "file" : "19.jpg",
+    "labels" : [
+      {
+        "conf" : 0.81405574083328247,
+        "label" : "liquid",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.81405246257781982,
+        "label" : "drink",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.81378835439682007,
+        "label" : "straw_drinking",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.75776010751724243,
+        "label" : "container",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.75770032405853271,
+        "label" : "bottle",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.47478696703910828,
+        "label" : "utensil",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.47478696703910828,
+        "label" : "tableware",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.47474589943885803,
+        "label" : "cup",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.35353311896324158,
+        "label" : "material",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.34652528166770935,
+        "label" : "textile",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.27157983183860779,
+        "label" : "juice",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.21727092564105988,
+        "label" : "jar",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20582267642021179,
+        "label" : "plate",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18686281144618988,
+        "label" : "raw_glass",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.17749837040901184,
+        "label" : "structure",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.16903607547283173,
+        "label" : "food",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16892358660697937,
+        "label" : "grain",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15993966162204742,
+        "label" : "fishtank",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15081068873405457,
+        "label" : "drinking_glass",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14493080973625183,
+        "label" : "carton",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14448472857475281,
+        "label" : "machine",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14448469877243042,
+        "label" : "appliance",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14447544515132904,
+        "label" : "blender",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14416179060935974,
+        "label" : "wood_processed",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.1373317688703537,
+        "label" : "bowl",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.12440846115350723,
+        "label" : "bucket",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11456921696662903,
+        "label" : "mug",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10226051509380341,
+        "label" : "yogurt",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "FRESH",
+      "TASTE",
+      "GUARANTE",
+      "BEST BEFORE AD",
+      "USR\/MEXICO RS",
+      "parkling•",
+      "LEMON",
+      "LY FLAVORED BEVERAGE",
+      "11.2 FL OZ (330"
+    ]
+  },
+  {
+    "file" : "20.jpg",
+    "labels" : [
+      {
+        "conf" : 0.95852386951446533,
+        "label" : "fn:milk",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.94345545768737793,
+        "label" : "fn:butter",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.86484611034393311,
+        "label" : "container",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.86483865976333618,
+        "label" : "bottle",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.66660833358764648,
+        "label" : "liquid",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.66660785675048828,
+        "label" : "drink",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.66540884971618652,
+        "label" : "straw_drinking",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.46513128280639648,
+        "label" : "utensil",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.46512883901596069,
+        "label" : "tableware",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.46202883124351501,
+        "label" : "bowl",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.37833550572395325,
+        "label" : "cup",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.33059853315353394,
+        "label" : "structure",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.33059370517730713,
+        "label" : "wood_processed",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22973574697971344,
+        "label" : "ice",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22973574697971344,
+        "label" : "water",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22973574697971344,
+        "label" : "frozen",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22628994286060333,
+        "label" : "material",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.21426542103290558,
+        "label" : "textile",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.2121705561876297,
+        "label" : "plate",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.20807494223117828,
+        "label" : "raw_glass",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20678906142711639,
+        "label" : "bucket",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.20508240163326263,
+        "label" : "sign",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.20362040400505066,
+        "label" : "art",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18329934775829315,
+        "label" : "illustrations",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1774376779794693,
+        "label" : "jeans",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1774376779794693,
+        "label" : "clothing",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17479446530342102,
+        "label" : "juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17375977337360382,
+        "label" : "document",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17374055087566376,
+        "label" : "book",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17291240394115448,
+        "label" : "jar",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.16113977134227753,
+        "label" : "soda",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15590646862983704,
+        "label" : "painting",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13917228579521179,
+        "label" : "liquor",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.13853214681148529,
+        "label" : "carton",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12558501958847046,
+        "label" : "drinking_glass",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.11532305181026459,
+        "label" : "interior_room",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11140680313110352,
+        "label" : "kitchen",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11023612320423126,
+        "label" : "kitchen_sink",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1004161462187767,
+        "label" : "housewares",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "TASTE",
+      "GUARATE",
+      "BEST BEFORE RI",
+      "USR\/MEXIOO BE",
+      "EA",
+      "275-2762",
+      "markling•",
+      "LEMON",
+      "\"PALLY FLAVORED BEVERAGE"
+    ]
+  },
+  {
+    "file" : "21.jpg",
+    "labels" : [
+      {
+        "conf" : 0.94778096675872803,
+        "label" : "fruit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.94778096675872803,
+        "label" : "berry",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.94778096675872803,
+        "label" : "food",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.89765053987503052,
+        "label" : "blackberry",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.87499701976776123,
+        "label" : "raspberry",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.65458917617797852,
+        "label" : "bedding",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.65458917617797852,
+        "label" : "housewares",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.60524076223373413,
+        "label" : "fn:blackberries",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.57906895875930786,
+        "label" : "fn:strawberries",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.3383786678314209,
+        "label" : "machine",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.3383786678314209,
+        "label" : "appliance",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.33835214376449585,
+        "label" : "refrigerator",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.31119072437286377,
+        "label" : "utensil",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.31119072437286377,
+        "label" : "tableware",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.31119054555892944,
+        "label" : "plate",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30871114134788513,
+        "label" : "structure",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.30871099233627319,
+        "label" : "furniture",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.30870938301086426,
+        "label" : "bed",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.30731171369552612,
+        "label" : "consumer_electronics",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30731159448623657,
+        "label" : "computer",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.3025391697883606,
+        "label" : "computer_keyboard",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.29968681931495667,
+        "label" : "blueberry",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.29061082005500793,
+        "label" : "strawberry",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.28506508469581604,
+        "label" : "interior_room",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.28506505489349365,
+        "label" : "bedroom",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.26255163550376892,
+        "label" : "container",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.26254630088806152,
+        "label" : "carton",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.26044410467147827,
+        "label" : "material",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.26044285297393799,
+        "label" : "textile",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.14376308023929596,
+        "label" : "laptop",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12140574306249619,
+        "label" : "tool",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12140574306249619,
+        "label" : "pillow",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11954668909311295,
+        "label" : "people",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11954630166292191,
+        "label" : "adult",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11226502805948257,
+        "label" : "computer_monitor",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10412636399269104,
+        "label" : "drinking_glass",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "22.jpg",
+    "labels" : [
+      {
+        "conf" : 0.80214673280715942,
+        "label" : "container",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.79915177822113037,
+        "label" : "carton",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.7628253698348999,
+        "label" : "jar",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.6540830135345459,
+        "label" : "material",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.60213899612426758,
+        "label" : "bottle",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.33722460269927979,
+        "label" : "machine",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.33722224831581116,
+        "label" : "consumer_electronics",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.33719977736473083,
+        "label" : "television",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.25386378169059753,
+        "label" : "textile",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2196381539106369,
+        "label" : "appliance",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.21963813900947571,
+        "label" : "refrigerator",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.20730778574943542,
+        "label" : "cardboard_box",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.20681518316268921,
+        "label" : "structure",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20662666857242584,
+        "label" : "wood_processed",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.19282472133636475,
+        "label" : "toy",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.19281813502311707,
+        "label" : "figurine",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16947197914123535,
+        "label" : "art",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1694653332233429,
+        "label" : "decoration",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1694653332233429,
+        "label" : "frame",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12179664522409439,
+        "label" : "housewares",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.1216830238699913,
+        "label" : "liquid",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12168183922767639,
+        "label" : "drink",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12012305110692978,
+        "label" : "juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11598271876573563,
+        "label" : "people",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11590461432933807,
+        "label" : "adult",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10265790671110153,
+        "label" : "bedding",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "PRING",
+      "Fole Gras",
+      "nutell",
+      "Sel",
+      "HESTNEUT SPRETA",
+      "WANTED",
+      "gä g",
+      "nutella",
+      "O0O",
+      "raphase"
+    ]
+  },
+  {
+    "file" : "23.jpg",
+    "labels" : [
+      {
+        "conf" : 0.89082598686218262,
+        "label" : "container",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.89045751094818115,
+        "label" : "carton",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.84891802072525024,
+        "label" : "fn:juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.78592836856842041,
+        "label" : "interior_room",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.78592836856842041,
+        "label" : "interior_shop",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.65812289714813232,
+        "label" : "textile",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.65812289714813232,
+        "label" : "material",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.54557335376739502,
+        "label" : "fn:orange juice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.51536351442337036,
+        "label" : "clothing",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.51536351442337036,
+        "label" : "military_uniform",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.34298434853553772,
+        "label" : "jar",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30239221453666687,
+        "label" : "utensil",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30239221453666687,
+        "label" : "tableware",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30204030871391296,
+        "label" : "plate",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.29048433899879456,
+        "label" : "structure",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.29048305749893188,
+        "label" : "wood_processed",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.27102991938591003,
+        "label" : "bottle",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.25819936394691467,
+        "label" : "people",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.25777438282966614,
+        "label" : "child",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18353423476219177,
+        "label" : "cup",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16659329831600189,
+        "label" : "cardboard_box",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.13494960963726044,
+        "label" : "adult",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11627861112356186,
+        "label" : "refrigerator",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11627861112356186,
+        "label" : "machine",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11627861112356186,
+        "label" : "appliance",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10305696725845337,
+        "label" : "sign",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "Calories 280 450",
+      "endy's",
+      "nay's.",
+      "NS CHIL",
+      "mel",
+      "hili",
+      "HO INWICH",
+      "CESCHUNKY",
+      "TONE SANCE",
+      "EGANIC",
+      "OUPS",
+      "LENTIL",
+      "ente",
+      "Peaches",
+      "MASTIC BRA",
+      "Rey",
+      "ROTEL",
+      "O iginal",
+      "Del Monte",
+      "Quelity",
+      "Siced Peaches",
+      "aced Pe"
+    ]
+  },
+  {
+    "file" : "24.jpg",
+    "labels" : [
+      {
+        "conf" : 0.89280480146408081,
+        "label" : "people",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.89280468225479126,
+        "label" : "adult",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.69442087411880493,
+        "label" : "structure",
+        "tiles" : 28
+      },
+      {
+        "conf" : 0.60842490196228027,
+        "label" : "fn:milk",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.56621748208999634,
+        "label" : "container",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.55270236730575562,
+        "label" : "jar",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.45941248536109924,
+        "label" : "art",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.45941242575645447,
+        "label" : "illustrations",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.39181569218635559,
+        "label" : "bookshelf",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.32949993014335632,
+        "label" : "clothing",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.32657885551452637,
+        "label" : "apron",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.32110652327537537,
+        "label" : "wood_processed",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.31955412030220032,
+        "label" : "barrel",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.31815388798713684,
+        "label" : "conveyance",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.31815385818481445,
+        "label" : "portal",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.3181266188621521,
+        "label" : "window",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.30466365814208984,
+        "label" : "furniture",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.30466175079345703,
+        "label" : "cabinet",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.27731755375862122,
+        "label" : "bottle",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.19175319373607635,
+        "label" : "interior_room",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.19145269691944122,
+        "label" : "bar",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.15966953337192535,
+        "label" : "material",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15653473138809204,
+        "label" : "textile",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.14557263255119324,
+        "label" : "arch",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12630394101142883,
+        "label" : "interior_shop",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "25.jpg",
+    "labels" : [
+      {
+        "conf" : 0.99998664855957031,
+        "label" : "fn:milk",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.90395861864089966,
+        "label" : "people",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.90395843982696533,
+        "label" : "adult",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.7215924859046936,
+        "label" : "fn:bagels",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.71726363897323608,
+        "label" : "container",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.70398497581481934,
+        "label" : "jar",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.61943453550338745,
+        "label" : "clothing",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.58942633867263794,
+        "label" : "fn:watermelon",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.58464920520782471,
+        "label" : "structure",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.58271968364715576,
+        "label" : "sign",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.58123081922531128,
+        "label" : "suit",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.45516633987426758,
+        "label" : "bottle",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.41269314289093018,
+        "label" : "interior_room",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.41269299387931824,
+        "label" : "bar",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.41221153736114502,
+        "label" : "fn:bread",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.36300823092460632,
+        "label" : "interior_shop",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.34255650639533997,
+        "label" : "document",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.33767813444137573,
+        "label" : "handwriting",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.3198876678943634,
+        "label" : "material",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.3103453516960144,
+        "label" : "curtain",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.26203644275665283,
+        "label" : "fence",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.24949361383914948,
+        "label" : "printed_page",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.21157087385654449,
+        "label" : "utensil",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.2115708589553833,
+        "label" : "tableware",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.21128202974796295,
+        "label" : "cup",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.19835782051086426,
+        "label" : "gown",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.19756098091602325,
+        "label" : "art",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.19756072759628296,
+        "label" : "illustrations",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.18632018566131592,
+        "label" : "textile",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.18262800574302673,
+        "label" : "necktie",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.1809147447347641,
+        "label" : "wood_processed",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.17686091363430023,
+        "label" : "cardboard_box",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17028865218162537,
+        "label" : "carton",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.15162834525108337,
+        "label" : "furniture",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14629890024662018,
+        "label" : "rocks",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1433224231004715,
+        "label" : "music",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1433207243680954,
+        "label" : "musical_instrument",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14330197870731354,
+        "label" : "string_instrument",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14330190420150757,
+        "label" : "guitar",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13925205171108246,
+        "label" : "bench",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13232044875621796,
+        "label" : "envelope",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12879203259944916,
+        "label" : "drink",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.12879203259944916,
+        "label" : "liquid",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.12879006564617157,
+        "label" : "wine_bottle",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.12879006564617157,
+        "label" : "wine",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.1098974272608757,
+        "label" : "table",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10890963673591614,
+        "label" : "bowl",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1083761602640152,
+        "label" : "luggage",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10837540030479431,
+        "label" : "purse",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10389536619186401,
+        "label" : "military_uniform",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10388518869876862,
+        "label" : "book",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "FOOD",
+      "FOOD FOR",
+      "THE FAMILY",
+      "means",
+      "*",
+      "FREEDOM",
+      "Better Nutrition",
+      "Depends on",
+      "• Bigger Gardens",
+      "• Better Canning",
+      "• Proper Storage",
+      "UNITED STATES DEPARTMENT OF AGRICULTURE",
+      "FARM SECURITY ADMINISTRATION"
+    ]
+  },
+  {
+    "file" : "26.jpg",
+    "labels" : [
+      {
+        "conf" : 0.941994309425354,
+        "label" : "clothing",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.94199240207672119,
+        "label" : "military_uniform",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.92073768377304077,
+        "label" : "people",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.92073756456375122,
+        "label" : "adult",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.91187751293182373,
+        "label" : "optical_equipment",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.91187751293182373,
+        "label" : "eyeglasses",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.62815433740615845,
+        "label" : "container",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.6263541579246521,
+        "label" : "carton",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.54129856824874878,
+        "label" : "structure",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.54127943515777588,
+        "label" : "wood_processed",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.50591188669204712,
+        "label" : "material",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.50591117143630981,
+        "label" : "textile",
+        "tiles" : 12
+      },
+      {
+        "conf" : 0.48067769408226013,
+        "label" : "interior_shop",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.48067769408226013,
+        "label" : "interior_room",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.32984614372253418,
+        "label" : "bottle",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.20012852549552917,
+        "label" : "bookshelf",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.165149986743927,
+        "label" : "child",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.16074027121067047,
+        "label" : "jar",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.14962115883827209,
+        "label" : "document",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.14962029457092285,
+        "label" : "book",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.11294809728860855,
+        "label" : "baby",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11277326196432114,
+        "label" : "sunglasses",
+        "tiles" : 2
+      }
+    ],
+    "text" : [
+      "AVIS:",
+      "RO-TEL",
+      "Original",
+      "DICED TOMATOES.",
+      "& GREEN CHILIES"
+    ]
+  },
+  {
+    "file" : "27.jpg",
+    "labels" : [
+      {
+        "conf" : 0.57597935199737549,
+        "label" : "fn:lettuce",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.42429226636886597,
+        "label" : "textile",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.42429226636886597,
+        "label" : "material",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.35712343454360962,
+        "label" : "art",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.35507106781005859,
+        "label" : "graffiti",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.30784186720848083,
+        "label" : "document",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.30783981084823608,
+        "label" : "book",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.2451297789812088,
+        "label" : "container",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.23849079012870789,
+        "label" : "carton",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.2278570681810379,
+        "label" : "plant",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.22756347060203552,
+        "label" : "foliage",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.21495305001735687,
+        "label" : "structure",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.21448563039302826,
+        "label" : "sign",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.18658100068569183,
+        "label" : "cardboard_box",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.17189739644527435,
+        "label" : "clothing",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17189738154411316,
+        "label" : "jeans",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16666421294212341,
+        "label" : "people",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.13790461421012878,
+        "label" : "illustrations",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.12598016858100891,
+        "label" : "food",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12597718834877014,
+        "label" : "fruit",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12587617337703705,
+        "label" : "berry",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12587617337703705,
+        "label" : "strawberry",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "FAMILY",
+      "HERET HOLMES",
+      "OWNED",
+      "Homemade Nade Easy",
+      "COLLARD",
+      "GREENS",
+      "COI",
+      "GR",
+      "MARGARIT HOLMET",
+      "Homemade Made Easy",
+      "COLLARD",
+      "GREENS"
+    ]
+  },
+  {
+    "file" : "28.jpg",
+    "labels" : [
+      {
+        "conf" : 0.94188398122787476,
+        "label" : "sky",
+        "tiles" : 22
+      },
+      {
+        "conf" : 0.94188398122787476,
+        "label" : "outdoor",
+        "tiles" : 28
+      },
+      {
+        "conf" : 0.94188398122787476,
+        "label" : "blue_sky",
+        "tiles" : 22
+      },
+      {
+        "conf" : 0.89454299211502075,
+        "label" : "structure",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.88744151592254639,
+        "label" : "conveyance",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.88728690147399902,
+        "label" : "portal",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.88295465707778931,
+        "label" : "water",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.88295465707778931,
+        "label" : "frozen",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.88295465707778931,
+        "label" : "liquid",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.88295465707778931,
+        "label" : "snow",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.86565792560577393,
+        "label" : "window",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.72705250978469849,
+        "label" : "fence",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.70311105251312256,
+        "label" : "domicile",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.70311075448989868,
+        "label" : "house_single",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.66600096225738525,
+        "label" : "door",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.60954809188842773,
+        "label" : "cord",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.47835004329681396,
+        "label" : "garage",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.47835004329681396,
+        "label" : "building",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.46346625685691833,
+        "label" : "roof",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.42288601398468018,
+        "label" : "plant",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.42288094758987427,
+        "label" : "branch",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.38707157969474792,
+        "label" : "balcony",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.33885672688484192,
+        "label" : "land",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.33874553442001343,
+        "label" : "road",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.3386918306350708,
+        "label" : "driveway",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.30999180674552917,
+        "label" : "barn",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.291831374168396,
+        "label" : "arch",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.26552090048789978,
+        "label" : "porch",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.26493433117866516,
+        "label" : "path",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.26490870118141174,
+        "label" : "sidewalk",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.2417750358581543,
+        "label" : "rocks",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.23022016882896423,
+        "label" : "chimney",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.18640848994255066,
+        "label" : "stairs",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.17601858079433441,
+        "label" : "street",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.15039028227329254,
+        "label" : "parking_lot",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13986945152282715,
+        "label" : "machine",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13986720144748688,
+        "label" : "automobile",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13986720144748688,
+        "label" : "vehicle",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13986717164516449,
+        "label" : "car",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13650298118591309,
+        "label" : "ice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11676017194986343,
+        "label" : "apartment",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.10966648161411285,
+        "label" : "sign",
+        "tiles" : 2
+      }
+    ],
+    "text" : [
+      "Celebrating 44 Years of",
+      "St. Brigid's"
+    ]
+  },
+  {
+    "file" : "29.jpg",
+    "labels" : [
+      {
+        "conf" : 0.82157087326049805,
+        "label" : "structure",
+        "tiles" : 30
+      },
+      {
+        "conf" : 0.82156276702880859,
+        "label" : "portal",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.82156276702880859,
+        "label" : "conveyance",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.82156258821487427,
+        "label" : "window",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.71780914068222046,
+        "label" : "sky",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.71780914068222046,
+        "label" : "outdoor",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.71780908107757568,
+        "label" : "blue_sky",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.61036443710327148,
+        "label" : "material",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.61036425828933716,
+        "label" : "raw_glass",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.60571646690368652,
+        "label" : "wood_processed",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.57845538854598999,
+        "label" : "art",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.57844513654708862,
+        "label" : "decoration",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.57841247320175171,
+        "label" : "frame",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.53992587327957153,
+        "label" : "sign",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.47251838445663452,
+        "label" : "document",
+        "tiles" : 15
+      },
+      {
+        "conf" : 0.4711780846118927,
+        "label" : "handwriting",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.28020235896110535,
+        "label" : "printed_page",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.27704575657844543,
+        "label" : "door",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.24318908154964447,
+        "label" : "people",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.24318884313106537,
+        "label" : "adult",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.19740098714828491,
+        "label" : "container",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.19740097224712372,
+        "label" : "mailbox",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18158279359340668,
+        "label" : "dome",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.17598921060562134,
+        "label" : "clothing",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17598903179168701,
+        "label" : "headgear",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1759873628616333,
+        "label" : "helmet",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.13610744476318359,
+        "label" : "screenshot",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "rotected by",
+      "ring",
+      "Audio\/Video",
+      "Recording",
+      "ATTENTION",
+      "ALL DOGS must abide by ADA Guidelines while",
+      "on the premises",
+      "Animal must be under the control of its handler",
+      "AT ALL TIMES",
+      "Animal must be harnessed, leashed, or tethered",
+      "AT ALL TIMES",
+      "Animal may NOT be left unattended",
+      "Animal may NOT be left outside unattended",
+      "Sunch Hours",
+      "Monday",
+      "Wednesday",
+      "Thursday",
+      "Saturday",
+      "11:30 - 12:30",
+      "11:30 - 12:30",
+      "11:30 - 12:30",
+      "11:30 - 12:30",
+      "Pantry Hours",
+      "Monday",
+      "Juesday",
+      "Wednesday",
+      "Thuraday",
+      "Friday",
+      "Saturday",
+      "9am - 10am",
+      "0am-12pm",
+      "9am - 10am",
+      "9am - 10am",
+      "*Closed",
+      "*9am - 10am:",
+      "welcome"
+    ]
+  },
+  {
+    "file" : "30.jpg",
+    "labels" : [
+      {
+        "conf" : 0.96872758865356445,
+        "label" : "outdoor",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.96872538328170776,
+        "label" : "sky",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.96872538328170776,
+        "label" : "blue_sky",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.93908512592315674,
+        "label" : "water",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.93908512592315674,
+        "label" : "frozen",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.93908512592315674,
+        "label" : "liquid",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.93908512592315674,
+        "label" : "snow",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.89465427398681641,
+        "label" : "structure",
+        "tiles" : 28
+      },
+      {
+        "conf" : 0.88952678442001343,
+        "label" : "conveyance",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.88951349258422852,
+        "label" : "portal",
+        "tiles" : 26
+      },
+      {
+        "conf" : 0.87596285343170166,
+        "label" : "window",
+        "tiles" : 24
+      },
+      {
+        "conf" : 0.74920839071273804,
+        "label" : "building",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.74920833110809326,
+        "label" : "garage",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.66321200132369995,
+        "label" : "door",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.65436321496963501,
+        "label" : "domicile",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.65436321496963501,
+        "label" : "house_single",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.59629738330841064,
+        "label" : "cord",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.55076038837432861,
+        "label" : "light",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.5507587194442749,
+        "label" : "lamppost",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.48833847045898438,
+        "label" : "arch",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.46701306104660034,
+        "label" : "rocks",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.45161589980125427,
+        "label" : "roof",
+        "tiles" : 17
+      },
+      {
+        "conf" : 0.43785282969474792,
+        "label" : "chimney",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.39426255226135254,
+        "label" : "land",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.39426043629646301,
+        "label" : "road",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.39425310492515564,
+        "label" : "driveway",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.29403400421142578,
+        "label" : "plant",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.29402211308479309,
+        "label" : "branch",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.2740042507648468,
+        "label" : "track_rail",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.2740042507648468,
+        "label" : "railroad",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.25800231099128723,
+        "label" : "wood_natural",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.24451828002929688,
+        "label" : "grass",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.23167343437671661,
+        "label" : "shrub",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.20005162060260773,
+        "label" : "stairs",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1966804563999176,
+        "label" : "street",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.17363077402114868,
+        "label" : "fence",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.16609680652618408,
+        "label" : "porch",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1536334902048111,
+        "label" : "handwriting",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.1536334902048111,
+        "label" : "document",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.11571518331766129,
+        "label" : "path",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.1156575083732605,
+        "label" : "sidewalk",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.11307758092880249,
+        "label" : "ice",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11195407807826996,
+        "label" : "balcony",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.11114500463008881,
+        "label" : "apartment",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+      "(Ban 1 our"
+    ]
+  },
+  {
+    "file" : "31.jpg",
+    "labels" : [
+      {
+        "conf" : 0.9471358060836792,
+        "label" : "sky",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.9471358060836792,
+        "label" : "outdoor",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.9471358060836792,
+        "label" : "blue_sky",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.88678562641143799,
+        "label" : "structure",
+        "tiles" : 31
+      },
+      {
+        "conf" : 0.83988279104232788,
+        "label" : "arch",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.8130001425743103,
+        "label" : "conveyance",
+        "tiles" : 27
+      },
+      {
+        "conf" : 0.81288659572601318,
+        "label" : "stairs",
+        "tiles" : 11
+      },
+      {
+        "conf" : 0.77599316835403442,
+        "label" : "portal",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.77465140819549561,
+        "label" : "window",
+        "tiles" : 20
+      },
+      {
+        "conf" : 0.69947481155395508,
+        "label" : "door",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.65085524320602417,
+        "label" : "fence",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.64196038246154785,
+        "label" : "brick",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.64196038246154785,
+        "label" : "material",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.48596891760826111,
+        "label" : "wood_processed",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.44018653035163879,
+        "label" : "chimney",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.4175829291343689,
+        "label" : "payphone",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.4175829291343689,
+        "label" : "phone",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.29604408144950867,
+        "label" : "plant",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.29604342579841614,
+        "label" : "branch",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.27832740545272827,
+        "label" : "document",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.27832731604576111,
+        "label" : "handwriting",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.2472764253616333,
+        "label" : "art",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.24548876285552979,
+        "label" : "sign",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.23655849695205688,
+        "label" : "statue",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.2283635139465332,
+        "label" : "street_sign",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.22213447093963623,
+        "label" : "light",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.22213445603847504,
+        "label" : "lamppost",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.20791631937026978,
+        "label" : "container",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.20791630446910858,
+        "label" : "mailbox",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.18559321761131287,
+        "label" : "domicile",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18558400869369507,
+        "label" : "house_single",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.18499952554702759,
+        "label" : "trash_can",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.16541622579097748,
+        "label" : "chalkboard",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1577351838350296,
+        "label" : "machine",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15773344039916992,
+        "label" : "automobile",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15773344039916992,
+        "label" : "vehicle",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.15767543017864227,
+        "label" : "car",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.14572830498218536,
+        "label" : "crutch",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.14572830498218536,
+        "label" : "utensil",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.13532866537570953,
+        "label" : "land",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.13531062006950378,
+        "label" : "path",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.13350935280323029,
+        "label" : "roof",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12983161211013794,
+        "label" : "furniture",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12982794642448425,
+        "label" : "bench",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.1163623034954071,
+        "label" : "raw_glass",
+        "tiles" : 2
+      }
+    ],
+    "text" : [
+      "ST. BRIGID'S KITCHEN AND PANTRY",
+      "OHHE THE",
+      "welcome",
+      "WHEELCHAIR",
+      "RAMP"
+    ]
+  },
+  {
+    "file" : "32.jpg",
+    "labels" : [
+      {
+        "conf" : 0.9686657190322876,
+        "label" : "structure",
+        "tiles" : 29
+      },
+      {
+        "conf" : 0.93840795755386353,
+        "label" : "conveyance",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.93839305639266968,
+        "label" : "portal",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.93660205602645874,
+        "label" : "sky",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.93660205602645874,
+        "label" : "blue_sky",
+        "tiles" : 21
+      },
+      {
+        "conf" : 0.93660205602645874,
+        "label" : "outdoor",
+        "tiles" : 23
+      },
+      {
+        "conf" : 0.91900551319122314,
+        "label" : "liquid",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.91900551319122314,
+        "label" : "water",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.91900551319122314,
+        "label" : "frozen",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.91900551319122314,
+        "label" : "snow",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.91623055934906006,
+        "label" : "chimney",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.91014260053634644,
+        "label" : "window",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.76930582523345947,
+        "label" : "door",
+        "tiles" : 18
+      },
+      {
+        "conf" : 0.75468039512634277,
+        "label" : "plant",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.75467962026596069,
+        "label" : "branch",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.74156534671783447,
+        "label" : "brick",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.74156534671783447,
+        "label" : "material",
+        "tiles" : 19
+      },
+      {
+        "conf" : 0.71333491802215576,
+        "label" : "cord",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.60423159599304199,
+        "label" : "roof",
+        "tiles" : 16
+      },
+      {
+        "conf" : 0.57303023338317871,
+        "label" : "fence",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.5128777027130127,
+        "label" : "geyser",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.47433432936668396,
+        "label" : "arch",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.45341005921363831,
+        "label" : "domicile",
+        "tiles" : 14
+      },
+      {
+        "conf" : 0.4513871967792511,
+        "label" : "house_single",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.39242449402809143,
+        "label" : "smokestack",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.36730405688285828,
+        "label" : "stairs",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.36410713195800781,
+        "label" : "ice",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.3355565071105957,
+        "label" : "rocks",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.30985710024833679,
+        "label" : "land",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.30401533842086792,
+        "label" : "road",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.30400899052619934,
+        "label" : "street",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.27303421497344971,
+        "label" : "path",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.27258354425430298,
+        "label" : "sidewalk",
+        "tiles" : 6
+      },
+      {
+        "conf" : 0.20205113291740417,
+        "label" : "apartment",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.1608126312494278,
+        "label" : "wood_natural",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12787485122680664,
+        "label" : "lamppost",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12787485122680664,
+        "label" : "light",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.12779669463634491,
+        "label" : "porch",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.12773372232913971,
+        "label" : "foliage",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  },
+  {
+    "file" : "33.jpg",
+    "labels" : [
+      {
+        "conf" : 0.94935023784637451,
+        "label" : "fn:bread",
+        "tiles" : 13
+      },
+      {
+        "conf" : 0.77058929204940796,
+        "label" : "fn:steak",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.59545421600341797,
+        "label" : "material",
+        "tiles" : 22
+      },
+      {
+        "conf" : 0.56235527992248535,
+        "label" : "fn:squash",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.5542527437210083,
+        "label" : "structure",
+        "tiles" : 25
+      },
+      {
+        "conf" : 0.53350746631622314,
+        "label" : "wood_processed",
+        "tiles" : 10
+      },
+      {
+        "conf" : 0.49980399012565613,
+        "label" : "arch",
+        "tiles" : 7
+      },
+      {
+        "conf" : 0.49962332844734192,
+        "label" : "conveyance",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.49958619475364685,
+        "label" : "stairs",
+        "tiles" : 8
+      },
+      {
+        "conf" : 0.49215829372406006,
+        "label" : "fn:pumpkin",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.36127197742462158,
+        "label" : "tunnel",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.33447647094726562,
+        "label" : "art",
+        "tiles" : 3
+      },
+      {
+        "conf" : 0.33156022429466248,
+        "label" : "rocks",
+        "tiles" : 9
+      },
+      {
+        "conf" : 0.25214514136314392,
+        "label" : "fence",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.23356905579566956,
+        "label" : "brick",
+        "tiles" : 5
+      },
+      {
+        "conf" : 0.22398512065410614,
+        "label" : "outdoor",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.22398512065410614,
+        "label" : "land",
+        "tiles" : 4
+      },
+      {
+        "conf" : 0.22398506104946136,
+        "label" : "sand",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.18290793895721436,
+        "label" : "path",
+        "tiles" : 2
+      },
+      {
+        "conf" : 0.15586122870445251,
+        "label" : "desert",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10521160066127777,
+        "label" : "tool",
+        "tiles" : 1
+      },
+      {
+        "conf" : 0.10222136229276657,
+        "label" : "sand_dune",
+        "tiles" : 1
+      }
+    ],
+    "text" : [
+
+    ]
+  }
+]

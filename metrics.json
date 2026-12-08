@@ -1,0 +1,36 @@
+{
+ "kinds": 87,
+ "trainingPictures": 71718,
+ "testPictures": 7682,
+ "validationAccuracy": 78.8,
+ "model": {
+  "kind": "net",
+  "hidden": 2048,
+  "temperature": 1.7
+ },
+ "testAccuracy": 76.3,
+ "testTop3Accuracy": 90.8,
+ "whenSure": {
+  "0.3": {
+   "share": 93.5,
+   "accuracy": 79.7
+  },
+  "0.5": {
+   "share": 81.0,
+   "accuracy": 85.2
+  },
+  "0.6": {
+   "share": 74.1,
+   "accuracy": 88.1
+  },
+  "0.75": {
+   "share": 64.3,
+   "accuracy": 91.8
+  },
+  "0.9": {
+   "share": 51.1,
+   "accuracy": 95.7
+  }
+ },
+ "features": "wkcn/TinyCLIP-ViT-61M-32-Text-29M-LAION400M embedding via Core ML on macOS, L2-normalized"
+}
