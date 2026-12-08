@@ -510,3 +510,24 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 }
 @media (prefers-reduced-motion: reduce) { .pr-goal.is-kicking .pr-ball { animation-duration: 2.2s; } }
 .pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Pre-draft Home: bowl day, draft order, playoff picture. */
+.pa-bowl-matchup { margin: 2px 0 6px; color: var(--pa-muted); font-size: 0.85rem; }
+.pa-bowl-team { display: flex; align-items: center; gap: 8px; }
+.pa-bowl-team.is-me { color: var(--pa-yellow-text, var(--pa-gold)); font-weight: 700; }
+.pa-gd-game.is-mine:not(.is-live) .pa-gd-card { box-shadow: inset 3px 0 0 var(--pa-yellow, #ffd60a); }
+.pa-order { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.pa-order li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+.pa-order li.is-me { background: var(--pa-card-strong); }
+.pa-order-n { width: 20px; text-align: right; color: var(--pa-muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pa-order-name { flex: 1; min-width: 0; display: grid; }
+.pa-order-name strong, .pa-order-name small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pa-order-name small { color: var(--pa-muted); font-size: 0.78rem; }
+.pa-order-pts { font-family: 'Showdown Display', inherit; font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.pa-picture-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.pa-picture-cols h3 { margin: 0 0 4px; font-size: 0.85rem; color: var(--pa-muted); }
+.pa-picture-cols ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.pa-picture-cols li { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; font-size: 0.9rem; }
+.pa-picture-cols small { color: var(--pa-muted); font-size: 0.75rem; }
+.pa-seed { width: 12px; color: var(--pa-muted); font-variant-numeric: tabular-nums; }
+.pa-pct { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 0.8rem; }

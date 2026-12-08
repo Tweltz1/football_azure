@@ -12,7 +12,7 @@ import { API_BASE_URL } from '../api';
 import { inApp } from '../native/authSession';
 import { siteOrigin } from '../native/gamesApp';
 import './Playoffs.css';
-import NflRace from './PlayoffRace';
+import NflRace, { useNflRace } from './PlayoffRace';
 import PlayoffBracket from './PlayoffBracket';
 import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
 import MockDraft from './PlayoffMock';
@@ -391,6 +391,117 @@ const dayKey = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime
  * Game Day (the app's home during the playoffs): the current round's NFL games by kickoff, a day at a time,
  * with your players in each game and what they've scored this round. Live games get the yellow ring.
  */
+// ---- Pre-draft Home: bowl games your league drew, the draft order they set, and the NFL playoff picture ----
+
+// Bowl games the league's teams drew, day by day (same look as Game Day), with who has each one.
+function BowlDay({ league }) {
+  const byBowl = {};
+  league.teams.forEach((t) => { if (t.bowl) (byBowl[t.bowl] = byBowl[t.bowl] || []).push(t); });
+  const drawn = Object.keys(byBowl).length > 0;
+  const now = Date.now();
+  const all = [...(league.bowlGames || [])].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const games = drawn ? all.filter((g) => byBowl[g.name]) : all.filter((g) => g.state !== 'post' && Date.parse(g.date) > now - 6 * 3600e3).slice(0, 6);
+  const days = [...new Set(games.map((g) => dayKey(g.date)).filter(Boolean))];
+  const focus = (games.find((g) => g.state === 'in') || games.find((g) => g.state === 'pre') || games[games.length - 1] || {}).date;
+  const [day, setDay] = useState(dayKey(focus));
+  if (!games.length) return null;
+  const shown = days.includes(day) ? day : days[0];
+  const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const left = drawn ? games.filter((g) => g.state !== 'post').length : 0;
+  return (
+    <section className="pa-gameday pa-bowlday">
+      <div className="pa-gd-head">
+        <div>
+          <h2>{new Date(shown).toLocaleDateString([], { weekday: 'long' })}</h2>
+          <p>{drawn ? (left ? `Bowl games · ${left} still to play` : 'Bowl games · all played') : 'Bowl games coming up'}</p>
+        </div>
+      </div>
+      {days.length > 1 && (
+        <div className="pa-chips" role="tablist" aria-label="Bowl day">
+          {days.map((d) => <button key={d} type="button" role="tab" aria-selected={d === shown} className={d === shown ? 'is-on' : ''} onClick={() => { haptic('select'); setDay(d); }}>{new Date(d).toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' })}</button>)}
+        </div>
+      )}
+      {games.filter((g) => dayKey(g.date) === shown).map((g) => {
+        const who = byBowl[g.name] || [];
+        const mine = who.some((t) => t.id === league.myTeamId);
+        return (
+          <div key={g.id || g.name} className={`pa-gd-game${g.state === 'in' ? ' is-live' : ''}${mine ? ' is-mine' : ''}`}>
+            <span className="pa-gd-time">{g.state === 'in' ? 'Live' : g.state === 'post' ? 'Final' : time(g.date)}</span>
+            <div className="pa-gd-card">
+              <p className="pa-gd-title">
+                <strong>{g.name}</strong>
+                <small>{g.total != null ? `${g.total} pts` : g.state === 'in' ? 'On now' : ''}</small>
+              </p>
+              <p className="pa-bowl-matchup">{g.matchup}</p>
+              {drawn ? who.map((t) => (
+                <p key={t.id} className={`pa-gd-player pa-bowl-team${t.id === league.myTeamId ? ' is-me' : ''}`}><TeamAvatar id={t.id} name={t.name} size={20} />{t.id === league.myTeamId ? `${t.name} (you)` : t.name}</p>
+              )) : <p className="pa-gd-none">Not drawn yet</p>}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+// The draft order the bowl scores set so far (or the organizer's order), with each team's bowl total.
+function DraftOrderCard({ league, go }) {
+  const manual = ['manual', 'random'].includes(league.orderSetBy) && league.draft.order.length > 0;
+  const byScore = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
+  const order = manual ? league.draft.order.map((id) => league.teams.find((t) => t.id === id)).filter(Boolean) : byScore;
+  if (!order.length || (!manual && !league.teams.some((t) => t.bowl))) return null;
+  const played = league.teams.filter((t) => t.bowlPoints != null).length;
+  return (
+    <section className="playoff-card pa-order-card">
+      <div className="playoff-head">
+        <h2>Draft order</h2>
+        <button type="button" className="playoff-link" onClick={() => go('bowls')}>Bowl games</button>
+      </div>
+      <p className="playoff-muted">{manual ? 'Set by the organizer.' : played < league.teams.length ? `From bowl scores so far (${played} of ${league.teams.length} played). Highest score picks first.` : 'Bowl scores are in. Highest score picks first.'}</p>
+      <ol className="pa-order">
+        {order.map((t, i) => (
+          <li key={t.id} className={t.id === league.myTeamId ? 'is-me' : ''}>
+            <span className="pa-order-n">{i + 1}</span>
+            <TeamAvatar id={t.id} name={t.name} size={26} />
+            <span className="pa-order-name"><strong>{t.name}</strong><small>{t.bowl || 'No bowl yet'}</small></span>
+            <span className="pa-order-pts">{t.bowlPoints != null ? t.bowlPoints : '-'}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// The NFL playoff picture today: seeds 1-7 in each conference with their chance to make it.
+function PlayoffPicture({ league, go }) {
+  const { race } = useNflRace(league.season);
+  if (!race) return null;
+  const mine = new Set(league.settings.playoffTeams.map((t) => t.team));
+  const conf = (c) => race.teams.filter((t) => t.conf === c && t.seed && t.seed <= 7).sort((a, b) => a.seed - b.seed);
+  const pct = (v) => (v == null ? '' : v >= 99.5 ? 'In' : `${Math.round(v)}%`);
+  return (
+    <section className="playoff-card pa-picture">
+      <div className="playoff-head">
+        <h2>Playoff picture</h2>
+        <button type="button" className="playoff-link" onClick={() => go('standings')}>Full race</button>
+      </div>
+      <p className="playoff-muted">{mine.size ? "If the season ended today. Your league's draft uses the playoff teams in Setup." : 'If the season ended today. Players from these teams are in the draft once the field is set.'}</p>
+      <div className="pa-picture-cols">
+        {['AFC', 'NFC'].map((c) => (
+          <div key={c}>
+            <h3>{c}</h3>
+            <ol>
+              {conf(c).map((t) => (
+                <li key={t.team}><span className="pa-seed">{t.seed}</span><strong>{t.team}</strong><small>{t.record}</small><span className="pa-pct">{t.clinch && t.clinch !== 'e' ? 'In' : pct(t.playoffPct)}</span></li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function GameDay({ league, row }) {
   const games = league.nflGames || [];
   // The round to show: the one with a game on now, else the next one still to finish, else the last one.
@@ -460,6 +571,7 @@ function Overview({ league, act, teamName, go }) {
     <>
       {needsJoin && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
+      {status === 'setup' && <BowlDay league={league} />}
       {!league.guest && <ChatHomeCard league={league} go={go} />}
 
       {status === 'setup' && league.joinCode && (
@@ -519,6 +631,9 @@ function Overview({ league, act, teamName, go }) {
           <button type="button" className="playoff-primary" onClick={() => go('myteam')}>See my team</button>
         </section>
       )}
+
+      {status === 'setup' && <DraftOrderCard league={league} go={go} />}
+      {status === 'setup' && <PlayoffPicture league={league} go={go} />}
 
       {status === 'setup' && (
         <section className="playoff-card playoff-shortcuts">
