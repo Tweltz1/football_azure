@@ -138,7 +138,7 @@ const playoff = {
   liveCard: { send: (targets: Parameters<NonNullable<ReturnType<typeof liveActivitySender>>['send']>[0]) => playoffLiveCards?.send(targets) ?? Promise.resolve([]) },
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
-    await notifyApp('playoffs', userIds, note).catch((e) => log.warn('playoff alert failed', e));
+    return await notifyApp('playoffs', userIds, note).catch((e) => { log.warn('playoff alert failed', e); return 0; });
   },
 };
 // Repair shop app (Test tab). Texts go through Telnyx once TELNYX_API_KEY and TELNYX_FROM are set (Twilio's three secrets still work as a fallback).

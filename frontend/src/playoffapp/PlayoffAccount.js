@@ -6,7 +6,7 @@ import { signOut, useAuth } from '../AuthContext';
 import { deleteAccount } from '../junk/junkApi';
 import { supabase } from '../supabaseClient';
 import { usePlayoffTheme } from '../components/playoffTheme';
-import { APP_NAME, alertStatus, alertsSaved, haptic, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
+import { APP_NAME, alertStatus, alertsSaved, haptic, sendTestAlert, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
 import { SITE } from './PlayoffWelcome';
 import { BellIcon, ChevronLeft, ChevronRight } from './icons';
 
@@ -36,6 +36,20 @@ export default function PlayoffAccount() {
     if (alerts === 'on') { await turnOffDraftAlerts(); setAlerts('off'); return; }
     const r = await turnOnDraftAlerts();
     if (r.ok) { setAlerts('on'); haptic('success'); } else setAlertNote(r.reason);
+  };
+
+  const [testing, setTesting] = useState(false);
+  const testAlert = async () => {
+    haptic('select');
+    setTesting(true);
+    setAlertNote('');
+    try {
+      const sent = await sendTestAlert();
+      setAlertNote(sent ? 'Test alert sent. It should show up in a few seconds.' : "No alert went out. Check Settings > Notifications > Showdown, then turn Alerts off and on here.");
+    } catch (e) {
+      setAlertNote('Could not send a test alert. Try again in a minute.');
+    }
+    setTesting(false);
   };
 
   const startName = () => { haptic('select'); setNameDraft(user?.displayName || ''); setNameNote(''); setEditingName(true); };
@@ -93,11 +107,16 @@ export default function PlayoffAccount() {
         {alerts !== 'none' && (
         <div className="pa-row">
           <span className="pa-row-icon"><BellIcon size={20} /></span>
-          <span className="pa-row-main"><strong>Pick alerts</strong><small>A tap when the draft starts and when you're on the clock</small></span>
+          <span className="pa-row-main"><strong>Alerts</strong><small>Draft start, your pick, @mentions, chat and round results</small></span>
           {alerts === 'none' ? <small className="pa-muted">iPhone app only</small> : (
-            <button type="button" role="switch" aria-checked={alerts === 'on'} aria-label="Pick alerts" className={`pa-switch${alerts === 'on' ? ' is-on' : ''}`} disabled={alerts === null} onClick={flipAlerts}><span /></button>
+            <button type="button" role="switch" aria-checked={alerts === 'on'} aria-label="Alerts" className={`pa-switch${alerts === 'on' ? ' is-on' : ''}`} disabled={alerts === null} onClick={flipAlerts}><span /></button>
           )}
         </div>
+        )}
+        {alerts === 'on' && (
+          <button type="button" className="pa-row pa-row-link" onClick={testAlert} disabled={testing}>
+            <span className="pa-row-main"><strong>{testing ? 'Sending...' : 'Send a test alert'}</strong></span>
+          </button>
         )}
         {alertNote && <p className="pa-row-note">{alertNote}</p>}
         <div className="pa-row">

@@ -53,6 +53,14 @@ export async function turnOffDraftAlerts() {
 }
 
 /** True when this phone has alerts on for the signed-in account. */
+/** Account > Send a test alert. Re-saves this phone first when nothing went out (Apple can drop an old token). */
+export async function sendTestAlert() {
+  const send = async () => Number((await axios.post(`${API_BASE_URL}/playoff/alerts-test`, {})).data?.sent) || 0;
+  let sent = await send();
+  if (!sent) { const r = await turnOnDraftAlerts(); if (r.ok) sent = await send(); }
+  return sent;
+}
+
 export const alertsSaved = () => { try { return !!window.localStorage.getItem('playoff-alerts-token'); } catch (e) { return false; } };
 
 /** Keeps the saved token current once permission was given (Apple can change it). */

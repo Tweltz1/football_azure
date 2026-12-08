@@ -796,7 +796,7 @@ export interface PlayoffDeps {
   /** Live NFL playoff race (standings + odds); null when offline. */
   nflRace?: (season: number) => Promise<NflRace | null>;
   /** Phone alerts in the Fantasy Playoff Showdown app (draft started, you're on the clock). Never throws. */
-  notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
+  notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<number | void>;
   /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
   demoLeagueId?: string;
   /** GIPHY (family-safe ratings only). Absent = no GIF button. */
@@ -990,17 +990,38 @@ export function chatAlerts(l: PlayoffLeague, line: ChatLine, nowMs: number) {
   return notes;
 }
 
-/** Owners of the teams a chat message @mentions by name (case doesn't matter). */
+/**
+ * Who a chat message @mentions (case doesn't matter): a team's owner by the team name, or anyone in the league by
+ * their own name (full name, or first name when nobody else shares it), the organizer included.
+ */
+export function mentionNames(l: PlayoffLeague): { name: string; userId: string }[] {
+  const people = new Map<string, string>();
+  for (const t of l.teams) if (t.ownerId && t.ownerName) people.set(t.ownerId, t.ownerName);
+  if (l.commissionerId && l.commissionerName && !people.has(l.commissionerId)) people.set(l.commissionerId, l.commissionerName);
+  const real = (n: string) => n.trim().length >= 2 && !n.includes('@');
+  const firsts = new Map<string, number>();
+  for (const n of people.values()) if (real(n)) { const f = n.trim().split(/\s+/)[0].toLowerCase(); firsts.set(f, (firsts.get(f) ?? 0) + 1); }
+  const out: { name: string; userId: string }[] = [];
+  for (const t of l.teams) if (t.ownerId && t.name.trim()) out.push({ name: t.name.trim(), userId: t.ownerId });
+  for (const [userId, n] of people) {
+    if (!real(n)) continue;
+    out.push({ name: n.trim(), userId });
+    const first = n.trim().split(/\s+/)[0];
+    if (first.length >= 3 && firsts.get(first.toLowerCase()) === 1) out.push({ name: first, userId });
+  }
+  return out;
+}
+
 export function mentionedOwners(l: PlayoffLeague, text: string): string[] {
-  const lower = text.toLowerCase();
+  const lower = (text ?? '').toLowerCase();
   const out = new Set<string>();
-  for (const t of l.teams) {
-    if (!t.ownerId) continue;
-    const at = `@${t.name.toLowerCase()}`;
+  for (const { name, userId } of mentionNames(l)) {
+    if (out.has(userId)) continue;
+    const at = `@${name.toLowerCase()}`;
     let i = lower.indexOf(at);
     while (i >= 0) {
       const next = lower[i + at.length];
-      if (next === undefined || !/[\p{L}\p{N}]/u.test(next)) { out.add(t.ownerId); break; }
+      if (next === undefined || !/[\p{L}\p{N}]/u.test(next)) { out.add(userId); break; }
       i = lower.indexOf(at, i + 1);
     }
   }
@@ -1035,8 +1056,8 @@ const cardKey = (l: PlayoffLeague) => `${clockKey(l)}:${l.draft.hold ? 'h' : ''}
 /** Updates every member's Lock Screen draft card after the draft moved (a pick, undo, fix, pause, the end). */
 async function pushLiveCards(deps: PlayoffDeps, beforeKey: string, l: PlayoffLeague, nowMs: number) {
   if (!deps.liveCard || !l.liveCards || beforeKey === cardKey(l)) return;
-  if (l.draft.status === 'setup') return;
-  const event = l.draft.status === 'done' ? 'end' as const : 'update' as const;
+  // Done, or the organizer cleared the draft back to setup: the card goes away.
+  const event = l.draft.status === 'live' ? 'update' as const : 'end' as const;
   const targets = Object.entries(l.liveCards).map(([u, c]) => ({ token: c.token, sandbox: c.sandbox, event, state: liveCardState(l, u, nowMs) }));
   if (targets.length) await deps.liveCard.send(targets).catch(() => []);
 }
@@ -1312,6 +1333,13 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   const me = hideEmail(ctx.displayName || 'Player').slice(0, 60) || 'Player';
   const id = parts[1];
   const action = parts[2];
+
+  // Account > Send a test alert: proves alerts reach this person's phone (how many phones got it).
+  if (id === 'alerts-test' && method === 'POST' && !action) {
+    if (!deps.notify) return ok({ sent: 0 });
+    const sent = await deps.notify([userId], { title: 'Alerts are working', body: "This is how you'll hear about your pick, @mentions and round results.", path: '/playoffs' });
+    return ok({ sent: typeof sent === 'number' ? sent : 0 });
+  }
 
 
   if (!id && method === 'GET') {
