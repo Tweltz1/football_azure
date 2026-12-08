@@ -1151,7 +1151,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
 
 
   if (!id && method === 'GET') {
-    const list = await deps.store.listFor(userId);
+    // Your list: leagues you run or have a team in. Leagues you only opened (link, code) stay reachable but aren't listed.
+    const list = (await deps.store.listFor(userId)).filter((l) => l.commissionerId === userId || l.teams.some((t) => t.ownerId === userId));
     // Only leagues Weltzcraft featured show up for everyone (a league anyone else marked featured is ignored).
     const owner = await featureOwner(deps);
     const featured = (await deps.store.listFeatured?.().catch(() => []) ?? [])

@@ -8,6 +8,7 @@ import { useAuth } from '../AuthContext';
 import { haptic, inPlayoffApp } from './native';
 import { SITE } from './PlayoffWelcome';
 import PlayoffWelcome from './PlayoffWelcome';
+import PullRefresh from './PullRefresh';
 import { ChevronRight, EyeIcon, PersonIcon, PlusIcon, TicketIcon, TrophyIcon } from './icons';
 
 const api = (path) => `${API_BASE_URL}/playoff${path}`;
@@ -89,8 +90,8 @@ export default function PlayoffAppHome() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const load = () => axios.get(api('')).then((r) => { setLeagues(r.data); setError(''); }).catch((e) => { setLeagues((old) => old || []); setError(errText(e)); });
   useEffect(() => {
-    const load = () => axios.get(api('')).then((r) => { setLeagues(r.data); setError(''); }).catch((e) => { setLeagues((old) => old || []); setError(errText(e)); });
     load();
     const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
     return () => clearInterval(t);
@@ -127,6 +128,7 @@ export default function PlayoffAppHome() {
 
   return (
     <div className="pa-screen pa-home">
+      <PullRefresh onRefresh={load} />
       <header className="pa-largetitle">
         <div>
           <p className="pa-kicker">{first ? `Hey ${first}` : <Link to="/playoffs/account" className="pa-kicker-link">Hey there, add your name</Link>}</p>

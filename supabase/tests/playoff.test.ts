@@ -80,10 +80,11 @@ test('organizer sets up, members claim, snake draft fills roster spots, points a
   r = await w.call('boss', 'POST', `playoff/${id}/order`, { mode: 'bowl' });
   assert.deepEqual((r!.body as PlayoffLeague).draft.order, [pat.id, john.id]);
 
-  // Anyone signed in with the link can view, and it shows in their list.
+  // Anyone signed in with the link can view; it shows in their list only once they have a team.
   assert.equal((await w.call('pat', 'GET', `playoff/${id}`))!.status, 200);
-  assert.equal(((await w.call('pat', 'GET', 'playoff'))!.body as unknown[]).length, 1);
+  assert.equal(((await w.call('pat', 'GET', 'playoff'))!.body as unknown[]).length, 0);
   assert.equal((await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: pat.id }))!.status, 200);
+  assert.equal(((await w.call('pat', 'GET', 'playoff'))!.body as unknown[]).length, 1);
   assert.equal((await w.call('zed', 'POST', `playoff/${id}/claim`, { teamId: pat.id }))!.status, 400);
 
   // Payments: member says paid, can't confirm; organizer confirms.
