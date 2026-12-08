@@ -3,6 +3,7 @@
 // should last between sessions, and writes narration when the DM's phone asks for it.
 
 import type { Ctx, Res } from './handlers.ts';
+import { hideEmail } from './privacy.ts';
 
 type Body = Record<string, unknown>;
 
@@ -137,7 +138,7 @@ const characterOut = (row: DndCharacterRow, ownerName?: string) => ({
   id: row.id,
   campaignId: row.campaignId,
   updatedAt: row.updatedAt,
-  ...(ownerName ? { ownerName } : {}),
+  ...(ownerName ? { ownerName: hideEmail(ownerName) } : {}),
 });
 
 const isMember = (c: DndCampaignRow, userId: string) => c.ownerId === userId || c.members.includes(userId);

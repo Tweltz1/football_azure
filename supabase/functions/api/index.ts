@@ -4,6 +4,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 import { handle, type Ctx, type Res } from '../_shared/handlers.ts';
+import { emailName } from '../_shared/privacy.ts';
 import { getInitialPlayerPool } from '../_shared/playerData.ts';
 import { dndRoute } from '../_shared/dnd.ts';
 import { askRoute } from '../_shared/footballAsk.ts';
@@ -299,7 +300,8 @@ async function getSignedInUser(req: Request): Promise<SignedInUser | null> {
   return {
     id: data.user.id,
     sessionId: tokenSessionId(token),
-    displayName: pick('user_name', 'preferred_username', 'full_name', 'name') ?? data.user.email ?? null,
+    // Never the whole email: other players see this name. No name on the account -> the part before the @.
+    displayName: pick('display_name', 'user_name', 'preferred_username', 'full_name', 'name') ?? emailName(data.user.email),
     email: data.user.email ?? null,
     createdAt: data.user.created_at ?? null,
     provider: typeof data.user.app_metadata?.provider === 'string' ? data.user.app_metadata.provider : null,
