@@ -847,3 +847,8 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .chat-home-text span { color: var(--pa-muted, var(--muted)); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-home-badge { flex: none; }
 .bowl-swap .chat-home-text span { white-space: normal; }
+.assign-bowl-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; align-items: center; padding: 6px 0; }
+.assign-bowl-team { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.assign-bowl-team strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.assign-bowl-row select { width: 100%; min-width: 0; }
+@media (max-width: 480px) { .assign-bowl-row { grid-template-columns: 1fr; gap: 4px; } }

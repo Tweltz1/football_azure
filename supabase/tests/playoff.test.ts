@@ -1015,6 +1015,20 @@ test('timed alerts: draft day, one hour before, kickoffs for owners with players
   assert.equal(kickoffAlerts(l, k - 20 * 60e3).length, 0);
 });
 
+test('organizer resets bowl games and assigns any game by hand', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'B', season: 2026 });
+  const id = 'league123';
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/random`, {}))!.body as PlayoffLeague;
+  assert.ok(l.teams.every((t) => t.bowl));
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/bowls/reset`, {}))!.status, 403);
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/reset`, {}))!.body as PlayoffLeague;
+  assert.ok(l.teams.every((t) => !t.bowl && t.bowlPoints == null));
+  l = (await w.call('boss', 'POST', `playoff/${id}/bowls/pick`, { teamId: l.teams[0].id, bowl: l.settings.bowls[2] }))!.body as PlayoffLeague;
+  assert.equal(l.teams[0].bowl, l.settings.bowls[2]);
+});
+
 test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
   const pushed: { token: string; event: string; state: Record<string, unknown> }[][] = [];
   const w = world({ liveCard: { send: async (t: { token: string; event: string; state: Record<string, unknown> }[]) => { pushed.push(t); return []; } } });
