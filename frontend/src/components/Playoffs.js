@@ -24,7 +24,7 @@ import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
 import PullRefresh from '../playoffapp/PullRefresh';
-import { BellIcon, ChatIcon, ChevronLeft, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
+import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
 import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
 import { TEAM_PICS, TeamPic } from './teamPics';
@@ -444,6 +444,31 @@ function BowlDay({ league }) {
   );
 }
 
+// Pre-draft Home: a nudge to switch bowl games while yours hasn't kicked off and open games are left.
+function BowlSwapCard({ league, go }) {
+  const s = league.settings;
+  const mine = league.teams.find((t) => t.id === league.myTeamId);
+  if (!mine?.bowl || s.bowlTradesOpen === false) return null;
+  const games = league.bowlGames || [];
+  const started = (name) => { const g = games.find((x) => x.name === name); return !!g && (g.state !== 'pre' || Date.parse(g.date) <= Date.now()); };
+  if (started(mine.bowl)) return null;
+  const taken = new Set(league.teams.map((t) => t.bowl).filter(Boolean));
+  const open = (s.bowls || []).filter((n) => !taken.has(n) && !started(n)).length;
+  if (!open) return null;
+  const g = games.find((x) => x.name === mine.bowl);
+  const when = g ? new Date(g.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+  return (
+    <button type="button" className="playoff-card chat-home bowl-swap" onClick={() => { haptic('light'); go('bowls'); }}>
+      <span className="chat-home-icon" aria-hidden="true">🏈</span>
+      <span className="chat-home-text">
+        <strong>Want to swap your bowl game?</strong>
+        <span>You have the {mine.bowl}{when ? ` (${when})` : ''}. {open} open {open === 1 ? 'game' : 'games'} to switch to.</span>
+      </span>
+      <ChevronRight size={18} />
+    </button>
+  );
+}
+
 // The draft order the bowl scores set so far (or the organizer's order), with each team's bowl total.
 function DraftOrderCard({ league, go }) {
   const manual = ['manual', 'random'].includes(league.orderSetBy) && league.draft.order.length > 0;
@@ -572,17 +597,8 @@ function Overview({ league, act, teamName, go }) {
       {needsJoin && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
       {status === 'setup' && <BowlDay league={league} />}
-      {!league.guest && <ChatHomeCard league={league} go={go} />}
+      {status === 'setup' && <BowlSwapCard league={league} go={go} />}
 
-      {status === 'setup' && league.joinCode && (
-        <section className="playoff-card playoff-invite">
-          <div>
-            <p className="section-kicker">Join code</p>
-            <p className="playoff-code"><strong>{league.joinCode}</strong></p>
-          </div>
-          <InviteButtons league={league} />
-        </section>
-      )}
 
       {status === 'live' && (
         <section className="playoff-card playoff-clock">
@@ -674,6 +690,15 @@ function Overview({ league, act, teamName, go }) {
       )}
 
       {s.notes && <section className="playoff-card"><h2>League notes</h2><p className="playoff-notes">{s.notes}</p></section>}
+      {status === 'setup' && league.joinCode && (
+        <section className="playoff-card playoff-invite">
+          <div>
+            <p className="section-kicker">Join code</p>
+            <p className="playoff-code"><strong>{league.joinCode}</strong></p>
+          </div>
+          <InviteButtons league={league} />
+        </section>
+      )}
     </>
   );
 }
@@ -1328,24 +1353,6 @@ function ChatDot({ league }) {
   const n = useChatUnread(league);
   return n ? <span className="tab-badge" aria-label={`${n} new`}>{n > 9 ? '9+' : n}</span> : null;
 }
-// Home: the newest message and how many are new, one tap into the chat.
-function ChatHomeCard({ league, go }) {
-  const n = useChatUnread(league);
-  const last = (league.chat || []).at(-1);
-  const said = last ? (last.text || (last.gif ? 'sent a GIF' : last.photo ? 'sent a photo' : '')) : '';
-  const open = () => { haptic('light'); go('chat'); };
-  return (
-    <button type="button" className="playoff-card chat-home" onClick={open}>
-      <span className="chat-home-icon" aria-hidden="true"><ChatIcon size={22} /></span>
-      <span className="chat-home-text">
-        <strong>League chat</strong>
-        <span>{last ? `${last.name}: ${said}` : 'Say hi to your league'}</span>
-      </span>
-      {n > 0 && <span className="tab-badge chat-home-badge">{n > 9 ? '9+' : n}</span>}
-    </button>
-  );
-}
-
 function DraftChat({ league, act }) {
   const { user } = useAuth() || {};
   const rootRef = React.useRef(null);
