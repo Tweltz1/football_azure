@@ -846,3 +846,4 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .chat-home-text strong { font-size: 1rem; }
 .chat-home-text span { color: var(--pa-muted, var(--muted)); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-home-badge { flex: none; }
+.bowl-swap .chat-home-text span { white-space: normal; }
