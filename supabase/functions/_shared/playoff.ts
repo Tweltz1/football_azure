@@ -1479,6 +1479,26 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const ids = [...new Set(body.ids.map((x) => str(x)))].filter((x) => pool.has(x)).slice(0, 50);
         l.queues = { ...(l.queues ?? {}), [team.id]: ids };
       });
+    case 'leave':
+      // A member leaves (no teamId, or their own), or the organizer removes any team.
+      // Before the draft the team is deleted and its bowl game goes back in the pool.
+      // Once the draft starts the team stays (its picks keep the board and scores whole) and just loses its owner:
+      // the organizer can pick for it, the pick timer auto-picks, and anyone with the link can take it over.
+      return mutate(ctx, deps, id, (l) => {
+        const team = body.teamId ? l.teams.find((t) => t.id === str(body.teamId)) : l.teams.find((t) => t.ownerId === userId);
+        if (!team) return bad(body.teamId ? 'Pick a team.' : "You don't have a team in this league.");
+        if (team.ownerId !== userId && !isComm(l)) return forbidden();
+        const gone = team.ownerId;
+        if (gone && l.liveCards?.[gone]) { const cards = { ...l.liveCards }; delete cards[gone]; l.liveCards = cards; }
+        if (l.draft.status === 'setup') {
+          l.teams = l.teams.filter((t) => t.id !== team.id);
+          l.draft.order = l.draft.order.filter((tid) => tid !== team.id);
+          l.bowlOffers = (l.bowlOffers ?? []).filter((o) => o.fromTeam !== team.id && o.toTeam !== team.id);
+          if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
+          return;
+        }
+        team.ownerId = null; team.ownerName = null;
+      });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));
