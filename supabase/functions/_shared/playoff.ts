@@ -347,6 +347,21 @@ export const bowlOrder = (l: PlayoffLeague) => [...l.teams].sort((a, b) =>
   (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1)).map((t) => t.id);
 
 /**
+ * Once every team has a bowl score, the draft order is the bowl-score order (what Home and My team show), unless the
+ * organizer set the order by hand or shuffled it. Runs on every save and at the start of the draft, so a score typed
+ * in Setup or a game the organizer assigns counts right away, not at the next ESPN check. True when it changed.
+ */
+export function followBowlScores(l: PlayoffLeague): boolean {
+  if (l.draft.status !== 'setup' || l.orderSetBy === 'manual' || l.orderSetBy === 'random') return false;
+  if (l.teams.length < 2 || !l.teams.every((t) => t.bowlPoints != null)) return false;
+  const next = bowlOrder(l);
+  if (l.orderSetBy === 'bowl' && next.join() === l.draft.order.join()) return false;
+  l.draft.order = next;
+  l.orderSetBy = 'bowl';
+  return true;
+}
+
+/**
  * Pulls the last bowl games of the season (the draw list) and fills in each team's bowl score once its game
  * is final. When every team's game is done and the organizer didn't set the order by hand, the draft order
  * follows the bowl scores. Returns false when ESPN couldn't be reached.
@@ -888,6 +903,7 @@ function cantStart(l: PlayoffLeague) {
   return null;
 }
 function startDraft(l: PlayoffLeague, nowIso: string) {
+  followBowlScores(l);
   l.draft.order = [...l.draft.order.filter((tid) => l.teams.some((t) => t.id === tid))];
   if (l.draft.order.length !== l.teams.length) l.draft.order = l.teams.map((t) => t.id);
   l.draft.status = 'live'; l.draft.startedAt = nowIso; l.draft.clockAt = nowIso; l.draft.pausedLeft = null;
@@ -1142,6 +1158,7 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     const beforeCard = cardKey(league);
     const refusal = change(league);
     if (refusal) return refusal;
+    followBowlScores(league);
     league.updatedAt = ctx.now().toISOString();
     if (await deps.store.put(league, found.version, membersOf(league))) {
       await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
