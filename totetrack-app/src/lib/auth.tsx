@@ -15,6 +15,49 @@ type Auth = {
   signOut: () => Promise<void>;
 };
 
+// Google sign-in straight with Google, coming back through weltzcraft.com/auth/google (which hands it to this app),
+// so Google's account chooser says "to continue to weltzcraft.com" instead of the supabase.co address. Supabase then
+// trades Google's ID token for a session (nonce checked). Switched by hood-league.com/auth/google-config.json; off or
+// unreadable = the old Supabase page.
+const GOOGLE_CLIENT_ID = '702751253649-jb32iprmrugdkg2b3qclkoc0atkb5jvd.apps.googleusercontent.com';
+
+async function googleDirectOn(): Promise<boolean> {
+  try {
+    const res = await Promise.race([
+      fetch('https://hood-league.com/auth/google-config.json', { cache: 'no-store' }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]);
+    if (!res || !res.ok) return false;
+    return (await res.json())?.direct === true;
+  } catch {
+    return false;
+  }
+}
+
+async function googleDirectSignIn(): Promise<boolean> {
+  const rawNonce = Crypto.randomUUID();
+  const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+  const state = `tt.${Crypto.randomUUID().replace(/-/g, '')}`;
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: 'https://weltzcraft.com/auth/google',
+    response_type: 'id_token',
+    scope: 'openid email profile',
+    nonce: hashedNonce,
+    state,
+    prompt: 'select_account',
+  });
+  const result = await WebBrowser.openAuthSessionAsync(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`, AUTH_REDIRECT);
+  if (result.type !== 'success') return false;
+  const answer = new URLSearchParams(result.url.split('#')[1] ?? result.url.split('?')[1] ?? '');
+  if (answer.get('error') === 'access_denied') return false;
+  const token = answer.get('id_token');
+  if (!token || answer.get('state') !== state) throw new Error(answer.get('error_description') || answer.get('error') || 'Google sign-in did not finish');
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce: rawNonce });
+  if (error) throw error;
+  return true;
+}
+
 const Ctx = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -44,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ready,
       email: session?.user.email ?? undefined,
       signInWithGoogle: async () => {
+        if (await googleDirectOn()) return googleDirectSignIn();
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: { redirectTo: AUTH_REDIRECT, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
