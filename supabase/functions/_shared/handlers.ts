@@ -22,6 +22,7 @@ import { type FetchJson, getMatchupHistory, getProjectionAccuracy, getWeekProjec
 import { getSleeperTeams, isValidSleeperUsername, SleeperUserNotFound } from './sleeperImport.ts';
 import { getLeagueSeason, isValidLeagueId, SleeperLeagueNotFound } from './sleeperLeague.ts';
 import { getMarketValues, marketSettingsFrom } from './market.ts';
+import { hideEmail } from './privacy.ts';
 import {
   applyTurn, GAMES, isGameKind, replaySkillGame, TICKS_PER_SECOND, turnFor, validInputs, type GameKind,
 } from './miniGames.ts';
@@ -198,7 +199,12 @@ const markSaved = (ctx: Ctx, profile: UserProfile, data: Body) => {
   profile.lastSaved = { at: ctx.now().toISOString(), via: data.savedFrom === 'app' ? 'app' : 'website' };
 };
 
-const newProfile = (userId: string, displayName: string): UserProfile => ({
+// A new profile's name (and so its default team name) never carries an email address: league mates see it.
+const newProfile = (userId: string, name: string): UserProfile => {
+  const displayName = hideEmail(name);
+  return newProfileNamed(userId, displayName);
+};
+const newProfileNamed = (userId: string, displayName: string): UserProfile => ({
   id: userId,
   userId,
   displayName,
@@ -1493,6 +1499,7 @@ async function sendChat(ctx: Ctx, leagueId: string, data: Body): Promise<Res> {
   if (blank(teamName)) {
     teamName = !blank(data.displayName) ? str(data.displayName).trim() : (ctx.displayName || 'Spectator');
   }
+  teamName = hideEmail(teamName, 'Spectator');
 
   const chatMessage = {
     leagueId: league.id,

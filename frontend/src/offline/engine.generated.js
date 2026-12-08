@@ -3833,6 +3833,16 @@ function gamesRoute(ctx, method, parts, query, data) {
   return games ? route(games) : Promise.resolve(unavailable());
 }
 
+// ../supabase/functions/_shared/privacy.ts
+var EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
+function hideEmail(text4, fallback = "Player") {
+  if (typeof text4 !== "string")
+    return text4;
+  if (!text4.includes("@"))
+    return text4;
+  return text4.replace(EMAIL_IN_TEXT, (m) => m.split("@")[0]).trim() || fallback;
+}
+
 // ../supabase/functions/_shared/models.ts
 var AUCTION = "auction";
 var MANUAL = "manual";
@@ -3951,6 +3961,8 @@ function forClient(league, version, viewerId = null) {
   const ownBid = viewerId ? league.activeBids[viewerId] : void 0;
   const activeBids = ownBid ? { [viewerId]: ownBid } : {};
   const copy = __spreadProps(__spreadValues({}, rest), { password: null, draftPlayers: null, activeBids });
+  if (Array.isArray(league.teams))
+    copy.teams = league.teams.map((t) => t && typeof t.name === "string" && t.name.includes("@") ? __spreadProps(__spreadValues({}, t), { name: hideEmail(t.name, "Team") }) : t);
   if (league.miniGames) {
     copy.miniGames = league.miniGames.map((challenge) => {
       var _a2;
@@ -5443,7 +5455,11 @@ function normalizeProfile(profile) {
 var markSaved = (ctx, profile, data) => {
   profile.lastSaved = { at: ctx.now().toISOString(), via: data.savedFrom === "app" ? "app" : "website" };
 };
-var newProfile = (userId, displayName) => ({
+var newProfile = (userId, name) => {
+  const displayName = hideEmail(name);
+  return newProfileNamed(userId, displayName);
+};
+var newProfileNamed = (userId, displayName) => ({
   id: userId,
   userId,
   displayName,
@@ -6753,6 +6769,7 @@ async function sendChat(ctx, leagueId, data) {
   if (blank(teamName)) {
     teamName = !blank(data.displayName) ? str(data.displayName).trim() : ctx.displayName || "Spectator";
   }
+  teamName = hideEmail(teamName, "Spectator");
   const chatMessage = {
     leagueId: league.id,
     userId: ctx.userId,

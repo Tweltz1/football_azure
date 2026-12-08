@@ -1,4 +1,5 @@
 // League and profile shapes. JSON field names match what the React app already reads.
+import { hideEmail } from './privacy.ts';
 
 export const AUCTION = 'auction';
 export const MANUAL = 'manual';
@@ -303,6 +304,8 @@ export function forClient(league: League, version?: number, viewerId: string | n
   const ownBid = viewerId ? league.activeBids[viewerId] : undefined;
   const activeBids = ownBid ? { [viewerId as string]: ownBid } : {};
   const copy: Record<string, unknown> = { ...rest, password: null, draftPlayers: null, activeBids };
+  // Team names other players see never carry an email address (older profiles defaulted to "<email>'s Team").
+  if (Array.isArray(league.teams)) copy.teams = league.teams.map((t) => (t && typeof t.name === 'string' && t.name.includes('@') ? { ...t, name: hideEmail(t.name, 'Team') } : t));
   if (league.miniGames) {
     copy.miniGames = league.miniGames.map((challenge) => ({
       ...challenge,

@@ -9,6 +9,7 @@
 
 import type { Ctx, Res } from './handlers.ts';
 import type { Player } from './models.ts';
+import { hideEmail, hideEmailOrNull } from './privacy.ts';
 
 import type { NflRace } from './nflRace.ts';
 import { cleanCustom, scoreStats, scoringTable } from './playoffScoring.ts';
@@ -729,6 +730,9 @@ export function view(l: PlayoffLeague, userId: string) {
   const myTeam = l.teams.find((t) => t.ownerId === userId) ?? null;
   return {
     ...l,
+    // Names other people see never carry an email address (older leagues may have saved one).
+    commissionerName: hideEmail(l.commissionerName ?? ''),
+    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName) })),
     viewers: undefined,
     chatReports: undefined,
     chatAlertAt: undefined,
@@ -742,9 +746,9 @@ export function view(l: PlayoffLeague, userId: string) {
     onClock: teamOnClock(l),
     clockLeft: clockLeft(l, Date.now()),
     paused: l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0)),
-    chat: (l.chat ?? []).slice(-100),
+    chat: (l.chat ?? []).slice(-100).map((c) => (c.name?.includes('@') ? { ...c, name: hideEmail(c.name) } : c)),
     totalPicks: totalPicks(l),
-    standings: standings(l),
+    standings: standings(l).map((r) => ({ ...r, name: hideEmail(r.name) })),
     suggestions: challengeSuggestions(l),
     scoringTable: scoringTable(l.settings.scoring, l.settings.scoringCustom),
     venmo: l.settings.venmo,
@@ -1214,7 +1218,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const found = await deps.store.findByCode(code);
     if (!found) return { status: 404, body: 'No playoff league has that code. Check it with your organizer.' };
     const l = found.league;
-    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: l.commissionerName, teams: l.teams.length });
+    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: hideEmailOrNull(l.commissionerName), teams: l.teams.length });
   }
   // Public (no sign-in needed): nothing private in it.
   // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
@@ -1244,7 +1248,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   }
   if (!userId) return { status: 401, body: 'Sign in first.' };
   const body = (data && typeof data === 'object' ? data : {}) as Body;
-  const me = (ctx.displayName || ctx.userEmail || 'Player').slice(0, 60);
+  // The name league mates see: never an email address.
+  const me = hideEmail(ctx.displayName || 'Player').slice(0, 60) || 'Player';
   const id = parts[1];
   const action = parts[2];
 
@@ -1281,6 +1286,10 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
+    // Keep your name as league mates see it in step with your account (a name changed in the app shows up here).
+    const myTeam = league.teams.find((t) => t.ownerId === userId);
+    if (myTeam && myTeam.ownerName !== me) { myTeam.ownerName = me; dirty = true; }
+    if (league.commissionerId === userId && league.commissionerName !== me) { league.commissionerName = me; dirty = true; }
     // Slow outside data (ESPN bowls, the NFL race, Sleeper points) refreshes after the answer when the server
     // can keep working (deps.later), so opening a league never waits on it; the next load shows the new data.
     const finalBefore = { ...(league.roundsFinal ?? {}) };

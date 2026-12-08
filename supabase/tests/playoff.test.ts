@@ -1073,3 +1073,22 @@ test('Lock Screen draft card: members save a token; each pick pushes everyone th
   assert.equal(pushed[0][0].event, 'end');
   assert.equal(pushed[0][0].state.done, true);
 });
+
+test('nobody sees an email address: owner, organizer, team and chat names', async () => {
+  const w = world();
+  const id = ((await w.call('boss', 'POST', 'playoff', { name: 'Mail Test', season: 2026 }))!.body as PlayoffLeague).id;
+  await w.call('pat', 'POST', `playoff/${id}/join`, { name: 'Pat Team' });
+  // An older league saved names from accounts that had no name, so the email was used.
+  const row = w.rows.get(id)!;
+  row.league.commissionerName = 'boss.person@gmail.com';
+  row.league.teams[0].ownerName = 'pat.smith@gmail.com';
+  row.league.teams[0].name = 'pat.smith@gmail.com';
+  row.league.chat = [{ id: 'c1', userId: 'pat', name: 'pat.smith@gmail.com', text: 'hi', at: '2027-01-01T00:00:00Z' }];
+  const code = (await w.call(null, 'GET', `playoff/code/${row.league.joinCode}`))!.body as { commissionerName: string };
+  assert.equal(code.commissionerName, 'boss.person');
+  const seen = (await w.call('boss', 'GET', `playoff/${id}`))!.body;
+  assert.ok(!JSON.stringify(seen).includes('@gmail.com'), 'league view leaks an email');
+  // Opening the league puts your current account name back on your team.
+  await w.call('pat', 'GET', `playoff/${id}`);
+  assert.equal(w.rows.get(id)!.league.teams[0].ownerName, 'Name pat');
+});

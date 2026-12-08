@@ -19,7 +19,8 @@ const toAppUser = (supabaseUser) => {
   const meta = supabaseUser.user_metadata || {};
   return {
     userId: supabaseUser.id,
-    userDetails: meta.user_name || meta.preferred_username || meta.full_name || meta.name || supabaseUser.email || 'Player',
+    // Other players can see this name (team names, nearby drafts), so never the whole email: just the part before the @.
+    userDetails: meta.display_name || meta.user_name || meta.preferred_username || meta.full_name || meta.name || String(supabaseUser.email || '').split('@')[0] || 'Player',
     // A real name to greet people with (the one they typed in the playoff app, else the one Apple/Google shared).
     displayName: String(meta.display_name || meta.full_name || meta.name || '').trim(),
     identityProvider: supabaseUser.app_metadata?.provider || null,
