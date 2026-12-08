@@ -81,7 +81,7 @@ export default function PlayoffWelcome() {
         )}
 
         <p className="pa-legal">
-          Free. Not affiliated with the NFL. <a href={`${SITE}/privacy.html`}>Privacy</a> · <a href={`${SITE}/terms.html`}>Terms</a>
+          By continuing, you agree to the <a href={`${SITE}/terms.html`}>Terms</a> and <a href={`${SITE}/privacy.html`}>Privacy Policy</a>. No tolerance for objectionable content or abusive users. Free. Not affiliated with the NFL.
         </p>
       </div>
     </div>
