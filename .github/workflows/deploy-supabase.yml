@@ -94,6 +94,12 @@ jobs:
             | jq -r '.[] | "  \(.provider): \(.users)"' || echo "  (couldn't count)"
           curl -fsS "${auth[@]}" -X POST "$api/database/query" -d '{"query":"select count(*) as n from auth.users u where exists (select 1 from auth.identities i where i.user_id = u.id and i.provider = '"'"'github'"'"') and not exists (select 1 from auth.identities i where i.user_id = u.id and i.provider <> '"'"'github'"'"')"}' \
             | jq -r '.[0] | "  GitHub-only accounts (can get back in with Forgot password on their GitHub email): \(.n)"' || echo "  (couldn't count)"
+          if [ -z "${WELTZCRAFT_RESEND_API_KEY:-}" ]; then echo "::warning::No WELTZCRAFT_RESEND_API_KEY secret; sign-in emails left as they are."; exit 0; fi
+          # Make sure this key may send as weltzcraft.com before handing it to Supabase (to Resend's test inbox).
+          ok=$(curl -sS -o /tmp/resend.json -w '%{http_code}' https://api.resend.com/emails -H "Authorization: Bearer $WELTZCRAFT_RESEND_API_KEY" -H "Content-Type: application/json" \
+            -d '{"from":"Weltzcraft Studios <accounts@weltzcraft.com>","to":"delivered@resend.dev","subject":"Sender check","text":"Sender check for sign-in emails."}' || true)
+          if [ "$ok" != 200 ]; then echo "::error::The Weltzcraft Resend key can't send as accounts@weltzcraft.com (HTTP $ok $(jq -r '.message // ""' /tmp/resend.json))"; exit 1; fi
+          want=$(echo "$want" | jq --arg pass "$WELTZCRAFT_RESEND_API_KEY" '. + {smtp_host: "smtp.resend.com", smtp_port: "587", smtp_user: "resend", smtp_pass: $pass}')
           current=$(curl -fsS "${auth[@]}" "$api/config/auth")
           allow=$(echo "$current" | jq -r '.uri_allow_list // ""')
           # Email links (confirm sign-up, reset password) come back to the website.
@@ -129,6 +135,9 @@ jobs:
       # After a change it sends one of each email to Resend's test inbox; if any fails, the old settings go back.
       - name: Sign-in emails
         if: steps.secrets.outputs.ready == 'true'
+        env:
+          # The weltzcraft.com Resend key (also used by the weekly league email). The old one could only send as talkshops.app.
+          WELTZCRAFT_RESEND_API_KEY: ${{ secrets.WELTZCRAFT_RESEND_API_KEY }}
         run: |
           set -euo pipefail
           api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
@@ -139,14 +148,24 @@ jobs:
             mailer_subjects_confirmation: ($pre + $s[0].confirmation), mailer_templates_confirmation_content: ($pre + $c),
             mailer_subjects_magic_link: $s[0].magic_link, mailer_templates_magic_link_content: $m,
             mailer_subjects_recovery: ($pre + $s[0].recovery), mailer_templates_recovery_content: ($pre + $r)}')
+          if [ -z "${WELTZCRAFT_RESEND_API_KEY:-}" ]; then echo "::warning::No WELTZCRAFT_RESEND_API_KEY secret; sign-in emails left as they are."; exit 0; fi
+          # Make sure this key may send as weltzcraft.com before handing it to Supabase (to Resend's test inbox).
+          ok=$(curl -sS -o /tmp/resend.json -w '%{http_code}' https://api.resend.com/emails -H "Authorization: Bearer $WELTZCRAFT_RESEND_API_KEY" -H "Content-Type: application/json" \
+            -d '{"from":"Weltzcraft Studios <accounts@weltzcraft.com>","to":"delivered@resend.dev","subject":"Sender check","text":"Sender check for sign-in emails."}' || true)
+          if [ "$ok" != 200 ]; then echo "::error::The Weltzcraft Resend key can't send as accounts@weltzcraft.com (HTTP $ok $(jq -r '.message // ""' /tmp/resend.json))"; exit 1; fi
+          want=$(echo "$want" | jq --arg pass "$WELTZCRAFT_RESEND_API_KEY" '. + {smtp_host: "smtp.resend.com", smtp_port: "587", smtp_user: "resend", smtp_pass: $pass}')
           current=$(curl -fsS "${auth[@]}" "$api/config/auth")
           echo "Sender before: $(echo "$current" | jq -r '"\(.smtp_sender_name) <\(.smtp_admin_email)>"')"
-          if jq -e -n --argjson a "$current" --argjson b "$want" '[$b | to_entries[] | .value == $a[.key]] | all' > /dev/null; then
+          if jq -e -n --argjson a "$current" --argjson b "$want" '[$b | del(.smtp_pass) | to_entries[] | .value == $a[.key]] | all' > /dev/null; then
             echo "Sign-in emails already up to date."; exit 0
           fi
-          backup=$(echo "$current" | jq -c --argjson b "$want" '. as $a | $b | with_entries(.value = $a[.key]) | with_entries(select(.value != null))')
+          backup=$(echo "$current" | jq -c --argjson b "$want" '. as $a | $b | del(.smtp_pass) | with_entries(.value = $a[.key]) | with_entries(select(.value != null))')
+          # Put the old key back too if something fails, when the API shows it (it may not).
+          oldpass=$(echo "$current" | jq -r '.smtp_pass // ""')
+          case "$oldpass" in ""|*"*"*) echo "(old SMTP key not readable, so a failed test keeps the new sender and key, with the old wording)"; backup=$(echo "$backup" | jq -c 'del(.smtp_admin_email, .smtp_sender_name, .smtp_host, .smtp_port, .smtp_user)');; *) echo "::add-mask::$oldpass"; backup=$(echo "$backup" | jq -c --arg p "$oldpass" '. + {smtp_pass: $p}');; esac
           curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$want" > /dev/null
-          echo "Sender now: Weltzcraft Studios <accounts@weltzcraft.com>. Testing each email..."
+          echo "Sender now: Weltzcraft Studios <accounts@weltzcraft.com>. Waiting for Supabase to pick it up, then testing each email..."
+          sleep 90
 
           keys=$(curl -fsS "${auth[@]}" "$api/api-keys?reveal=true")
           anon=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key')
