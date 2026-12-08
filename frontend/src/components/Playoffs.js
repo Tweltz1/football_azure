@@ -23,6 +23,7 @@ import { alertStatus, alertsSaved, haptic, syncDraftCard, inPlayoffApp, onDraftA
 import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
+import PullRefresh from '../playoffapp/PullRefresh';
 import { BellIcon, ChatIcon, ChevronLeft, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
 import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
@@ -229,12 +230,11 @@ export function PlayoffLeaguePage() {
     );
   }
 
-  // After the draft, Chat takes the Draft spot in the tab bar (the draft board moves to More). Before and during
-  // the draft, chat is inside the Draft tab and on Home.
+  // Chat always has its own tab. Draft is a tab until the draft is done, then the board moves to More.
   const drafted = league.draft.status === 'done';
-  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], drafted ? ['chat', 'Chat', ChatIcon] : ['draft', 'Draft', DraftIcon], ['standings', 'Standings', TrophyIcon]];
+  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], ...(drafted ? [] : [['draft', 'Draft', DraftIcon]]), ['chat', 'Chat', ChatIcon], ['standings', 'Standings', TrophyIcon]];
   const more = [
-    drafted ? ['draft', 'Draft results'] : ['chat', 'League chat'],
+    ...(drafted ? [['draft', 'Draft results']] : []),
     ['rosters', 'All teams'],
     ['mock', 'Mock draft'],
     ['bracket', 'Playoff bracket'],
@@ -256,6 +256,7 @@ export function PlayoffLeaguePage() {
     <TeamLooks.Provider value={looks}>
     <div className="playoff-page playoff-league">
       <AppNavBar />
+      <PullRefresh onRefresh={load} />
       <OnClockBuzz league={league} />
       <header className="playoff-top playoff-hero">
         <div className="playoff-hero-main">
@@ -310,7 +311,7 @@ export function PlayoffLeaguePage() {
           ))}
         </div>
       )}
-      <nav className="playoff-tabbar" aria-label="Playoff league sections">
+      <nav className="playoff-tabbar" aria-label="Playoff league sections" style={{ gridTemplateColumns: `repeat(${main.length + 1}, 1fr)` }}>
         {main.map(([key, label, Icon]) => (
           <button key={key} type="button" className={current === key ? 'active' : ''} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
             <span aria-hidden="true" className="tab-icon"><Icon size={23} />{key === 'chat' && <ChatDot league={league} />}</span>{label}
