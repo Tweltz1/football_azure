@@ -52,8 +52,9 @@ for (const [tag, path] of [['league', '/'], ['playoffs', '/playoffs'], ['games',
     const email = mail(`signup-${tag}`);
     const p = await link('signup', email, `${SITE}${path}`, 'E2e-pass-123456');
     const page = await open(p.action_link, true);
+    let who = await signedInEmail(page);
+    for (let i = 0; i < 15 && who !== email; i += 1) { await page.waitForTimeout(1000); who = await signedInEmail(page); }
     const url = new URL(page.url());
-    const who = await signedInEmail(page);
     await page.context().close();
     if (url.origin !== SITE) throw new Error(`landed on ${url.origin}${url.pathname}`);
     if (!url.pathname.startsWith(path)) throw new Error(`landed on ${url.pathname}, wanted ${path}`);
