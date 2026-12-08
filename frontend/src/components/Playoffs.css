@@ -181,11 +181,12 @@
 .playoff-players li.no-fit { opacity: 0.45; }
 .playoff-board th.on-clock { color: var(--success); }
 .playoff-draft-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "players roster" "players queue" "players chat" "board board"; gap: 16px; }
-.playoff-pane-players { grid-area: players; }
-.playoff-pane-roster { grid-area: roster; }
-.playoff-pane-chat { grid-area: chat; }
-.playoff-pane-board { grid-area: board; }
-.playoff-pane-queue { grid-area: queue; }
+/* Only inside the draft grid: the queue card also shows on its own before the draft, where a named area would add a column. */
+.playoff-draft-grid > .playoff-pane-players { grid-area: players; }
+.playoff-draft-grid > .playoff-pane-roster { grid-area: roster; }
+.playoff-draft-grid > .playoff-pane-chat { grid-area: chat; }
+.playoff-draft-grid > .playoff-pane-board { grid-area: board; }
+.playoff-draft-grid > .playoff-pane-queue { grid-area: queue; }
 .playoff-segment-mobile { display: none; }
 .playoff-chat h2 { margin-bottom: 6px; }
 .playoff-chat-list { list-style: none; margin: 0 0 6px; padding: 0; max-height: 260px; overflow-y: auto; display: grid; gap: 6px; }
