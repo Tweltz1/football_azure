@@ -23,7 +23,7 @@ import { alertStatus, alertsSaved, haptic, syncDraftCard, inPlayoffApp, onDraftA
 import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
-import { BellIcon, ChevronLeft, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
+import { BellIcon, ChatIcon, ChevronLeft, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
 import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
 import { TEAM_PICS, TeamPic } from './teamPics';
@@ -229,8 +229,12 @@ export function PlayoffLeaguePage() {
     );
   }
 
-  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], ['draft', 'Draft', DraftIcon], ['standings', 'Standings', TrophyIcon]];
+  // After the draft, Chat takes the Draft spot in the tab bar (the draft board moves to More). Before and during
+  // the draft, chat is inside the Draft tab and on Home.
+  const drafted = league.draft.status === 'done';
+  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], drafted ? ['chat', 'Chat', ChatIcon] : ['draft', 'Draft', DraftIcon], ['standings', 'Standings', TrophyIcon]];
   const more = [
+    drafted ? ['draft', 'Draft results'] : ['chat', 'League chat'],
     ['rosters', 'All teams'],
     ['mock', 'Mock draft'],
     ['bracket', 'Playoff bracket'],
@@ -287,6 +291,7 @@ export function PlayoffLeaguePage() {
 
       {current === 'home' && <Overview {...props} />}
       {current === 'draft' && <DraftRoom {...props} />}
+      {current === 'chat' && <section className="playoff-card playoff-chat-page"><DraftChat league={league} act={act} /></section>}
       {current === 'standings' && <Standings {...props} />}
       {current === 'rosters' && <Rosters {...props} />}
       {current === 'myteam' && <MyTeam {...props} />}
@@ -308,7 +313,7 @@ export function PlayoffLeaguePage() {
       <nav className="playoff-tabbar" aria-label="Playoff league sections">
         {main.map(([key, label, Icon]) => (
           <button key={key} type="button" className={current === key ? 'active' : ''} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
-            <span aria-hidden="true"><Icon size={23} /></span>{label}
+            <span aria-hidden="true" className="tab-icon"><Icon size={23} />{key === 'chat' && <ChatDot league={league} />}</span>{label}
           </button>
         ))}
         <button type="button" className={inMore || moreOpen ? 'active' : ''} aria-expanded={moreOpen} onClick={() => { haptic('select'); setMoreOpen(!moreOpen); }}>
@@ -454,6 +459,7 @@ function Overview({ league, act, teamName, go }) {
     <>
       {needsJoin && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
+      {!league.guest && <ChatHomeCard league={league} go={go} />}
 
       {status === 'setup' && league.joinCode && (
         <section className="playoff-card playoff-invite">
@@ -1184,8 +1190,51 @@ const HIDDEN_KEY = 'playoff-chat-hidden';
 const hiddenPeople = () => { try { return JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
 
 /** Draft chat. Tap a message to report it, hide that person's messages on this device, or delete your own (organizer: any). */
+// Unread chat: the newest message time you've seen, per league, on this device.
+const chatSeenKey = (id) => `playoff-chat-seen:${id}`;
+function useChatUnread(league) {
+  const { user } = useAuth() || {};
+  const [seen, setSeen] = useState(() => localStorage.getItem(chatSeenKey(league.id)) || '');
+  useEffect(() => {
+    const on = () => setSeen(localStorage.getItem(chatSeenKey(league.id)) || '');
+    window.addEventListener('playoff-chat-seen', on);
+    return () => window.removeEventListener('playoff-chat-seen', on);
+  }, [league.id]);
+  return (league.chat || []).filter((c) => c.at > seen && (!user || c.userId !== user.id)).length;
+}
+function markChatSeen(league) {
+  const last = (league.chat || []).at(-1)?.at;
+  if (!last || (localStorage.getItem(chatSeenKey(league.id)) || '') >= last) return;
+  try { localStorage.setItem(chatSeenKey(league.id), last); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('playoff-chat-seen'));
+}
+function ChatDot({ league }) {
+  const n = useChatUnread(league);
+  return n ? <span className="tab-badge" aria-label={`${n} new`}>{n > 9 ? '9+' : n}</span> : null;
+}
+// Home: the newest message and how many are new, one tap into the chat.
+function ChatHomeCard({ league, go }) {
+  const n = useChatUnread(league);
+  const last = (league.chat || []).at(-1);
+  const said = last ? (last.text || (last.gif ? 'sent a GIF' : last.photo ? 'sent a photo' : '')) : '';
+  const open = () => { haptic('light'); go('chat'); };
+  return (
+    <button type="button" className="playoff-card chat-home" onClick={open}>
+      <span className="chat-home-icon" aria-hidden="true"><ChatIcon size={22} /></span>
+      <span className="chat-home-text">
+        <strong>League chat</strong>
+        <span>{last ? `${last.name}: ${said}` : 'Say hi to your league'}</span>
+      </span>
+      {n > 0 && <span className="tab-badge chat-home-badge">{n > 9 ? '9+' : n}</span>}
+    </button>
+  );
+}
+
 function DraftChat({ league, act }) {
   const { user } = useAuth() || {};
+  const rootRef = React.useRef(null);
+  // Seen once it's actually on screen (the Draft tab keeps it mounted but hidden on phones until Chat is picked).
+  useEffect(() => { if (rootRef.current && rootRef.current.offsetParent !== null) markChatSeen(league); });
   const [text, setText] = useState('');
   const [open, setOpen] = useState(null);
   const [hidden, setHidden] = useState(hiddenPeople);
@@ -1256,7 +1305,7 @@ function DraftChat({ league, act }) {
     return out;
   };
   return (
-    <div className="playoff-chat">
+    <div className="playoff-chat" ref={rootRef}>
       <h2>Chat</h2>
       <ul ref={listRef} className="playoff-chat-list">
         {lines.map((c) => (
