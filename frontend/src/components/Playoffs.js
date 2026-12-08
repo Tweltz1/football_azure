@@ -2218,11 +2218,30 @@ function Scoring({ league, act }) {
 
 // ---- Setup (organizer) ---------------------------------------------------------
 
+// Draft time: a real date picker (local time on this device), saved as an exact time plus the time zone so the
+// draft-day and one-hour alerts go out on time, and as readable text for older app versions.
+function toLocalInput(iso) {
+  const t = Date.parse(iso || '');
+  if (!t) return '';
+  const d = new Date(t - new Date(t).getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+function draftTimeFields(basics) {
+  // Cleared the picker: clear the time (keeps an older hand-typed time from before the picker).
+  if (!basics.draftStart) return { draftAt: basics.hadStart ? '' : basics.draftAt, draftStartAt: '' };
+  const d = new Date(basics.draftStart);
+  if (Number.isNaN(d.getTime())) return { draftAt: basics.draftAt };
+  const text = `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* none */ }
+  return { draftAt: text, draftStartAt: d.toISOString(), draftTz: tz };
+}
+
 function Setup({ league, act }) {
   const navigate = useNavigate();
   const s = league.settings;
   const [basics, setBasics] = useState({
-    name: league.name, season: league.season, draftAt: s.draftAt, scoring: s.scoring, venmo: s.venmo,
+    name: league.name, season: league.season, draftAt: s.draftAt, draftStart: toLocalInput(s.draftStartAt), hadStart: !!s.draftStartAt, scoring: s.scoring, venmo: s.venmo,
     buyIn: s.buyIn, payouts: s.payouts.join(', '), challengePrize: s.challengePrize, notes: s.notes, pickSeconds: s.pickSeconds ?? 0,
   });
   const seeded = (conf) => Array.from({ length: 7 }, (_, i) => s.playoffTeams.find((t) => t.conf === conf && t.seed === i + 1)?.team || '');
@@ -2242,7 +2261,7 @@ function Setup({ league, act }) {
   const saveBasics = (e) => {
     e.preventDefault();
     const body = {
-      name: basics.name, season: Number(basics.season), draftAt: basics.draftAt, scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
+      name: basics.name, season: Number(basics.season), ...draftTimeFields(basics), scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
       ...(showMoney() ? {
         venmo: basics.venmo, buyIn: Number(basics.buyIn) || 0, challengePrize: Number(basics.challengePrize) || 0,
         payouts: basics.payouts.split(/[,\s]+/).filter(Boolean).map((x) => Number(x.replace(/\$/g, ''))),
@@ -2308,7 +2327,8 @@ function Setup({ league, act }) {
         <div className="playoff-grid">
           <label>League name<input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={80} /></label>
           <label>NFL season<input type="number" value={basics.season} onChange={(e) => setBasics({ ...basics, season: e.target.value })} /></label>
-          <label>Draft date and time<input value={basics.draftAt} onChange={(e) => setBasics({ ...basics, draftAt: e.target.value })} placeholder="Thu Jan 8, 6 pm" /></label>
+          <label>Draft date and time<input type="datetime-local" value={basics.draftStart} onChange={(e) => setBasics({ ...basics, draftStart: e.target.value })} /></label>
+          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts.</p>
           <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
             {[[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
