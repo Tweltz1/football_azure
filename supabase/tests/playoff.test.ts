@@ -1048,6 +1048,42 @@ test('members leave a league; the organizer removes a team; after the draft star
   assert.equal(l.teams.find((t) => t.id === a.myTeamId)!.ownerId, null);
 });
 
+test('draft room opens 30 minutes early; the draft starts itself at the set time', async () => {
+  const seen: Record<string, string> = {};
+  const w = world({ lobby: { seen: async (_l: string, t: string) => { seen[t] = 'now'; }, list: async () => ({ ...seen }) } });
+  await w.call('boss', 'POST', 'playoff', { name: 'L', season: 2026 });
+  const id = 'league123';
+  const start = new Date(Date.parse('2027-01-08T23:00:00Z') + 60 * 60 * 1000).toISOString();
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], draftStartAt: start, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const a = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/here`, {}))!.status, 400, 'room not open an hour early');
+  w.tick(31 * 60 * 1000);
+  const r = (await w.call('ann', 'POST', `playoff/${id}/here`, {}))!.body as { lobby: Record<string, string> };
+  assert.ok(r.lobby[a.myTeamId]);
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/here`, {}))!.status, 403);
+  let l = (await w.call('ann', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { lobby?: Record<string, string> };
+  assert.equal(l.draft.status, 'setup');
+  assert.ok(l.lobby?.[a.myTeamId], 'lobby comes with the league while the room is open');
+  w.tick(30 * 60 * 1000);
+  l = (await w.call('ann', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.status, 'live', 'starts on its own at the set time');
+});
+
+test('auto-start can be turned off, and never fires hours late', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'L', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], draftStartAt: '2027-01-08T22:00:00Z', autoStart: false, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  let l = (await w.call('ann', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.status, 'setup');
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { autoStart: true, draftStartAt: '2027-01-08T18:00:00Z' });
+  l = (await w.call('ann', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.status, 'setup', '5 hours late: left for the organizer');
+});
+
 test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
   const pushed: { token: string; event: string; state: Record<string, unknown> }[][] = [];
   const w = world({ liveCard: { send: async (t: { token: string; event: string; state: Record<string, unknown> }[]) => { pushed.push(t); return []; } } });

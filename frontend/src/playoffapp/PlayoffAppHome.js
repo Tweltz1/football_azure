@@ -39,7 +39,8 @@ function LeagueCard({ l }) {
     line = l.myTeam || 'Drafted · playoffs on';
     if (l.myPlace) badge = <span className="pa-badge is-place"><strong>{ordinal(l.myPlace)}</strong><small>{l.myPoints} pts</small></span>;
   } else {
-    line = l.draftAt ? `Draft ${draftWhen(l.draftAt)}` : 'Draft day not set yet';
+    const when = draftWhen(l.draftStartAt) || l.draftAt;
+    line = when ? `Draft ${when}` : 'Draft day not set yet';
   }
   return (
     <li>
@@ -189,6 +190,15 @@ export default function PlayoffAppHome() {
           <li><strong>Score every round.</strong> Your players earn points each game they play. When their team is out, they're done.</li>
           <li><strong>Most points after the Super Bowl wins.</strong> Plus weekly challenges along the way.</li>
         </ol>
+      </section>
+
+      <section className="pa-section">
+        <div className="pa-group">
+          <Link to="/playoffs/account" className="pa-row pa-row-link" onClick={() => haptic('select')}>
+            <span className="pa-row-main"><strong>Account and settings</strong><small>Your name, light or dark, alerts, sign out</small></span>
+            <ChevronRight size={18} />
+          </Link>
+        </div>
       </section>
 
       {!inPlayoffApp() && (

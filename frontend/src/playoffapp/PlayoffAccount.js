@@ -1,7 +1,7 @@
 // Account screen of the Fantasy Playoff Showdown app: who's signed in, draft alerts, light/dark, help links,
 // sign out and Delete account (App Store guideline 5.1.1(v)).
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { signOut, useAuth } from '../AuthContext';
 import { deleteAccount } from '../junk/junkApi';
 import { supabase } from '../supabaseClient';
@@ -13,6 +13,8 @@ import { BellIcon, ChevronLeft, ChevronRight } from './icons';
 const PROVIDERS = { apple: 'Apple', google: 'Google', email: 'Email' };
 
 export default function PlayoffAccount() {
+  // Opened from inside a league (More > Account and settings): back goes to that league.
+  const back = useLocation().state?.back;
   const { user } = useAuth() || {};
   const [, , chooseTheme, themeChoice] = usePlayoffTheme();
   const [alerts, setAlerts] = useState(null); // null = checking
@@ -66,7 +68,7 @@ export default function PlayoffAccount() {
   return (
     <div className="pa-screen pa-account">
       <nav className="pa-navbar">
-        <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>
+        <Link to={back || '/playoffs'} className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />{back ? 'League' : 'Leagues'}</Link>
       </nav>
       <header className="pa-largetitle"><h1>Account</h1></header>
 

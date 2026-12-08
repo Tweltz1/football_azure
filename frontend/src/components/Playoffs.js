@@ -157,6 +157,7 @@ function LeagueSkeleton() {
 
 export function PlayoffLeaguePage() {
   const { leagueId } = useParams();
+  const navigate = useNavigate();
   const [league, setLeague] = useState(() => readLeagueCache(leagueId));
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
@@ -197,11 +198,13 @@ export function PlayoffLeaguePage() {
 
   // Live draft: check for new picks and chat every few seconds while the page is open.
   const live = league?.draft?.status === 'live';
+  // The 30 minutes before the draft: check every 5 seconds so the start shows right away.
+  const room = !!league && draftRoomOpen(league);
   useEffect(() => {
-    const ms = live ? 2500 : 60000;
+    const ms = live ? 2500 : room ? 5000 : 60000;
     const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, ms);
     return () => clearInterval(timer);
-  }, [live, load]);
+  }, [live, room, load]);
 
   // Coming back to the app or the browser tab: fetch right away, so changes made elsewhere (like the organizer's bowl draw) show at once.
   useEffect(() => {
@@ -322,6 +325,7 @@ export function PlayoffLeaguePage() {
           {more.map(([key, label]) => (
             <button key={key} type="button" role="menuitem" className={current === key ? 'active' : ''} onClick={() => go(key)}>{label}</button>
           ))}
+          <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); navigate('/playoffs/account', { state: { back: `/playoffs/${leagueId}` } }); }}>Account and settings</button>
         </div>
       )}
       <nav className="playoff-tabbar" aria-label="Playoff league sections" style={{ gridTemplateColumns: `repeat(${main.length + 1}, 1fr)` }}>
@@ -617,6 +621,7 @@ function Overview({ league, act, teamName, go }) {
     <>
       {needsJoin && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
+      {status === 'setup' && <DraftClock league={league} go={go} />}
       {status === 'setup' && <BowlDay league={league} />}
       {status === 'setup' && <BowlSwapCard league={league} go={go} />}
 
@@ -648,7 +653,7 @@ function Overview({ league, act, teamName, go }) {
 
       {status === 'setup' && !league.isCommissioner && (
         <section className="playoff-card">
-          <h2>Draft {s.draftAt ? `on ${s.draftAt}` : 'coming up'}</h2>
+          <h2>{s.draftStartAt ? 'How the draft works' : `Draft ${s.draftAt ? `on ${s.draftAt}` : 'coming up'}`}</h2>
           <p className="playoff-muted">{s.slots.length}-round snake draft, one player for each spot: {s.slots.join(', ')}. Only players on NFL playoff teams.{s.pickSeconds ? ` ${s.pickSeconds} seconds per pick.` : ''}</p>
           {myTeam?.bowl && <p>Your bowl game: <strong>{myTeam.bowl}</strong>{myTeam.bowlPoints != null ? ` (${myTeam.bowlPoints} pts)` : ''}</p>}
         </section>
@@ -878,6 +883,92 @@ function Eliminated({ league, act }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// ---- Draft room (before the draft) -------------------------------------------------
+
+const ROOM_OPEN_MS = 30 * 60 * 1000;
+const draftStartMs = (league) => Date.parse(league.settings.draftStartAt || '') || null;
+/** The draft room is open from 30 minutes before the set time until the draft starts. */
+export function draftRoomOpen(league, nowMs = Date.now()) {
+  const at = draftStartMs(league);
+  return league.draft.status === 'setup' && !!at && nowMs >= at - ROOM_OPEN_MS;
+}
+function useNow(ms) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  return now;
+}
+function untilText(ms) {
+  if (ms <= 0) return 'Starting now';
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400); const h = Math.floor((s % 86400) / 3600); const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return mmss(s);
+}
+const whenText = (ms) => {
+  const d = new Date(ms);
+  return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+};
+
+// Set draft time with a countdown. On Home it links to the draft room; on the Draft tab (room) it lists who's here.
+function DraftClock({ league, act, go, room = false, reload }) {
+  const at = draftStartMs(league);
+  const now = useNow(1000);
+  const open = draftRoomOpen(league, now);
+  const myTeam = league.teams.find((t) => t.id === league.myTeamId);
+  const [lobby, setLobby] = useState(league.lobby || {});
+  useEffect(() => { if (league.lobby) setLobby(league.lobby); }, [league.lobby]);
+  // In the room: check in now and every 15 seconds, so everyone sees you're here.
+  useEffect(() => {
+    if (!room || !open || !myTeam) return undefined;
+    const ping = () => axios.post(api(`/${league.id}/here`), {}).then((r) => setLobby(r.data.lobby || {})).catch(() => {});
+    ping();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') ping(); }, 15000);
+    return () => clearInterval(t);
+  }, [room, open, myTeam, league.id]);
+  // The moment the clock hits zero, fetch the league so the draft shows as soon as it starts.
+  const due = !!at && now >= at;
+  useEffect(() => { if (due && reload) reload(); }, [due, reload]);
+  if (!at || league.draft.status !== 'setup') return null;
+  const auto = league.settings.autoStart !== false;
+  const here = (id) => lobby[id] && now - Date.parse(lobby[id]) < 45000;
+  const count = league.teams.filter((t) => here(t.id)).length;
+  return (
+    <section className={`playoff-card draft-clock${open ? ' is-open' : ''}`}>
+      <div className="draft-clock-top">
+        <div>
+          <h2>{open ? 'Draft room is open' : 'Draft'}</h2>
+          <p className="playoff-muted">{whenText(at)}</p>
+        </div>
+        <strong className="draft-clock-left">{untilText(at - now)}</strong>
+      </div>
+      <p className="playoff-muted">
+        {open
+          ? (auto ? 'The draft starts on its own at the set time.' : 'The organizer starts the draft.')
+          : `The draft room opens 30 minutes early, at ${new Date(at - ROOM_OPEN_MS).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.${auto ? ' The draft starts on its own at the set time.' : ''}`}
+      </p>
+      {room && open && (
+        <>
+          <h3>{count} of {league.teams.length} here</h3>
+          <ul className="draft-room">
+            {league.teams.map((t) => (
+              <li key={t.id} className={here(t.id) ? 'is-here' : ''}>
+                <TeamAvatar id={t.id} name={t.name} size={26} />
+                <span>{t.name}</span>
+                <small>{here(t.id) ? 'Here' : t.ownerId ? 'Not yet' : 'Open team'}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {!room && open && go && <button type="button" className="playoff-primary" onClick={() => go('draft')}>Go to the draft room</button>}
+      {room && open && league.isCommissioner && act && (
+        <button type="button" className="playoff-primary" onClick={() => act('start', {}, 'The draft is on.')}>Start now</button>
+      )}
+    </section>
   );
 }
 
@@ -1112,9 +1203,10 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   if (draft.status === 'setup') {
     return (
       <>
+      <DraftClock league={league} act={act} room reload={reload} />
       <section className="playoff-card">
         <h2>Draft hasn't started</h2>
-        <p className="playoff-muted">{settings.draftAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
+        <p className="playoff-muted">{settings.draftAt && !settings.draftStartAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
         <div className="playoff-row"><button type="button" className="playoff-primary" onClick={() => go('mock')}>Practice with a mock draft</button></div>
         {order.length > 0 && (draftOrderState(league).settled
           ? <><h3>Draft order</h3><ol className="playoff-order">{draftOrderState(league).order.map((t) => <li key={t.id}>{t.name}</li>)}</ol></>
@@ -2333,7 +2425,7 @@ function Setup({ league, act }) {
   const navigate = useNavigate();
   const s = league.settings;
   const [basics, setBasics] = useState({
-    name: league.name, season: league.season, draftAt: s.draftAt, draftStart: toLocalInput(s.draftStartAt), hadStart: !!s.draftStartAt, scoring: s.scoring, venmo: s.venmo,
+    name: league.name, season: league.season, draftAt: s.draftAt, draftStart: toLocalInput(s.draftStartAt), hadStart: !!s.draftStartAt, autoStart: s.autoStart !== false, scoring: s.scoring, venmo: s.venmo,
     buyIn: s.buyIn, payouts: s.payouts.join(', '), challengePrize: s.challengePrize, notes: s.notes, pickSeconds: s.pickSeconds ?? 0,
   });
   const seeded = (conf) => Array.from({ length: 7 }, (_, i) => s.playoffTeams.find((t) => t.conf === conf && t.seed === i + 1)?.team || '');
@@ -2353,7 +2445,7 @@ function Setup({ league, act }) {
   const saveBasics = (e) => {
     e.preventDefault();
     const body = {
-      name: basics.name, season: Number(basics.season), ...draftTimeFields(basics), scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
+      name: basics.name, season: Number(basics.season), ...draftTimeFields(basics), autoStart: basics.autoStart, scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
       ...(showMoney() ? {
         venmo: basics.venmo, buyIn: Number(basics.buyIn) || 0, challengePrize: Number(basics.challengePrize) || 0,
         payouts: basics.payouts.split(/[,\s]+/).filter(Boolean).map((x) => Number(x.replace(/\$/g, ''))),
@@ -2420,7 +2512,8 @@ function Setup({ league, act }) {
           <label>League name<input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={80} /></label>
           <label>NFL season<input type="number" value={basics.season} onChange={(e) => setBasics({ ...basics, season: e.target.value })} /></label>
           <label>Draft date and time<input type="datetime-local" value={basics.draftStart} onChange={(e) => setBasics({ ...basics, draftStart: e.target.value })} /></label>
-          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts.</p>
+          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts. The draft room opens 30 minutes early so people can check in.</p>
+          <label className="playoff-check"><input type="checkbox" checked={basics.autoStart} onChange={(e) => setBasics({ ...basics, autoStart: e.target.checked })} /> Start the draft on its own at this time</label>
           <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
             {[[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>

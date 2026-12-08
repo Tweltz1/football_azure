@@ -856,3 +856,16 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 /* Leave league: a quiet link under My team */
 .leave-league { text-align: center; margin: 18px 0 8px; }
 .leave-league .playoff-link { color: #d9534f; }
+
+/* Draft clock (Home + Draft tab) and the draft room check-in list */
+.draft-clock-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.draft-clock-top h2 { margin: 0; }
+.draft-clock-top p { margin: 2px 0 0; }
+.draft-clock-left { font-size: 1.6rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.draft-clock.is-open .draft-clock-left { color: var(--accent, #ffd60a); }
+.draft-room { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 6px; }
+.draft-room li { display: flex; align-items: center; gap: 10px; opacity: 0.55; }
+.draft-room li.is-here { opacity: 1; }
+.draft-room li > span:not(.team-avatar) { flex: 1; font-weight: 600; }
+.draft-room .team-avatar { flex: none; }
+.draft-room li.is-here small { color: #34c759; font-weight: 600; }
