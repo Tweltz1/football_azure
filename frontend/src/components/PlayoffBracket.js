@@ -52,73 +52,58 @@ const loadPicks = (key) => {
   try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; }
 };
 
-function TeamButton({ t, info, out, mine, home, win, lose, onPick }) {
-  if (!t) return <div className="bracket-team is-tbd">TBD</div>;
-  const cls = `bracket-team${out ? ' is-out' : ''}${win ? ' is-win' : ''}${lose ? ' is-lose' : ''}`;
+// One team line in a game. Tap to send it through; a played game can't be changed.
+function TeamLine({ t, info, out, mine, win, decided, locked, onPick }) {
+  if (!t) return <div className="bk-team is-tbd"><span className="bk-seed" /><strong>TBD</strong></div>;
+  const cls = `bk-team${win ? ' is-win' : ''}${decided && !win ? ' is-lose' : ''}${out ? ' is-out' : ''}`;
   return (
-    <button type="button" className={cls} onClick={onPick} aria-pressed={win} title={`Send ${t.team} through`}>
-      <span className="bracket-seed">{t.seed}</span>
-      <TeamMark team={t.team} />
+    <button type="button" className={cls} onClick={locked ? undefined : onPick} aria-pressed={!!win} disabled={locked}
+      title={locked ? 'Already played' : `Send ${t.team} through`}>
+      <span className="bk-seed">{t.seed}</span>
+      <TeamMark team={t.team} size={16} />
       <strong>{t.team}</strong>
-      {info?.record && <small>{info.record}</small>}
-      {home && <small className="bracket-home">home</small>}
-      {mine > 0 && <span className="race-chip is-mine">{mine}</span>}
-      {win && <span className="bracket-check" aria-hidden="true">✓</span>}
+      {info?.record && <small className="bk-record">{info.record}</small>}
+      {mine > 0 && <span className="bk-mine" title={`${mine} of your players`}>{mine}</span>}
     </button>
   );
 }
 
-function Game({ label, g, team, line }) {
-  return (
-    <div className="bracket-game">
-      {label && <p className="bracket-game-label">{label}</p>}
-      {line(team(g.a), g, true)}
-      {line(team(g.b), g, false)}
-    </div>
-  );
-}
-
-function Conference({ conf, teams, played, byTeam, eliminated, mine, pick }) {
+// A conference half: Wild Card, Divisional and Conference columns joined by bracket lines.
+// The lines show positions; who plays whom follows NFL reseeding (the 1 seed gets the lowest seed left).
+function Half({ conf, teams, played, byTeam, eliminated, mine, pick, on }) {
   const team = (seed) => teams.find((t) => t.seed === seed);
-  const line = (t, g, home) => (
-    <TeamButton
-      key={t?.team || `${g.key}-${home}`}
-      t={t}
-      info={t && byTeam[t.team]}
-      out={t && eliminated.includes(t.team)}
-      mine={t ? mine[t.team] || 0 : 0}
-      home={home}
-      win={t && g.win === t.seed}
-      lose={t && g.win !== t.seed}
-      onPick={() => t && pick(`${conf}-${g.key}`, t.team)}
-    />
-  );
-  const champ = team(played.champ);
-  return (
-    <section className="bracket-conf">
-      <h3>{conf}</h3>
-      <div className="bracket-rounds">
-        <div className="bracket-round">
-          <p className="bracket-label">Wild Card</p>
-          <div className="bracket-bye-chip">
-            <span className="bracket-seed">1</span>
-            <TeamMark team={team(1)?.team} />
-            <strong>{team(1)?.team || 'TBD'}</strong>
-            <small>bye week</small>
-          </div>
-          {played.wc.map((g) => <Game key={g.key} g={g} team={team} line={line} />)}
-        </div>
-        <div className="bracket-round">
-          <p className="bracket-label">Divisional</p>
-          {played.div.map((g) => <Game key={g.key} g={g} team={team} line={line} />)}
-        </div>
-        <div className="bracket-round">
-          <p className="bracket-label">{conf} Championship</p>
-          <Game g={played.conf} team={team} line={line} />
-          {champ && <p className="bracket-champ">{champ.team} goes to the Super Bowl</p>}
-        </div>
+  const isOut = (t) => !!t && eliminated.includes(t.team);
+  const game = (g, col, row, span) => {
+    const ta = team(g.a);
+    const tb = team(g.b);
+    const locked = isOut(ta) || isOut(tb);
+    const line = (t) => (
+      <TeamLine key={t?.team || `${g.key}-${t === ta ? 'a' : 'b'}`} t={t} info={t && byTeam[t.team]} out={isOut(t)} mine={t ? mine[t.team] || 0 : 0}
+        win={t && g.win === t.seed} decided={!!(ta && tb)} locked={locked} onPick={() => t && pick(`${conf}-${g.key}`, t.team)} />
+    );
+    return (
+      <div key={g.key} className={`bk-game${locked ? ' is-final' : ''}`} style={{ gridColumn: col, gridRow: `${row} / span ${span}` }}>
+        {line(ta)}{line(tb)}
       </div>
-    </section>
+    );
+  };
+  const bye = team(1);
+  return (
+    <div className={`bk-half bk-${conf.toLowerCase()}${on ? ' is-on' : ''}`}>
+      <p className="bk-col-label" style={{ gridColumn: 1 }}>Wild Card</p>
+      <p className="bk-col-label" style={{ gridColumn: 3 }}>Divisional</p>
+      <p className="bk-col-label" style={{ gridColumn: 5 }}>{conf}</p>
+      <div className="bk-game is-bye" style={{ gridColumn: 1, gridRow: 2 }}>
+        {bye ? <TeamLine t={bye} info={byTeam[bye.team]} out={isOut(bye)} mine={mine[bye.team] || 0} win locked /> : <TeamLine />}
+      </div>
+      {played.wc.map((g, i) => game(g, 1, i + 3, 1))}
+      <span className="bk-join" style={{ gridColumn: 2, gridRow: '2 / span 2' }} />
+      <span className="bk-join" style={{ gridColumn: 2, gridRow: '4 / span 2' }} />
+      {played.div.map((g, i) => game(g, 3, i * 2 + 2, 2))}
+      <span className="bk-join" style={{ gridColumn: 4, gridRow: '2 / span 4' }} />
+      {game(played.conf, 5, 2, 4)}
+      <span className="bk-link" style={{ gridColumn: 6, gridRow: '2 / span 4' }} />
+    </div>
   );
 }
 
@@ -126,6 +111,7 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
   const { race, error } = useNflRace(season);
   const storeKey = `${saveKey}-${season}`;
   const [picks, setPicks] = useState(() => loadPicks(storeKey));
+  const [side, setSide] = useState('AFC');
   useEffect(() => { setPicks(loadPicks(storeKey)); }, [storeKey]);
   const field = bracketField(playoffTeams, race);
   if (!field) return <section className="playoff-card"><p className="playoff-muted">{error || 'Loading the playoff bracket...'}</p></section>;
@@ -162,19 +148,13 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
     sbWinner = played ? favorite(afcChamp, nfcChamp, byTeam, eliminated) : picks.SB === afcChamp.team ? afcChamp : picks.SB === nfcChamp.team ? nfcChamp : favorite(afcChamp, nfcChamp, byTeam, eliminated);
   }
   const custom = Object.keys(picks).length > 0;
-  const sbLine = (t, home) => (
-    <TeamButton
-      key={t?.team || String(home)}
-      t={t}
-      info={t && byTeam[t.team]}
-      out={t && eliminated.includes(t.team)}
-      mine={t ? myTeams[t.team] || 0 : 0}
-      win={t && sbWinner === t}
-      lose={t && sbWinner !== t}
-      onPick={() => t && pick('SB', t.team)}
-    />
+  const sbLocked = !!(afcChamp && nfcChamp) && (eliminated.includes(afcChamp.team) || eliminated.includes(nfcChamp.team));
+  const sbLine = (t) => (
+    <TeamLine key={t?.team || 'tbd'} t={t} info={t && byTeam[t.team]} out={t && eliminated.includes(t.team)} mine={t ? myTeams[t.team] || 0 : 0}
+      win={t && sbWinner === t} decided={!!(afcChamp && nfcChamp)} locked={sbLocked} onPick={() => t && pick('SB', t.team)} />
   );
   const winOdds = sbWinner && byTeam[sbWinner.team]?.winSuperBowlPct;
+  const halfProps = { byTeam, eliminated, mine: myTeams, pick };
 
   return (
     <section className="playoff-card bracket-card">
@@ -183,27 +163,30 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
         {custom && <button type="button" className="playoff-link" onClick={() => save({})}>Back to the favorites</button>}
       </div>
       <p className="playoff-muted">
-        Play out the playoffs to see how far your players could go.
-        {' '}{field.source === 'league' ? "These are the 14 teams your league's organizer picked." : 'Teams are in playoff position today and change with the standings.'}
-        {' '}Tap a team to move it on. Games already played lock in the real winner.
-        {Object.keys(myTeams).length > 0 ? ' The small number next to a team is how many of your players are on it.' : ''}
+        Pick the winners and the next rounds fill in with who they'd really play.
+        {' '}{field.source === 'league' ? "Teams are the 14 your league's organizer picked." : 'Teams are in playoff position today.'}
+        {' '}Played games lock to the real winner.
+        {Object.keys(myTeams).length > 0 ? ' The yellow number is how many of your players a team has.' : ''}
       </p>
-      <div className="bracket-grid">
-        <Conference conf="AFC" teams={field.AFC} played={afc} byTeam={byTeam} eliminated={eliminated} mine={myTeams} pick={pick} />
-        <Conference conf="NFC" teams={field.NFC} played={nfc} byTeam={byTeam} eliminated={eliminated} mine={myTeams} pick={pick} />
+      <div className="rank-segmented bk-switch" role="tablist" aria-label="Conference">
+        {['AFC', 'NFC'].map((c) => <button key={c} type="button" role="tab" aria-selected={side === c} className={side === c ? 'active' : ''} onClick={() => setSide(c)}>{c}</button>)}
       </div>
-      <div className="bracket-sb-card">
-        <p className="bracket-label">🏆 Super Bowl</p>
-        <div className="bracket-game bracket-sb-game">
-          {sbLine(afcChamp)}
-          {sbLine(nfcChamp)}
+      <div className="bk">
+        <Half conf="AFC" teams={field.AFC} played={afc} on={side === 'AFC'} {...halfProps} />
+        <div className="bk-sb">
+          <p className="bk-col-label">Super Bowl</p>
+          <div className="bk-sb-body">
+            <div className={`bk-game${sbLocked ? ' is-final' : ''}`}>{sbLine(afcChamp)}{sbLine(nfcChamp)}</div>
+            {sbWinner && (
+              <p className="bk-champ">
+                <TeamMark team={sbWinner.team} size={22} />
+                <strong>{sbWinner.team}</strong> wins it all
+                {!custom && winOdds != null ? <small>{pct(winOdds)} title odds today</small> : null}
+              </p>
+            )}
+          </div>
         </div>
-        {sbWinner && (
-          <p className="bracket-sb">
-            🏆 {sbWinner.team} wins it all
-            {!custom && winOdds != null ? <small className="playoff-muted"> ({pct(winOdds)} title odds today)</small> : null}
-          </p>
-        )}
+        <Half conf="NFC" teams={field.NFC} played={nfc} on={side === 'NFC'} {...halfProps} />
       </div>
     </section>
   );

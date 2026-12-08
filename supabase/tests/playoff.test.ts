@@ -840,3 +840,43 @@ test('team look: owner or organizer picks a badge color and picture from the bui
   l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: l.teams.map((t) => ({ id: t.id, name: t.name })) }))!.body as PlayoffLeague;
   assert.equal(l.teams[0].color, '#e03131');
 });
+
+test('draft queue: only you see it; auto-pick takes your top queued player that fits', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'Q', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const ann = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [ann.myTeamId, ann.teams.find((t) => t.ownerId === 'boss')!.id] });
+  // Ann queues Pacheco (RB), then Mahomes (QB); a made-up id is dropped.
+  let v = (await w.call('ann', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-4', 'nope', 'sleeper-2'] }))!.body as PlayoffLeague & { myQueue: string[] };
+  assert.deepEqual(v.myQueue, ['sleeper-4', 'sleeper-2']);
+  const bossView = (await w.call('boss', 'GET', `playoff/${id}`))!.body as { myQueue: string[]; queues?: unknown };
+  assert.deepEqual(bossView.myQueue, []);
+  assert.equal(bossView.queues, undefined);
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  w.tick(61_000);
+  v = (await w.call('zed', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { myQueue: string[] };
+  assert.equal(v.draft.picks[0].player.id, 'sleeper-4', 'top of the queue, not the best ranked (Josh Allen)');
+});
+
+test('chat @mentions: the named team hears right away, even inside the 10-minute spacing', async () => {
+  const sent: { userIds: string[]; title: string }[] = [];
+  const w = world({ notify: async (userIds: string[], note: { title: string }) => { sent.push({ userIds, ...note }); } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const a = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('ann', 'POST', `playoff/${id}/rename`, { teamId: a.myTeamId, name: 'Ann Arbor' });
+  await w.call('boss', 'POST', `playoff/${id}/chat`, { text: 'first' });
+  assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title]), [['ann', 'Fam chat']]);
+  sent.length = 0;
+  w.tick(2000);
+  await w.call('boss', 'POST', `playoff/${id}/chat`, { text: 'hey @ann arbor nice pick' });
+  assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title]), [['ann', `${a.teams.find((t) => t.ownerId === 'boss')!.name} mentioned you in Fam`]]);
+  sent.length = 0;
+  w.tick(2000);
+  await w.call('boss', 'POST', `playoff/${id}/chat`, { text: '@Ann Arborite is not a team' });
+  assert.equal(sent.length, 0);
+});
