@@ -1,0 +1,23 @@
+{{- /* Shared start of every sign-in email of the hobby apps (one Supabase project, one sender).
+  Works out which app the person is using, so the email can name it:
+  1. the address the email link returns to (set by each app on every request), else
+  2. "app" saved on the account when it was made (signUp/OTP data.app).
+  Prints nothing. Sets $app (code) and $name (what people see). */ -}}
+{{- $app := "" -}}
+{{- with .Data -}}{{- with .app -}}{{- $app = printf "%v" . -}}{{- end -}}{{- end -}}
+{{- $r := printf "%.32s" .RedirectTo -}}
+{{- $rw := printf "%.36s" .RedirectTo -}}
+{{- if or (eq $r "https://hood-league.com/playoffs") (eq $rw "https://www.hood-league.com/playoffs") -}}{{- $app = "playoffs" -}}{{- end -}}
+{{- if eq .RedirectTo "com.tweltz1.hoodprotocol://auth" -}}{{- $app = "hoodprotocol" -}}{{- end -}}
+{{- if eq .RedirectTo "groceryrunner://auth" -}}{{- $app = "shopstride" -}}{{- end -}}
+{{- $name := "" -}}
+{{- if eq $app "playoffs" -}}{{- $name = "Fantasy Playoff Showdown" -}}
+{{- else if eq $app "hoodleague" -}}{{- $name = "Hood League" -}}
+{{- else if eq $app "games" -}}{{- $name = "Weltzcraft Games" -}}
+{{- else if eq $app "curbsy" -}}{{- $name = "Curbsy" -}}
+{{- else if eq $app "shopstride" -}}{{- $name = "Shop Stride" -}}
+{{- else if eq $app "hoodprotocol" -}}{{- $name = "Hood Protocol" -}}
+{{- else if eq $app "totetrack" -}}{{- $name = "ToteTrack" -}}
+{{- else if eq $app "storkview" -}}{{- $name = "Stork View" -}}
+{{- else -}}{{- $app = "" -}}
+{{- end -}}

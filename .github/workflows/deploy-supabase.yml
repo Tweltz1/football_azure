@@ -122,3 +122,56 @@ jobs:
           fi
           curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$body" \
             | jq '{external_github_enabled, external_google_enabled, external_apple_enabled, apple_ids: ((.external_apple_client_id // "") | split(",") | length), external_email_enabled, mailer_autoconfirm, custom_smtp_on: (.smtp_host != null and .smtp_host != "")}'
+
+      # Sign-up, sign-in code and password emails for every hobby app (one shared Supabase project, so one sender).
+      # Sender: Weltzcraft Studios <accounts@weltzcraft.com> (weltzcraft.com is verified in Resend).
+      # Wording: supabase/email/ (app.tmpl works out which app the person used and names it).
+      # After a change it sends one of each email to Resend's test inbox; if any fails, the old settings go back.
+      - name: Sign-in emails
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          auth=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
+          e=supabase/email
+          want=$(jq -n --rawfile pre $e/app.tmpl --rawfile c $e/confirmation.html --rawfile m $e/magic_link.html --rawfile r $e/recovery.html --slurpfile s $e/subjects.json '{
+            smtp_admin_email: "accounts@weltzcraft.com", smtp_sender_name: "Weltzcraft Studios",
+            mailer_subjects_confirmation: ($pre + $s[0].confirmation), mailer_templates_confirmation_content: ($pre + $c),
+            mailer_subjects_magic_link: $s[0].magic_link, mailer_templates_magic_link_content: $m,
+            mailer_subjects_recovery: ($pre + $s[0].recovery), mailer_templates_recovery_content: ($pre + $r)}')
+          current=$(curl -fsS "${auth[@]}" "$api/config/auth")
+          echo "Sender before: $(echo "$current" | jq -r '"\(.smtp_sender_name) <\(.smtp_admin_email)>"')"
+          if jq -e -n --argjson a "$current" --argjson b "$want" '[$b | to_entries[] | .value == $a[.key]] | all' > /dev/null; then
+            echo "Sign-in emails already up to date."; exit 0
+          fi
+          backup=$(echo "$current" | jq -c --argjson b "$want" '. as $a | $b | with_entries(.value = $a[.key]) | with_entries(select(.value != null))')
+          curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$want" > /dev/null
+          echo "Sender now: Weltzcraft Studios <accounts@weltzcraft.com>. Testing each email..."
+
+          keys=$(curl -fsS "${auth[@]}" "$api/api-keys?reveal=true")
+          anon=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key')
+          echo "::add-mask::$anon"
+          site="https://$SUPABASE_PROJECT_ID.supabase.co/auth/v1"
+          test_email="delivered@resend.dev"
+          sql() { curl -fsS "${auth[@]}" -X POST "$api/database/query" -d "$(jq -n --arg q "$1" '{query: $q}')" > /dev/null; }
+          restore() {
+            echo "::error::$1 email failed to send, so the old sender and wording were put back."
+            curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$backup" > /dev/null || true
+            sql "delete from auth.users where email = '$test_email'" || true
+            exit 1
+          }
+          send() { # $1 label, $2 path, $3 body
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "$site/$2" -H "apikey: $anon" -H "Content-Type: application/json" -d "$3" || true)
+            if [ "${code:-0}" -lt 200 ] || [ "${code:-0}" -ge 300 ]; then echo "  $1: HTTP $code $(jq -r '.msg // .error_description // .message // ""' /tmp/out.json 2>/dev/null)"; restore "$1"; fi
+            echo "  $1: sent"
+          }
+          sql "delete from auth.users where email = '$test_email'"
+          # New account from a playoff league page: the "confirm your email" email naming Fantasy Playoff Showdown.
+          send "Confirm (playoff league)" "otp?redirect_to=https%3A%2F%2Fhood-league.com%2Fplayoffs%2Femail-test" "{\"email\":\"$test_email\",\"create_user\":true}"
+          sql "update auth.users set email_confirmed_at = now() where email = '$test_email'"
+          sleep 62
+          send "Reset password" "recover?redirect_to=https%3A%2F%2Fhood-league.com%2F%3Fset-password%3D1" "{\"email\":\"$test_email\"}"
+          sleep 62
+          send "Sign-in code (Shop Stride)" "otp" "{\"email\":\"$test_email\",\"create_user\":false}"
+          sql "delete from auth.users where email = '$test_email'"
+          echo "All sign-in emails sent fine from Weltzcraft Studios."
