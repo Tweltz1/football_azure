@@ -1334,7 +1334,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                   </select>
                   <button type="button" disabled={!canPick || busy || !custom.name || !custom.team} onClick={async () => { await pick({ custom }); setCustom({ name: '', position: 'QB', team: '' }); }}>Draft</button>
                 </div>
-                <p className="playoff-muted">Points for added players are entered by hand on the Teams tab.</p>
+                <p className="playoff-muted">Type points for added players under More, All teams, Fix points by hand.</p>
               </details>
             )}
           </section>
@@ -2091,6 +2091,11 @@ function Bowls({ league, act, teamName }) {
   const myTeam = league.teams.find((t) => t.id === league.myTeamId);
   const [target, setTarget] = useState('');
   const [list, setList] = useState((s.bowls || []).join('\n'));
+  const [listEdited, setListEdited] = useState(false);
+  // The draw list can fill in after this page opens (ESPN loads in the background): keep the box in step until it's edited,
+  // so saving never sends an empty or old list.
+  const savedList = (s.bowls || []).join('\n');
+  useEffect(() => { if (!listEdited) setList(savedList); }, [savedList, listEdited]);
   const [swap, setSwap] = useState({ a: '', b: '' });
   const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
   const assigned = league.teams.some((t) => t.bowl);
@@ -2267,9 +2272,9 @@ function Bowls({ league, act, teamName }) {
               <details className="playoff-sub">
                 <summary>Change the list by hand</summary>
                 <label className="playoff-block">Bowl games to draw from (one per line, at least one per team)
-                  <textarea rows={6} value={list} onChange={(e) => setList(e.target.value)} />
+                  <textarea rows={6} value={list} onChange={(e) => { setList(e.target.value); setListEdited(true); }} />
                 </label>
-                <button type="button" onClick={() => act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')}>Save bowl list</button>
+                <button type="button" onClick={async () => { if (await act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')) setListEdited(false); }}>Save bowl list</button>
               </details>
             </>
           )}
@@ -2431,6 +2436,11 @@ function Setup({ league, act }) {
   const seeded = (conf) => Array.from({ length: 7 }, (_, i) => s.playoffTeams.find((t) => t.conf === conf && t.seed === i + 1)?.team || '');
   const [afc, setAfc] = useState(seeded('AFC'));
   const [nfc, setNfc] = useState(seeded('NFC'));
+  // The real playoff teams can fill in while Setup is open (they load in the background): show them, so
+  // "Save playoff teams" never saves an empty or half list over them.
+  const seedKey = JSON.stringify(s.playoffTeams);
+  useEffect(() => { setAfc(seeded('AFC')); setNfc(seeded('NFC')); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedKey]);
   const [teams, setTeams] = useState(league.teams.map((t) => ({ id: t.id, name: t.name, bowl: t.bowl, bowlPoints: t.bowlPoints ?? '', bowlHigh: t.bowlHigh ?? '', ownerName: t.ownerName, ownerId: t.ownerId })));
   const [weeks, setWeeks] = useState(s.sleeperWeeks);
   const [copied, setCopied] = useState(false);

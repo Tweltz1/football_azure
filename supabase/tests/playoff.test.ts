@@ -1128,3 +1128,22 @@ test('nobody sees an email address: owner, organizer, team and chat names', asyn
   await w.call('pat', 'GET', `playoff/${id}`);
   assert.equal(w.rows.get(id)!.league.teams[0].ownerName, 'Name pat');
 });
+
+test('draft order follows bowl scores the moment the last score is in, typed by hand included; a hand-set order stays', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'O', season: 2026 });
+  const id = 'league123';
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A', bowl: 'X', bowlPoints: 20 }, { name: 'B', bowl: 'Y', bowlPoints: 50 }, { name: 'C', bowl: 'Z' }] }))!.body as PlayoffLeague;
+  const [a, b, c] = l.teams.map((t) => t.id);
+  // One score still missing: the order stays as it was.
+  assert.deepEqual(l.draft.order, [a, b, c]);
+  // The organizer types the last score in Setup: the order is the bowl-score order right away.
+  l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: l.teams.map((t) => ({ id: t.id, name: t.name, bowl: t.bowl, bowlPoints: t.id === c ? 35 : t.bowlPoints })) }))!.body as PlayoffLeague;
+  assert.deepEqual(l.draft.order, [b, c, a]);
+  assert.equal(l.orderSetBy, 'bowl');
+  // A hand-set order is never replaced, and the draft starts in it.
+  l = (await w.call('boss', 'POST', `playoff/${id}/order`, { order: [a, b, c] }))!.body as PlayoffLeague;
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  l = (await w.call('boss', 'POST', `playoff/${id}/start`, {}))!.body as PlayoffLeague;
+  assert.deepEqual(l.draft.order, [a, b, c]);
+});

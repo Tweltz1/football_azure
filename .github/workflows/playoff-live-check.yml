@@ -1,0 +1,42 @@
+name: Playoff league live check
+
+# End-to-end run of the playoff league on the live server and website with throwaway accounts (deleted at the end).
+# Run it by hand, or it runs when the check itself changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/playoff-live-check.mjs"
+      - ".github/workflows/playoff-live-check.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser
+        run: |
+          npm init -y > /dev/null
+          npm install --no-save playwright@1.49.1 > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+      - name: Run the playoff league live check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/api-keys?reveal=true")
+          SERVICE_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
+          ANON_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key')
+          echo "::add-mask::$SERVICE_KEY"; echo "::add-mask::$ANON_KEY"
+          SUPABASE_URL="https://$SUPABASE_PROJECT_ID.supabase.co" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/playoff-live-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playoff-live-check
+          path: out/

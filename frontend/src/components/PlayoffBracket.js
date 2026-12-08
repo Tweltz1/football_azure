@@ -180,8 +180,8 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
             {sbWinner && (
               <p className="bk-champ">
                 <TeamMark team={sbWinner.team} size={22} />
-                <strong>{sbWinner.team}</strong> wins it all
-                {!custom && winOdds != null ? <small>{pct(winOdds)} title odds today</small> : null}
+                <strong>{sbWinner.team}</strong> {sbLocked ? 'won the Super Bowl' : 'wins it all'}
+                {!sbLocked && !custom && winOdds != null ? <small>{pct(winOdds)} title odds today</small> : null}
               </p>
             )}
           </div>
