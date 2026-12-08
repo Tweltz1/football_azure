@@ -124,6 +124,8 @@ export interface PlayoffLeague {
     pausedLeft?: number | null;
   };
   chat?: ChatLine[];
+  /** When each member last got a chat alert for this league (alerts are spaced out so a busy chat doesn't buzz all night). */
+  chatAlertAt?: Record<string, string>;
   /** Chat messages someone reported (taken out of the chat, kept here for review). */
   chatReports?: { line: ChatLine; by: string; at: string }[];
   eliminated: string[];
@@ -689,6 +691,7 @@ export function view(l: PlayoffLeague, userId: string) {
     ...l,
     viewers: undefined,
     chatReports: undefined,
+    chatAlertAt: undefined,
     // Only the organizer sees who else is following; everyone sees owners' display names.
     isCommissioner: l.commissionerId === userId,
     myTeamId: myTeam?.id ?? null,
@@ -771,6 +774,36 @@ export function draftAlerts(before: PlayoffLeague | string, after: PlayoffLeague
     notes.push({ userIds: [onClock.ownerId], title: `You're on the clock in ${after.name}`, body: `${lead}Your pick${secs ? `: ${Math.round(secs / 60) >= 1 ? `${Math.round(secs / 60)} min` : `${secs} sec`} to choose` : ''}.`, path });
   }
   return notes;
+}
+
+/** Rounds that just became final: each team owner hears their place and points so far. */
+export function roundAlerts(finalBefore: Partial<Record<Round, boolean>>, after: PlayoffLeague) {
+  const fresh = ROUNDS.filter((r) => after.roundsFinal?.[r] && !finalBefore[r]);
+  if (!fresh.length || after.featured) return [];
+  const round = fresh[fresh.length - 1];
+  const table = standings(after);
+  const path = `/playoffs/${after.id}`;
+  const last = round === 'SB';
+  return after.teams.filter((t) => t.ownerId).map((t) => {
+    const row = table.find((x) => x.teamId === t.id)!;
+    const lead = table[0];
+    const body = last
+      ? (row.place === 1 ? `You won ${after.name} with ${row.total} points. Champion!` : `${lead.name} won with ${lead.total} points. You finished ${ordinal(row.place)} with ${row.total}.`)
+      : `You're ${ordinal(row.place)} of ${table.length} with ${row.total} points${row.alive ? `, ${row.alive} players still alive` : ''}.`;
+    return { userIds: [t.ownerId as string], title: last ? `${after.name} is final` : `${ROUND_NAMES[round]} round is final`, body, path };
+  });
+}
+const ordinal = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+
+/** A new chat message: the other members hear it, at most once every 10 minutes each. Updates chatAlertAt. */
+export function chatAlerts(l: PlayoffLeague, line: ChatLine, nowMs: number) {
+  if (l.featured) return [];
+  const members = new Set([...l.teams.map((t) => t.ownerId), l.commissionerId].filter((x): x is string => !!x && x !== line.userId));
+  const sent = (l.chatAlertAt ??= {});
+  const due = [...members].filter((u) => !sent[u] || nowMs - Date.parse(sent[u]) > 10 * 60_000);
+  for (const u of due) sent[u] = new Date(nowMs).toISOString();
+  if (!due.length) return [];
+  return [{ userIds: due, title: `${l.name} chat`, body: `${line.name}: ${line.text}`.slice(0, 180), path: `/playoffs/${l.id}` }];
 }
 
 async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlerts>) {
@@ -990,6 +1023,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       const race = await deps.nflRace(league.season).catch(() => null);
       if (race && autoFillPlayoffTeams(league, race, ctx.now().toISOString())) dirty = true;
     }
+    const finalBefore = { ...(league.roundsFinal ?? {}) };
     if (league.draft.status === 'done' && stale) {
       await refreshAll(league, ctx.fetchJson);
       league.pointsUpdatedAt = ctx.now().toISOString();
@@ -1002,7 +1036,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       if (fresh) return ok(await viewFor(deps, fresh.league, userId));
     }
     // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
-    if (dirty) await sendAlerts(deps, draftAlerts(clockBefore, league, null));
+    if (dirty) await sendAlerts(deps, [...draftAlerts(clockBefore, league, null), ...roundAlerts(finalBefore, league)]);
     return ok(await viewFor(deps, league, userId));
   }
   if (!action && method === 'DELETE') {
@@ -1259,6 +1293,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           l.chat = (l.chat ?? []).filter((c) => c.id !== line.id);
         });
       }
+      let chatNotes: ReturnType<typeof chatAlerts> = [];
       return mutate(ctx, deps, id, (l) => {
         const text = str(body.text, 300);
         if (checkText(text, ['hate'])) return bad('That message has words we don\'t allow here. Keep it friendly.');
@@ -1268,8 +1303,10 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (last && ctx.now().getTime() - Date.parse(last.at) < 1000) return bad('Slow down a little.');
         const team = l.teams.find((t) => t.ownerId === userId);
         if ((l.publicView || l.featured) && !team && !isComm(l)) return forbidden('Only teams in this league can chat.');
-        l.chat = [...(l.chat ?? []), { id: shortId(), userId, name: team?.name ?? me, text, at: now() }].slice(-200);
-      });
+        const line = { id: shortId(), userId, name: team?.name ?? me, text, at: now() };
+        l.chat = [...(l.chat ?? []), line].slice(-200);
+        chatNotes = chatAlerts(l, line, ctx.now().getTime());
+      }).then(async (res) => { if (res.status === 200) await sendAlerts(deps, chatNotes); return res; });
     case 'undo':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();

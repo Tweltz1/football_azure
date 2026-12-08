@@ -5,7 +5,7 @@ import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -760,11 +760,27 @@ test('phone alerts: draft start tells every owner, each pick tells whoever is no
   // Snake turn: Ann picks twice in a row, so her own pick doesn't ping her.
   await w.call('ann', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
   assert.equal(sent.length, 0);
-  // Chat doesn't move the clock.
+  // Chat doesn't move the clock, but the other members hear the message, at most once every 10 minutes each.
   await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'hi' });
+  assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title, (s as { body?: string }).body]), [['boss', 'Fam chat', `${ann.teams.find((t) => t.ownerId === 'ann')!.name}: hi`]]);
+  sent.length = 0;
+  w.tick(2000);
+  await w.call('ann', 'POST', `playoff/${id}/chat`, { text: 'again' });
   assert.equal(sent.length, 0);
   // Time runs out on Ann's 2nd pick: the auto-pick puts Boss on the clock.
-  w.tick(61_000);
+  w.tick(59_000);
   await w.call('zed', 'GET', `playoff/${id}`);
   assert.deepEqual(sent.map((s) => [s.userIds.join(), s.title]), [['boss', "You're on the clock in Fam"]]);
+});
+
+test('round alerts: each owner hears their place when a round goes final; the last round names the champion', () => {
+  const l = { id: 'x', name: 'Fam', featured: false, eliminated: [], points: {}, manualPoints: {}, roundsFinal: { WC: true },
+    settings: { slots: ['QB'] }, draft: { picks: [] },
+    teams: [{ id: 'a', name: 'Aces', ownerId: 'u1' }, { id: 'b', name: 'Bees', ownerId: 'u2' }, { id: 'c', name: 'Cats', ownerId: null }] } as unknown as PlayoffLeague;
+  assert.deepEqual(roundAlerts({ WC: true }, l), []);
+  const notes = roundAlerts({}, l);
+  assert.deepEqual(notes.map((n) => [n.userIds.join(), n.title]), [['u1', 'Wild Card round is final'], ['u2', 'Wild Card round is final']]);
+  assert.match(notes[0].body, /^You're 1st of 3 with 0 points/);
+  l.roundsFinal = { WC: true, DIV: true, CONF: true, SB: true };
+  assert.equal(roundAlerts({ WC: true, DIV: true, CONF: true }, l)[0].title, 'Fam is final');
 });
