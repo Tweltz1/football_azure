@@ -960,6 +960,27 @@ test('chat photo spend guard: per person and per league each day, a monthly ceil
   assert.equal(checks, 12);
 });
 
+test('opening a league answers right away; slow outside refreshes run after the answer', async () => {
+  const jobs: Promise<unknown>[] = [];
+  const w = world({ later: (j: Promise<unknown>) => { jobs.push(j); } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fast', season: 2026 });
+  const id = 'league123';
+  w.rows.get(id)!.league.bowlsTriedAt = undefined;
+  const r = await w.call('boss', 'GET', `playoff/${id}`);
+  assert.equal(r!.status, 200);
+  assert.equal(jobs.length, 1);
+  assert.equal(w.rows.get(id)!.league.bowlsTriedAt, undefined);
+  await Promise.all(jobs);
+  assert.ok(w.rows.get(id)!.league.bowlsTriedAt);
+  // A new viewer's own save lands first; the background refresh still saves after it.
+  w.rows.get(id)!.league.bowlsTriedAt = undefined;
+  jobs.length = 0;
+  await w.call('newbie', 'GET', `playoff/${id}`);
+  await Promise.all(jobs);
+  assert.ok(w.rows.get(id)!.league.viewers.includes('newbie'));
+  assert.ok(w.rows.get(id)!.league.bowlsTriedAt);
+});
+
 test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
   const pushed: { token: string; event: string; state: Record<string, unknown> }[][] = [];
   const w = world({ liveCard: { send: async (t: { token: string; event: string; state: Record<string, unknown> }[]) => { pushed.push(t); return []; } } });

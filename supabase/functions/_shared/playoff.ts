@@ -779,6 +779,8 @@ export interface PlayoffDeps {
   };
   /** Chat photos: an automatic image check, then a public bucket. Absent = no photo button. */
   /** Live Activity pushes (the app's Lock Screen draft card). Returns tokens that are gone. */
+  /** Keeps the server working after the answer is sent (Supabase EdgeRuntime.waitUntil). Absent = work inline. */
+  later?: (job: Promise<unknown>) => void;
   liveCard?: { send: (targets: { token: string; sandbox: boolean; event: 'update' | 'end'; state: Record<string, unknown> }[]) => Promise<string[]> };
   photos?: {
     check: (jpeg: Uint8Array) => Promise<'ok' | 'blocked'>;
@@ -803,6 +805,53 @@ const DEMO_LEAGUE_ID = 'rcd9bwnzbd28';
 async function featureOwner(deps: PlayoffDeps): Promise<string | null> {
   const demo = await deps.store.get(deps.demoLeagueId ?? DEMO_LEAGUE_ID).catch(() => null);
   return demo?.league.commissionerId ?? null;
+}
+/** Whether a league open would pull ESPN bowls, the NFL race or Sleeper points right now. */
+function needsOutsideRefresh(league: PlayoffLeague, deps: PlayoffDeps, now: Date): boolean {
+  const every = gameOn(league, now.getTime()) ? LIVE_REFRESH_MS : REFRESH_MS;
+  const month = now.getUTCMonth();
+  const bowlSeason = month === 11 || month === 0 || month === 10;
+  if (league.draft.status === 'setup') {
+    const bowlsStale = !league.bowlsTriedAt || now.getTime() - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS;
+    return (bowlSeason && bowlsStale) || (!league.playoffTeamsManual && !!deps.nflRace);
+  }
+  return league.draft.status === 'done' && (!league.pointsUpdatedAt || now.getTime() - Date.parse(league.pointsUpdatedAt) > every);
+}
+/** Pulls bowls / NFL race / points into the league when they are due. True when something changed. */
+async function syncOutside(league: PlayoffLeague, ctx: { now: () => Date; fetchJson: FetchJson }, deps: PlayoffDeps): Promise<boolean> {
+  let dirty = false;
+  const now = ctx.now();
+  const every = gameOn(league, now.getTime()) ? LIVE_REFRESH_MS : REFRESH_MS;
+  const stale = !league.pointsUpdatedAt || now.getTime() - Date.parse(league.pointsUpdatedAt) > every;
+  const month = now.getUTCMonth();
+  const bowlSeason = month === 11 || month === 0 || month === 10;
+  const bowlsStale = !league.bowlsTriedAt || now.getTime() - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS;
+  if (league.draft.status === 'setup' && bowlSeason && bowlsStale) {
+    if (await syncBowls(league, ctx.fetchJson).catch(() => false)) league.bowlsCheckedAt = now.toISOString();
+    league.bowlsTriedAt = now.toISOString();
+    dirty = true;
+  }
+  if (league.draft.status === 'setup' && !league.playoffTeamsManual && deps.nflRace) {
+    const race = await deps.nflRace(league.season).catch(() => null);
+    if (race && autoFillPlayoffTeams(league, race, now.toISOString())) dirty = true;
+  }
+  if (league.draft.status === 'done' && stale) {
+    await refreshAll(league, ctx.fetchJson);
+    league.pointsUpdatedAt = now.toISOString();
+    dirty = true;
+  }
+  return dirty;
+}
+/** The background half of a league open: load the newest copy, refresh, save, send round alerts. */
+async function refreshOutside(ctx: { now: () => Date; fetchJson: FetchJson }, deps: PlayoffDeps, id: string): Promise<void> {
+  const found = await deps.store.get(id);
+  if (!found || !needsOutsideRefresh(found.league, deps, ctx.now())) return;
+  const league = found.league;
+  const finalBefore = { ...(league.roundsFinal ?? {}) };
+  if (!(await syncOutside(league, ctx, deps))) return;
+  if (await deps.store.put(league, found.version, membersOf(league)).catch(() => false)) {
+    await sendAlerts(deps, roundAlerts(finalBefore, league));
+  }
 }
 /** view() plus, for the organizer, whether they may feature it (the Setup checkbox only shows then). */
 async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string) {
@@ -1132,26 +1181,11 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
-    const every = gameOn(league, ctx.now().getTime()) ? LIVE_REFRESH_MS : REFRESH_MS;
-    const stale = !league.pointsUpdatedAt || ctx.now().getTime() - Date.parse(league.pointsUpdatedAt) > every;
-    const month = ctx.now().getUTCMonth();
-    const bowlSeason = month === 11 || month === 0 || month === 10;
-    const bowlsStale = !league.bowlsTriedAt || ctx.now().getTime() - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS;
-    if (league.draft.status === 'setup' && bowlSeason && bowlsStale) {
-      if (await syncBowls(league, ctx.fetchJson).catch(() => false)) league.bowlsCheckedAt = ctx.now().toISOString();
-      league.bowlsTriedAt = ctx.now().toISOString();
-      dirty = true;
-    }
-    if (league.draft.status === 'setup' && !league.playoffTeamsManual && deps.nflRace) {
-      const race = await deps.nflRace(league.season).catch(() => null);
-      if (race && autoFillPlayoffTeams(league, race, ctx.now().toISOString())) dirty = true;
-    }
+    // Slow outside data (ESPN bowls, the NFL race, Sleeper points) refreshes after the answer when the server
+    // can keep working (deps.later), so opening a league never waits on it; the next load shows the new data.
     const finalBefore = { ...(league.roundsFinal ?? {}) };
-    if (league.draft.status === 'done' && stale) {
-      await refreshAll(league, ctx.fetchJson);
-      league.pointsUpdatedAt = ctx.now().toISOString();
-      dirty = true;
-    }
+    const later = !!deps.later && needsOutsideRefresh(league, deps, ctx.now());
+    if (!later && await syncOutside(league, ctx, deps)) dirty = true;
     // If this save doesn't land (someone else saved first, or the database hiccuped), show what is actually
     // stored, never an auto-pick that wasn't saved.
     if (dirty && !(await deps.store.put(league, found.version, membersOf(league)).catch(() => false))) {
@@ -1161,6 +1195,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
     if (dirty) await sendAlerts(deps, [...draftAlerts(clockBefore, league, null), ...roundAlerts(finalBefore, league)]);
     if (dirty) await pushLiveCards(deps, cardBefore, league, ctx.now().getTime());
+    // Started after this open's own save, so the background save doesn't collide with it.
+    if (later) deps.later!(refreshOutside(ctx, deps, id).catch(() => {}));
     return ok(await viewFor(deps, league, userId));
   }
   if (!action && method === 'DELETE') {

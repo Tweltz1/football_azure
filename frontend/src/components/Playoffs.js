@@ -117,9 +117,46 @@ export function PlayoffJoinCode() {
 
 // ---- One league ----------------------------------------------------------------
 
+// The last copy of each league you opened, so it shows the moment you tap it while the fresh copy loads.
+// Kept per signed-in account (read straight from the saved session, which is there before sign-in finishes loading).
+const LEAGUE_CACHE = 'playoff-league-cache:';
+function cacheUser() {
+  try {
+    const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x));
+    return (k && JSON.parse(localStorage.getItem(k))?.user?.id) || 'guest';
+  } catch { return 'guest'; }
+}
+function readLeagueCache(id) {
+  try {
+    const c = JSON.parse(localStorage.getItem(LEAGUE_CACHE + id) || 'null');
+    return c && c.user === cacheUser() && c.league?.id === id ? { ...c.league, cached: true } : null;
+  } catch { return null; }
+}
+function writeLeagueCache(league) {
+  const put = () => localStorage.setItem(LEAGUE_CACHE + league.id, JSON.stringify({ user: cacheUser(), league }));
+  try { put(); } catch {
+    // Full: drop the other saved leagues and try once more.
+    try { Object.keys(localStorage).filter((k) => k.startsWith(LEAGUE_CACHE)).forEach((k) => localStorage.removeItem(k)); put(); } catch { /* no cache then */ }
+  }
+}
+
+// Shown only the first time a league opens on this device: the shape of the page instead of a line of text.
+function LeagueSkeleton() {
+  return (
+    <div className="pa-skel" aria-busy="true" aria-label="Loading league">
+      <div className="pa-skel-block pa-skel-title" />
+      <div className="pa-skel-block pa-skel-sub" />
+      <div className="pa-skel-block pa-skel-hero" />
+      <div className="pa-skel-block pa-skel-row" />
+      <div className="pa-skel-block pa-skel-row" />
+      <div className="pa-skel-block pa-skel-row" />
+    </div>
+  );
+}
+
 export function PlayoffLeaguePage() {
   const { leagueId } = useParams();
-  const [league, setLeague] = useState(null);
+  const [league, setLeague] = useState(() => readLeagueCache(leagueId));
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
   const [notice, setNotice] = useState('');
@@ -130,13 +167,23 @@ export function PlayoffLeaguePage() {
     try {
       const r = await axios.get(api(`/${leagueId}`));
       setLeague({ ...r.data, loadedAt: Date.now() });
+      writeLeagueCache(r.data);
       setError('');
     } catch (e) {
       // Not signed in and the league isn't open to everyone: show the sign-in page.
       if (e?.response?.status === 401) setNeedLogin(true);
+      // Gone or not yours any more: forget the saved copy instead of showing it.
+      if ([401, 403, 404].includes(e?.response?.status)) {
+        try { localStorage.removeItem(LEAGUE_CACHE + leagueId); } catch { /* ignore */ }
+        setLeague(null);
+      }
       setError(errText(e));
     }
   }, [leagueId]);
+
+  // Switching leagues: show the new one's saved copy (or the skeleton), never the last league.
+  const [shownId, setShownId] = useState(leagueId);
+  if (shownId !== leagueId) { setShownId(leagueId); setLeague(readLeagueCache(leagueId)); }
 
   useEffect(() => { load(); }, [load]);
 
@@ -177,7 +224,7 @@ export function PlayoffLeaguePage() {
     return (
       <div className="playoff-page">
         <AppNavBar />
-        {error ? <p className="playoff-error">{error} <Link to="/playoffs">Back to playoff leagues</Link></p> : <p className="playoff-muted">Loading playoff league...</p>}
+        {error ? <p className="playoff-error">{error} <Link to="/playoffs">Back to playoff leagues</Link></p> : <LeagueSkeleton />}
       </div>
     );
   }
