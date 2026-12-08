@@ -824,3 +824,13 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .gif-grid button { padding: 0 !important; border: 0 !important; background: none !important; border-radius: 8px; overflow: hidden; aspect-ratio: 1; min-height: 0; cursor: pointer; }
 .gif-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gif-credit { margin: 6px 0 0; font-size: 0.7rem; color: var(--muted); text-align: right; }
+
+/* League loading skeleton (first open on a device; later opens show the saved copy right away). */
+.pa-skel { padding: 8px 20px 24px; display: grid; gap: 12px; }
+.pa-skel-block { background: var(--pa-card-strong, var(--surface-2)); border-radius: 12px; animation: pa-skel-pulse 1.4s ease-in-out infinite; }
+.pa-skel-title { height: 30px; width: 62%; border-radius: 8px; margin-top: 8px; }
+.pa-skel-sub { height: 14px; width: 38%; border-radius: 6px; margin-bottom: 8px; }
+.pa-skel-hero { height: 150px; border-radius: 16px; }
+.pa-skel-row { height: 64px; }
+@keyframes pa-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .pa-skel-block { animation: none; } }

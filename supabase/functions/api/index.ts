@@ -116,6 +116,11 @@ const playoffPhotos = VISION_KEY ? {
 } : undefined;
 const playoff = {
   store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
+  // Slow ESPN/Sleeper refreshes finish after the league is sent back (opening a league doesn't wait on them).
+  later: (job: Promise<unknown>) => {
+    const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(job); else job.catch(() => {});
+  },
   // The app's Lock Screen draft card (Live Activity) updates; the sender is set up below with the APNs key.
   liveCard: { send: (targets: Parameters<NonNullable<ReturnType<typeof liveActivitySender>>['send']>[0]) => playoffLiveCards?.send(targets) ?? Promise.resolve([]) },
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
