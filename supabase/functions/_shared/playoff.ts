@@ -63,7 +63,9 @@ export interface PickedPlayer { id: string; name: string; position: string; team
 export interface Pick { n: number; round: number; teamId: string; player: PickedPlayer; slot: string; at: string; by: string; auto?: boolean;
   /** Set when the organizer swapped the player after the pick: who it was before. */
   fixedFrom?: string }
-export interface ChatLine { id: string; userId: string; name: string; text: string; at: string }
+export interface ChatGif { id: string; url: string; w: number; h: number; title?: string }
+export interface ChatPhoto { path: string; url: string; w: number; h: number }
+export interface ChatLine { id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto }
 export const MAX_TEAMS = 40;
 export interface FantasyTeam {
   id: string;
@@ -722,6 +724,7 @@ export function view(l: PlayoffLeague, userId: string) {
     chatReports: undefined,
     chatAlertAt: undefined,
     queues: undefined,
+    chatMedia: { gifs: false, photos: false },
     myQueue: myTeam ? l.queues?.[myTeam.id] ?? [] : [],
     // Only the organizer sees who else is following; everyone sees owners' display names.
     isCommissioner: l.commissionerId === userId,
@@ -765,7 +768,21 @@ export interface PlayoffDeps {
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
   /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
   demoLeagueId?: string;
+  /** GIPHY (family-safe ratings only). Absent = no GIF button. */
+  gifs?: {
+    search: (q: string) => Promise<ChatGif[]>;
+    /** One GIF by id, with its rating, so a posted id can't sneak past the rating filter. */
+    byId: (id: string) => Promise<(ChatGif & { rating: string }) | null>;
+  };
+  /** Chat photos: an automatic image check, then a public bucket. Absent = no photo button. */
+  photos?: {
+    check: (jpeg: Uint8Array) => Promise<'ok' | 'blocked'>;
+    put: (path: string, jpeg: Uint8Array) => Promise<string>;
+    remove: (paths: string[]) => Promise<void>;
+  };
 }
+/** GIPHY ratings allowed in chat (G and PG). */
+export const GIF_RATINGS = ['g', 'pg'];
 
 /** The demo league on hood-league.com/playoffs (frontend PlayoffWelcome.js DEMO_LEAGUE). */
 const DEMO_LEAGUE_ID = 'rcd9bwnzbd28';
@@ -776,7 +793,7 @@ async function featureOwner(deps: PlayoffDeps): Promise<string | null> {
 }
 /** view() plus, for the organizer, whether they may feature it (the Setup checkbox only shows then). */
 async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string) {
-  const v = view(l, userId);
+  const v = { ...view(l, userId), chatMedia: { gifs: !!deps.gifs, photos: !!deps.photos } };
   return v.isCommissioner ? { ...v, canFeature: (await featureOwner(deps)) === userId } : v;
 }
 
@@ -830,7 +847,8 @@ const ordinal = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({
 export function chatAlerts(l: PlayoffLeague, line: ChatLine, nowMs: number) {
   if (l.featured) return [];
   const path = `/playoffs/${l.id}`;
-  const body = `${line.name}: ${line.text}`.slice(0, 180);
+  const said = line.text || (line.gif ? 'sent a GIF' : line.photo ? 'sent a photo' : '');
+  const body = `${line.name}: ${said}`.slice(0, 180);
   // @Team name: that team's owner hears about it right away, whatever the 10-minute spacing says.
   const mentioned = mentionedOwners(l, line.text).filter((u) => u !== line.userId);
   const members = new Set([...l.teams.map((t) => t.ownerId), l.commissionerId].filter((x): x is string => !!x && x !== line.userId && !mentioned.includes(x)));
@@ -1368,6 +1386,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       // chat/delete: the organizer or the writer takes a message down.
       if (parts[3] === 'report' || parts[3] === 'delete') {
         const sub = parts[3];
+        let gone = '';
         return mutate(ctx, deps, id, (l) => {
           const line = (l.chat ?? []).find((c) => c.id === str(body.messageId));
           if (!line) return bad('That message is already gone.');
@@ -1377,19 +1396,52 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
             l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
           }
           l.chat = (l.chat ?? []).filter((c) => c.id !== line.id);
-        });
+          if (sub === 'delete' && line.photo && deps.photos) gone = line.photo.path;
+        }).then(async (res) => { if (res.status === 200 && gone) await deps.photos!.remove([gone]).catch(() => {}); return res; });
+      }
+      // chat/gifs: search GIPHY (family-safe). chat/photo: a picture, checked before anyone sees it.
+      if (parts[3] === 'gifs') {
+        if (!deps.gifs) return { status: 503, body: 'GIFs are not set up yet.' };
+        const list = await deps.gifs.search(str(body.q, 60)).catch(() => null);
+        return list ? ok(list) : { status: 502, body: 'GIF search is not answering. Try again.' };
+      }
+      let media: { gif?: ChatGif; photo?: ChatPhoto } = {};
+      if (body.gifId) {
+        if (!deps.gifs) return { status: 503, body: 'GIFs are not set up yet.' };
+        const g = await deps.gifs.byId(str(body.gifId, 40)).catch(() => null);
+        if (!g || !GIF_RATINGS.includes(g.rating)) return bad('That GIF is not available.');
+        media = { gif: { id: g.id, url: g.url, w: g.w, h: g.h, ...(g.title ? { title: g.title.slice(0, 80) } : {}) } };
+      }
+      if (parts[3] === 'photo') {
+        if (!deps.photos) return { status: 503, body: 'Photos are not set up yet.' };
+        const found = await deps.store.get(id);
+        if (!found) return { status: 404, body: 'That playoff league was not found.' };
+        const fl = found.league;
+        if (!fl.teams.some((t) => t.ownerId === userId) && !isComm(fl)) return forbidden('Only teams in this league can send photos.');
+        const raw = str(body.image, 4_500_000).replace(/^data:image\/jpeg;base64,/, '');
+        let jpeg: Uint8Array;
+        try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad('That photo could not be read.'); }
+        if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad('Send a JPEG photo.');
+        if (jpeg.length > 3_000_000) return bad('That photo is too big.');
+        const verdict = await deps.photos.check(jpeg).catch(() => null);
+        if (verdict === null) return { status: 502, body: 'The photo check is not answering. Try again in a minute.' };
+        if (verdict === 'blocked') return bad("That photo can't be posted here. Keep it friendly.");
+        const path = `${id}/${shortId()}${shortId()}.jpg`;
+        const url = await deps.photos.put(path, jpeg).catch(() => null);
+        if (!url) return { status: 502, body: 'The photo did not upload. Try again.' };
+        media = { photo: { path, url, w: Math.max(1, Math.min(4000, Math.trunc(Number(body.w)) || 1)), h: Math.max(1, Math.min(4000, Math.trunc(Number(body.h)) || 1)) } };
       }
       let chatNotes: ReturnType<typeof chatAlerts> = [];
       return mutate(ctx, deps, id, (l) => {
         const text = str(body.text, 300);
         if (checkText(text, ['hate'])) return bad('That message has words we don\'t allow here. Keep it friendly.');
-        if (!text) return bad('Type a message.');
+        if (!text && !media.gif && !media.photo) return bad('Type a message.');
         const mine = (l.chat ?? []).filter((c) => c.userId === userId);
         const last = mine[mine.length - 1];
         if (last && ctx.now().getTime() - Date.parse(last.at) < 1000) return bad('Slow down a little.');
         const team = l.teams.find((t) => t.ownerId === userId);
         if ((l.publicView || l.featured) && !team && !isComm(l)) return forbidden('Only teams in this league can chat.');
-        const line = { id: shortId(), userId, name: team?.name ?? me, text, at: now() };
+        const line: ChatLine = { id: shortId(), userId, name: team?.name ?? me, text, at: now(), ...media };
         l.chat = [...(l.chat ?? []), line].slice(-200);
         chatNotes = chatAlerts(l, line, ctx.now().getTime());
       }).then(async (res) => { if (res.status === 200) await sendAlerts(deps, chatNotes); return res; });

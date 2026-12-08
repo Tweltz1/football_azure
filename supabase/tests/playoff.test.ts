@@ -880,3 +880,44 @@ test('chat @mentions: the named team hears right away, even inside the 10-minute
   await w.call('boss', 'POST', `playoff/${id}/chat`, { text: '@Ann Arborite is not a team' });
   assert.equal(sent.length, 0);
 });
+
+test('chat GIFs and photos: family-safe GIFs only, photos checked first, buttons off without keys', async () => {
+  const stored: string[] = [];
+  const removed: string[] = [];
+  const w = world({
+    gifs: {
+      search: async (q: string) => [{ id: 'g1', url: 'https://media.giphy.com/g1.gif', w: 200, h: 150, title: q }],
+      byId: async (id: string) => (id === 'g1' ? { id, url: 'https://media.giphy.com/g1.gif', w: 200, h: 150, rating: 'pg' } : id === 'r1' ? { id, url: 'x', w: 1, h: 1, rating: 'r' } : null),
+    },
+    photos: {
+      check: async (jpeg: Uint8Array) => (jpeg[2] === 0x01 ? 'blocked' : 'ok'),
+      put: async (path: string) => { stored.push(path); return `https://cdn/${path}`; },
+      remove: async (paths: string[]) => { removed.push(...paths); },
+    },
+  });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  let v = (await w.call('boss', 'GET', `playoff/${id}`))!.body as { chatMedia: { gifs: boolean; photos: boolean } };
+  assert.deepEqual(v.chatMedia, { gifs: true, photos: true });
+  assert.equal(((await w.call('boss', 'POST', `playoff/${id}/chat/gifs`, { q: 'touchdown' }))!.body as unknown[]).length, 1);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat`, { gifId: 'r1' }))!.status, 400);
+  let l = (await w.call('boss', 'POST', `playoff/${id}/chat`, { gifId: 'g1' }))!.body as PlayoffLeague;
+  assert.equal(l.chat!.at(-1)!.gif!.id, 'g1');
+  const jpeg = (third: number) => btoa(String.fromCharCode(0xff, 0xd8, third, ...new Array(200).fill(0)));
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(1), w: 10, h: 10 }))!.status, 400);
+  assert.equal(stored.length, 0);
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(2), w: 10, h: 10 }))!.status, 403);
+  w.tick(2000);
+  l = (await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(2), w: 10, h: 10 }))!.body as PlayoffLeague;
+  const line = l.chat!.at(-1)!;
+  assert.equal(line.photo!.url, `https://cdn/${stored[0]}`);
+  await w.call('boss', 'POST', `playoff/${id}/chat/delete`, { messageId: line.id });
+  assert.deepEqual(removed, [stored[0]]);
+  // Without keys: no buttons, and the routes say so.
+  const bare = world();
+  await bare.call('boss', 'POST', 'playoff', { name: 'B', season: 2026 });
+  v = (await bare.call('boss', 'GET', `playoff/${id}`))!.body as { chatMedia: { gifs: boolean; photos: boolean } };
+  assert.deepEqual(v.chatMedia, { gifs: false, photos: false });
+  assert.equal((await bare.call('boss', 'POST', `playoff/${id}/chat/gifs`, { q: 'x' }))!.status, 503);
+});

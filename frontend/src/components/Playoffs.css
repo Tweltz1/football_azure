@@ -809,3 +809,18 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .alerts-ask .playoff-row button { width: auto; }
 .pl-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: 0 0 auto; }
 .pl-actions > button:last-child { width: auto; }
+
+/* Chat GIFs and photos */
+.chat-media { display: block; max-width: min(240px, 100%); height: auto; margin: 6px 0 2px; border-radius: 12px; }
+.chat-form { flex-wrap: nowrap; align-items: center; }
+.chat-form input { flex: 1; min-width: 0; }
+.chat-form button { width: auto; flex: 0 0 auto; }
+.chat-tool { min-width: 40px; height: 40px; padding: 0 8px !important; border-radius: 10px; font-weight: 800; font-size: 0.8rem; display: inline-grid; place-items: center; background: var(--surface-2) !important; color: var(--text) !important; border: 0 !important; }
+.gif-picker { margin: 6px 0; padding: 8px; border-radius: 14px; background: var(--surface-2); }
+.gif-picker-head { display: flex; gap: 8px; align-items: center; }
+.gif-picker-head input { flex: 1; min-width: 0; }
+.gif-picker-head button { width: auto; }
+.gif-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; max-height: 300px; overflow-y: auto; }
+.gif-grid button { padding: 0 !important; border: 0 !important; background: none !important; border-radius: 8px; overflow: hidden; aspect-ratio: 1; min-height: 0; cursor: pointer; }
+.gif-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gif-credit { margin: 6px 0 0; font-size: 0.7rem; color: var(--muted); text-align: right; }
