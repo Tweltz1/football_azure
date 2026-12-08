@@ -33,6 +33,10 @@ on:
     # 5 AM and 4 PM Central: the afternoon run picks up the day's NFL injury reports (Playoff League player status).
     - cron: "0 11 * * *"
     - cron: "0 22 * * *"
+    # NFL game days in Dec-Feb (Thu, Sat, Sun, Mon US time): every hour from 10 AM to 11 PM Central, so injury
+    # news and status changes (Out, Questionable) reach the playoff draft and rosters within the hour.
+    - cron: "0 16-21,23 * 12,1,2 0,1,4,6"
+    - cron: "0 0-5 * 12,1,2 0,1,2,5"
 
 # The live site (Cloudflare Pages) builds from this branch. Scheduled runs always use the
 # default branch's copy of this file, so it must name the live branch explicitly.
