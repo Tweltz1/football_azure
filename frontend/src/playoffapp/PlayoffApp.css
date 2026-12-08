@@ -534,3 +534,43 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .pa-order-move { display: flex; gap: 6px; }
 .pa-order-move button { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--pa-card-strong); color: inherit; font-size: 1.05rem; font-weight: 700; }
 .pa-order-move button:disabled { opacity: 0.35; }
+
+/* Walk-up GIF: plays across the top of the clock card while that team is on the clock (not for the picker). */
+.pa-app .playoff-clock.has-walkup { flex-wrap: wrap; }
+.pa-app .playoff-clock.has-walkup .playoff-clock-main { flex: 1 1 0; min-width: 0; }
+.walkup-wrap { flex: 0 0 100%; margin-bottom: 2px; }
+.walkup-gif { display: block; width: auto; height: auto; max-width: 100%; max-height: 180px; border-radius: 10px; }
+.walkup-preview { display: block; width: 100%; max-width: 260px; height: auto; border-radius: 10px; margin: 6px 0 8px; }
+.team-look .gif-picker { margin-top: 8px; }
+
+/* Pick reactions: plain emoji buttons with a count, yours filled in. */
+.pick-react { display: flex; gap: 6px; margin-top: 8px; }
+.pick-react button { flex: none; width: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; min-width: 52px; padding: 0 12px; border: none; border-radius: 10px; background: var(--pa-card-strong); color: var(--pa-text); font-size: 1.05rem; box-shadow: none; }
+.pick-react button b { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pick-react button.is-on { background: var(--pa-text); color: var(--pa-bg); }
+.pick-react button:disabled { opacity: 0.6; }
+.board-react { padding: 10px 12px; margin: 8px 0; border-radius: 12px; background: var(--pa-card-strong); }
+.board-react p { margin: 0; }
+.board-react .pick-react button { background: var(--pa-card); }
+.board-react .pick-react button.is-on { background: var(--pa-text); }
+.board-react .playoff-row { margin-top: 8px; }
+.pa-app .playoff-board .board-fix { display: grid; gap: 1px; width: 100%; padding: 0; border: none; background: none; color: inherit; text-align: left; font: inherit; box-shadow: none; cursor: pointer; }
+.pa-app .playoff-board .board-fix.is-picked { outline: 2px solid var(--pa-text); outline-offset: 4px; border-radius: 4px; }
+.board-reacts { display: flex; gap: 6px; font-size: 0.66rem; font-weight: 700; margin-top: 2px; }
+
+/* Draft grades: team, roast line, big letter. A in green, D and F in red, the rest in the text color. */
+.grade-list { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 2px; }
+.grade-list li { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 12px; }
+.grade-list li.is-me { background: var(--pa-card-strong); }
+.grade-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.grade-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grade-text span { color: var(--pa-muted); font-size: 0.88rem; line-height: 1.3; }
+.grade-mark { flex: none; min-width: 44px; text-align: center; font-family: 'Showdown Display', -apple-system, sans-serif; font-weight: 800; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.grade-mark.is-a { color: var(--pa-green); }
+.grade-mark.is-low { color: var(--pa-red); }
+.draft-awards { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.draft-awards li { display: flex; align-items: center; gap: 12px; padding: 8px; }
+.draft-awards li > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
+.draft-awards li .playoff-muted { font-size: 0.85rem; }
+.award-emoji { font-size: 1.5rem; width: 34px; text-align: center; }
+.draft-awards b { font-family: 'Showdown Display', -apple-system, sans-serif; font-weight: 800; font-size: 1.3rem; font-variant-numeric: tabular-nums; }

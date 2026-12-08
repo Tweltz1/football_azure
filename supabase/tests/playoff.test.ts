@@ -5,6 +5,7 @@ import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
+import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
 import { bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -1206,4 +1207,124 @@ test('chat @mentions also find people by name (full, or a first name nobody shar
   // Test alert from Account says how many phones it reached.
   const t = await w.call('ann', 'POST', 'playoff/alerts-test', {});
   assert.deepEqual(t!.body, { sent: 1 });
+});
+
+test('draft grades: value vs reach, curved A to D/F, a different roast for every team, ranks saved with each pick', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'G', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'FLX', 'DEF'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: l.teams.map((t) => t.id) });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  // A reaches (DEF first), B takes the best players.
+  for (const pid of ['sleeper-BUF', 'sleeper-1', 'sleeper-3', 'sleeper-2', 'sleeper-4', 'sleeper-BUF']) {
+    l = (await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: pid }))!.body as PlayoffLeague;
+  }
+  assert.equal(l.draft.status, 'done');
+  assert.equal(l.draft.picks[1].rank, 1);
+  assert.ok(l.draft.teamGames && l.draft.teamGames.BUF > 1);
+  const v = l as PlayoffLeague & { grades: { teamId: string; grade: string; line: string }[] };
+  assert.equal(v.grades.length, 2);
+  assert.equal(v.grades[0].teamId, l.teams[1].id);
+  assert.ok(v.grades[0].grade < v.grades[1].grade, `${v.grades[0].grade} vs ${v.grades[1].grade}`);
+  assert.notEqual(v.grades[0].line, v.grades[1].line);
+  assert.ok(v.grades.every((g) => g.line.length > 10 && !/[{}]/.test(g.line)));
+});
+
+test('draft grades: 20-team league gets 20 different lines; the lines are unique and family-safe', () => {
+  const seeds = ['BUF', 'KC', 'BAL', 'HOU', 'PIT', 'LAC', 'DEN', 'PHI', 'DET', 'LAR', 'TB', 'SF', 'GB', 'MIN'].map((team, i) => ({ team, seed: (i % 7) + 1, conf: (i < 7 ? 'AFC' : 'NFC') as 'AFC' | 'NFC' }));
+  const games = expectedGames(seeds, { teams: [{ team: 'KC', superBowlPct: 40 }, { team: 'BUF', superBowlPct: 30 }] });
+  assert.ok(games.KC > games.DEN);
+  assert.ok(games.BUF < 3.01 && games.BUF > 1);
+  const teams = Array.from({ length: 20 }, (_, i) => ({ id: `t${i}` }));
+  const slots = ['QB', 'RB', 'WR', 'WR', 'TE', 'FLX', 'FLX', 'K', 'DEF'];
+  const positions = ['QB', 'RB', 'WR', 'WR', 'TE', 'RB', 'WR', 'K', 'DEF'];
+  let rnd = 7;
+  const rand = () => { rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd / 2147483648; };
+  const picks = [];
+  for (let n = 0; n < 180; n++) {
+    const round = Math.floor(n / 20) + 1;
+    const idx = n % 20;
+    const teamId = `t${round % 2 ? idx : 19 - idx}`;
+    const team = seeds[Math.floor(rand() * seeds.length)].team;
+    picks.push({ n, round, teamId, player: { id: `p${n}`, name: `Player ${n}`, position: positions[round - 1], team }, auto: rand() < 0.08, rank: Math.max(1, Math.round(n + 1 + (rand() - 0.5) * 60)) });
+  }
+  const grades = draftGrades({ id: 'big', teams, slots, picks, seeds, games });
+  assert.equal(grades.length, 20);
+  assert.equal(new Set(grades.map((g) => g.line)).size, 20);
+  assert.ok(grades.some((g) => g.grade.startsWith('A')));
+  assert.ok(grades.some((g) => g.grade.startsWith('D') || g.grade === 'F'));
+  // Another league with the same draft words its lines differently.
+  const other = draftGrades({ id: 'other', teams, slots, picks, seeds, games });
+  assert.ok(other.filter((g, i) => g.line !== grades.find((x) => x.teamId === g.teamId)!.line).length >= 5);
+  const all = Object.values(ROAST_LINES).flat();
+  assert.equal(new Set(all).size, all.length);
+  assert.ok(all.length >= 70);
+  for (const line of all) assert.doesNotMatch(line, /\b(beer|drunk|drink|weed|damn|hell|crap|stupid|idiot|sucks?)\b/i, line);
+});
+
+test('pick reactions: league teams react once per pick, the same one again takes it back, most trashed pick award', async () => {
+  const rows: { leagueId: string; n: number; playerId: string; userId: string; kind: string }[] = [];
+  const w = world({
+    reactions: {
+      set: async (leagueId: string, n: number, playerId: string, userId: string, kind: string | null) => {
+        const i = rows.findIndex((r) => r.leagueId === leagueId && r.n === n && r.userId === userId);
+        if (i >= 0) rows.splice(i, 1);
+        if (kind) rows.push({ leagueId, n, playerId, userId, kind });
+      },
+      list: async (leagueId: string) => rows.filter((r) => r.leagueId === leagueId),
+      clear: async (leagueId: string) => { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].leagueId === leagueId) rows.splice(i, 1); },
+    },
+  });
+  await w.call('boss', 'POST', 'playoff', { name: 'R', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'FLX'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: l.teams[0].id });
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: l.teams.map((t) => t.id) });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' });
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  type V = { reactions: Record<number, { fire: number; laugh: number; trash: number; mine?: string }>; awards: { trash: { n: number; count: number } | null } };
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/react`, { n: 0, kind: 'trash' }))!.status, 403);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/react`, { n: 0, kind: 'poop' }))!.status, 400);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/react`, { n: 9, kind: 'fire' }))!.status, 400);
+  await w.call('boss', 'POST', `playoff/${id}/react`, { n: 1, kind: 'trash' });
+  let v = (await w.call('pat', 'POST', `playoff/${id}/react`, { n: 1, kind: 'trash' }))!.body as V;
+  assert.deepEqual(v.reactions[1], { fire: 0, laugh: 0, trash: 2, mine: 'trash' });
+  assert.deepEqual(v.awards.trash, { n: 1, count: 2 });
+  // Switching changes your one reaction; clearing takes it back.
+  v = (await w.call('pat', 'POST', `playoff/${id}/react`, { n: 1, kind: 'laugh' }))!.body as V;
+  assert.deepEqual(v.reactions[1], { fire: 0, laugh: 1, trash: 1, mine: 'laugh' });
+  v = (await w.call('pat', 'POST', `playoff/${id}/react`, { n: 1, kind: null }))!.body as V;
+  assert.equal(v.reactions[1].mine, undefined);
+  // The organizer fixes that pick: reactions to the old player no longer count.
+  v = (await w.call('boss', 'POST', `playoff/${id}/fix`, { n: 1, playerId: 'sleeper-4' }))!.body as V;
+  assert.equal(v.reactions[1], undefined);
+  assert.equal(v.awards.trash, null);
+  await w.call('boss', 'POST', `playoff/${id}/reset`);
+  assert.equal(rows.length, 0);
+});
+
+test('walk-up GIF: owner or organizer picks a family-safe GIF; clearing removes it', async () => {
+  const w = world({
+    gifs: {
+      search: async () => [],
+      byId: async (gid: string) => (gid === 'g1' ? { id: gid, url: 'https://media.giphy.com/g1.gif', w: 200, h: 150, rating: 'g' } : gid === 'r1' ? { id: gid, url: 'x', w: 1, h: 1, rating: 'r' } : null),
+    },
+  });
+  await w.call('boss', 'POST', 'playoff', { name: 'W', season: 2026 });
+  const id = 'league123';
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  const [a, b] = l.teams;
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: a.id });
+  l = (await w.call('pat', 'POST', `playoff/${id}/walkup`, { teamId: a.id, gifId: 'g1' }))!.body as PlayoffLeague;
+  assert.equal(l.teams[0].walkup!.url, 'https://media.giphy.com/g1.gif');
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/walkup`, { teamId: a.id, gifId: 'r1' }))!.status, 400);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/walkup`, { teamId: b.id, gifId: 'g1' }))!.status, 403);
+  l = (await w.call('boss', 'POST', `playoff/${id}/walkup`, { teamId: b.id, gifId: 'g1' }))!.body as PlayoffLeague;
+  assert.ok(l.teams[1].walkup);
+  l = (await w.call('pat', 'POST', `playoff/${id}/walkup`, { teamId: a.id, gifId: null }))!.body as PlayoffLeague;
+  assert.equal(l.teams[0].walkup, undefined);
 });
