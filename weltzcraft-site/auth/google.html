@@ -15,13 +15,13 @@
 <body>
 <main><p id="msg">Signing in…</p></main>
 <script>
-// Google sends Curbsy and Stork View sign-ins back here, so Google's account chooser says weltzcraft.com
+// Google sends Curbsy, Stork View, Shop Stride and ToteTrack sign-ins back here, so Google's account chooser says weltzcraft.com
 // instead of the database's supabase.co address. This hands Google's answer straight back to the app
 // (the app checks it and finishes signing in). Same as hood-league.com/auth/google for the Hood apps.
 (function () {
   var hash = window.location.hash.replace(/^#/, '');
   var state = new URLSearchParams(hash).get('state') || '';
-  var APPS = { app: 'com.hoodleague.draft://auth', sv: 'storkview://auth' };
+  var APPS = { app: 'com.hoodleague.draft://auth', sv: 'storkview://auth', ss: 'groceryrunner://auth', tt: 'totetrack://auth' };
   var target = APPS[state.split('.')[0]];
   if (target) {
     window.location.replace(target + '#' + hash);
