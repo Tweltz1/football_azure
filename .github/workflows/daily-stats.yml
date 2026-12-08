@@ -46,6 +46,8 @@ jobs:
             --argjson playoff_leagues_24h "$(n "select count(*) from public.playoff_leagues where created_at > $day")" \
             --argjson playoff_members_total "$(n "select coalesce(sum(cardinality(members)), 0) from public.playoff_leagues")" \
             --argjson playoff_leagues_active_24h "$(n "select count(*) from public.playoff_leagues where updated_at > $day")" \
+            --argjson playoff_photo_checks_24h "$(n "select count(*) from public.playoff_photo_checks where at > $day")" \
+            --argjson playoff_photo_checks_month "$(n "select count(*) from public.playoff_photo_checks where at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC'")" \
             --argjson league_drafts_24h "$(n "select count(*) from public.draft_history where completed_at > $day")" \
             --argjson league_chat_questions_24h "$(n "select count(*) from public.ask_log where created_at > $day")" \
             --argjson games_sessions_24h "$(n "select count(*) from public.game_sessions where updated_at > $day")" \
