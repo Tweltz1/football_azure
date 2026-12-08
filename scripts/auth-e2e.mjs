@@ -76,7 +76,7 @@ const resetOnWeb = async (name, tag, redirect, expectPath, expectText) => check(
   const landed = new URL(page.url());
   if (!landed.pathname.startsWith(expectPath)) throw new Error(`landed on ${landed.pathname}`);
   await page.getByRole('heading', { name: 'Choose a new password' }).waitFor({ timeout: 15000 });
-  await page.getByLabel('New password').fill('New-pass-654321');
+  await page.getByLabel('New password', { exact: true }).fill('New-pass-654321');
   await page.getByRole('button', { name: 'Save password' }).click();
   await page.getByRole('heading', { name: 'Password saved' }).waitFor({ timeout: 15000 });
   const body = await page.locator('body').innerText();

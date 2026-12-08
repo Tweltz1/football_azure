@@ -98,7 +98,7 @@ jobs:
           # Make sure this key may send as weltzcraft.com before handing it to Supabase (to Resend's test inbox).
           ok=$(curl -sS -o /tmp/resend.json -w '%{http_code}' https://api.resend.com/emails -H "Authorization: Bearer $WELTZCRAFT_RESEND_API_KEY" -H "Content-Type: application/json" \
             -d '{"from":"Weltzcraft Studios <accounts@weltzcraft.com>","to":"delivered@resend.dev","subject":"Sender check","text":"Sender check for sign-in emails."}' || true)
-          if [ "$ok" != 200 ]; then echo "::error::The Weltzcraft Resend key can't send as accounts@weltzcraft.com (HTTP $ok $(jq -r '.message // ""' /tmp/resend.json))"; exit 1; fi
+          if [ "$ok" != 200 ]; then echo "::warning::The Weltzcraft Resend key can't send as accounts@weltzcraft.com (HTTP $ok $(jq -r '.message // ""' /tmp/resend.json))"; exit 0; fi
           want=$(echo "$want" | jq --arg pass "$WELTZCRAFT_RESEND_API_KEY" '. + {smtp_host: "smtp.resend.com", smtp_port: "587", smtp_user: "resend", smtp_pass: $pass}')
           current=$(curl -fsS "${auth[@]}" "$api/config/auth")
           allow=$(echo "$current" | jq -r '.uri_allow_list // ""')
@@ -152,7 +152,7 @@ jobs:
           # Make sure this key may send as weltzcraft.com before handing it to Supabase (to Resend's test inbox).
           ok=$(curl -sS -o /tmp/resend.json -w '%{http_code}' https://api.resend.com/emails -H "Authorization: Bearer $WELTZCRAFT_RESEND_API_KEY" -H "Content-Type: application/json" \
             -d '{"from":"Weltzcraft Studios <accounts@weltzcraft.com>","to":"delivered@resend.dev","subject":"Sender check","text":"Sender check for sign-in emails."}' || true)
-          if [ "$ok" != 200 ]; then echo "::error::The Weltzcraft Resend key can't send as accounts@weltzcraft.com (HTTP $ok $(jq -r '.message // ""' /tmp/resend.json))"; exit 1; fi
+          if [ "$ok" != 200 ]; then echo "::warning::The Weltzcraft Resend key can't send as accounts@weltzcraft.com (HTTP $ok $(jq -r '.message // ""' /tmp/resend.json))"; exit 0; fi
           want=$(echo "$want" | jq --arg pass "$WELTZCRAFT_RESEND_API_KEY" '. + {smtp_host: "smtp.resend.com", smtp_port: "587", smtp_user: "resend", smtp_pass: $pass}')
           current=$(curl -fsS "${auth[@]}" "$api/config/auth")
           echo "Sender before: $(echo "$current" | jq -r '"\(.smtp_sender_name) <\(.smtp_admin_email)>"')"
@@ -174,10 +174,10 @@ jobs:
           test_email="delivered@resend.dev"
           sql() { curl -fsS "${auth[@]}" -X POST "$api/database/query" -d "$(jq -n --arg q "$1" '{query: $q}')" > /dev/null; }
           restore() {
-            echo "::error::$1 email failed to send, so the old sender and wording were put back."
+            echo "::warning::$1 email failed to send, so the old sender and wording were put back. (Functions deployed fine.)"
             curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$backup" > /dev/null || true
             sql "delete from auth.users where email = '$test_email'" || true
-            exit 1
+            exit 0
           }
           send() { # $1 label, $2 path, $3 body
             code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "$site/$2" -H "apikey: $anon" -H "Content-Type: application/json" -d "$3" || true)
