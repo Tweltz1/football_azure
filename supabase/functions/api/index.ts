@@ -128,6 +128,24 @@ const playoff = {
       return Object.fromEntries((data ?? []).map((r: { team_id: string; seen_at: string }) => [r.team_id, r.seen_at]));
     },
   },
+  // Pick reactions (table playoff_reactions): one row per person per pick.
+  reactions: {
+    set: async (leagueId: string, n: number, playerId: string, userId: string, kind: string | null) => {
+      const { error } = kind
+        ? await db.from('playoff_reactions').upsert({ league_id: leagueId, pick_n: n, player_id: playerId, user_id: userId, kind, at: new Date().toISOString() })
+        : await db.from('playoff_reactions').delete().eq('league_id', leagueId).eq('pick_n', n).eq('user_id', userId);
+      if (error) throw error;
+    },
+    clear: async (leagueId: string) => {
+      const { error } = await db.from('playoff_reactions').delete().eq('league_id', leagueId);
+      if (error) throw error;
+    },
+    list: async (leagueId: string) => {
+      const { data, error } = await db.from('playoff_reactions').select('pick_n, player_id, user_id, kind').eq('league_id', leagueId).limit(5000);
+      if (error) throw error;
+      return (data ?? []).map((r: { pick_n: number; player_id: string; user_id: string; kind: string }) => ({ n: r.pick_n, playerId: r.player_id, userId: r.user_id, kind: r.kind }));
+    },
+  },
   store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
   // Slow ESPN/Sleeper refreshes finish after the league is sent back (opening a league doesn't wait on them).
   later: (job: Promise<unknown>) => {

@@ -645,6 +645,7 @@ function Overview({ league, act, teamName, go }) {
     <>
       {needsJoin && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
+      {status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} mineOnly />}
       {status === 'setup' && <DraftClock league={league} go={go} />}
       {status === 'setup' && <BowlDay league={league} />}
       {status === 'setup' && <BowlSwapCard league={league} go={go} />}
@@ -1166,6 +1167,111 @@ function FixPick({ league, n, players, act, teamName, close }) {
   );
 }
 
+// ---- Pick reactions, draft grades, walk-up GIFs ----------------------------------
+
+const REACTIONS = [['fire', '🔥', 'Great pick'], ['laugh', '😂', 'Funny pick'], ['trash', '🗑️', 'Bad pick']];
+const reactEmoji = Object.fromEntries(REACTIONS.map(([k, e]) => [k, e]));
+
+/** 🔥 😂 🗑️ on one pick: tap to react, tap the same one again to take it back. */
+function PickReactions({ league, pick, act }) {
+  const c = league.reactions?.[pick.n] || {};
+  const can = !!league.canReact && !league.guest && (!!league.myTeamId || league.isCommissioner);
+  if (!league.canReact) return null;
+  return (
+    <div className="pick-react" role="group" aria-label={`React to ${pick.player.name}`}>
+      {REACTIONS.map(([k, e, label]) => (
+        <button key={k} type="button" className={c.mine === k ? 'is-on' : ''} aria-pressed={c.mine === k} disabled={!can}
+          aria-label={`${label}${c[k] ? `, ${c[k]}` : ''}`} onClick={() => act('react', { n: pick.n, kind: c.mine === k ? null : k })}>
+          <span aria-hidden="true">{e}</span>{c[k] ? <b>{c[k]}</b> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Small counts on a draft board square. */
+function ReactCount({ c }) {
+  if (!c || !(c.fire || c.laugh || c.trash)) return null;
+  return <span className="board-reacts">{REACTIONS.filter(([k]) => c[k]).map(([k, e]) => <span key={k}>{e}{c[k]}</span>)}</span>;
+}
+
+const gradeTone = (g) => (g.startsWith('A') ? 'is-a' : g.startsWith('D') || g === 'F' ? 'is-low' : '');
+
+/** Every team's grade and roast (Draft results), or just yours with a link to the rest (Home). */
+function DraftGrades({ league, teamName, go, mineOnly = false }) {
+  const grades = league.grades || [];
+  if (!grades.length) return null;
+  const mine = grades.find((g) => g.teamId === league.myTeamId);
+  const row = (g) => (
+    <li key={g.teamId} className={g.teamId === league.myTeamId ? 'is-me' : ''}>
+      <TeamAvatar id={g.teamId} name={teamName(g.teamId)} size={34} />
+      <span className="grade-text"><strong>{teamName(g.teamId)}</strong><span>{g.line}</span></span>
+      <span className={`grade-mark ${gradeTone(g.grade)}`}>{g.grade}</span>
+    </li>
+  );
+  if (mineOnly) {
+    const shown = mine ? [mine] : grades.slice(0, 3);
+    return (
+      <section className="playoff-card draft-grades">
+        <h2>{mine ? 'Your draft grade' : 'Draft grades'}</h2>
+        <ul className="grade-list">{shown.map(row)}</ul>
+        {go && <button type="button" onClick={() => go('draft')}>See every grade</button>}
+      </section>
+    );
+  }
+  return (
+    <section className="playoff-card draft-grades">
+      <h2>Draft grades</h2>
+      <p className="playoff-muted">Value for where each player went, how far their NFL teams should go, and a little off for auto-picks. Graded on a curve.</p>
+      <ul className="grade-list">{grades.map(row)}</ul>
+      <DraftAwards league={league} teamName={teamName} />
+    </section>
+  );
+}
+
+/** Most trashed pick, plus the crowd's favorite and funniest, from everyone's reactions. */
+function DraftAwards({ league, teamName }) {
+  const a = league.awards || {};
+  const list = [['trash', 'Most trashed pick'], ['fire', 'Crowd favorite'], ['laugh', 'Funniest pick']]
+    .map(([k, title]) => ({ k, title, award: a[k], pick: a[k] && league.draft.picks.find((p) => p.n === a[k].n) }))
+    .filter((x) => x.pick);
+  if (!list.length) return null;
+  return (
+    <ul className="draft-awards">
+      {list.map(({ k, title, award, pick }) => (
+        <li key={k}>
+          <span className="award-emoji" aria-hidden="true">{reactEmoji[k]}</span>
+          <span><strong>{title}</strong><span className="playoff-muted">{pick.player.name} to {teamName(pick.teamId)}, pick {pick.n + 1}</span></span>
+          <b>{award.count}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** My team > Edit team: the GIF everyone sees while you're on the clock. */
+function WalkupPicker({ league, team, act }) {
+  const [picking, setPicking] = useState(false);
+  if (!league.chatMedia?.gifs) return null;
+  return (
+    <>
+      <h3 className="team-look-title">Walk-up GIF</h3>
+      <p className="playoff-muted">Plays for the league while you're on the clock.</p>
+      {team.walkup && !picking && <img className="walkup-preview" src={team.walkup.url} alt="Your walk-up GIF" width={team.walkup.w} height={team.walkup.h} />}
+      {!picking && (
+        <div className="playoff-row">
+          <button type="button" onClick={() => setPicking(true)}>{team.walkup ? 'Change GIF' : 'Choose a GIF'}</button>
+          {team.walkup && <button type="button" className="playoff-link" onClick={() => act('walkup', { teamId: team.id, gifId: null }, 'Walk-up GIF removed.')}>Remove</button>}
+        </div>
+      )}
+      {picking && (
+        <GifPicker leagueId={league.id} close={() => setPicking(false)}
+          send={async (g) => { if (await act('walkup', { teamId: team.id, gifId: g.id }, 'Walk-up GIF saved.')) setPicking(false); }} />
+      )}
+    </>
+  );
+}
+
 function DraftRoom({ league, act, teamName, reload, go }) {
   const [players, setPlayers] = useState([]);
   const [pos, setPos] = useState('ALL');
@@ -1223,6 +1329,9 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const cell = (round, team) => draft.picks.find((p) => p.round === round && p.teamId === team);
   const last = draft.picks[draft.picks.length - 1];
   const myTurn = draft.status === 'live' && league.onClock === league.myTeamId;
+  const walkup = draft.status === 'live' ? league.teams.find((t) => t.id === league.onClock)?.walkup : null;
+  const [reactTo, setReactTo] = useState(null);
+  const reactPick = reactTo != null ? draft.picks.find((p) => p.n === reactTo) : null;
 
   if (draft.status === 'setup') {
     return (
@@ -1231,7 +1340,10 @@ function DraftRoom({ league, act, teamName, reload, go }) {
       <section className="playoff-card">
         <h2>Draft hasn't started</h2>
         <p className="playoff-muted">{settings.draftAt && !settings.draftStartAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
-        <div className="playoff-row"><button type="button" className="playoff-primary" onClick={() => go('mock')}>Practice with a mock draft</button></div>
+        <div className="playoff-row">
+          <button type="button" className="playoff-primary" onClick={() => go('mock')}>Practice with a mock draft</button>
+          {league.myTeamId && league.chatMedia?.gifs && !league.teams.find((t) => t.id === league.myTeamId)?.walkup && <button type="button" onClick={() => go('myteam')}>Pick a walk-up GIF</button>}
+        </div>
         {order.length > 0 && (draftOrderState(league).settled
           ? <><h3>Draft order</h3><ol className="playoff-order">{draftOrderState(league).order.map((t) => <li key={t.id}>{t.name}</li>)}</ol></>
           : <><h3>Draft order</h3><p className="playoff-muted">TBD. It's set by bowl game scores once every bowl game is played (highest score picks first). Home shows the order so far.</p></>)}
@@ -1265,6 +1377,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
     <>
       {draft.status === 'live' && (
         <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}`}>
+          {walkup && !myTurn && <img key={`${league.onClock}-${pickCount}`} className="walkup-gif" src={walkup.url} alt={`${teamName(league.onClock)} walk-up GIF`} width={walkup.w} height={walkup.h} />}
           <div className="playoff-clock-main">
             <TeamAvatar id={league.onClock} name={teamName(league.onClock)} size={52} />
             <div className="playoff-clock-text">
@@ -1278,6 +1391,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                 {needs.map((n, i) => <span key={`${n}${i}`} className={`slot-badge pos-${n.toLowerCase()}`}>{n}</span>)}
               </p>
               {last && <p className="playoff-muted playoff-clock-last">Last pick: <strong>{last.player.name}</strong> to {teamName(last.teamId)}{last.auto ? ' (auto)' : ''}</p>}
+              {last && <PickReactions league={league} pick={last} act={act} />}
             </div>
           </div>
           <div className="playoff-clock-side">
@@ -1306,6 +1420,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
           <p className="playoff-muted">Every pick in order, each team's players by round, and the draft board.</p>
         </section>
       )}
+      {draft.status === 'done' && <DraftGrades league={league} teamName={teamName} />}
 
       <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
         {[...(draft.status === 'live' ? [['players', 'Players']] : []), ...(draft.status === 'live' && league.myTeamId ? [['queue', `Queue${queued.size ? ` (${queued.size})` : ''}`]] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
@@ -1382,7 +1497,17 @@ function DraftRoom({ league, act, teamName, reload, go }) {
 
         <section className="playoff-card playoff-pane-board">
           <h2>Draft board</h2>
-          {league.isCommissioner && <p className="playoff-muted">Tap a pick to change the player, if someone took the wrong one.</p>}
+          <p className="playoff-muted">{league.isCommissioner ? 'Tap a pick to react to it, or to change the player if someone took the wrong one.' : 'Tap a pick to react to it.'}</p>
+          {reactPick && fixing == null && (
+            <div className="board-react">
+              <p><strong>{reactPick.player.name}</strong> <span className="playoff-muted">to {teamName(reactPick.teamId)}, pick {reactPick.n + 1}</span></p>
+              <PickReactions league={league} pick={reactPick} act={act} />
+              <div className="playoff-row">
+                {league.isCommissioner && <button type="button" onClick={() => { setFixing(reactPick.n); setReactTo(null); }}>Change player</button>}
+                <button type="button" className="playoff-link" onClick={() => setReactTo(null)}>Done</button>
+              </div>
+            </div>
+          )}
           {fixing != null && <FixPick league={league} n={fixing} players={players} act={act} teamName={teamName} close={() => setFixing(null)} />}
           <div className="playoff-board-wrap">
             <table className="playoff-board">
@@ -1395,9 +1520,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                       const p = cell(round, id);
                       return (
                         <td key={id} className={p ? `has-pick pos-${p.player.position.toLowerCase()}${league.eliminated.includes(p.player.team) ? ' is-out' : ''}` : ''}>
-                          {p && league.isCommissioner
-                            ? <button type="button" className="board-fix" onClick={() => setFixing(p.n)} aria-label={`Change ${p.player.name}`}><strong>{p.player.name}</strong><small>{p.player.position} · {p.player.team}{p.auto ? ' · auto' : ''}{p.fixedFrom ? ' · changed' : ''}</small></button>
-                            : p ? <><strong>{p.player.name}</strong><small>{p.player.position} · {p.player.team}{p.auto ? ' · auto' : ''}{p.fixedFrom ? ' · changed' : ''}</small></> : ''}
+                          {p && <button type="button" className={`board-fix${reactTo === p.n ? ' is-picked' : ''}`} onClick={() => { setFixing(null); setReactTo(reactTo === p.n ? null : p.n); }} aria-label={`${p.player.name}: react${league.isCommissioner ? ' or change' : ''}`}><strong>{p.player.name}</strong><small>{p.player.position} · {p.player.team}{p.auto ? ' · auto' : ''}{p.fixedFrom ? ' · changed' : ''}</small><ReactCount c={league.reactions?.[p.n]} /></button>}
                         </td>
                       );
                     })}
@@ -1678,7 +1801,7 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
 // ---- My team ---------------------------------------------------------------------
 
 // Edit team, all in one place: name, badge color and picture. Shows everywhere the team does.
-function EditTeam({ team, act }) {
+function EditTeam({ league, team, act }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(team.name);
   useEffect(() => { setName(team.name); }, [team.name]);
@@ -1699,7 +1822,7 @@ function EditTeam({ team, act }) {
     <section className="playoff-card team-look">
       <button type="button" className="team-look-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <TeamAvatar id={team.id} name={team.name} size={48} />
-        <span><strong>Edit team</strong><small>Name, color and picture</small></span>
+        <span><strong>Edit team</strong><small>{league.chatMedia?.gifs ? 'Name, color, picture and walk-up GIF' : 'Name, color and picture'}</small></span>
         <span className="team-look-chevron" aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
       {open && (
@@ -1720,6 +1843,7 @@ function EditTeam({ team, act }) {
             {Object.entries(TEAM_PICS).map(([key, p]) => choice(key, p.label, disc(<TeamPic name={key} size={38} />)))}
             {Object.entries(TEAM_BADGES).map(([key, b]) => choice(key, b.label, disc(<BadgeIcon name={key} size={25} />)))}
           </div>
+          <WalkupPicker league={league} team={team} act={act} />
         </>
       )}
     </section>
@@ -1743,7 +1867,7 @@ function MyTeam({ league, act, teamName, go }) {
   const hasPicks = league.draft.picks.some((p) => p.teamId === myTeam.id);
   return (
     <>
-      <EditTeam team={myTeam} act={act} />
+      <EditTeam league={league} team={myTeam} act={act} />
       <section className="playoff-card playoff-myteam">
         <div className="playoff-head">
           <div>
