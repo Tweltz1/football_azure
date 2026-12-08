@@ -87,7 +87,9 @@ export interface FantasyTeam {
 }
 /** Colors and built-in pictures a team can pick for its badge (no uploads, so nothing to moderate). */
 export const TEAM_COLORS = ['#5b3fe0', '#0f8a57', '#d9480f', '#1971c2', '#c2255c', '#2b8a3e', '#e67700', '#7048e8', '#0c8599', '#a61e4d', '#5c940d', '#364fc7', '#e03131', '#212529', '#f08c00', '#862e9c'];
-export const TEAM_BADGES = ['football', 'star', 'bolt', 'flame', 'crown', 'trophy', 'mountain', 'wave', 'paw', 'target', 'anchor', 'skull'];
+export const TEAM_BADGES = ['football', 'star', 'bolt', 'flame', 'crown', 'trophy', 'mountain', 'wave', 'paw', 'target', 'anchor', 'skull',
+  // Funny pictures (frontend/src/components/teamPics.js)
+  'grumpy', 'shades', 'sleepy', 'crybaby', 'hotdog', 'taco', 'pizza', 'nacho', 'donut', 'drumstick', 'cheese', 'couch', 'goat', 'sloth', 'llama', 'duck', 'shark', 'bear', 'owl', 'frog', 'robot', 'alien', 'ghost', 'ufo', 'rocket', 'whistle', 'trophy', 'stache', 'cactus', 'snail', 'egg', 'banana'];
 export interface Settings {
   draftAt: string;
   slots: string[];
@@ -135,6 +137,8 @@ export interface PlayoffLeague {
     hold?: boolean;
   };
   chat?: ChatLine[];
+  /** Each team's draft queue (player ids, best first). Only the team's owner sees it; auto-pick takes the top one left. */
+  queues?: Record<string, string[]>;
   /** When each member last got a chat alert for this league (alerts are spaced out so a busy chat doesn't buzz all night). */
   chatAlertAt?: Record<string, string>;
   /** Chat messages someone reported (taken out of the chat, kept here for review). */
@@ -432,9 +436,12 @@ export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]):
   const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
   const taken = new Set(l.draft.picks.map((p) => p.player.id));
   const shared = sharedPositions(l, pool);
-  return [...pool].sort((a, b) => a.rank - b.rank)
-    .find((p) => teams.has(p.team) && (!taken.has(p.id) || (shared.has(slotPos(p.position)) && !hasPlayer(l, teamId, p.id)))
-      && openSlotFor(l, teamId, p.position)) ?? null;
+  const ok = (p: Player) => teams.has(p.team) && (!taken.has(p.id) || (shared.has(slotPos(p.position)) && !hasPlayer(l, teamId, p.id)))
+    && !!openSlotFor(l, teamId, p.position);
+  // The team's queue first, in its order, then the best ranked player left.
+  const byId = new Map(pool.map((p) => [p.id, p]));
+  for (const id of l.queues?.[teamId] ?? []) { const p = byId.get(id); if (p && ok(p)) return p; }
+  return [...pool].sort((a, b) => a.rank - b.rank).find(ok) ?? null;
 }
 
 function addPick(l: PlayoffLeague, teamId: string, player: PickedPlayer, slot: string, at: string, by: string, auto = false) {
@@ -555,6 +562,16 @@ type FetchJson = (url: string) => Promise<unknown>;
 const SLEEPER_STATS = 'https://api.sleeper.com/stats/nfl';
 const POS_QUERY = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map((p) => `position[]=${p}`).join('&');
 const REFRESH_MS = 10 * 60 * 1000;
+/** While an NFL playoff game is on, points are pulled every minute (Sleeper updates stats during games). */
+const LIVE_REFRESH_MS = 60 * 1000;
+export function gameOn(l: PlayoffLeague, nowMs: number): boolean {
+  return (l.nflGames ?? []).some((g) => {
+    if (g.state === 'in') return true;
+    const start = Date.parse(g.date);
+    // A game that should have started in the last 5 hours but still says 'pre' or just went final (last points).
+    return g.state !== 'post' ? start <= nowMs && nowMs - start < 5 * 3600_000 : nowMs - start < 4 * 3600_000 && start <= nowMs;
+  });
+}
 
 /** Pulls each playoff round's stats from Sleeper for the drafted players. Rounds Sleeper can't serve are left alone. */
 export async function refreshPoints(l: PlayoffLeague, fetchJson: FetchJson): Promise<boolean> {
@@ -704,6 +721,8 @@ export function view(l: PlayoffLeague, userId: string) {
     viewers: undefined,
     chatReports: undefined,
     chatAlertAt: undefined,
+    queues: undefined,
+    myQueue: myTeam ? l.queues?.[myTeam.id] ?? [] : [],
     // Only the organizer sees who else is following; everyone sees owners' display names.
     isCommissioner: l.commissionerId === userId,
     myTeamId: myTeam?.id ?? null,
@@ -810,12 +829,35 @@ const ordinal = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({
 /** A new chat message: the other members hear it, at most once every 10 minutes each. Updates chatAlertAt. */
 export function chatAlerts(l: PlayoffLeague, line: ChatLine, nowMs: number) {
   if (l.featured) return [];
-  const members = new Set([...l.teams.map((t) => t.ownerId), l.commissionerId].filter((x): x is string => !!x && x !== line.userId));
+  const path = `/playoffs/${l.id}`;
+  const body = `${line.name}: ${line.text}`.slice(0, 180);
+  // @Team name: that team's owner hears about it right away, whatever the 10-minute spacing says.
+  const mentioned = mentionedOwners(l, line.text).filter((u) => u !== line.userId);
+  const members = new Set([...l.teams.map((t) => t.ownerId), l.commissionerId].filter((x): x is string => !!x && x !== line.userId && !mentioned.includes(x)));
   const sent = (l.chatAlertAt ??= {});
   const due = [...members].filter((u) => !sent[u] || nowMs - Date.parse(sent[u]) > 10 * 60_000);
-  for (const u of due) sent[u] = new Date(nowMs).toISOString();
-  if (!due.length) return [];
-  return [{ userIds: due, title: `${l.name} chat`, body: `${line.name}: ${line.text}`.slice(0, 180), path: `/playoffs/${l.id}` }];
+  for (const u of [...due, ...mentioned]) sent[u] = new Date(nowMs).toISOString();
+  const notes: { userIds: string[]; title: string; body: string; path: string }[] = [];
+  if (mentioned.length) notes.push({ userIds: mentioned, title: `${line.name} mentioned you in ${l.name}`, body, path });
+  if (due.length) notes.push({ userIds: due, title: `${l.name} chat`, body, path });
+  return notes;
+}
+
+/** Owners of the teams a chat message @mentions by name (case doesn't matter). */
+export function mentionedOwners(l: PlayoffLeague, text: string): string[] {
+  const lower = text.toLowerCase();
+  const out = new Set<string>();
+  for (const t of l.teams) {
+    if (!t.ownerId) continue;
+    const at = `@${t.name.toLowerCase()}`;
+    let i = lower.indexOf(at);
+    while (i >= 0) {
+      const next = lower[i + at.length];
+      if (next === undefined || !/[\p{L}\p{N}]/u.test(next)) { out.add(t.ownerId); break; }
+      i = lower.indexOf(at, i + 1);
+    }
+  }
+  return [...out];
 }
 
 async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlerts>) {
@@ -1022,7 +1064,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
-    const stale = !league.pointsUpdatedAt || ctx.now().getTime() - Date.parse(league.pointsUpdatedAt) > REFRESH_MS;
+    const every = gameOn(league, ctx.now().getTime()) ? LIVE_REFRESH_MS : REFRESH_MS;
+    const stale = !league.pointsUpdatedAt || ctx.now().getTime() - Date.parse(league.pointsUpdatedAt) > every;
     const month = ctx.now().getUTCMonth();
     const bowlSeason = month === 11 || month === 0 || month === 10;
     const bowlsStale = !league.bowlsTriedAt || ctx.now().getTime() - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS;
@@ -1208,6 +1251,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           if (b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
           if (b) team.badge = b; else delete team.badge;
         }
+      });
+    case 'queue':
+      // Your draft queue: players you want, best first. Saved any time before or during the draft.
+      return mutate(ctx, deps, id, (l) => {
+        const team = l.teams.find((t) => t.id === str(body.teamId)) ?? l.teams.find((t) => t.ownerId === userId);
+        if (!team) return bad('Join the league to make a queue.');
+        if (team.ownerId !== userId && !isComm(l)) return forbidden();
+        if (!Array.isArray(body.ids)) return bad('Send the queue.');
+        const pool = new Set(poolOf(ctx, deps).map((p: Player) => p.id));
+        const ids = [...new Set(body.ids.map((x) => str(x)))].filter((x) => pool.has(x)).slice(0, 50);
+        l.queues = { ...(l.queues ?? {}), [team.id]: ids };
       });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
