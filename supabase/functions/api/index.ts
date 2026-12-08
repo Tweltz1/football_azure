@@ -93,6 +93,26 @@ const playoffPhotos = VISION_KEY ? {
     return `${SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/${CHAT_BUCKET}/${path}`;
   },
   remove: async (paths: string[]) => { const { error } = await db.storage.from(CHAT_BUCKET).remove(paths); if (error) throw error; },
+  // Spend guard: every image check is a row in playoff_photo_checks (see PHOTO_LIMITS in playoff.ts).
+  used: async (userId: string, leagueId: string, nowMs: number) => {
+    const day = new Date(nowMs - 86_400_000).toISOString();
+    const d = new Date(nowMs);
+    const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    const rows = () => db.from('playoff_photo_checks').select('id', { count: 'exact', head: true });
+    const n = (r: { count: number | null; error: unknown }) => { if (r.error) throw r.error; return r.count ?? 0; };
+    const [person, league, all] = (await Promise.all([
+      rows().eq('user_id', userId).gte('at', day),
+      rows().eq('league_id', leagueId).gte('at', day),
+      rows().gte('at', month),
+    ])).map(n);
+    return { person, league, month: all };
+  },
+  log: async (userId: string, leagueId: string) => {
+    const { error } = await db.from('playoff_photo_checks').insert({ user_id: userId, league_id: leagueId });
+    if (error) throw error;
+  },
+  // Raise with the GitHub variable PLAYOFF_PHOTO_CHECKS_PER_MONTH (copied by deploy-supabase.yml).
+  perMonth: Number(Deno.env.get('PLAYOFF_PHOTO_CHECKS_PER_MONTH')) || undefined,
 } : undefined;
 const playoff = {
   store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,

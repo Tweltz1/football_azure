@@ -69,11 +69,13 @@ jobs:
         env:
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           GOOGLE_VISION_API_KEY: ${{ secrets.GOOGLE_VISION_API_KEY }}
+          PHOTO_CAP: ${{ vars.PLAYOFF_PHOTO_CHECKS_PER_MONTH }}
         run: |
           set -euo pipefail
           f="$RUNNER_TEMP/media.env"; : > "$f"
           [ -n "${GIPHY_API_KEY:-}" ] && echo "GIPHY_API_KEY=$GIPHY_API_KEY" >> "$f" && echo "GIF key: set"
           [ -n "${GOOGLE_VISION_API_KEY:-}" ] && echo "GOOGLE_VISION_API_KEY=$GOOGLE_VISION_API_KEY" >> "$f" && echo "Photo check key: set"
+          [ -n "${PHOTO_CAP:-}" ] && echo "PLAYOFF_PHOTO_CHECKS_PER_MONTH=$PHOTO_CAP" >> "$f" && echo "Photo checks per month: $PHOTO_CAP"
           if [ -s "$f" ]; then supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$f" > /dev/null; else echo "No chat media keys yet."; fi
           rm -f "$f"
       - name: Deploy API function

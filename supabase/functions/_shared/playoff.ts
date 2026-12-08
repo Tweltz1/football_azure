@@ -784,8 +784,16 @@ export interface PlayoffDeps {
     check: (jpeg: Uint8Array) => Promise<'ok' | 'blocked'>;
     put: (path: string, jpeg: Uint8Array) => Promise<string>;
     remove: (paths: string[]) => Promise<void>;
+    /** Spend guard: image checks so far (person + league in the last 24 hours, everyone since the 1st of the month, UTC). */
+    used?: (userId: string, leagueId: string, nowMs: number) => Promise<{ person: number; league: number; month: number }>;
+    /** Counts one image check (logged before the check runs, so failed calls count too). */
+    log?: (userId: string, leagueId: string) => Promise<void>;
+    /** Monthly ceiling on image checks (default PHOTO_LIMITS.perMonth). */
+    perMonth?: number;
   };
 }
+/** Chat photo spend guard. Google Cloud Vision SafeSearch is free for the first 1,000 checks a month. */
+export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 900 };
 /** GIPHY ratings allowed in chat (G and PG). */
 export const GIF_RATINGS = ['g', 'pg'];
 
@@ -1477,6 +1485,16 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad('That photo could not be read.'); }
         if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad('Send a JPEG photo.');
         if (jpeg.length > 3_000_000) return bad('That photo is too big.');
+        if (deps.photos.used) {
+          const u = await deps.photos.used(userId, id, ctx.now().getTime()).catch(() => null);
+          if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+          if (u.month >= (deps.photos.perMonth ?? PHOTO_LIMITS.perMonth)) return { status: 429, body: 'Photos are taking a break until the 1st of next month. GIFs and messages still work.' };
+          if (u.person >= PHOTO_LIMITS.personPerDay) return { status: 429, body: `That's ${PHOTO_LIMITS.personPerDay} photos today. Try again tomorrow, GIFs still work.` };
+          if (u.league >= PHOTO_LIMITS.leaguePerDay) return { status: 429, body: 'This league has sent a lot of photos today. Try again tomorrow, GIFs still work.' };
+        }
+        if (deps.photos.log && !(await deps.photos.log(userId, id).then(() => true, () => false))) {
+          return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+        }
         const verdict = await deps.photos.check(jpeg).catch(() => null);
         if (verdict === null) return { status: 502, body: 'The photo check is not answering. Try again in a minute.' };
         if (verdict === 'blocked') return bad("That photo can't be posted here. Keep it friendly.");
