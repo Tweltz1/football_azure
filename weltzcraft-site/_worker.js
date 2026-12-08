@@ -415,7 +415,7 @@ const CLAIM_DAYS = 30;           // claiming keeps it up at least this long from
 const okEmail = (v) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(v || '');
 const unsubKey = async (env, email) => (await sha('wc-unsub:' + String(email).toLowerCase() + ':' + env.SUPABASE_SERVICE_KEY)).slice(0, 24);
 const PREVIEW_PER_IP_DAY = 12;
-const PREVIEW_ALL_DAY = 400;
+const PREVIEW_ALL_DAY = 150;   // previews a day, site-wide (each one is a few paid AI requests)
 const PREVIEW_KINDS = ['coffee', 'barber', 'auto', 'lawn', 'bakery', 'fitness', 'boutique', 'running', 'other'];
 const PREVIEW_SECTIONS = ['list', 'pics', 'review', 'map', 'faq', 'steps', 'areas'];
 const GEMINI_MODEL = 'gemini-flash-latest';
@@ -426,7 +426,7 @@ const HEROES = ['photo', 'split', 'center'];
 const ITEM_LOOKS = ['cards', 'menu'];
 const FORMS = ['none', 'contact', 'quote'];
 const SLOT_MINUTES = [15, 30, 45, 60, 90, 120];
-const PREVIEW_RESEARCH_DAY = 60;   // "build it from my Facebook page" look-ups a day, site-wide (each one is a paid web search)
+const PREVIEW_RESEARCH_DAY = 30;   // "build it from my Facebook page" look-ups a day, site-wide (each one is a paid web search)
 
 async function sb(env, path, init = {}) {
   const key = env.SUPABASE_SERVICE_KEY;
@@ -1753,6 +1753,7 @@ async function customerSite(request, env, url, ctx) {
 //   - undo the last few changes, and open Stripe's billing page for the care plan.
 // /portal?demo=1 is a pretend bakery anyone can try; it saves nothing.
 const PORTAL_LINK_DAYS = 14;
+const PORTAL_DEMO_AI_DAY = 40;   // portal demo AI tries a day, all visitors together
 const PORTAL_STATUSES = ['paid', 'registering', 'registered', 'live'];
 const PORTAL_AI_DAY = 15;        // "say it in plain words" changes per site per day
 const PORTAL_REQ_DAY = 10;       // hands-on requests per site per day
@@ -2025,6 +2026,8 @@ async function portalApi(request, env, url) {
     const ip = await portalIp(request);
     const used = await sbCount(env, 'kind=eq.portal_ai&created_at=gte.' + today0() + (demo ? '&site=eq.demo&ip_hash=eq.' + ip : '&site=eq.' + row.id), 'weltzcraft_site_requests');
     if (used >= (demo ? 5 : PORTAL_AI_DAY)) return json(429, { error: demo ? 'That\'s all the demo tries for today.' : 'That\'s a lot of changes for one day. Use the boxes above, or send it as a request below.' });
+    // The demo is open to anyone, so it also has a site-wide daily ceiling (each try is a paid AI request).
+    if (demo && await sbCount(env, 'kind=eq.portal_ai&site=eq.demo&created_at=gte.' + today0(), 'weltzcraft_site_requests') >= PORTAL_DEMO_AI_DAY) return json(429, { error: 'That\'s all the demo tries for today.' });
     await portalLog(env, row.id, 'portal_ai', ip, { n: text.length });
     const out = await portalAsk(env, row, text);
     if (!out) return json(502, { error: 'We couldn\'t work that out just now. Try again, or send it as a request below.' });
