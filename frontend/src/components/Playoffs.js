@@ -203,6 +203,14 @@ export function PlayoffLeaguePage() {
     return () => clearInterval(timer);
   }, [live, load]);
 
+  // Coming back to the app or the browser tab: fetch right away, so changes made elsewhere (like the organizer's bowl draw) show at once.
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
+  }, [load]);
+
   const act = useCallback(async (action, body, done) => {
     try {
       // A dropped connection or a server hiccup gets one quiet retry (a pick that already landed is refused, not doubled).
@@ -246,7 +254,12 @@ export function PlayoffLeaguePage() {
   ];
   const all = [...main.map(([k]) => k), ...more.map(([k]) => k)];
   const current = all.includes(tab) ? tab : (league.draft.status === 'live' ? 'draft' : 'home');
-  const go = (key) => { if (key !== current) haptic('select'); setTab(key); setMoreOpen(false); window.scrollTo(0, 0); };
+  const go = (key) => {
+    if (key !== current) haptic('select');
+    setTab(key); setMoreOpen(false); window.scrollTo(0, 0);
+    // A copy older than 15 seconds (or the saved one shown at launch) gets a fresh fetch on every tab change.
+    if (league.cached || !league.loadedAt || Date.now() - league.loadedAt > 15000) load();
+  };
   const teamName = (id) => league.teams.find((t) => t.id === id)?.name || '?';
   const props = { league, act, teamName, go, reload: load };
   const inMore = more.some(([k]) => k === current);
@@ -1910,6 +1923,48 @@ const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
 
 // ---- Bowl games (draft order) ------------------------------------------------
 
+// Organizer: give any team any bowl game (a game another team has swaps the two), or clear them all.
+function AssignBowls({ league, act, drawList, others, when, gameOf }) {
+  const [busy, setBusy] = useState('');
+  const options = [...drawList, ...others];
+  const assign = async (team, name) => {
+    if (!name || name === team.bowl) return;
+    const holder = league.teams.find((t) => t.id !== team.id && t.bowl === name);
+    setBusy(team.id);
+    if (holder) await act('bowls/swap', { a: team.id, b: holder.id }, `${team.name} has the ${name} now; ${holder.name} has ${team.bowl ? `the ${team.bowl}` : 'no game'}.`);
+    else await act('bowls/pick', { teamId: team.id, bowl: name }, `${team.name} has the ${name} now.`);
+    setBusy('');
+  };
+  const reset = () => {
+    if (!window.confirm('Clear every team\'s bowl game? This removes the draw, switches, trades and bowl scores. You can draw again or pick games for each team.')) return;
+    act('bowls/reset', {}, 'Bowl games cleared.');
+  };
+  return (
+    <section className="playoff-card assign-bowls">
+      <div className="playoff-head">
+        <h2>Assign bowl games</h2>
+        <button type="button" className="playoff-link" onClick={reset}>Reset all</button>
+      </div>
+      <p className="playoff-muted">As the organizer you can give any team any game, even one that already kicked off (its score counts right away). Picking a game another team has swaps their two games.</p>
+      <ul className="playoff-plain">
+        {league.teams.map((t) => (
+          <li key={t.id} className="assign-bowl-row">
+            <span className="assign-bowl-team"><TeamAvatar id={t.id} name={t.name} size={24} /><strong>{t.name}</strong></span>
+            <select value={t.bowl || ''} disabled={busy === t.id} onChange={(e) => assign(t, e.target.value)} aria-label={`Bowl game for ${t.name}`}>
+              <option value="" disabled>Pick a game</option>
+              {options.map((g) => {
+                const holder = league.teams.find((x) => x.id !== t.id && x.bowl === g.name);
+                const w = when(gameOf(g.name) || g);
+                return <option key={g.name} value={g.name}>{g.name}{w ? ` (${w})` : ''}{holder ? ` · ${holder.name}` : ''}</option>;
+              })}
+            </select>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Bowls({ league, act, teamName }) {
   const s = league.settings;
   const offers = league.bowlOffers || [];
@@ -2006,6 +2061,8 @@ function Bowls({ league, act, teamName }) {
         )}
         {league.isCommissioner && <p className="playoff-muted">When every team's game is final, the draft order sets itself from the bowl scores (unless you set it by hand). You can still type a score under Setup if one is missing.</p>}
       </section>
+
+      {canEdit && league.teams.length > 0 && <AssignBowls league={league} act={act} drawList={drawList} others={others} when={when} gameOf={gameOf} />}
 
       {myTeam && open && assigned && (
         <section className="playoff-card">

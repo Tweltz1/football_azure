@@ -1786,7 +1786,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         autoChallenges(l);
       });
     case 'bowls': {
-      // bowls/refresh, bowls/random, bowls/pick, bowls/offer, bowls/answer, bowls/swap
+      // bowls/refresh, bowls/random, bowls/reset, bowls/pick, bowls/offer, bowls/answer, bowls/swap
       const sub = parts[3];
       let fresh: PlayoffLeague | null = null;
       if (sub === 'refresh') {
@@ -1829,6 +1829,15 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           // Scores for games already played come straight in.
           for (const t of l.teams) { const g = (l.bowlGames ?? []).find((x) => x.name === t.bowl && x.state === 'post'); if (g) { t.bowlPoints = g.total; t.bowlHigh = g.high; t.bowlYards = g.yards; } }
           l.bowlOffers = [];
+          return;
+        }
+        if (sub === 'reset') {
+          // Organizer clears every team's bowl game (draw, switches, trades, scores) to draw again or assign by hand.
+          if (!isComm(l)) return forbidden();
+          if (l.draft.status !== 'setup') return bad('Bowl games are locked once the draft starts.');
+          for (const t of l.teams) { t.bowl = ''; delete t.bowlDrawn; t.bowlPoints = null; t.bowlHigh = null; t.bowlYards = null; }
+          l.bowlOffers = [];
+          if (l.orderSetBy === 'bowl') l.orderSetBy = null;
           return;
         }
         if (sub === 'swap') {
