@@ -96,7 +96,7 @@ try {
   r = await call('org', 'POST', `/${leagueId}/restore`, { backupId: backups[0].id }); check('restore a backup', r.status === 200 && r.data.draft.status === 'setup');
   r = await call('a', 'GET', ''); check('member\'s Leagues list has the league', r.status === 200 && r.data.some((x) => x.id === leagueId));
 
-  // Live website, signed in as member A (the session the app keeps in localStorage)
+  // Live website, signed in as member A (the restore above put the team name back to QA Team A) (the session the app keeps in localStorage)
   const browser = await chromium.launch();
   for (const [w, h, ua, name] of [[393, 852, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'phone'], [1280, 900, undefined, 'computer']]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, userAgent: ua, deviceScaleFactor: 2, isMobile: w < 700, hasTouch: w < 700 });
@@ -107,7 +107,7 @@ try {
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`https://hood-league.com/playoffs/${leagueId}`, { waitUntil: 'networkidle' }); await sleep(2500);
     const text = await page.innerText('body');
-    check(`live site (${name}) opens the league signed in`, text.includes('QA live check') && text.includes('QA Team A2'), text.slice(0, 80).replace(/\n/g, ' '));
+    check(`live site (${name}) opens the league signed in`, text.includes('QA live check') && text.includes('QA Team A'), text.slice(0, 80).replace(/\n/g, ' '));
     await page.screenshot({ path: `out/live-${name}-home.png` });
     const draftTab = page.locator('nav.playoff-tabbar button', { hasText: 'Draft' });
     if (await draftTab.count()) { await draftTab.first().click(); await sleep(1500); await page.screenshot({ path: `out/live-${name}-draft.png` }); }
