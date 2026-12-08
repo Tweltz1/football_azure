@@ -1,4 +1,4 @@
 {
-  "direct": false,
-  "note": "true once https://talkshops.app/auth/google is an Authorized redirect URI on the Google web client. Until then Google sign-in uses the old Supabase page."
+  "direct": true,
+  "note": "Google sign-in goes straight to Google and back through talkshops.app/auth/google. Set false to fall back to the old Supabase page."
 }
