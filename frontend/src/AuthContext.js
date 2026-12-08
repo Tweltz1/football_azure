@@ -87,6 +87,16 @@ const SITE = 'https://hood-league.com';
 const emailLinkBase = () => (nativeSignIn.inApp() ? SITE : window.location.origin);
 // Playoff league pages keep their own address in email links so people land back on the league.
 const playoffPath = () => (/^\/playoffs(\/|$)/.test(window.location.pathname || '') ? window.location.pathname : '/');
+// Which app someone signed up in, saved on the account so the sign-in emails can name it
+// (supabase/email/app.tmpl). The emails come from one shared sender, Weltzcraft Studios.
+export const signupApp = () => {
+  const agent = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  const path = (typeof window !== 'undefined' && window.location.pathname) || '';
+  if (/\bPlayoffApp\b/.test(agent) || /^\/playoffs(\/|$)/.test(path)) return 'playoffs';
+  if (/\bJunkApp\b/.test(agent) || /^\/(junk|curbsy)(\/|$)/.test(path)) return 'curbsy';
+  if (/\bHoodGames\b/.test(agent) || /^\/games(\/|$)/.test(path)) return 'games';
+  return 'hoodleague';
+};
 
 /** Email + password sign-in. Resolves with { error } like the Supabase calls. */
 export const signInWithEmail = (email, password) => supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -97,13 +107,14 @@ export const signUpWithEmail = (email, password, name) => supabase.auth.signUp({
   password,
   options: {
     emailRedirectTo: `${emailLinkBase()}${playoffPath()}`,
-    data: name && name.trim() ? { full_name: name.trim() } : undefined,
+    data: name && name.trim() ? { full_name: name.trim(), app: signupApp() } : { app: signupApp() },
   },
 });
 
 /** Emails a link to set a new password. Also how someone who used to sign in with GitHub gets a password. */
 export const sendPasswordReset = (email) => supabase.auth.resetPasswordForEmail(email.trim(), {
-  redirectTo: `${emailLinkBase()}/?set-password=1`,
+  // Playoff pages keep their address so the reset email says Fantasy Playoff Showdown and lands back on the league.
+  redirectTo: `${emailLinkBase()}${playoffPath()}?set-password=1`,
 });
 
 export const setNewPassword = (password) => supabase.auth.updateUser({ password });

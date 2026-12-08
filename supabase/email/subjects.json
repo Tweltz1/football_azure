@@ -1,0 +1,5 @@
+{
+  "confirmation": "{{ if $name }}Confirm your email for {{ $name }}{{ else }}Confirm your email{{ end }}",
+  "magic_link": "Your Shop Stride sign-in code",
+  "recovery": "Reset your {{ if $name }}{{ $name }} {{ end }}password"
+}
