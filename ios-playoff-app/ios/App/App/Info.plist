@@ -20,6 +20,14 @@
 	<string>Fantasy Playoff Showdown</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to send in your league chat.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pick a photo to send in your league chat.</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>

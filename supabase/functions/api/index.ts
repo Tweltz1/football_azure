@@ -16,7 +16,7 @@ import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
-import { applePushSender } from '../_shared/applePush.ts';
+import { applePushSender, liveActivitySender } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
 import { confirmBySms, createSmsSender, runCron, shopRoute, stopReminders, stripeWebhook, type ShopDeps } from '../_shared/shop.ts';
 import { incomingSms, incomingTelnyxSms } from '../_shared/shopSms.ts';
@@ -44,8 +44,80 @@ const snapshots = createSnapshotStore(db);
 const games = createGameStore(db);
 const askLog = createAskLogStore(db);
 const cardGames = createCardGameStore(db);
+// Chat GIFs (GIPHY, G and PG only) and photos (Google Cloud Vision SafeSearch, then the public playoff-chat bucket).
+// Each turns on once its key is set (GitHub secrets GIPHY_API_KEY / GOOGLE_VISION_API_KEY, copied by deploy-supabase.yml).
+const GIPHY_KEY = Deno.env.get('GIPHY_API_KEY');
+const VISION_KEY = Deno.env.get('GOOGLE_VISION_API_KEY');
+type GiphyItem = { id: string; title?: string; rating?: string; images?: Record<string, { url?: string; width?: string; height?: string }> };
+const giphyGif = (g: GiphyItem) => {
+  const img = g.images?.fixed_width ?? g.images?.downsized ?? g.images?.original;
+  return img?.url ? { id: g.id, url: img.url, w: Number(img.width) || 200, h: Number(img.height) || 150, title: g.title ?? '', rating: g.rating ?? '' } : null;
+};
+async function giphy(path: string, params: Record<string, string>) {
+  const q = new URLSearchParams({ api_key: GIPHY_KEY!, ...params });
+  const res = await fetch(`https://api.giphy.com/v1/gifs/${path}?${q}`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`GIPHY ${res.status}`);
+  return await res.json();
+}
+const playoffGifs = GIPHY_KEY ? {
+  search: async (q: string) => {
+    const r = await giphy(q ? 'search' : 'trending', { ...(q ? { q } : {}), limit: '24', rating: 'pg', lang: 'en', bundle: 'messaging_non_clips' });
+    return ((r.data ?? []) as GiphyItem[]).map(giphyGif).filter((g): g is NonNullable<ReturnType<typeof giphyGif>> => !!g)
+      .map(({ rating: _r, ...g }) => g);
+  },
+  byId: async (id: string) => {
+    if (!/^[A-Za-z0-9]{3,40}$/.test(id)) return null;
+    const r = await giphy(id, {});
+    return r.data ? giphyGif(r.data as GiphyItem) : null;
+  },
+} : undefined;
+const CHAT_BUCKET = 'playoff-chat';
+const playoffPhotos = VISION_KEY ? {
+  check: async (jpeg: Uint8Array) => {
+    let bin = '';
+    for (let i = 0; i < jpeg.length; i += 0x8000) bin += String.fromCharCode(...jpeg.subarray(i, i + 0x8000));
+    const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${VISION_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12_000),
+      body: JSON.stringify({ requests: [{ image: { content: btoa(bin) }, features: [{ type: 'SAFE_SEARCH_DETECTION' }] }] }),
+    });
+    if (!res.ok) throw new Error(`Vision ${res.status}`);
+    const a = (await res.json()).responses?.[0]?.safeSearchAnnotation as Record<string, string> | undefined;
+    if (!a) throw new Error('Vision gave no answer');
+    // Family app: block anything likely adult, violent or racy.
+    const bad = (v?: string) => v === 'LIKELY' || v === 'VERY_LIKELY';
+    return bad(a.adult) || bad(a.violence) || bad(a.racy) ? 'blocked' as const : 'ok' as const;
+  },
+  put: async (path: string, jpeg: Uint8Array) => {
+    const { error } = await db.storage.from(CHAT_BUCKET).upload(path, jpeg, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (error) throw error;
+    return `${SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/${CHAT_BUCKET}/${path}`;
+  },
+  remove: async (paths: string[]) => { const { error } = await db.storage.from(CHAT_BUCKET).remove(paths); if (error) throw error; },
+  // Spend guard: every image check is a row in playoff_photo_checks (see PHOTO_LIMITS in playoff.ts).
+  used: async (userId: string, leagueId: string, nowMs: number) => {
+    const day = new Date(nowMs - 86_400_000).toISOString();
+    const d = new Date(nowMs);
+    const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    const rows = () => db.from('playoff_photo_checks').select('id', { count: 'exact', head: true });
+    const n = (r: { count: number | null; error: unknown }) => { if (r.error) throw r.error; return r.count ?? 0; };
+    const [person, league, all] = (await Promise.all([
+      rows().eq('user_id', userId).gte('at', day),
+      rows().eq('league_id', leagueId).gte('at', day),
+      rows().gte('at', month),
+    ])).map(n);
+    return { person, league, month: all };
+  },
+  log: async (userId: string, leagueId: string) => {
+    const { error } = await db.from('playoff_photo_checks').insert({ user_id: userId, league_id: leagueId });
+    if (error) throw error;
+  },
+  // Raise with the GitHub variable PLAYOFF_PHOTO_CHECKS_PER_MONTH (copied by deploy-supabase.yml).
+  perMonth: Number(Deno.env.get('PLAYOFF_PHOTO_CHECKS_PER_MONTH')) || undefined,
+} : undefined;
 const playoff = {
-  store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson),
+  store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
+  // The app's Lock Screen draft card (Live Activity) updates; the sender is set up below with the APNs key.
+  liveCard: { send: (targets: Parameters<NonNullable<ReturnType<typeof liveActivitySender>>['send']>[0]) => playoffLiveCards?.send(targets) ?? Promise.resolve([]) },
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
     await notifyApp('playoffs', userIds, note).catch((e) => log.warn('playoff alert failed', e));
@@ -147,6 +219,7 @@ const appPush: Record<string, typeof leaguePush> = {
   league: leaguePush,
   playoffs: applePushSender({ ...apnsKeys, topic: 'com.weltzcraft.playoffs' }),
 };
+const playoffLiveCards = liveActivitySender({ ...apnsKeys, bundleId: 'com.weltzcraft.playoffs' });
 
 /** Sends one alert to every phone these members turned alerts on for in that app; drops tokens Apple says are dead. */
 async function notifyApp(app: 'league' | 'playoffs', userIds: string[], note: { title: string; body: string; path?: string }): Promise<number> {

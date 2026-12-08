@@ -63,7 +63,9 @@ export interface PickedPlayer { id: string; name: string; position: string; team
 export interface Pick { n: number; round: number; teamId: string; player: PickedPlayer; slot: string; at: string; by: string; auto?: boolean;
   /** Set when the organizer swapped the player after the pick: who it was before. */
   fixedFrom?: string }
-export interface ChatLine { id: string; userId: string; name: string; text: string; at: string }
+export interface ChatGif { id: string; url: string; w: number; h: number; title?: string }
+export interface ChatPhoto { path: string; url: string; w: number; h: number }
+export interface ChatLine { id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto }
 export const MAX_TEAMS = 40;
 export interface FantasyTeam {
   id: string;
@@ -139,6 +141,8 @@ export interface PlayoffLeague {
   chat?: ChatLine[];
   /** Each team's draft queue (player ids, best first). Only the team's owner sees it; auto-pick takes the top one left. */
   queues?: Record<string, string[]>;
+  /** Lock Screen draft cards (Live Activities) by member: Apple push token for updates while the app is closed. */
+  liveCards?: Record<string, { token: string; sandbox: boolean; at: string }>;
   /** When each member last got a chat alert for this league (alerts are spaced out so a busy chat doesn't buzz all night). */
   chatAlertAt?: Record<string, string>;
   /** Chat messages someone reported (taken out of the chat, kept here for review). */
@@ -722,6 +726,8 @@ export function view(l: PlayoffLeague, userId: string) {
     chatReports: undefined,
     chatAlertAt: undefined,
     queues: undefined,
+    liveCards: undefined,
+    chatMedia: { gifs: false, photos: false },
     myQueue: myTeam ? l.queues?.[myTeam.id] ?? [] : [],
     // Only the organizer sees who else is following; everyone sees owners' display names.
     isCommissioner: l.commissionerId === userId,
@@ -765,7 +771,31 @@ export interface PlayoffDeps {
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
   /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
   demoLeagueId?: string;
+  /** GIPHY (family-safe ratings only). Absent = no GIF button. */
+  gifs?: {
+    search: (q: string) => Promise<ChatGif[]>;
+    /** One GIF by id, with its rating, so a posted id can't sneak past the rating filter. */
+    byId: (id: string) => Promise<(ChatGif & { rating: string }) | null>;
+  };
+  /** Chat photos: an automatic image check, then a public bucket. Absent = no photo button. */
+  /** Live Activity pushes (the app's Lock Screen draft card). Returns tokens that are gone. */
+  liveCard?: { send: (targets: { token: string; sandbox: boolean; event: 'update' | 'end'; state: Record<string, unknown> }[]) => Promise<string[]> };
+  photos?: {
+    check: (jpeg: Uint8Array) => Promise<'ok' | 'blocked'>;
+    put: (path: string, jpeg: Uint8Array) => Promise<string>;
+    remove: (paths: string[]) => Promise<void>;
+    /** Spend guard: image checks so far (person + league in the last 24 hours, everyone since the 1st of the month, UTC). */
+    used?: (userId: string, leagueId: string, nowMs: number) => Promise<{ person: number; league: number; month: number }>;
+    /** Counts one image check (logged before the check runs, so failed calls count too). */
+    log?: (userId: string, leagueId: string) => Promise<void>;
+    /** Monthly ceiling on image checks (default PHOTO_LIMITS.perMonth). */
+    perMonth?: number;
+  };
 }
+/** Chat photo spend guard. Google Cloud Vision SafeSearch is free for the first 1,000 checks a month. */
+export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 900 };
+/** GIPHY ratings allowed in chat (G and PG). */
+export const GIF_RATINGS = ['g', 'pg'];
 
 /** The demo league on hood-league.com/playoffs (frontend PlayoffWelcome.js DEMO_LEAGUE). */
 const DEMO_LEAGUE_ID = 'rcd9bwnzbd28';
@@ -776,7 +806,7 @@ async function featureOwner(deps: PlayoffDeps): Promise<string | null> {
 }
 /** view() plus, for the organizer, whether they may feature it (the Setup checkbox only shows then). */
 async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string) {
-  const v = view(l, userId);
+  const v = { ...view(l, userId), chatMedia: { gifs: !!deps.gifs, photos: !!deps.photos } };
   return v.isCommissioner ? { ...v, canFeature: (await featureOwner(deps)) === userId } : v;
 }
 
@@ -830,7 +860,8 @@ const ordinal = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({
 export function chatAlerts(l: PlayoffLeague, line: ChatLine, nowMs: number) {
   if (l.featured) return [];
   const path = `/playoffs/${l.id}`;
-  const body = `${line.name}: ${line.text}`.slice(0, 180);
+  const said = line.text || (line.gif ? 'sent a GIF' : line.photo ? 'sent a photo' : '');
+  const body = `${line.name}: ${said}`.slice(0, 180);
   // @Team name: that team's owner hears about it right away, whatever the 10-minute spacing says.
   const mentioned = mentionedOwners(l, line.text).filter((u) => u !== line.userId);
   const members = new Set([...l.teams.map((t) => t.ownerId), l.commissionerId].filter((x): x is string => !!x && x !== line.userId && !mentioned.includes(x)));
@@ -860,6 +891,40 @@ export function mentionedOwners(l: PlayoffLeague, text: string): string[] {
   return [...out];
 }
 
+/** What one member's Lock Screen draft card shows (same fields as DraftActivityAttributes.ContentState in the app). */
+export function liveCardState(l: PlayoffLeague, userId: string, nowMs: number) {
+  const mine = l.teams.find((t) => t.ownerId === userId)?.id;
+  const n = l.draft.picks.length;
+  const t = l.draft.order.length;
+  const total = totalPicks(l);
+  const teamAt = (k: number) => { const r = Math.floor(k / t); const i = k % t; return l.draft.order[r % 2 === 0 ? i : t - 1 - i]; };
+  let until = -1;
+  if (mine && t) for (let k = n; k < total; k++) if (teamAt(k) === mine) { until = k - n; break; }
+  const onClockId = teamOnClock(l);
+  const last = l.draft.picks.at(-1);
+  const left = clockLeft(l, nowMs);
+  const paused = l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0));
+  return {
+    onClock: l.teams.find((x) => x.id === onClockId)?.name ?? '',
+    isMe: !!mine && onClockId === mine,
+    pick: Math.min(n + 1, total), total, round: t ? Math.floor(Math.min(n, total - 1) / t) + 1 : 1,
+    picksUntilMe: until,
+    ...(left != null && !paused ? { endsAt: Math.floor(nowMs / 1000) + left } : {}),
+    lastPick: last ? `${last.player.name} to ${l.teams.find((x) => x.id === last.teamId)?.name ?? 'a team'}` : '',
+    paused, done: l.draft.status === 'done',
+  };
+}
+const cardKey = (l: PlayoffLeague) => `${clockKey(l)}:${l.draft.hold ? 'h' : ''}${l.draft.clockAt ? '' : 'p'}:${l.draft.picks.at(-1)?.player.id ?? ''}`;
+
+/** Updates every member's Lock Screen draft card after the draft moved (a pick, undo, fix, pause, the end). */
+async function pushLiveCards(deps: PlayoffDeps, beforeKey: string, l: PlayoffLeague, nowMs: number) {
+  if (!deps.liveCard || !l.liveCards || beforeKey === cardKey(l)) return;
+  if (l.draft.status === 'setup') return;
+  const event = l.draft.status === 'done' ? 'end' as const : 'update' as const;
+  const targets = Object.entries(l.liveCards).map(([u, c]) => ({ token: c.token, sandbox: c.sandbox, event, state: liveCardState(l, u, nowMs) }));
+  if (targets.length) await deps.liveCard.send(targets).catch(() => []);
+}
+
 async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlerts>) {
   if (!deps.notify) return;
   for (const n of notes) await deps.notify(n.userIds, { title: n.title, body: n.body, path: n.path });
@@ -887,11 +952,13 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     const league = found.league;
     const before = clockKey(league);
+    const beforeCard = cardKey(league);
     const refusal = change(league);
     if (refusal) return refusal;
     league.updatedAt = ctx.now().toISOString();
     if (await deps.store.put(league, found.version, membersOf(league))) {
       await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
+      await pushLiveCards(deps, beforeCard, league, ctx.now().getTime());
       return ok(await viewFor(deps, league, ctx.userId!));
     }
     await new Promise((r) => setTimeout(r, 30 + Math.random() * 120));
@@ -1060,6 +1127,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const league = found.league;
     let dirty = false;
     const clockBefore = clockKey(league);
+    const cardBefore = cardKey(league);
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
@@ -1092,6 +1160,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     }
     // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
     if (dirty) await sendAlerts(deps, [...draftAlerts(clockBefore, league, null), ...roundAlerts(finalBefore, league)]);
+    if (dirty) await pushLiveCards(deps, cardBefore, league, ctx.now().getTime());
     return ok(await viewFor(deps, league, userId));
   }
   if (!action && method === 'DELETE') {
@@ -1252,6 +1321,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           if (b) team.badge = b; else delete team.badge;
         }
       });
+    case 'livecard':
+      // The app's Lock Screen draft card: save (or drop, with end) this member's Apple push token for it.
+      return mutate(ctx, deps, id, (l) => {
+        if (!l.teams.some((t) => t.ownerId === userId) && !isComm(l)) return forbidden();
+        const cards = { ...(l.liveCards ?? {}) };
+        const token = str(body.token, 400);
+        if (body.end === true || !token) delete cards[userId];
+        else if (/^[0-9a-f]{32,400}$/i.test(token)) cards[userId] = { token, sandbox: body.sandbox === true, at: now() };
+        else return bad('That card token is not valid.');
+        l.liveCards = cards;
+      });
     case 'queue':
       // Your draft queue: players you want, best first. Saved any time before or during the draft.
       return mutate(ctx, deps, id, (l) => {
@@ -1368,6 +1448,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       // chat/delete: the organizer or the writer takes a message down.
       if (parts[3] === 'report' || parts[3] === 'delete') {
         const sub = parts[3];
+        let gone = '';
         return mutate(ctx, deps, id, (l) => {
           const line = (l.chat ?? []).find((c) => c.id === str(body.messageId));
           if (!line) return bad('That message is already gone.');
@@ -1377,19 +1458,62 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
             l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
           }
           l.chat = (l.chat ?? []).filter((c) => c.id !== line.id);
-        });
+          if (sub === 'delete' && line.photo && deps.photos) gone = line.photo.path;
+        }).then(async (res) => { if (res.status === 200 && gone) await deps.photos!.remove([gone]).catch(() => {}); return res; });
+      }
+      // chat/gifs: search GIPHY (family-safe). chat/photo: a picture, checked before anyone sees it.
+      if (parts[3] === 'gifs') {
+        if (!deps.gifs) return { status: 503, body: 'GIFs are not set up yet.' };
+        const list = await deps.gifs.search(str(body.q, 60)).catch(() => null);
+        return list ? ok(list) : { status: 502, body: 'GIF search is not answering. Try again.' };
+      }
+      let media: { gif?: ChatGif; photo?: ChatPhoto } = {};
+      if (body.gifId) {
+        if (!deps.gifs) return { status: 503, body: 'GIFs are not set up yet.' };
+        const g = await deps.gifs.byId(str(body.gifId, 40)).catch(() => null);
+        if (!g || !GIF_RATINGS.includes(g.rating)) return bad('That GIF is not available.');
+        media = { gif: { id: g.id, url: g.url, w: g.w, h: g.h, ...(g.title ? { title: g.title.slice(0, 80) } : {}) } };
+      }
+      if (parts[3] === 'photo') {
+        if (!deps.photos) return { status: 503, body: 'Photos are not set up yet.' };
+        const found = await deps.store.get(id);
+        if (!found) return { status: 404, body: 'That playoff league was not found.' };
+        const fl = found.league;
+        if (!fl.teams.some((t) => t.ownerId === userId) && !isComm(fl)) return forbidden('Only teams in this league can send photos.');
+        const raw = str(body.image, 4_500_000).replace(/^data:image\/jpeg;base64,/, '');
+        let jpeg: Uint8Array;
+        try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad('That photo could not be read.'); }
+        if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad('Send a JPEG photo.');
+        if (jpeg.length > 3_000_000) return bad('That photo is too big.');
+        if (deps.photos.used) {
+          const u = await deps.photos.used(userId, id, ctx.now().getTime()).catch(() => null);
+          if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+          if (u.month >= (deps.photos.perMonth ?? PHOTO_LIMITS.perMonth)) return { status: 429, body: 'Photos are taking a break until the 1st of next month. GIFs and messages still work.' };
+          if (u.person >= PHOTO_LIMITS.personPerDay) return { status: 429, body: `That's ${PHOTO_LIMITS.personPerDay} photos today. Try again tomorrow, GIFs still work.` };
+          if (u.league >= PHOTO_LIMITS.leaguePerDay) return { status: 429, body: 'This league has sent a lot of photos today. Try again tomorrow, GIFs still work.' };
+        }
+        if (deps.photos.log && !(await deps.photos.log(userId, id).then(() => true, () => false))) {
+          return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+        }
+        const verdict = await deps.photos.check(jpeg).catch(() => null);
+        if (verdict === null) return { status: 502, body: 'The photo check is not answering. Try again in a minute.' };
+        if (verdict === 'blocked') return bad("That photo can't be posted here. Keep it friendly.");
+        const path = `${id}/${shortId()}${shortId()}.jpg`;
+        const url = await deps.photos.put(path, jpeg).catch(() => null);
+        if (!url) return { status: 502, body: 'The photo did not upload. Try again.' };
+        media = { photo: { path, url, w: Math.max(1, Math.min(4000, Math.trunc(Number(body.w)) || 1)), h: Math.max(1, Math.min(4000, Math.trunc(Number(body.h)) || 1)) } };
       }
       let chatNotes: ReturnType<typeof chatAlerts> = [];
       return mutate(ctx, deps, id, (l) => {
         const text = str(body.text, 300);
         if (checkText(text, ['hate'])) return bad('That message has words we don\'t allow here. Keep it friendly.');
-        if (!text) return bad('Type a message.');
+        if (!text && !media.gif && !media.photo) return bad('Type a message.');
         const mine = (l.chat ?? []).filter((c) => c.userId === userId);
         const last = mine[mine.length - 1];
         if (last && ctx.now().getTime() - Date.parse(last.at) < 1000) return bad('Slow down a little.');
         const team = l.teams.find((t) => t.ownerId === userId);
         if ((l.publicView || l.featured) && !team && !isComm(l)) return forbidden('Only teams in this league can chat.');
-        const line = { id: shortId(), userId, name: team?.name ?? me, text, at: now() };
+        const line: ChatLine = { id: shortId(), userId, name: team?.name ?? me, text, at: now(), ...media };
         l.chat = [...(l.chat ?? []), line].slice(-200);
         chatNotes = chatAlerts(l, line, ctx.now().getTime());
       }).then(async (res) => { if (res.status === 200) await sendAlerts(deps, chatNotes); return res; });

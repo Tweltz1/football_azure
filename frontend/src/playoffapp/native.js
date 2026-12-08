@@ -67,3 +67,46 @@ export function onDraftAlertOpen(go) {
   const handle = p.addListener('open', ({ path }) => { if (path && path.startsWith('/playoffs') && !path.startsWith('//')) go(path); });
   return () => { Promise.resolve(handle).then((h) => h && h.remove && h.remove()).catch(() => {}); };
 }
+
+// ---- Lock Screen draft card (Live Activity, iOS 16.2+) ----
+const Card = () => (inPlayoffApp() && plugins().DraftCard) || null;
+const cardListening = new Set();
+
+/** Same fields as the server's liveCardState (playoff.ts) and the app's DraftActivityAttributes.ContentState. */
+export function draftCardState(league) {
+  const { draft, teams } = league;
+  const n = draft.picks.length;
+  const t = draft.order.length;
+  const total = league.totalPicks || 0;
+  const teamAt = (k) => { const r = Math.floor(k / t); const i = k % t; return draft.order[r % 2 === 0 ? i : t - 1 - i]; };
+  let until = -1;
+  if (league.myTeamId && t) for (let k = n; k < total; k++) if (teamAt(k) === league.myTeamId) { until = k - n; break; }
+  const last = draft.picks[n - 1];
+  const name = (id) => teams.find((x) => x.id === id)?.name || '';
+  const left = league.clockLeft == null ? null : Math.max(0, league.clockLeft - Math.floor((Date.now() - (league.loadedAt || Date.now())) / 1000));
+  return {
+    onClock: name(league.onClock), isMe: !!league.myTeamId && league.onClock === league.myTeamId,
+    pick: Math.min(n + 1, total), total, round: t ? Math.floor(Math.min(n, total - 1) / t) + 1 : 1, picksUntilMe: until,
+    ...(left != null && !league.paused ? { endsAt: Math.floor(Date.now() / 1000) + left } : {}),
+    lastPick: last ? `${last.player.name} to ${name(last.teamId)}` : '', paused: !!league.paused, done: draft.status === 'done',
+  };
+}
+
+/** Starts or updates this league's Lock Screen card during a live draft, ends it when the draft is done. */
+export async function syncDraftCard(league, apiBase) {
+  const c = Card();
+  if (!c || !league.myTeamId || league.guest) return;
+  const state = draftCardState(league);
+  try {
+    if (league.draft.status === 'done') { await c.end({ leagueId: league.id, state }); return; }
+    if (league.draft.status !== 'live') return;
+    if (!cardListening.has(league.id) && c.addListener) {
+      cardListening.add(league.id);
+      c.addListener('token', ({ leagueId, token, sandbox }) => {
+        if (leagueId && token) axios.post(`${apiBase}/${leagueId}/livecard`, { token, sandbox: !!sandbox }).catch(() => {});
+      });
+    }
+    const myTeam = league.teams.find((x) => x.id === league.myTeamId)?.name || '';
+    await c.start({ leagueId: league.id, leagueName: league.name, myTeam, state });
+  } catch (e) { /* older build without the card */ }
+}

@@ -19,7 +19,7 @@ import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 import TeamMark from './TeamMark';
 import { downloadDraft } from './draftExport';
-import { alertStatus, alertsSaved, haptic, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, turnOnDraftAlerts } from '../playoffapp/native';
+import { alertStatus, alertsSaved, haptic, syncDraftCard, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, turnOnDraftAlerts } from '../playoffapp/native';
 import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
@@ -139,6 +139,13 @@ export function PlayoffLeaguePage() {
   }, [leagueId]);
 
   useEffect(() => { load(); }, [load]);
+
+  // App only: the Lock Screen draft card follows the draft (start, every pick, pause, the end).
+  const cardKey = league ? `${league.id}:${league.draft.status}:${league.draft.picks.length}:${league.paused ? 1 : 0}:${league.onClock || ''}` : '';
+  useEffect(() => {
+    if (league && inPlayoffApp()) syncDraftCard(league, `${API_BASE_URL}/playoff`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKey]);
 
   // Live draft: check for new picks and chat every few seconds while the page is open.
   const live = league?.draft?.status === 'live';
@@ -1072,6 +1079,60 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   );
 }
 
+/** Shrinks a picked photo to a JPEG (longest side 1280 px) for the chat. Resolves { image, w, h }. */
+function photoToJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve({ image: c.toDataURL('image/jpeg', 0.82), w, h });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That photo could not be opened.')); };
+    img.src = url;
+  });
+}
+
+// GIF search (GIPHY, family-safe): trending first, then results as you type. Tap one to send it.
+function GifPicker({ leagueId, send, close }) {
+  const [q, setQ] = useState('');
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      axios.post(api(`/${leagueId}/chat/gifs`), { q: q.trim() })
+        .then((r) => { if (live) { setList(r.data); setErr(''); } })
+        .catch((e) => { if (live) setErr(errText(e)); });
+    }, q ? 350 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, leagueId]);
+  return (
+    <div className="gif-picker">
+      <div className="gif-picker-head">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search GIFs" aria-label="Search GIFs" autoFocus />
+        <button type="button" className="playoff-link" onClick={close}>Cancel</button>
+      </div>
+      {err && <p className="playoff-muted">{err}</p>}
+      <div className="gif-grid">
+        {(list || []).map((g) => (
+          <button key={g.id} type="button" onClick={() => send(g)} aria-label={g.title || 'GIF'}>
+            <img src={g.url} alt="" loading="lazy" width={g.w} height={g.h} />
+          </button>
+        ))}
+      </div>
+      {list && !list.length && <p className="playoff-muted">No GIFs found.</p>}
+      <p className="gif-credit">Powered by GIPHY</p>
+    </div>
+  );
+}
+
 const HIDDEN_KEY = 'playoff-chat-hidden';
 const hiddenPeople = () => { try { return JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
 
@@ -1088,6 +1149,22 @@ function DraftChat({ league, act }) {
     e.preventDefault();
     if (!text.trim()) return;
     if (await act('chat', { text: text.trim() })) setText('');
+  };
+  const media = league.chatMedia || {};
+  const canPost = !league.guest && (!!league.myTeamId || league.isCommissioner);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [sending, setSending] = useState('');
+  const photoRef = React.useRef(null);
+  const sendGif = async (g) => { setGifOpen(false); setSending('GIF'); await act('chat', { gifId: g.id, text: text.trim() }); setText(''); setSending(''); };
+  const sendPhoto = async (file) => {
+    if (!file) return;
+    setSending('photo');
+    try {
+      const p = await photoToJpeg(file);
+      if (await act('chat/photo', p, '')) setText('');
+    } catch (e) { /* shown by act or ignored */ }
+    setSending('');
+    if (photoRef.current) photoRef.current.value = '';
   };
   const hide = (c) => {
     const next = [...new Set([...hidden, c.userId])];
@@ -1138,7 +1215,9 @@ function DraftChat({ league, act }) {
         {lines.map((c) => (
           <li key={c.id}>
             <button type="button" className="playoff-chat-line" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
-              <strong>{c.name}</strong> <span>{withMentions(c.text)}</span> <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>
+              <strong>{c.name}</strong> <span>{withMentions(c.text)}</span>
+              {c.gif && <img className="chat-media" src={c.gif.url} alt={c.gif.title || 'GIF'} width={c.gif.w} height={c.gif.h} loading="lazy" />}
+              {c.photo && <img className="chat-media" src={c.photo.url} alt={`From ${c.name}`} width={c.photo.w} height={c.photo.h} loading="lazy" />} <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>
             </button>
             {open === c.id && (
               <span className="playoff-chat-actions">
@@ -1167,9 +1246,20 @@ function DraftChat({ league, act }) {
           ))}
         </ul>
       )}
-      <form className="playoff-row" onSubmit={send}>
+      {gifOpen && <GifPicker leagueId={league.id} send={sendGif} close={() => setGifOpen(false)} />}
+      {sending && <p className="playoff-muted">Sending {sending}...</p>}
+      <form className="playoff-row chat-form" onSubmit={send}>
+        {canPost && media.gifs && <button type="button" className="chat-tool" onClick={() => setGifOpen(!gifOpen)} aria-label="Send a GIF">GIF</button>}
+        {canPost && media.photos && (
+          <>
+            <button type="button" className="chat-tool" onClick={() => photoRef.current && photoRef.current.click()} aria-label="Send a photo">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-5 4 4 3-3 4 4" /></svg>
+            </button>
+            <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => sendPhoto(e.target.files && e.target.files[0])} />
+          </>
+        )}
         <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
-          onSelect={(e) => setCaret(e.target.selectionStart ?? 0)} maxLength={300} placeholder="Say something, @ a team" aria-label="Chat message" />
+          onSelect={(e) => setCaret(e.target.selectionStart ?? 0)} maxLength={300} placeholder="Message, @ to mention" aria-label="Chat message" />
         <button type="submit" disabled={!text.trim()}>Send</button>
       </form>
     </div>

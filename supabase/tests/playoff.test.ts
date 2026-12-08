@@ -5,7 +5,7 @@ import type { Ctx } from '../functions/_shared/handlers.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -879,4 +879,109 @@ test('chat @mentions: the named team hears right away, even inside the 10-minute
   w.tick(2000);
   await w.call('boss', 'POST', `playoff/${id}/chat`, { text: '@Ann Arborite is not a team' });
   assert.equal(sent.length, 0);
+});
+
+test('chat GIFs and photos: family-safe GIFs only, photos checked first, buttons off without keys', async () => {
+  const stored: string[] = [];
+  const removed: string[] = [];
+  const w = world({
+    gifs: {
+      search: async (q: string) => [{ id: 'g1', url: 'https://media.giphy.com/g1.gif', w: 200, h: 150, title: q }],
+      byId: async (id: string) => (id === 'g1' ? { id, url: 'https://media.giphy.com/g1.gif', w: 200, h: 150, rating: 'pg' } : id === 'r1' ? { id, url: 'x', w: 1, h: 1, rating: 'r' } : null),
+    },
+    photos: {
+      check: async (jpeg: Uint8Array) => (jpeg[2] === 0x01 ? 'blocked' : 'ok'),
+      put: async (path: string) => { stored.push(path); return `https://cdn/${path}`; },
+      remove: async (paths: string[]) => { removed.push(...paths); },
+    },
+  });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  let v = (await w.call('boss', 'GET', `playoff/${id}`))!.body as { chatMedia: { gifs: boolean; photos: boolean } };
+  assert.deepEqual(v.chatMedia, { gifs: true, photos: true });
+  assert.equal(((await w.call('boss', 'POST', `playoff/${id}/chat/gifs`, { q: 'touchdown' }))!.body as unknown[]).length, 1);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat`, { gifId: 'r1' }))!.status, 400);
+  let l = (await w.call('boss', 'POST', `playoff/${id}/chat`, { gifId: 'g1' }))!.body as PlayoffLeague;
+  assert.equal(l.chat!.at(-1)!.gif!.id, 'g1');
+  const jpeg = (third: number) => btoa(String.fromCharCode(0xff, 0xd8, third, ...new Array(200).fill(0)));
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(1), w: 10, h: 10 }))!.status, 400);
+  assert.equal(stored.length, 0);
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(2), w: 10, h: 10 }))!.status, 403);
+  w.tick(2000);
+  l = (await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(2), w: 10, h: 10 }))!.body as PlayoffLeague;
+  const line = l.chat!.at(-1)!;
+  assert.equal(line.photo!.url, `https://cdn/${stored[0]}`);
+  await w.call('boss', 'POST', `playoff/${id}/chat/delete`, { messageId: line.id });
+  assert.deepEqual(removed, [stored[0]]);
+  // Without keys: no buttons, and the routes say so.
+  const bare = world();
+  await bare.call('boss', 'POST', 'playoff', { name: 'B', season: 2026 });
+  v = (await bare.call('boss', 'GET', `playoff/${id}`))!.body as { chatMedia: { gifs: boolean; photos: boolean } };
+  assert.deepEqual(v.chatMedia, { gifs: false, photos: false });
+  assert.equal((await bare.call('boss', 'POST', `playoff/${id}/chat/gifs`, { q: 'x' }))!.status, 503);
+});
+
+test('chat photo spend guard: per person and per league each day, a monthly ceiling, every check counted', async () => {
+  const log: { u: string; l: string; at: number }[] = [];
+  let checks = 0;
+  let nowMs = 0;
+  const w = world({
+    photos: {
+      check: async () => { checks++; return 'ok'; },
+      put: async (path: string) => `https://cdn/${path}`,
+      remove: async () => {},
+      used: async (u: string, l: string, now: number) => {
+        nowMs = now;
+        const day = log.filter((r) => now - r.at < 86_400_000);
+        return { person: day.filter((r) => r.u === u).length, league: day.filter((r) => r.l === l).length, month: log.length };
+      },
+      log: async (u: string, l: string) => { log.push({ u, l, at: nowMs }); },
+      perMonth: 12,
+    },
+  });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const jpeg = btoa(String.fromCharCode(0xff, 0xd8, 2, ...new Array(200).fill(0)));
+  const send = async () => { w.tick(2000); return (await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg, w: 10, h: 10 }))!; };
+  for (let i = 0; i < PHOTO_LIMITS.personPerDay; i++) assert.equal((await send()).status, 200);
+  const r = await send();
+  assert.equal(r.status, 429);
+  assert.match(String(r.body), /tomorrow/);
+  assert.equal(checks, PHOTO_LIMITS.personPerDay);
+  assert.equal(log.length, PHOTO_LIMITS.personPerDay);
+  w.tick(86_400_000);
+  assert.equal((await send()).status, 200);
+  assert.equal((await send()).status, 200);
+  const capped = await send();
+  assert.equal(capped.status, 429);
+  assert.match(String(capped.body), /1st of next month/);
+  assert.equal(checks, 12);
+});
+
+test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
+  const pushed: { token: string; event: string; state: Record<string, unknown> }[][] = [];
+  const w = world({ liveCard: { send: async (t: { token: string; event: string; state: Record<string, unknown> }[]) => { pushed.push(t); return []; } } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  const b = (await w.call('boss', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  const a = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [b.myTeamId, a.myTeamId] });
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/livecard`, { token: 'ab'.repeat(32) }))!.status, 403);
+  const v = (await w.call('ann', 'POST', `playoff/${id}/livecard`, { token: 'ab'.repeat(32), sandbox: true }))!.body as { liveCards?: unknown };
+  assert.equal(v.liveCards, undefined, 'tokens never go to the page');
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  pushed.length = 0;
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' });
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0][0].event, 'update');
+  assert.equal(pushed[0][0].state.isMe, true);
+  assert.equal(pushed[0][0].state.lastPick, `Josh Allen to ${b.teams.find((t) => t.id === b.myTeamId)!.name}`);
+  assert.equal(typeof pushed[0][0].state.endsAt, 'number');
+  pushed.length = 0;
+  await w.call('ann', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  assert.equal(pushed[0][0].event, 'end');
+  assert.equal(pushed[0][0].state.done, true);
 });

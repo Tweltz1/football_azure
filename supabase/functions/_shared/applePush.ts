@@ -63,3 +63,46 @@ export function applePushSender(
     },
   };
 }
+
+/**
+ * Live Activity updates (Fantasy Playoff Showdown's draft card). Each target gets its own content-state.
+ * Topic is `<bundle id>.push-type.liveactivity`. Returns the tokens Apple says are gone.
+ */
+export function liveActivitySender(
+  cfg: { keyId?: string; teamId?: string; privateKey?: string; bundleId: string },
+  fetchFn: typeof fetch = fetch,
+  log: { warn: (...a: unknown[]) => void } = console,
+) {
+  if (!cfg.keyId || !cfg.teamId || !cfg.privateKey) return null;
+  let jwt: { value: string; at: number } | null = null;
+  return {
+    async send(targets: { token: string; sandbox: boolean; event: 'update' | 'end'; state: Record<string, unknown>; alert?: { title: string; body: string } }[]) {
+      const now = new Date();
+      if (!jwt || now.getTime() - jwt.at > 50 * 60_000) jwt = { value: await apnsJwt(cfg.keyId!, cfg.teamId!, cfg.privateKey!, now), at: now.getTime() };
+      const dead: string[] = [];
+      await Promise.all(targets.map(async (t) => {
+        if (!/^[0-9a-f]{32,400}$/i.test(t.token)) { dead.push(t.token); return; }
+        const host = t.sandbox ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
+        const aps: Record<string, unknown> = { timestamp: Math.floor(now.getTime() / 1000), event: t.event, 'content-state': t.state };
+        if (t.event === 'end') aps['dismissal-date'] = Math.floor(now.getTime() / 1000) + 15 * 60;
+        if (t.alert) aps.alert = t.alert;
+        try {
+          const res = await fetchFn(`https://${host}/3/device/${t.token}`, {
+            method: 'POST',
+            headers: { authorization: `bearer ${jwt!.value}`, 'apns-topic': `${cfg.bundleId}.push-type.liveactivity`, 'apns-push-type': 'liveactivity', 'apns-priority': '10', 'content-type': 'application/json' },
+            body: JSON.stringify({ aps }),
+          });
+          if (res.status === 410) dead.push(t.token);
+          else if (res.status === 400) {
+            const why = await res.text().catch(() => '');
+            if (/BadDeviceToken|DeviceTokenNotForTopic/.test(why)) dead.push(t.token);
+            else log.warn('apns live activity: refused', why);
+          } else if (!res.ok) log.warn('apns live activity: failed', res.status);
+        } catch (error) {
+          log.warn('apns live activity: send failed', error);
+        }
+      }));
+      return dead;
+    },
+  };
+}
