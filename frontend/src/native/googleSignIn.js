@@ -3,11 +3,13 @@
 //
 // Google sends the sign-in back to hood-league.com/auth/google (public/auth/google.html) with an ID token, and
 // Supabase turns that token into a session (signInWithIdToken). The website goes there and back in the same tab;
-// the iPhone apps open it in Apple's sign-in sheet and the page hands the token back to the app.
+// the iPhone apps open it in Apple's sign-in sheet and the page hands the token back to the app. Curbsy (and Stork
+// View) come back through weltzcraft.com/auth/google instead, so their screen names weltzcraft.com.
 //
 // Turned on by public/auth/google-config.json ("direct": true) once both /auth/google addresses are Authorized
 // redirect URIs on the Google web client below. Until then, and if that file can't be read, the old Supabase page is used.
 import { supabase } from '../supabaseClient';
+import { inJunkApp } from '../junk/device';
 
 // The Google web client Supabase already uses (public: it is in every Google sign-in link).
 export const GOOGLE_CLIENT_ID = '702751253649-jb32iprmrugdkg2b3qclkoc0atkb5jvd.apps.googleusercontent.com';
@@ -122,8 +124,10 @@ export const finishWebSignIn = async () => {
 export const appSignIn = async (openSignIn) => {
   const rawNonce = randomHex();
   const state = `app.${randomHex(16)}`;
+  // Curbsy is a Weltzcraft app, so its Google screen names weltzcraft.com (weltzcraft-site/auth/google.html).
+  const site = inJunkApp() ? 'https://weltzcraft.com' : SITE;
   const back = await openSignIn(googleUrl({
-    redirectUri: `${SITE}/auth/google`,
+    redirectUri: `${site}/auth/google`,
     nonceHash: await sha256Hex(rawNonce),
     state,
   }));

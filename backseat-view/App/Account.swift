@@ -149,8 +149,8 @@ final class StorkAccount: NSObject, ObservableObject {
         }
     }
 
-    /// Google's own page, coming back through hood-league.com/auth/google, so Google's chooser says
-    /// "to continue to hood-league.com" instead of the database's supabase.co address. Supabase then trades
+    /// Google's own page, coming back through weltzcraft.com/auth/google, so Google's chooser says
+    /// "to continue to weltzcraft.com" instead of the database's supabase.co address. Supabase then trades
     /// Google's ID token for a session (same as Sign in with Apple).
     private func signInWithGoogleDirect() {
         let raw = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
@@ -158,7 +158,7 @@ final class StorkAccount: NSObject, ObservableObject {
         var parts = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")
         parts?.queryItems = [
             URLQueryItem(name: "client_id", value: Self.googleClientID),
-            URLQueryItem(name: "redirect_uri", value: "https://hood-league.com/auth/google"),
+            URLQueryItem(name: "redirect_uri", value: "https://weltzcraft.com/auth/google"),
             URLQueryItem(name: "response_type", value: "id_token"),
             URLQueryItem(name: "scope", value: "openid email profile"),
             URLQueryItem(name: "nonce", value: SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()),
