@@ -707,3 +707,24 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .playoff-chat-actions { display: flex; gap: 8px; margin-top: 4px; }
 .playoff-chat-actions button { width: auto !important; min-height: 30px; padding: 0 10px; font-size: 0.8rem; }
 .playoff-chat-unhide { font-size: 0.8rem; margin-bottom: 6px; }
+
+/* Board: team badges in the header; organizer taps a pick to change it */
+.playoff-board th .team-avatar { width: 22px; height: 22px; margin: 0 6px 0 0; vertical-align: middle; font-size: 9px; }
+.playoff-board .board-fix { all: unset; display: block; width: 100%; cursor: pointer; }
+.playoff-board .board-fix strong, .playoff-board .board-fix small { display: block; }
+.fix-pick { margin: 10px 0 14px; padding: 12px; border-radius: 14px; background: var(--surface-2, rgba(127, 127, 127, 0.08)); }
+.fix-pick h3 { margin: 0; font-size: 16px; }
+.fix-pick input { width: 100%; margin: 8px 0; }
+.fix-pick .playoff-players { max-height: 320px; overflow-y: auto; }
+
+/* Team badge picker (My team) */
+.team-look-head { all: unset; display: flex; align-items: center; gap: 12px; width: 100%; cursor: pointer; }
+.team-look-head strong, .team-look-head small { display: block; }
+.team-look-head small { opacity: 0.65; font-size: 13px; }
+.team-look-colors { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
+.team-look-colors button { flex: 0 0 auto; width: 32px; height: 32px; min-height: 0; border-radius: 50%; border: none; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.35); }
+.team-look-colors button.active { box-shadow: 0 0 0 2px var(--pa-bg, #fff), 0 0 0 4px currentColor; }
+.team-look-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.team-look-badges button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: none; border-radius: 12px; background: none; color: inherit; cursor: pointer; font: inherit; }
+.team-look-badges button.active { background: rgba(127, 127, 127, 0.16); }
+.team-look-badges small { font-size: 12px; opacity: 0.75; }

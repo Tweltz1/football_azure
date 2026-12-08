@@ -1,7 +1,7 @@
 // NFL playoff bracket for the Playoff League, played all the way to the Super Bowl. Uses the league's playoff
 // teams once the organizer has all 14, otherwise the teams in playoff position today (live standings).
 // Every game starts on the likelier winner (ESPN odds, then the better seed); tap a team to send it through.
-// Picks are saved on this device only.
+// Picks are saved on this device only. Games already played (a team in the league's eliminated list) lock to the real winner.
 import React, { useEffect, useState } from 'react';
 import { useNflRace } from './PlayoffRace';
 import TeamMark from './TeamMark';
@@ -144,6 +144,8 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
       const ta = bySeed(a);
       const tb = bySeed(b);
       if (!ta || !tb) return ta ? a : b;
+      // A game already played (a team in it is out) shows the real winner; taps only change games still to come.
+      if (eliminated.includes(ta.team) || eliminated.includes(tb.team)) return favorite(ta, tb, byTeam, eliminated).seed;
       const chosen = picks[`${conf}-${key}`];
       if (chosen === ta.team) return a;
       if (chosen === tb.team) return b;
@@ -156,7 +158,8 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
   const nfcChamp = field.NFC.find((t) => t.seed === nfc.champ);
   let sbWinner = null;
   if (afcChamp && nfcChamp) {
-    sbWinner = picks.SB === afcChamp.team ? afcChamp : picks.SB === nfcChamp.team ? nfcChamp : favorite(afcChamp, nfcChamp, byTeam, eliminated);
+    const played = eliminated.includes(afcChamp.team) || eliminated.includes(nfcChamp.team);
+    sbWinner = played ? favorite(afcChamp, nfcChamp, byTeam, eliminated) : picks.SB === afcChamp.team ? afcChamp : picks.SB === nfcChamp.team ? nfcChamp : favorite(afcChamp, nfcChamp, byTeam, eliminated);
   }
   const custom = Object.keys(picks).length > 0;
   const sbLine = (t, home) => (
@@ -180,9 +183,10 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
         {custom && <button type="button" className="playoff-link" onClick={() => save({})}>Back to the favorites</button>}
       </div>
       <p className="playoff-muted">
-        {field.source === 'league' ? "Your league's 14 playoff teams." : 'If the season ended today. Changes with the standings.'}
-        {' '}Each game starts on the likelier winner. Tap a team to send it through instead.
-        {Object.keys(myTeams).length > 0 ? ' Purple numbers are how many of your players are on each team.' : ''}
+        Play out the playoffs to see how far your players could go.
+        {' '}{field.source === 'league' ? "These are the 14 teams your league's organizer picked." : 'Teams are in playoff position today and change with the standings.'}
+        {' '}Tap a team to move it on. Games already played lock in the real winner.
+        {Object.keys(myTeams).length > 0 ? ' The small number next to a team is how many of your players are on it.' : ''}
       </p>
       <div className="bracket-grid">
         <Conference conf="AFC" teams={field.AFC} played={afc} byTeam={byTeam} eliminated={eliminated} mine={myTeams} pick={pick} />
