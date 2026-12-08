@@ -1,4 +1,4 @@
 {
-  "direct": false,
-  "note": "true once https://hood-league.com/auth/google and https://www.hood-league.com/auth/google are Authorized redirect URIs on the Google web client. Until then sign-in uses the old Supabase page."
+  "direct": true,
+  "note": "Google sign-in goes straight to Google and back through hood-league.com/auth/google (weltzcraft.com/auth/google for Curbsy and Stork View). Set false to fall back to the old Supabase page."
 }
