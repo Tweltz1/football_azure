@@ -1029,6 +1029,25 @@ test('organizer resets bowl games and assigns any game by hand', async () => {
   assert.equal(l.teams[0].bowl, l.settings.bowls[2]);
 });
 
+test('members leave a league; the organizer removes a team; after the draft starts the team and its picks stay', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'L', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  const b = (await w.call('boss', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  const a = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('pat', 'POST', `playoff/${id}/join`, {});
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/leave`, { teamId: b.myTeamId }))!.status, 403, 'members cannot remove others');
+  let l = (await w.call('pat', 'POST', `playoff/${id}/leave`, {}))!.body as PlayoffLeague;
+  assert.equal(l.teams.length, 2, 'before the draft the team is deleted');
+  assert.equal(l.draft.order.length, 2);
+  await w.call('cal', 'POST', `playoff/${id}/join`, {});
+  l = (await w.call('boss', 'POST', `playoff/${id}/start`))!.body as PlayoffLeague;
+  l = (await w.call('boss', 'POST', `playoff/${id}/leave`, { teamId: a.myTeamId }))!.body as PlayoffLeague;
+  assert.equal(l.teams.length, 3, 'after the start the team stays');
+  assert.equal(l.teams.find((t) => t.id === a.myTeamId)!.ownerId, null);
+});
+
 test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
   const pushed: { token: string; event: string; state: Record<string, unknown> }[][] = [];
   const w = world({ liveCard: { send: async (t: { token: string; event: string; state: Record<string, unknown> }[]) => { pushed.push(t); return []; } } });

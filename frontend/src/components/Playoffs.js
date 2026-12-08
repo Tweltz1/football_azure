@@ -482,24 +482,32 @@ function BowlSwapCard({ league, go }) {
   );
 }
 
-// The draft order the bowl scores set so far (or the organizer's order), with each team's bowl total.
-function DraftOrderCard({ league, go }) {
+// Where the draft order stands before the draft: set by the organizer (by hand or shuffled), or by bowl scores.
+// Bowl-score order is only final once every team's bowl game has a score; until then it is TBD.
+function draftOrderState(league) {
   const manual = ['manual', 'random'].includes(league.orderSetBy) && league.draft.order.length > 0;
   const byScore = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
-  const order = manual ? league.draft.order.map((id) => league.teams.find((t) => t.id === id)).filter(Boolean) : byScore;
-  if (!order.length || (!manual && !league.teams.some((t) => t.bowl))) return null;
   const played = league.teams.filter((t) => t.bowlPoints != null).length;
+  const allPlayed = league.teams.length > 0 && played === league.teams.length;
+  const order = manual ? league.draft.order.map((id) => league.teams.find((t) => t.id === id)).filter(Boolean) : byScore;
+  return { manual, order, played, settled: league.draft.status !== 'setup' || manual || allPlayed };
+}
+
+// The draft order the bowl scores set so far (or the organizer's order), with each team's bowl total.
+function DraftOrderCard({ league, go }) {
+  const { manual, order, played, settled } = draftOrderState(league);
+  if (!order.length || (!manual && !league.teams.some((t) => t.bowl))) return null;
   return (
     <section className="playoff-card pa-order-card">
       <div className="playoff-head">
         <h2>Draft order</h2>
         <button type="button" className="playoff-link" onClick={() => go('bowls')}>Bowl games</button>
       </div>
-      <p className="playoff-muted">{manual ? 'Set by the organizer.' : played < league.teams.length ? `From bowl scores so far (${played} of ${league.teams.length} played). Highest score picks first.` : 'Bowl scores are in. Highest score picks first.'}</p>
+      <p className="playoff-muted">{manual ? 'Set by the organizer.' : !settled ? `Not set yet. This is the order from bowl scores so far (${played} of ${league.teams.length} played). It's final once every bowl game is played; highest score picks first.` : 'Bowl scores are in. Highest score picks first.'}</p>
       <ol className="pa-order">
         {order.map((t, i) => (
           <li key={t.id} className={t.id === league.myTeamId ? 'is-me' : ''}>
-            <span className="pa-order-n">{i + 1}</span>
+            <span className="pa-order-n">{settled || t.bowlPoints != null ? i + 1 : '-'}</span>
             <TeamAvatar id={t.id} name={t.name} size={26} />
             <span className="pa-order-name"><strong>{t.name}</strong><small>{t.bowl || 'No bowl yet'}</small></span>
             <span className="pa-order-pts">{t.bowlPoints != null ? t.bowlPoints : '-'}</span>
@@ -1108,7 +1116,9 @@ function DraftRoom({ league, act, teamName, reload, go }) {
         <h2>Draft hasn't started</h2>
         <p className="playoff-muted">{settings.draftAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
         <div className="playoff-row"><button type="button" className="playoff-primary" onClick={() => go('mock')}>Practice with a mock draft</button></div>
-        {order.length > 0 && <><h3>Draft order</h3><ol className="playoff-order">{order.map((id) => <li key={id}>{teamName(id)}</li>)}</ol></>}
+        {order.length > 0 && (draftOrderState(league).settled
+          ? <><h3>Draft order</h3><ol className="playoff-order">{draftOrderState(league).order.map((t) => <li key={t.id}>{t.name}</li>)}</ol></>
+          : <><h3>Draft order</h3><p className="playoff-muted">TBD. It's set by bowl game scores once every bowl game is played (highest score picks first). Home shows the order so far.</p></>)}
         <DraftChat league={league} act={act} />
       </section>
       {league.myTeamId && players.length > 0 && (
@@ -1606,7 +1616,8 @@ function MyTeam({ league, act, teamName, go }) {
   }
   const row = league.standings.find((r) => r.teamId === myTeam.id);
   const leader = league.standings[0];
-  const spot = league.draft.order.indexOf(myTeam.id);
+  const orderNow = draftOrderState(league);
+  const spot = orderNow.settled ? orderNow.order.findIndex((t) => t.id === myTeam.id) : -1;
   const wins = Object.entries(league.challenges || {}).filter(([, v]) => (v.winners || []).includes(myTeam.id)).map(([key]) => s.challenges.find((c) => c.key === key)?.title || key);
   const others = league.teams.filter((t) => t.id !== myTeam.id);
   const hasPicks = league.draft.picks.some((p) => p.teamId === myTeam.id);
@@ -1623,7 +1634,7 @@ function MyTeam({ league, act, teamName, go }) {
         </div>
         {league.draft.status === 'setup' ? (
           <div className="playoff-stats">
-            <div><strong>{spot >= 0 ? ordinal(spot + 1) : '?'}</strong><span>draft pick</span></div>
+            <div><strong>{spot >= 0 ? ordinal(spot + 1) : 'TBD'}</strong><span>{spot >= 0 ? 'draft pick' : 'draft pick, set by bowl scores'}</span></div>
             <div><strong>{s.slots.length}</strong><span>rounds</span></div>
             <div><strong>{league.teams.length}</strong><span>teams</span></div>
           </div>
@@ -1667,7 +1678,24 @@ function MyTeam({ league, act, teamName, go }) {
           ) : <p className="playoff-muted">See your players next to anyone else's.</p>}
         </section>
       )}
+      <LeaveLeague league={league} team={myTeam} act={act} />
     </>
+  );
+}
+
+// A member leaves the league. Before the draft their team is deleted; after it starts the team and its picks stay, without an owner.
+function LeaveLeague({ league, team, act }) {
+  const navigate = useNavigate();
+  const started = league.draft.status !== 'setup';
+  const leave = async () => {
+    const msg = started
+      ? `Leave ${league.name}? ${team.name} and its players stay in the league so the draft board and scores still work, but it won't be yours any more. The organizer can pick for it or hand it to someone else.`
+      : `Leave ${league.name}? ${team.name} is deleted and its bowl game goes back in the pool. You can join again with the link before the draft.`;
+    if (!window.confirm(msg)) return;
+    if (await act('leave', {}, 'You left the league.')) navigate('/playoffs');
+  };
+  return (
+    <p className="leave-league"><button type="button" className="playoff-link" onClick={leave}>Leave league</button></p>
   );
 }
 
@@ -2444,7 +2472,12 @@ function Setup({ league, act }) {
               <input type="number" value={t.bowlHigh} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, bowlHigh: e.target.value } : x)))} placeholder="High score" aria-label="Bowl high team score" />
               <span className="playoff-muted playoff-owner">
                 {t.ownerName || 'Unclaimed'}
-                {t.ownerId && <button type="button" className="playoff-link" onClick={() => act('unclaim', { teamId: t.id })}>Remove</button>}
+                {t.id && (!started || t.ownerId) && <button type="button" className="playoff-link" onClick={() => {
+                  const msg = started
+                    ? `Remove ${t.ownerName || 'the owner'} from ${t.name}? The team and its picks stay so the board and scores still work; you can pick for it or let someone else take it over.`
+                    : `Remove ${t.name} from the league? The team is deleted and its bowl game goes back in the pool.`;
+                  if (window.confirm(msg)) act('leave', { teamId: t.id }, started ? 'Owner removed.' : 'Team removed.').then((ok) => { if (ok) setTeams(started ? teams.map((x) => (x.id === t.id ? { ...x, ownerId: null, ownerName: null } : x)) : teams.filter((x) => x.id !== t.id)); });
+                }}>{started ? 'Remove owner' : 'Remove team'}</button>}
               </span>
               {!started && <button type="button" aria-label={`Delete ${t.name || 'team'}`} onClick={() => setTeams(teams.filter((_, j) => j !== i))}>✕</button>}
             </div>

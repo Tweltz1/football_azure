@@ -852,3 +852,7 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .assign-bowl-team strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .assign-bowl-row select { width: 100%; min-width: 0; }
 @media (max-width: 480px) { .assign-bowl-row { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Leave league: a quiet link under My team */
+.leave-league { text-align: center; margin: 18px 0 8px; }
+.leave-league .playoff-link { color: #d9534f; }
