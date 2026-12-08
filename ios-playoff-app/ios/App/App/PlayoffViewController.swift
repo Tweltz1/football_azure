@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import AuthenticationServices
 import UserNotifications
+import ActivityKit
 
 // Fantasy Playoff Showdown: registers the app's own native plugins with the web view.
 class PlayoffViewController: CAPBridgeViewController {
@@ -9,6 +10,7 @@ class PlayoffViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AuthSessionPlugin())
         bridge?.registerPluginInstance(PushPlugin())
         bridge?.registerPluginInstance(ShowdownHapticsPlugin())
+        bridge?.registerPluginInstance(DraftCardPlugin())
         // Feels like an app, not a web page: no rubber-band zoom, no link previews on long press.
         webView?.allowsLinkPreview = false
         webView?.scrollView.pinchGestureRecognizer?.isEnabled = false
@@ -229,5 +231,91 @@ public class PushPlugin: CAPPlugin, CAPBridgedPlugin {
                 UIApplication.shared.registerForRemoteNotifications()
             }
         }
+    }
+}
+
+// MARK: - Draft card (Live Activity)
+// The Lock Screen / Dynamic Island card during a live draft: who's on the clock, the pick clock, your next pick.
+// The page starts and updates it while the app is open; Apple push updates from the server keep it current
+// when the app is closed (the token is passed back to the page, which saves it with the API).
+// JS: frontend/src/playoffapp/native.js (draftCard*)
+@objc(DraftCardPlugin)
+public class DraftCardPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "DraftCardPlugin"
+    public let jsName = "DraftCard"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
+    ]
+
+    #if DEBUG
+    private let sandbox = true
+    #else
+    private let sandbox = false
+    #endif
+
+    private func state(_ call: CAPPluginCall) -> Any? {
+        guard #available(iOS 16.2, *), let s = call.getObject("state") else { return nil }
+        return DraftActivityAttributes.ContentState(
+            onClock: s["onClock"] as? String ?? "",
+            isMe: s["isMe"] as? Bool ?? false,
+            pick: s["pick"] as? Int ?? 0,
+            total: s["total"] as? Int ?? 0,
+            round: s["round"] as? Int ?? 1,
+            picksUntilMe: s["picksUntilMe"] as? Int ?? -1,
+            endsAt: s["endsAt"] as? Double,
+            lastPick: s["lastPick"] as? String ?? "",
+            paused: s["paused"] as? Bool ?? false,
+            done: s["done"] as? Bool ?? false)
+    }
+
+    @available(iOS 16.2, *)
+    private func activity(_ leagueId: String) -> Activity<DraftActivityAttributes>? {
+        Activity<DraftActivityAttributes>.activities.first { $0.attributes.leagueId == leagueId }
+    }
+
+    /// Starts the card for this league (or updates the one already showing). Resolves { started }.
+    @objc func start(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled,
+              let leagueId = call.getString("leagueId"), let st = state(call) as? DraftActivityAttributes.ContentState else {
+            call.resolve(["started": false]); return
+        }
+        let content = ActivityContent(state: st, staleDate: nil)
+        if let running = activity(leagueId) {
+            Task { await running.update(content); call.resolve(["started": true]) }
+            return
+        }
+        let attrs = DraftActivityAttributes(leagueId: leagueId, leagueName: call.getString("leagueName") ?? "Playoff draft",
+                                            myTeam: call.getString("myTeam") ?? "")
+        do {
+            let a = try Activity.request(attributes: attrs, content: content, pushType: .token)
+            let sandbox = self.sandbox
+            Task { [weak self] in
+                for await data in a.pushTokenUpdates {
+                    let token = data.map { String(format: "%02x", $0) }.joined()
+                    self?.notifyListeners("token", data: ["leagueId": leagueId, "token": token, "sandbox": sandbox], retainUntilConsumed: true)
+                }
+            }
+            call.resolve(["started": true])
+        } catch {
+            call.resolve(["started": false, "reason": error.localizedDescription])
+        }
+    }
+
+    @objc func update(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *), let leagueId = call.getString("leagueId"),
+              let st = state(call) as? DraftActivityAttributes.ContentState, let a = activity(leagueId) else {
+            call.resolve(); return
+        }
+        Task { await a.update(ActivityContent(state: st, staleDate: nil)); call.resolve() }
+    }
+
+    @objc func end(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *), let leagueId = call.getString("leagueId"), let a = activity(leagueId) else {
+            call.resolve(); return
+        }
+        let st = (state(call) as? DraftActivityAttributes.ContentState) ?? a.content.state
+        Task { await a.end(ActivityContent(state: st, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))); call.resolve() }
     }
 }

@@ -19,7 +19,7 @@ import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 import TeamMark from './TeamMark';
 import { downloadDraft } from './draftExport';
-import { alertStatus, alertsSaved, haptic, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, turnOnDraftAlerts } from '../playoffapp/native';
+import { alertStatus, alertsSaved, haptic, syncDraftCard, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, turnOnDraftAlerts } from '../playoffapp/native';
 import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
@@ -139,6 +139,13 @@ export function PlayoffLeaguePage() {
   }, [leagueId]);
 
   useEffect(() => { load(); }, [load]);
+
+  // App only: the Lock Screen draft card follows the draft (start, every pick, pause, the end).
+  const cardKey = league ? `${league.id}:${league.draft.status}:${league.draft.picks.length}:${league.paused ? 1 : 0}:${league.onClock || ''}` : '';
+  useEffect(() => {
+    if (league && inPlayoffApp()) syncDraftCard(league, `${API_BASE_URL}/playoff`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKey]);
 
   // Live draft: check for new picks and chat every few seconds while the page is open.
   const live = league?.draft?.status === 'live';

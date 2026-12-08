@@ -921,3 +921,29 @@ test('chat GIFs and photos: family-safe GIFs only, photos checked first, buttons
   assert.deepEqual(v.chatMedia, { gifs: false, photos: false });
   assert.equal((await bare.call('boss', 'POST', `playoff/${id}/chat/gifs`, { q: 'x' }))!.status, 503);
 });
+
+test('Lock Screen draft card: members save a token; each pick pushes everyone their own card; the end closes it', async () => {
+  const pushed: { token: string; event: string; state: Record<string, unknown> }[][] = [];
+  const w = world({ liveCard: { send: async (t: { token: string; event: string; state: Record<string, unknown> }[]) => { pushed.push(t); return []; } } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  const b = (await w.call('boss', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  const a = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [b.myTeamId, a.myTeamId] });
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/livecard`, { token: 'ab'.repeat(32) }))!.status, 403);
+  const v = (await w.call('ann', 'POST', `playoff/${id}/livecard`, { token: 'ab'.repeat(32), sandbox: true }))!.body as { liveCards?: unknown };
+  assert.equal(v.liveCards, undefined, 'tokens never go to the page');
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  pushed.length = 0;
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' });
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0][0].event, 'update');
+  assert.equal(pushed[0][0].state.isMe, true);
+  assert.equal(pushed[0][0].state.lastPick, `Josh Allen to ${b.teams.find((t) => t.id === b.myTeamId)!.name}`);
+  assert.equal(typeof pushed[0][0].state.endsAt, 'number');
+  pushed.length = 0;
+  await w.call('ann', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  assert.equal(pushed[0][0].event, 'end');
+  assert.equal(pushed[0][0].state.done, true);
+});

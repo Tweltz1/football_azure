@@ -16,7 +16,7 @@ import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
-import { applePushSender } from '../_shared/applePush.ts';
+import { applePushSender, liveActivitySender } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
 import { confirmBySms, createSmsSender, runCron, shopRoute, stopReminders, stripeWebhook, type ShopDeps } from '../_shared/shop.ts';
 import { incomingSms, incomingTelnyxSms } from '../_shared/shopSms.ts';
@@ -96,6 +96,8 @@ const playoffPhotos = VISION_KEY ? {
 } : undefined;
 const playoff = {
   store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
+  // The app's Lock Screen draft card (Live Activity) updates; the sender is set up below with the APNs key.
+  liveCard: { send: (targets: Parameters<NonNullable<ReturnType<typeof liveActivitySender>>['send']>[0]) => playoffLiveCards?.send(targets) ?? Promise.resolve([]) },
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
     await notifyApp('playoffs', userIds, note).catch((e) => log.warn('playoff alert failed', e));
@@ -197,6 +199,7 @@ const appPush: Record<string, typeof leaguePush> = {
   league: leaguePush,
   playoffs: applePushSender({ ...apnsKeys, topic: 'com.weltzcraft.playoffs' }),
 };
+const playoffLiveCards = liveActivitySender({ ...apnsKeys, bundleId: 'com.weltzcraft.playoffs' });
 
 /** Sends one alert to every phone these members turned alerts on for in that app; drops tokens Apple says are dead. */
 async function notifyApp(app: 'league' | 'playoffs', userIds: string[], note: { title: string; body: string; path?: string }): Promise<number> {

@@ -179,7 +179,10 @@ jobs:
           # (a throwaway signature; the export re-signs it for the App Store and keeps the entitlement).
           APP_PATH="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
           BUNDLE=com.weltzcraft.playoffs PUSH=1 CREATE=1 NAME='Fantasy Playoff Showdown' KEY_P8="$KEY_P8" KEY_ID="$KEY_ID" ISSUER_ID="$ISSUER_ID" node "$GITHUB_WORKSPACE/scripts/ios/enable-apple-signin.js" || { rm -f "$KEY_PATH"; exit 1; }
+          # The DraftCard Live Activity extension needs its own App ID; signed here like the app (throwaway), re-signed by the export.
+          BUNDLE=com.weltzcraft.playoffs.DraftCard NAME='Fantasy Playoff Showdown Draft Card' KEY_P8="$KEY_P8" KEY_ID="$KEY_ID" ISSUER_ID="$ISSUER_ID" node "$GITHUB_WORKSPACE/scripts/ios/register-bundle-id.js" || { rm -f "$KEY_PATH"; exit 1; }
           find "$APP_PATH/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
+          find "$APP_PATH/PlugIns" -maxdepth 1 -name '*.appex' -exec codesign --force --sign - {} \; 2>/dev/null || true
           codesign --force --sign - --entitlements App/App.entitlements "$APP_PATH"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF

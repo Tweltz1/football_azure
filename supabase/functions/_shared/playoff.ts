@@ -141,6 +141,8 @@ export interface PlayoffLeague {
   chat?: ChatLine[];
   /** Each team's draft queue (player ids, best first). Only the team's owner sees it; auto-pick takes the top one left. */
   queues?: Record<string, string[]>;
+  /** Lock Screen draft cards (Live Activities) by member: Apple push token for updates while the app is closed. */
+  liveCards?: Record<string, { token: string; sandbox: boolean; at: string }>;
   /** When each member last got a chat alert for this league (alerts are spaced out so a busy chat doesn't buzz all night). */
   chatAlertAt?: Record<string, string>;
   /** Chat messages someone reported (taken out of the chat, kept here for review). */
@@ -724,6 +726,7 @@ export function view(l: PlayoffLeague, userId: string) {
     chatReports: undefined,
     chatAlertAt: undefined,
     queues: undefined,
+    liveCards: undefined,
     chatMedia: { gifs: false, photos: false },
     myQueue: myTeam ? l.queues?.[myTeam.id] ?? [] : [],
     // Only the organizer sees who else is following; everyone sees owners' display names.
@@ -775,6 +778,8 @@ export interface PlayoffDeps {
     byId: (id: string) => Promise<(ChatGif & { rating: string }) | null>;
   };
   /** Chat photos: an automatic image check, then a public bucket. Absent = no photo button. */
+  /** Live Activity pushes (the app's Lock Screen draft card). Returns tokens that are gone. */
+  liveCard?: { send: (targets: { token: string; sandbox: boolean; event: 'update' | 'end'; state: Record<string, unknown> }[]) => Promise<string[]> };
   photos?: {
     check: (jpeg: Uint8Array) => Promise<'ok' | 'blocked'>;
     put: (path: string, jpeg: Uint8Array) => Promise<string>;
@@ -878,6 +883,40 @@ export function mentionedOwners(l: PlayoffLeague, text: string): string[] {
   return [...out];
 }
 
+/** What one member's Lock Screen draft card shows (same fields as DraftActivityAttributes.ContentState in the app). */
+export function liveCardState(l: PlayoffLeague, userId: string, nowMs: number) {
+  const mine = l.teams.find((t) => t.ownerId === userId)?.id;
+  const n = l.draft.picks.length;
+  const t = l.draft.order.length;
+  const total = totalPicks(l);
+  const teamAt = (k: number) => { const r = Math.floor(k / t); const i = k % t; return l.draft.order[r % 2 === 0 ? i : t - 1 - i]; };
+  let until = -1;
+  if (mine && t) for (let k = n; k < total; k++) if (teamAt(k) === mine) { until = k - n; break; }
+  const onClockId = teamOnClock(l);
+  const last = l.draft.picks.at(-1);
+  const left = clockLeft(l, nowMs);
+  const paused = l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0));
+  return {
+    onClock: l.teams.find((x) => x.id === onClockId)?.name ?? '',
+    isMe: !!mine && onClockId === mine,
+    pick: Math.min(n + 1, total), total, round: t ? Math.floor(Math.min(n, total - 1) / t) + 1 : 1,
+    picksUntilMe: until,
+    ...(left != null && !paused ? { endsAt: Math.floor(nowMs / 1000) + left } : {}),
+    lastPick: last ? `${last.player.name} to ${l.teams.find((x) => x.id === last.teamId)?.name ?? 'a team'}` : '',
+    paused, done: l.draft.status === 'done',
+  };
+}
+const cardKey = (l: PlayoffLeague) => `${clockKey(l)}:${l.draft.hold ? 'h' : ''}${l.draft.clockAt ? '' : 'p'}:${l.draft.picks.at(-1)?.player.id ?? ''}`;
+
+/** Updates every member's Lock Screen draft card after the draft moved (a pick, undo, fix, pause, the end). */
+async function pushLiveCards(deps: PlayoffDeps, beforeKey: string, l: PlayoffLeague, nowMs: number) {
+  if (!deps.liveCard || !l.liveCards || beforeKey === cardKey(l)) return;
+  if (l.draft.status === 'setup') return;
+  const event = l.draft.status === 'done' ? 'end' as const : 'update' as const;
+  const targets = Object.entries(l.liveCards).map(([u, c]) => ({ token: c.token, sandbox: c.sandbox, event, state: liveCardState(l, u, nowMs) }));
+  if (targets.length) await deps.liveCard.send(targets).catch(() => []);
+}
+
 async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlerts>) {
   if (!deps.notify) return;
   for (const n of notes) await deps.notify(n.userIds, { title: n.title, body: n.body, path: n.path });
@@ -905,11 +944,13 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     const league = found.league;
     const before = clockKey(league);
+    const beforeCard = cardKey(league);
     const refusal = change(league);
     if (refusal) return refusal;
     league.updatedAt = ctx.now().toISOString();
     if (await deps.store.put(league, found.version, membersOf(league))) {
       await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
+      await pushLiveCards(deps, beforeCard, league, ctx.now().getTime());
       return ok(await viewFor(deps, league, ctx.userId!));
     }
     await new Promise((r) => setTimeout(r, 30 + Math.random() * 120));
@@ -1078,6 +1119,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const league = found.league;
     let dirty = false;
     const clockBefore = clockKey(league);
+    const cardBefore = cardKey(league);
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
@@ -1110,6 +1152,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     }
     // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
     if (dirty) await sendAlerts(deps, [...draftAlerts(clockBefore, league, null), ...roundAlerts(finalBefore, league)]);
+    if (dirty) await pushLiveCards(deps, cardBefore, league, ctx.now().getTime());
     return ok(await viewFor(deps, league, userId));
   }
   if (!action && method === 'DELETE') {
@@ -1269,6 +1312,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           if (b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
           if (b) team.badge = b; else delete team.badge;
         }
+      });
+    case 'livecard':
+      // The app's Lock Screen draft card: save (or drop, with end) this member's Apple push token for it.
+      return mutate(ctx, deps, id, (l) => {
+        if (!l.teams.some((t) => t.ownerId === userId) && !isComm(l)) return forbidden();
+        const cards = { ...(l.liveCards ?? {}) };
+        const token = str(body.token, 400);
+        if (body.end === true || !token) delete cards[userId];
+        else if (/^[0-9a-f]{32,400}$/i.test(token)) cards[userId] = { token, sandbox: body.sandbox === true, at: now() };
+        else return bad('That card token is not valid.');
+        l.liveCards = cards;
       });
     case 'queue':
       // Your draft queue: players you want, best first. Saved any time before or during the draft.
