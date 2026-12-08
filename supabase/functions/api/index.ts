@@ -115,6 +115,18 @@ const playoffPhotos = VISION_KEY ? {
   perMonth: Number(Deno.env.get('PLAYOFF_PHOTO_CHECKS_PER_MONTH')) || undefined,
 } : undefined;
 const playoff = {
+  // Draft room check-ins (table playoff_lobby): one row per team, the time it last checked in.
+  lobby: {
+    seen: async (leagueId: string, teamId: string) => {
+      const { error } = await db.from('playoff_lobby').upsert({ league_id: leagueId, team_id: teamId, seen_at: new Date().toISOString() });
+      if (error) throw error;
+    },
+    list: async (leagueId: string) => {
+      const { data, error } = await db.from('playoff_lobby').select('team_id, seen_at').eq('league_id', leagueId);
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).map((r: { team_id: string; seen_at: string }) => [r.team_id, r.seen_at]));
+    },
+  },
   store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
   // Slow ESPN/Sleeper refreshes finish after the league is sent back (opening a league doesn't wait on them).
   later: (job: Promise<unknown>) => {

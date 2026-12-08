@@ -96,6 +96,8 @@ export interface Settings {
   draftAt: string;
   /** The draft's real start time (ISO) and the organizer's time zone, for the day-of and one-hour reminders. */
   draftStartAt?: string;
+  /** Start the draft on its own at draftStartAt (default on when a time is set). */
+  autoStart?: boolean;
   draftTz?: string;
   slots: string[];
   scoring: 'std' | 'half' | 'ppr';
@@ -758,7 +760,7 @@ const summary = (l: PlayoffLeague, userId: string) => {
   return {
     id: l.id, name: l.name, season: l.season, status: l.draft.status, teams: l.teams.length,
     isCommissioner: l.commissionerId === userId, myTeam: mine?.name ?? null,
-    draftAt: l.settings.draftAt, updatedAt: l.updatedAt,
+    draftAt: l.settings.draftAt, draftStartAt: l.settings.draftStartAt ?? null, updatedAt: l.updatedAt,
     ...(row ? { myPlace: row.place, myPoints: Math.round(row.total * 10) / 10 } : {}),
     ...(mine && l.draft.status === 'live' ? { myTurn: teamOnClock(l) === mine.id, picksMade: l.draft.picks.length, totalPicks: totalPicks(l) } : {}),
     // The app's league card shows your roster filling up: one square per spot, colored by the player's position.
@@ -788,6 +790,11 @@ export interface PlayoffDeps {
   /** Live Activity pushes (the app's Lock Screen draft card). Returns tokens that are gone. */
   /** Keeps the server working after the answer is sent (Supabase EdgeRuntime.waitUntil). Absent = work inline. */
   later?: (job: Promise<unknown>) => void;
+  /** Draft room check-ins (who is here before the draft), kept outside the league so check-ins don't churn saves. */
+  lobby?: {
+    seen: (leagueId: string, teamId: string) => Promise<void>;
+    list: (leagueId: string) => Promise<Record<string, string>>;
+  };
   liveCard?: { send: (targets: { token: string; sandbox: boolean; event: 'update' | 'end'; state: Record<string, unknown> }[]) => Promise<string[]> };
   photos?: {
     check: (jpeg: Uint8Array) => Promise<'ok' | 'blocked'>;
@@ -861,9 +868,42 @@ async function refreshOutside(ctx: { now: () => Date; fetchJson: FetchJson }, de
   }
 }
 /** view() plus, for the organizer, whether they may feature it (the Setup checkbox only shows then). */
-async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string) {
-  const v = { ...view(l, userId), chatMedia: { gifs: !!deps.gifs, photos: !!deps.photos } };
+async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string, nowMs = Date.now()) {
+  const lobby = deps.lobby && roomOpen(l, nowMs) ? await deps.lobby.list(l.id).catch(() => ({})) : undefined;
+  const v = { ...view(l, userId), chatMedia: { gifs: !!deps.gifs, photos: !!deps.photos }, ...(lobby ? { lobby } : {}) };
   return v.isCommissioner ? { ...v, canFeature: (await featureOwner(deps)) === userId } : v;
+}
+
+/** The draft room opens this long before the set start time. */
+export const ROOM_OPEN_MS = 30 * 60 * 1000;
+/** Why the draft can't start yet, or null when it can. */
+function cantStart(l: PlayoffLeague) {
+  if (l.draft.status !== 'setup') return 'The draft already started.';
+  if (l.teams.length < 2) return 'Add at least 2 teams first.';
+  if (!l.settings.playoffTeams.length) return 'Pick the NFL playoff teams first.';
+  return null;
+}
+function startDraft(l: PlayoffLeague, nowIso: string) {
+  l.draft.order = [...l.draft.order.filter((tid) => l.teams.some((t) => t.id === tid))];
+  if (l.draft.order.length !== l.teams.length) l.draft.order = l.teams.map((t) => t.id);
+  l.draft.status = 'live'; l.draft.startedAt = nowIso; l.draft.clockAt = nowIso; l.draft.pausedLeft = null;
+}
+/**
+ * Starts the draft at its set time (unless the organizer turned that off). Only within 3 hours of the time,
+ * so a league nobody opened for days doesn't start itself out of the blue. True when it started.
+ */
+export function autoStartIfDue(l: PlayoffLeague, now: Date) {
+  const at = Date.parse(l.settings.draftStartAt ?? '');
+  if (!Number.isFinite(at) || l.settings.autoStart === false || cantStart(l)) return false;
+  const ms = now.getTime();
+  if (ms < at || ms > at + 3 * 3600 * 1000) return false;
+  startDraft(l, now.toISOString());
+  return true;
+}
+/** The draft room (check in, see who's here) is open from 30 minutes before the set time until the draft starts. */
+export function roomOpen(l: PlayoffLeague, nowMs: number) {
+  const at = Date.parse(l.settings.draftStartAt ?? '');
+  return l.draft.status === 'setup' && Number.isFinite(at) && nowMs >= at - ROOM_OPEN_MS;
 }
 
 /** Where the draft stands, to compare before and after a save. */
@@ -1056,8 +1096,10 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
         if (games?.length) league.nflGames = [...(league.nflGames ?? []).filter((g) => g.round !== round), ...games].sort((a, b) => a.date.localeCompare(b.date));
       }
     }
-    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs)];
-    if (JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
+    const clockBefore = clockKey(league);
+    const started = autoStartIfDue(league, ctx.now());
+    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(started ? draftAlerts(clockBefore, league, null) : [])];
+    if (!started && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
     if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;
     await sendAlerts(deps, notes);
@@ -1115,6 +1157,7 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
     s.draftStartAt = Number.isFinite(t) ? new Date(t).toISOString() : undefined;
     s.draftTz = s.draftStartAt ? str(body.draftTz, 60) || undefined : undefined;
   }
+  if ('autoStart' in body) s.autoStart = body.autoStart !== false;
   if ('scoring' in body) {
     const sc = str(body.scoring);
     if (!['std', 'half', 'ppr'].includes(sc)) return 'Scoring must be standard, half PPR or PPR.';
@@ -1279,6 +1322,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const cardBefore = cardKey(league);
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
+    if (autoStartIfDue(league, ctx.now())) dirty = true;
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
     // Slow outside data (ESPN bowls, the NFL race, Sleeper points) refreshes after the answer when the server
@@ -1297,7 +1341,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (dirty) await pushLiveCards(deps, cardBefore, league, ctx.now().getTime());
     // Started after this open's own save, so the background save doesn't collide with it.
     if (later) deps.later!(refreshOutside(ctx, deps, id).catch(() => {}));
-    return ok(await viewFor(deps, league, userId));
+    return ok(await viewFor(deps, league, userId, ctx.now().getTime()));
   }
   if (!action && method === 'DELETE') {
     const found = await deps.store.get(id);
@@ -1479,6 +1523,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const ids = [...new Set(body.ids.map((x) => str(x)))].filter((x) => pool.has(x)).slice(0, 50);
         l.queues = { ...(l.queues ?? {}), [team.id]: ids };
       });
+    case 'here': {
+      // Draft room check-in: from 30 minutes before the set time, members tap in so everyone sees who's here.
+      const found = await deps.store.get(id);
+      if (!found) return { status: 404, body: 'That playoff league was not found.' };
+      const l = found.league;
+      const team = l.teams.find((t) => t.ownerId === userId);
+      if (!team) return forbidden('Join the league to check in.');
+      if (!roomOpen(l, ctx.now().getTime())) return bad('The draft room opens 30 minutes before the draft.');
+      if (deps.lobby) await deps.lobby.seen(id, team.id).catch(() => {});
+      return ok({ lobby: deps.lobby ? await deps.lobby.list(id).catch(() => ({})) : {} });
+    }
     case 'leave':
       // A member leaves (no teamId, or their own), or the organizer removes any team.
       // Before the draft the team is deleted and its bowl game goes back in the pool.
@@ -1530,12 +1585,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     case 'start':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
-        if (l.draft.status !== 'setup') return bad('The draft already started.');
-        if (l.teams.length < 2) return bad('Add at least 2 teams first.');
-        if (!l.settings.playoffTeams.length) return bad('Pick the NFL playoff teams first.');
-        l.draft.order = [...l.draft.order.filter((tid) => l.teams.some((t) => t.id === tid))];
-        if (l.draft.order.length !== l.teams.length) l.draft.order = l.teams.map((t) => t.id);
-        l.draft.status = 'live'; l.draft.startedAt = now(); l.draft.clockAt = now(); l.draft.pausedLeft = null;
+        const why = cantStart(l);
+        if (why) return bad(why);
+        startDraft(l, now());
       });
     case 'pick':
       return mutate(ctx, deps, id, (l) => {
