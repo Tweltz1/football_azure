@@ -3,7 +3,11 @@ import { supabase } from '../supabaseClient';
 
 // Shown after someone opens a "reset your password" email: they're signed in by the link, so all that's
 // left is choosing the new password.
+// Apps whose reset email opens this web page (they have no new-password screen of their own).
+const APP_NAMES = { hoodprotocol: 'Hood Protocol' };
+
 const SetPassword = ({ onDone }) => {
+  const fromApp = APP_NAMES[typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('app') : ''];
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -29,7 +33,9 @@ const SetPassword = ({ onDone }) => {
         <h2 id="set-password-title">{saved ? 'Password saved' : 'Choose a new password'}</h2>
         {saved ? (
           <>
-            <p>From now on you can sign in with your email and this password, on the website and in the apps.</p>
+            <p>{fromApp
+              ? `Go back to ${fromApp} and sign in with your email and this new password.`
+              : 'From now on you can sign in with your email and this password, on the website and in the apps.'}</p>
             <button type="button" onClick={onDone}>Done</button>
           </>
         ) : (

@@ -1,0 +1,37 @@
+name: Sign-up and password reset check
+
+# Opens real confirmation and password-reset links (made with Supabase's admin API, no email sent) in a browser
+# and checks where people land, for Hood League, Weltzcraft Games, Fantasy Playoff Showdown, Hood Protocol and
+# Shop Stride. Test accounts are deleted at the end. Run it by hand, or it runs when the check itself changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/auth-e2e.mjs"
+      - ".github/workflows/auth-e2e.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser
+        run: |
+          npm init -y > /dev/null
+          npm install --no-save playwright@1.49.1 > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+      - name: Check sign-up and password reset
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/api-keys?reveal=true")
+          SERVICE_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
+          ANON_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key')
+          echo "::add-mask::$SERVICE_KEY"; echo "::add-mask::$ANON_KEY"
+          SUPABASE_URL="https://$SUPABASE_PROJECT_ID.supabase.co" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/auth-e2e.mjs
