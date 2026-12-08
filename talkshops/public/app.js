@@ -118,6 +118,52 @@
     ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: accountFetch } })
     : null;
 
+  // "Continue with Google" straight with Google, coming back through talkshops.app/auth/google, so Google's
+  // chooser says "to continue to talkshops.app" instead of the supabase.co address. Supabase then trades Google's
+  // ID token for a session (nonce checked). Switched by /auth/google-config.json; off or unreadable = old Supabase page.
+  const googleSignIn = (() => {
+    const CLIENT_ID = "702751253649-jb32iprmrugdkg2b3qclkoc0atkb5jvd.apps.googleusercontent.com";
+    const hex = (bytes) => Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+    const direct = async () => {
+      if (location.origin !== "https://talkshops.app" || !window.crypto?.subtle) return false;
+      try {
+        const res = await Promise.race([fetch("/auth/google-config.json", { cache: "no-store" }), new Promise((r) => setTimeout(() => r(null), 2500))]);
+        return Boolean(res && res.ok && (await res.json()).direct === true);
+      } catch (e) { return false; }
+    };
+    const start = async (returnTo) => {
+      const rawNonce = hex(crypto.getRandomValues(new Uint8Array(32)));
+      const state = "web." + hex(crypto.getRandomValues(new Uint8Array(16)));
+      let path = "/";
+      try { const u = new URL(returnTo, location.href); if (u.origin === location.origin) path = u.pathname + u.search; } catch (e) { /* keep / */ }
+      sessionStorage.setItem("ts-google", JSON.stringify({ state, rawNonce, returnTo: path }));
+      const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + "/auth/google", response_type: "id_token",
+        scope: "openid email profile", nonce: await sha256(rawNonce), state, prompt: "select_account" });
+      location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+    };
+    // Back from Google: finish signing in (onAuthStateChange then opens the shop).
+    const finish = async () => {
+      let back = null, pending = null;
+      try {
+        back = sessionStorage.getItem("ts-google-back");
+        if (!back) return;
+        pending = JSON.parse(sessionStorage.getItem("ts-google") || "null");
+        sessionStorage.removeItem("ts-google-back"); sessionStorage.removeItem("ts-google");
+      } catch (e) { return; }
+      const p = new URLSearchParams(back);
+      if (p.get("error") === "access_denied") return;
+      if (!p.get("id_token") || !pending || p.get("state") !== pending.state) {
+        if (p.get("error")) setTimeout(() => toast("Couldn't sign in with Google. " + (p.get("error_description") || p.get("error"))), 600);
+        return;
+      }
+      const { error } = await sb.auth.signInWithIdToken({ provider: "google", token: p.get("id_token"), nonce: pending.rawNonce });
+      if (error) setTimeout(() => toast("Couldn't sign in with Google. " + (error.message || error)), 600);
+    };
+    return { direct, start, finish };
+  })();
+  if (sb) googleSignIn.finish();
+
   // Set when this device was signed out by the server (newer sign-in elsewhere, an owner, or 14 days unused).
   let signedOutNote = "";
   try { signedOutNote = sessionStorage.getItem("ts-signed-out") || ""; sessionStorage.removeItem("ts-signed-out"); } catch (e) { /* private mode */ }
@@ -1401,6 +1447,7 @@
     if (t.id === "watchDemo") { ui.modal = "video"; renderLayer(); return; }
     if (t.id === "google") {
       if (!sb) return;
+      if (await googleSignIn.direct()) return googleSignIn.start(authRedirect());
       await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authRedirect(), queryParams: { prompt: "select_account" } } });
       return;
     }
