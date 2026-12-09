@@ -6,6 +6,7 @@ const { api, step } = require('./asc');
 const BUNDLE = 'com.weltzcraft.playoffs';
 const VERSION = '1.0.2';
 const WHATS_NEW = [
+  'New Live tab after the draft: this round\'s scoreboard, every game and whose players are on the field, updating live',
   'Draft room opens 30 minutes before the draft so you can see who is here, and the draft can start on its own at the set time',
   'Alerts on draft day, an hour before the draft, and 30 minutes before your players kick off',
   'Before the draft, Home shows bowl games, the draft order so far and the NFL playoff picture',
@@ -75,6 +76,6 @@ const contact = {
     return `${locs.length} language(s)`;
   };
   process.env.SHOWDOWN_VERSION = VERSION;
-  process.env.MIN_BUILD = process.env.MIN_BUILD || '59';
+  process.env.MIN_BUILD = process.env.MIN_BUILD || '61';
   require('./submit');
 }).catch((e) => { console.log('FAIL', e.message); process.exit(1); });
