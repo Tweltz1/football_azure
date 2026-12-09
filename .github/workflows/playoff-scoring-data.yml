@@ -1,0 +1,24 @@
+name: Playoff scoring data (temporary)
+on:
+  push:
+    branches: ['claude/playoff-scoring-check-*']
+    paths: ['scripts/scoring-check/fetch.mjs', '.github/workflows/playoff-scoring-data.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node scripts/scoring-check/fetch.mjs
+      - name: Save the data on a throwaway branch
+        run: |
+          tar czf /tmp/scoring-data.tgz scoring-data
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git checkout --orphan playoff-scoring-data
+          git rm -rq --cached . ; rm -rf -- * .github 2>/dev/null || true
+          cp /tmp/scoring-data.tgz .
+          git add scoring-data.tgz && git commit -qm "Sleeper 2025 stats for the scoring check"
+          git push -f origin playoff-scoring-data
