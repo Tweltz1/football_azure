@@ -2066,8 +2066,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const found = await deps.store.get(id);
         if (found && isComm(found.league)) {
           const copy = clone(found.league);
-          // "Update from ESPN now" goes back to ESPN's list even if the list was typed by hand.
-          copy.settings.bowlsManual = false;
+          // "Update from ESPN" refreshes games and scores; a list the organizer saved stays as they set it.
           if (await syncBowls(copy, ctx.fetchJson)) fresh = copy;
         }
       }
@@ -2086,7 +2085,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (sub === 'refresh') {
           if (!isComm(l)) return forbidden();
           if (!fresh) return bad("Couldn't reach ESPN for bowl games. Try again in a bit.");
-          l.bowlGames = fresh.bowlGames; l.settings.bowls = fresh.settings.bowls; l.settings.bowlsManual = false; l.bowlsCheckedAt = now();
+          l.bowlGames = fresh.bowlGames; if (!l.settings.bowlsManual) l.settings.bowls = fresh.settings.bowls; l.bowlsCheckedAt = now();
           for (const t of l.teams) { const f = fresh.teams.find((x) => x.id === t.id); if (f && f.bowl !== t.bowl && f.bowl && !l.teams.some((x) => x.bowl === f.bowl)) { t.bowl = f.bowl; t.bowlDrawn = f.bowlDrawn; } if (f && f.bowl === t.bowl) { t.bowlPoints = f.bowlPoints; t.bowlHigh = f.bowlHigh; t.bowlYards = f.bowlYards; } }
           if (fresh.orderSetBy === 'bowl' && l.draft.status === 'setup' && l.orderSetBy !== 'manual' && l.orderSetBy !== 'random') { l.draft.order = bowlOrder(l); l.orderSetBy = 'bowl'; }
           return;
