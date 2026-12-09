@@ -24,7 +24,7 @@ import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
 import PullRefresh from '../playoffapp/PullRefresh';
-import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
+import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, LiveIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
 import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
 import { TEAM_PICS, TeamPic } from './teamPics';
@@ -210,11 +210,13 @@ export function PlayoffLeaguePage() {
   const live = league?.draft?.status === 'live';
   // The 30 minutes before the draft: check every 5 seconds so the start shows right away.
   const room = !!league && draftRoomOpen(league);
+  // An NFL playoff game on now: points move, so check every 30 seconds.
+  const gameOn = !!league?.nflGames?.some((g) => g.state === 'in');
   useEffect(() => {
-    const ms = live ? 2500 : room ? 5000 : 60000;
+    const ms = live ? 2500 : room ? 5000 : gameOn ? 30000 : 60000;
     const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, ms);
     return () => clearInterval(timer);
-  }, [live, room, load]);
+  }, [live, room, gameOn, load]);
 
   // Coming back to the app or the browser tab: fetch right away, so changes made elsewhere (like the organizer's bowl draw) show at once.
   useEffect(() => {
@@ -259,9 +261,10 @@ export function PlayoffLeaguePage() {
     );
   }
 
-  // Chat always has its own tab. Draft is a tab until the draft is done, then the board moves to More.
+  // Chat always has its own tab. Draft is a tab until the draft is done; then that spot becomes Live (game days)
+  // and the board moves to More.
   const drafted = league.draft.status === 'done';
-  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], ...(drafted ? [] : [['draft', 'Draft', DraftIcon]]), ['chat', 'Chat', ChatIcon], ['standings', 'Standings', TrophyIcon]];
+  const main = [['home', 'Home', HomeIcon], ['myteam', 'My team', ShieldIcon], drafted ? ['live', 'Live', LiveIcon] : ['draft', 'Draft', DraftIcon], ['chat', 'Chat', ChatIcon], ['standings', 'Standings', TrophyIcon]];
   // More lists what matters now: bowl games and the mock draft before the draft, results after it. The NFL
   // bracket lives under Standings > Bracket (the 'bracket' page stays reachable from Home's shortcut).
   const more = [
@@ -335,6 +338,7 @@ export function PlayoffLeaguePage() {
 
       {current === 'home' && <Overview {...props} />}
       {current === 'draft' && <DraftRoom {...props} />}
+      {current === 'live' && <LiveTab {...props} />}
       {current === 'chat' && <section className="playoff-card playoff-chat-page"><DraftChat league={league} act={act} /></section>}
       {current === 'standings' && <Standings {...props} />}
       {current === 'rosters' && <Rosters {...props} />}
@@ -647,6 +651,84 @@ function GameDay({ league, row }) {
         );
       })}
     </section>
+  );
+}
+
+/** Live (the tab after the draft): this round's NFL games, every fantasy team's points this round, and whose
+ *  players are on the field right now. Points refresh on their own while a game is on. */
+function LiveTab({ league, teamName }) {
+  const games = league.nflGames || [];
+  const round = (games.find((g) => g.state === 'in') || games.find((g) => g.state === 'pre') || games[games.length - 1] || {}).round;
+  const inRound = games.filter((g) => g.round === round);
+  const status = (nfl) => { const g = inRound.find((x) => x.home === nfl || x.away === nfl); return g ? g.state : 'none'; };
+  const picks = league.draft.picks;
+  const rows = league.teams.map((t) => {
+    const mine = picks.filter((p) => p.teamId === t.id);
+    const pts = mine.reduce((sum, p) => sum + (playerPts(league, p.player.id, round) || 0), 0);
+    return {
+      team: t,
+      pts: Math.round(pts * 10) / 10,
+      now: mine.filter((p) => status(p.player.team) === 'in').length,
+      left: mine.filter((p) => status(p.player.team) === 'pre').length,
+    };
+  }).sort((a, b) => b.pts - a.pts || a.team.name.localeCompare(b.team.name));
+  const time = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const nick = (t) => NFL_NICK[t] || t;
+  if (!round) {
+    return (
+      <section className="playoff-card">
+        <h2>Live</h2>
+        <p className="playoff-muted">Game scores and everyone's points show here once the NFL playoff schedule is out.</p>
+      </section>
+    );
+  }
+  const order = { in: 0, pre: 1, post: 2 };
+  const shownGames = [...inRound].sort((a, b) => (order[a.state] - order[b.state]) || (Date.parse(a.date) - Date.parse(b.date)));
+  return (
+    <>
+      <section className="playoff-card pa-live">
+        <div className="playoff-head">
+          <h2>{round === 'SB' ? 'Super Bowl' : `${ROUND_NAMES[round] || 'Playoff'} round`}</h2>
+          {inRound.some((g) => g.state === 'in') && <span className="pa-live-dot">Games on now</span>}
+        </div>
+        <ol className="pa-live-board">
+          {rows.map((r, i) => (
+            <li key={r.team.id} className={r.team.id === league.myTeamId ? 'mine' : ''}>
+              <span className="pa-live-place">{i + 1}</span>
+              <TeamAvatar id={r.team.id} name={r.team.name} size={28} />
+              <span className="pa-live-name"><strong>{r.team.name}</strong><small>{[r.now ? `${r.now} playing now` : '', r.left ? `${r.left} still to play` : '', !r.now && !r.left ? 'Done this round' : ''].filter(Boolean).join(' · ')}</small></span>
+              <span className="pa-live-pts">{r.pts}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {shownGames.map((g) => {
+        const started = g.state !== 'pre';
+        const onField = picks.filter((p) => p.player.team === g.home || p.player.team === g.away);
+        const byTeam = league.teams.map((t) => ({ t, list: onField.filter((p) => p.teamId === t.id) })).filter((x) => x.list.length);
+        return (
+          <section key={g.id} className={`playoff-card pa-live-game${g.state === 'in' ? ' is-live' : ''}`}>
+            <div className="playoff-head">
+              <h3>{started ? `${nick(g.away)} ${g.awayScore ?? 0}, ${nick(g.home)} ${g.homeScore ?? 0}` : `${nick(g.away)} at ${nick(g.home)}`}</h3>
+              <small className="playoff-muted">{g.state === 'post' ? 'Final' : g.state === 'in' ? g.detail : time(g.date)}</small>
+            </div>
+            {byTeam.length ? (
+              <ul className="playoff-plain pa-live-owners">
+                {byTeam.map(({ t, list }) => (
+                  <li key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
+                    <span className="pa-live-owner">{teamName(t.id)}</span>
+                    <span className="pa-live-players">{list.map((p) => {
+                      const pts = playerPts(league, p.player.id, round);
+                      return <span key={p.player.id}><i className={`pos-${String(p.player.position).toLowerCase()}`} />{p.player.name}{started && <b>{pts != null ? pts : 0}</b>}</span>;
+                    })}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="playoff-muted">Nobody in the league has players in this game.</p>}
+          </section>
+        );
+      })}
+    </>
   );
 }
 
