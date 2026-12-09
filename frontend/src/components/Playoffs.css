@@ -883,3 +883,15 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .playoff-toasts .playoff-notice { background: #10301f; color: #9be7b8; }
 html.playoff-light .playoff-toasts .playoff-error { background: #fde8e7; color: #a4161a; }
 html.playoff-light .playoff-toasts .playoff-notice { background: #e3f6ea; color: #17643a; }
+
+/* Bowl games: sort switch and the organizer's "Games to use" checklist */
+.bowl-sort { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+.bowl-sort .playoff-link { padding: 0 2px; min-height: 0; }
+.bowl-sort .playoff-link.is-on { color: var(--text); font-weight: 700; text-decoration: none; }
+.pick-bowls-list { max-height: 60vh; overflow-y: auto; margin: 8px 0; }
+.pick-bowls-list li label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; cursor: pointer; }
+.pick-bowls-list li input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: 0 0 auto; margin-top: 1px; }
+.pick-bowls-list li span { display: flex; flex-direction: column; min-width: 0; }
+.pick-bowls-list li small { font-size: 0.8rem; }
+.pick-bowls-quick { font-size: 0.9rem; color: var(--muted); margin: 6px 0; }
+.pick-bowls-quick .playoff-link { padding: 0; min-height: 0; }

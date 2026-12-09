@@ -2280,9 +2280,9 @@ const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
 // ---- Bowl games (draft order) ------------------------------------------------
 
 // Organizer: give any team any bowl game (a game another team has swaps the two), or clear them all.
-function AssignBowls({ league, act, drawList, others, when, gameOf }) {
+function AssignBowls({ league, act, drawList, others, when, gameOf, sort }) {
   const [busy, setBusy] = useState('');
-  const options = [...drawList, ...others];
+  const options = [...sort.sortGames(drawList), ...sort.sortGames(others)];
   const assign = async (team, name) => {
     if (!name || name === team.bowl) return;
     const holder = league.teams.find((t) => t.id !== team.id && t.bowl === name);
@@ -2299,9 +2299,10 @@ function AssignBowls({ league, act, drawList, others, when, gameOf }) {
     <section className="playoff-card assign-bowls">
       <div className="playoff-head">
         <h2>Assign bowl games</h2>
+        <BowlSortSwitch by={sort.by} choose={sort.choose} />
         <button type="button" className="playoff-link" onClick={reset}>Reset all</button>
       </div>
-      <p className="playoff-muted">As the organizer you can give any team any game, even one that already kicked off (its score counts right away). Picking a game another team has swaps their two games.</p>
+      <p className="playoff-muted">As the organizer you can give any team any game, even one that already kicked off (its score counts right away). Picking a game another team has swaps their two games. Your league's games are listed first, then every other bowl.</p>
       <ul className="playoff-plain">
         {league.teams.map((t) => (
           <li key={t.id} className="assign-bowl-row">
@@ -2317,6 +2318,90 @@ function AssignBowls({ league, act, drawList, others, when, gameOf }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Bowl lists sort by kickoff (default) or A to Z; the choice is remembered on this device. */
+function useBowlSort() {
+  const [by, setBy] = useState(() => { try { return localStorage.getItem('playoff-bowl-sort') === 'name' ? 'name' : 'date'; } catch { return 'date'; } });
+  const choose = (v) => { setBy(v); try { localStorage.setItem('playoff-bowl-sort', v); } catch { /* private mode */ } };
+  const sortGames = (list) => [...list].sort((a, b) => {
+    if (by === 'name') return a.name.localeCompare(b.name);
+    const da = Date.parse(a.date), db = Date.parse(b.date);
+    return (Number.isFinite(da) ? da : Infinity) - (Number.isFinite(db) ? db : Infinity) || a.name.localeCompare(b.name);
+  });
+  return { by, choose, sortGames };
+}
+
+function BowlSortSwitch({ by, choose }) {
+  return (
+    <span className="bowl-sort" role="group" aria-label="Sort bowl games">
+      Sort by <button type="button" className={`playoff-link${by === 'date' ? ' is-on' : ''}`} aria-pressed={by === 'date'} onClick={() => choose('date')}>date</button>
+      {' or '}<button type="button" className={`playoff-link${by === 'name' ? ' is-on' : ''}`} aria-pressed={by === 'name'} onClick={() => choose('name')}>name</button>
+    </span>
+  );
+}
+
+/** Midnight UTC on the second Saturday of January after the season (NFL Wild Card weekend), same as the server. */
+function wildCardStart(season) {
+  const jan1 = new Date(Date.UTC(season + 1, 0, 1));
+  const firstSat = 1 + ((6 - jan1.getUTCDay() + 7) % 7);
+  return Date.UTC(season + 1, 0, firstSat + 7);
+}
+
+/** Organizer, Setup > Bowl games: tick the games this league uses (every ESPN bowl is listed) and save the list. */
+function PickBowlGames({ league, act, gameOf, when, sort }) {
+  const s = league.settings;
+  const games = league.bowlGames || [];
+  const added = (s.bowlsAdded || []).map((a) => gameOf(a.name)).filter(Boolean);
+  const all = [...games, ...added.filter((a) => !games.some((g) => g.name === a.name))];
+  for (const name of s.bowls || []) if (!all.some((g) => g.name === name)) all.push({ name });
+  const held = new Set(league.teams.map((t) => t.bowl).filter(Boolean));
+  const saved = (s.bowls || []).join('\n');
+  const [chosen, setChosen] = useState(() => new Set(s.bowls || []));
+  const [edited, setEdited] = useState(false);
+  useEffect(() => { if (!edited) setChosen(new Set(s.bowls || [])); }, [saved, edited]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cutoff = wildCardStart(league.season);
+  const late = (g) => Number.isFinite(Date.parse(g.date)) && Date.parse(g.date) >= cutoff;
+  const set = (next) => { setChosen(next); setEdited(true); };
+  const toggle = (name) => { const next = new Set(chosen); if (next.has(name)) next.delete(name); else next.add(name); set(next); };
+  const keep = (list) => new Set([...list.map((g) => g.name), ...held]);
+  const count = new Set([...chosen, ...held]).size;
+  const save = async () => {
+    const list = sort.sortGames(all.filter((g) => chosen.has(g.name) || held.has(g.name))).map((g) => g.name);
+    if (await act('settings', { bowls: list }, `Saved ${list.length} bowl games.`)) setEdited(false);
+  };
+  return (
+    <section className="playoff-card pick-bowls">
+      <div className="playoff-head">
+        <h2>Games to use</h2>
+        <BowlSortSwitch by={sort.by} choose={sort.choose} />
+      </div>
+      <p className="playoff-muted">Every college bowl game ESPN lists is here. Tick the ones your league uses: the draw, switching and trading only use these. Your list is saved and stays as you set it.</p>
+      <p className="pick-bowls-quick">
+        Tick <button type="button" className="playoff-link" onClick={() => set(keep(all.filter((g) => !late(g))))}>every game before the NFL playoffs</button>,{' '}
+        <button type="button" className="playoff-link" onClick={() => set(keep(all))}>all</button> or{' '}
+        <button type="button" className="playoff-link" onClick={() => set(keep([]))}>none</button>
+      </p>
+      <ul className="playoff-plain pick-bowls-list">
+        {sort.sortGames(all).map((g) => {
+          const isHeld = held.has(g.name);
+          return (
+            <li key={g.id || g.name}>
+              <label>
+                <input type="checkbox" checked={chosen.has(g.name) || isHeld} disabled={isHeld} onChange={() => toggle(g.name)} />
+                <span>{g.name}<small className="playoff-muted">{[when(g), isHeld ? 'a team has it' : '', late(g) ? 'after the NFL playoffs start' : ''].filter(Boolean).join(' · ')}</small></span>
+              </label>
+            </li>
+          );
+        })}
+        {!all.length && <li className="playoff-muted">ESPN hasn't listed the bowl games yet. Tap Update from ESPN.</li>}
+      </ul>
+      <div className="playoff-row">
+        <button type="button" className="playoff-primary" disabled={!edited || !count} onClick={save}>Save list ({count})</button>
+        {count < league.teams.length && <span className="playoff-muted">Pick at least {league.teams.length}, one per team.</span>}
+      </div>
     </section>
   );
 }
@@ -2348,7 +2433,9 @@ function Bowls({ league, act, teamName, go }) {
   const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
   const assigned = league.teams.some((t) => t.bowl);
   const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
-  const { gameOf, drawList, when } = useBowlData(league);
+  const { gameOf, drawList: rawList, when } = useBowlData(league);
+  const sort = useBowlSort();
+  const drawList = sort.sortGames(rawList);
   return (
     <>
       <section className="playoff-card">
@@ -2362,7 +2449,7 @@ function Bowls({ league, act, teamName, go }) {
         )}
         {!assigned && (
           <>
-            <p><strong>Not handed out yet.</strong> The {drawList.length} games in the draw:</p>
+            <p><strong>Not handed out yet.</strong> The {drawList.length} games in the draw: <BowlSortSwitch by={sort.by} choose={sort.choose} /></p>
             <ul className="playoff-plain playoff-bowl-list">
               {drawList.map((g) => (
                 <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small></li>
@@ -2392,7 +2479,10 @@ function Bowls({ league, act, teamName, go }) {
 
       {myTeam && open && assigned && (
         <section className="playoff-card">
-          <h2>Switch your bowl game</h2>
+          <div className="playoff-head">
+            <h2>Switch your bowl game</h2>
+            <BowlSortSwitch by={sort.by} choose={sort.choose} />
+          </div>
           {bowlLocked(gameOf(myTeam.bowl)) ? (
             <p>Your game, the <strong>{myTeam.bowl}</strong>, already kicked off, so it's locked in.{myTeam.bowlPoints != null ? ` Final total: ${myTeam.bowlPoints}.` : ''}</p>
           ) : (
@@ -2457,13 +2547,7 @@ function Bowls({ league, act, teamName, go }) {
 function SetupBowls({ league, act, teams, setTeams, saveTeams }) {
   const s = league.settings;
   const { gameOf, drawList, others, when } = useBowlData(league);
-  const [list, setList] = useState((s.bowls || []).join('\n'));
-  const [listEdited, setListEdited] = useState(false);
-  // The draw list can fill in after this page opens (ESPN loads in the background): keep the box in step until it's edited,
-  // so saving never sends an empty or old list.
-  const savedList = (s.bowls || []).join('\n');
-  useEffect(() => { if (!listEdited) setList(savedList); }, [savedList, listEdited]);
-  const [addPick, setAddPick] = useState('');
+  const sort = useBowlSort();
   const [custom, setCustom] = useState({ name: '', date: '' });
   const setup = league.draft.status === 'setup';
   const open = setup && s.bowlTradesOpen !== false;
@@ -2483,44 +2567,22 @@ function SetupBowls({ league, act, teams, setTeams, saveTeams }) {
         <div className="playoff-row">
           <button type="button" className="playoff-primary" disabled={!league.teams.length} onClick={draw}>{assigned ? 'Draw again' : 'Draw bowl games'}</button>
           <button type="button" onClick={() => act('settings', { bowlTradesOpen: !open }, open ? 'Trades closed.' : 'Trades open.')}>{open ? 'Close trades' : 'Open trades'}</button>
-          <button type="button" onClick={() => act('bowls/refresh', {}, 'Bowl games updated.')}>Update from ESPN</button>
+          <button type="button" onClick={() => act('bowls/refresh', {}, 'Bowl games and scores updated.')}>Update from ESPN</button>
         </div>
       </section>
 
-      {league.teams.length > 0 && <AssignBowls league={league} act={act} drawList={drawList} others={others} when={when} gameOf={gameOf} />}
+      {league.teams.length > 0 && <AssignBowls league={league} act={act} drawList={drawList} others={others} when={when} gameOf={gameOf} sort={sort} />}
+
+      <PickBowlGames league={league} act={act} gameOf={gameOf} when={when} sort={sort} />
 
       <section className="playoff-card">
-        <h2>Games in the draw</h2>
-        <ul className="playoff-plain playoff-bowl-list">
-          {drawList.map((g) => (
-            <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{when(g)}</small><button type="button" className="bowl-x" aria-label={`Take out ${g.name}`} title="Take out of the draw" onClick={() => act('bowls/remove', { name: g.name }, `${g.name} taken out.`)}>✕</button></li>
-          ))}
-        </ul>
-        {others.length > 0 && (
-          <div className="playoff-row">
-            <select value={addPick} onChange={(e) => setAddPick(e.target.value)} aria-label="Bowl game to add">
-              <option value="">Add an ESPN game…</option>
-              {others.map((g) => <option key={g.id || g.name} value={g.name}>{g.name} ({when(g)})</option>)}
-            </select>
-            <button type="button" className="playoff-primary" disabled={!addPick} onClick={async () => { if (await act('bowls/add', { name: addPick }, `${addPick} added.`)) setAddPick(''); }}>Add</button>
-          </div>
-        )}
-        <details className="playoff-sub">
-          <summary>Add a game that isn't on ESPN</summary>
-          <div className="playoff-row">
+        <h2>A game that isn't on ESPN</h2>
+        <div className="playoff-row">
             <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Game name" aria-label="Game name" maxLength={80} />
             <input type="datetime-local" value={custom.date} onChange={(e) => setCustom({ ...custom, date: e.target.value })} aria-label="Kickoff" />
             <button type="button" className="playoff-primary" disabled={!custom.name.trim() || !custom.date} onClick={async () => { if (await act('bowls/add', { name: custom.name.trim(), date: new Date(custom.date).toISOString() }, `${custom.name.trim()} added.`)) setCustom({ name: '', date: '' }); }}>Add</button>
-          </div>
-        </details>
-        <details className="playoff-sub">
-          <summary>Edit the whole list as text</summary>
-          <label className="playoff-block">One game per line, at least one per team
-            <textarea rows={6} value={list} onChange={(e) => { setList(e.target.value); setListEdited(true); }} />
-          </label>
-          <button type="button" onClick={async () => { if (await act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')) setListEdited(false); }}>Save bowl list</button>
-        </details>
-        <p className="playoff-muted">Your changes stay when the list updates from ESPN. A game someone already has can't be taken out.</p>
+        </div>
+        <p className="playoff-muted">Type a name and kickoff time. It goes straight into your league's games.</p>
       </section>
 
       <section className="playoff-card">
