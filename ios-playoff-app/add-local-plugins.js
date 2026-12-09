@@ -1,9 +1,10 @@
 // `cap sync` lists only npm plugins in the app's capacitor.config.json (packageClassList), and Capacitor
-// loads the native plugins named there at startup. Add the app's own plugins (ios/App/App/*.swift) too.
+// loads the native plugins named there at startup. Add the app's own plugins (ios/App/App/*.swift) too: a plugin
+// missing here is invisible to the page (registerPluginInstance alone does not expose it), so list every new one.
 const fs = require('fs');
 const path = require('path');
 
-const LOCAL_PLUGINS = ['AuthSessionPlugin', 'PushPlugin', 'ShowdownHapticsPlugin'];
+const LOCAL_PLUGINS = ['AuthSessionPlugin', 'PushPlugin', 'ShowdownHapticsPlugin', 'DraftCardPlugin'];
 const file = path.join(__dirname, 'ios/App/App/capacitor.config.json');
 const config = JSON.parse(fs.readFileSync(file, 'utf8'));
 config.packageClassList = [...new Set([...(config.packageClassList || []), ...LOCAL_PLUGINS])];
