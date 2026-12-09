@@ -870,3 +870,7 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .draft-room li > span:not(.team-avatar) { flex: 1; font-weight: 600; }
 .draft-room .team-avatar { flex: none; }
 .draft-room li.is-here small { color: #34c759; font-weight: 600; }
+
+/* Organizer picking for another team: blue buttons + a clear line, so it never looks like your own pick */
+.playoff-players button.is-proxy, .pa-app .playoff-players button.is-proxy, button.is-proxy { background: #2f6fed; color: #fff; white-space: nowrap; }
+.proxy-note { display: block; color: #2f6fed; font-weight: 600; }
