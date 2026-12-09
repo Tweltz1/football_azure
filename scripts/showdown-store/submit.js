@@ -4,7 +4,7 @@
 const { api, step } = require('./asc');
 
 const BUNDLE = 'com.weltzcraft.playoffs';
-const VERSION = '1.0';
+const VERSION = process.env.SHOWDOWN_VERSION || '1.0';
 const BUILD = process.env.MIN_BUILD || '19'; // chat report/hide/delete + name + light/dark fixes; newer is fine
 const one = (type, id) => ({ data: { type, id } });
 
@@ -37,6 +37,9 @@ const one = (type, id) => ({ data: { type, id } });
     v.attributes.appStoreState = (await api(`/v1/appStoreVersions/${v.id}`)).data.attributes.appStoreState;
   }
   if (!['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED'].includes(v.attributes.appStoreState)) { console.log('Not editable now; nothing to do.'); return; }
+
+  // A caller (submit-102.js) can refresh What's New here, once a pulled-back version is editable again.
+  if (global.beforeAttach) await step("What's New (after pull back)", () => global.beforeAttach(v));
 
   await step('attach newest build', async () => {
     for (let i = 0; i < 50; i++) {
