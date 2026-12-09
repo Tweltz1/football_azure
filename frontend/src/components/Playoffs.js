@@ -164,6 +164,7 @@ export function PlayoffLeaguePage() {
   const [tab, setTab] = useState(null);
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [setupSection, setSetupSection] = useState(null);
   const [needLogin, setNeedLogin] = useState(false);
 
   // Every fetch and action gets a number; an answer older than one already shown is dropped. Without this a
@@ -275,8 +276,11 @@ export function PlayoffLeaguePage() {
   ];
   const all = [...main.map(([k]) => k), ...more.map(([k]) => k), 'bracket', 'mock'];
   const current = all.includes(tab) ? tab : (league.draft.status === 'live' ? 'draft' : 'home');
-  const go = (key) => {
+  // 'setup/bowls' opens one Setup section; plain 'setup' opens Setup's list.
+  const go = (target) => {
+    const [key, section = null] = String(target).split('/');
     if (key !== current) haptic('select');
+    if (key === 'setup') setSetupSection(section);
     setTab(key); setMoreOpen(false); window.scrollTo(0, 0);
     // A copy older than 15 seconds (or the saved one shown at launch) gets a fresh fetch on every tab change.
     if (league.cached || !league.loadedAt || Date.now() - league.loadedAt > 15000) load();
@@ -289,10 +293,14 @@ export function PlayoffLeaguePage() {
   return (
     <TeamLooks.Provider value={looks}>
     <div className="playoff-page playoff-league">
-      <AppNavBar />
+      <AppNavBar title={current === 'home' ? '' : league.name} />
       <PullRefresh onRefresh={load} />
       <OnClockBuzz league={league} />
-      <header className="playoff-top playoff-hero">
+      {/* The full league card is on Home; other tabs show the name in the bar at the top so the page starts right away. */}
+      {current !== 'home' && league.draft.status === 'live' && current !== 'draft' && (
+        <button type="button" className="playoff-live-bar" onClick={() => go('draft')}>Draft is live · {teamName(league.onClock)} is up<span aria-hidden="true">›</span></button>
+      )}
+      {current === 'home' && <header className="playoff-top playoff-hero">
         <div className="playoff-hero-main">
           <p className="playoff-hero-kicker">🏆 {league.season}-{String(league.season + 1).slice(2)} NFL playoffs</p>
           <h1>{league.name}</h1>
@@ -306,10 +314,7 @@ export function PlayoffLeaguePage() {
             )}
           </div>
         </div>
-        {league.draft.status === 'live' && current !== 'draft' && current !== 'home' && (
-          <button type="button" className="playoff-live-pill" onClick={() => go('draft')}>● Draft is live · Join</button>
-        )}
-      </header>
+      </header>}
 
       {!league.guest && league.featured && !league.myTeamId && !league.isCommissioner && (
         <div className="playoff-guest"><span>👀 This league is here so you can look around. It's view only.</span></div>
@@ -340,7 +345,7 @@ export function PlayoffLeaguePage() {
       {current === 'bowls' && <Bowls {...props} />}
       {current === 'scoring' && <Scoring {...props} />}
       {current === 'pay' && <BuyIn {...props} />}
-      {current === 'setup' && <Setup {...props} />}
+      {current === 'setup' && <Setup {...props} section={setupSection} setSection={(k) => { setSetupSection(k); window.scrollTo(0, 0); }} />}
 
       {moreOpen && (
         <div className="playoff-more-sheet" role="menu">
@@ -401,10 +406,11 @@ function AlertsAsk({ league }) {
 }
 
 // Fantasy Playoff Showdown app: iPhone-style bar with Back to Leagues.
-function AppNavBar() {
+function AppNavBar({ title = '' }) {
   return (
     <nav className="pa-navbar is-sticky">
       <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>
+      {title && <span className="pa-navbar-title">{title}</span>}
     </nav>
   );
 }
@@ -652,11 +658,11 @@ function Overview({ league, act, teamName, go }) {
   const bowlsDrawn = league.teams.length > 0 && league.teams.every((t) => t.bowl);
   const bowlsScored = bowlsDrawn && league.teams.every((t) => t.bowlPoints != null);
   const steps = [
-    { done: league.teams.length >= 2, label: `Invite everyone (${league.teams.length} joined)`, tab: 'setup' },
-    { done: s.playoffTeams.length >= 12, label: 'Pick the NFL playoff teams', tab: 'setup' },
-    { done: bowlsDrawn, label: 'Hand out bowl games', tab: 'bowls' },
+    { done: league.teams.length >= 2, label: `Invite everyone (${league.teams.length} joined)`, tab: 'setup/invite' },
+    { done: s.playoffTeams.length >= 12, label: 'Pick the NFL playoff teams', tab: 'setup/nfl' },
+    { done: bowlsDrawn, label: 'Hand out bowl games', tab: 'setup/bowls' },
     { done: bowlsScored, label: 'Bowl games played (scores fill in on their own)', tab: 'bowls' },
-    { done: status !== 'setup', label: 'Start the draft', tab: 'setup' },
+    { done: status !== 'setup', label: 'Start the draft', tab: 'setup/teams' },
   ];
   const row = league.standings.find((r) => r.teamId === league.myTeamId);
   const leader = league.standings[0];
@@ -907,7 +913,6 @@ function LeagueStandings({ league, act }) {
           {league.eliminated.map((t) => <span key={t} className="elim-team"><TeamMark team={t} size={18} />{t}</span>)}
         </div>
       )}
-      {league.isCommissioner && <Eliminated league={league} act={act} />}
     </section>
   );
 }
@@ -920,8 +925,7 @@ function Eliminated({ league, act }) {
     act('eliminated', { teams: next });
   };
   return (
-    <div className="playoff-sub">
-      <h3>Knocked out (organizer)</h3>
+    <div>
       <p className="playoff-muted">Teams that lose are marked out on their own once ESPN has the final. Tap a team to fix it by hand. Its players show as Eliminated; their points so far still count.</p>
       <div className="playoff-chips">
         {teams.map((t) => (
@@ -1443,7 +1447,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                   ? <button type="button" onClick={() => act('pause', { resume: true }, 'Draft resumed.')}>Resume</button>
                   : <button type="button" onClick={() => act('pause', {}, 'Draft paused. Only you can pick until you resume.')}>Pause</button>}
                 {pickCount > 0 && <button type="button" onClick={() => { if (window.confirm(`Undo pick ${pickCount}: ${last?.player.name} to ${teamName(last?.teamId)}?`)) act('undo', {}, `Pick ${pickCount} undone. ${last?.player.name} is back in the pool.`); }}>Undo</button>}
-                <button type="button" className="playoff-link" onClick={() => go('setup')}>Backups</button>
+                <button type="button" className="playoff-link" onClick={() => go('setup/backups')}>Backups</button>
               </div>
             )}
           </div>
@@ -2163,16 +2167,14 @@ export function SbGuess({ league, act, compact = false }) {
 
 const AUTO_CHALLENGES = ['wc-def', 'wc-elim', 'div-td', 'div-yds', 'conf-pts', 'conf-low', 'sb-guess', 'sb-late'];
 
-function Challenges({ league, act, teamName }) {
+function Challenges({ league, act, teamName, go }) {
   const s = league.settings;
-  const [final, setFinal] = useState({ winner: league.finalScore?.winner || '', winnerScore: league.finalScore?.winnerScore ?? '', loserScore: league.finalScore?.loserScore ?? '' });
-  const playoffTeams = s.playoffTeams.map((t) => t.team);
-
-  const setWinners = (key, winners) => act('challenge', { key, winners });
-
   return (
     <>
-      <p className="playoff-muted playoff-page-note">Winners fill in on their own from the stats once each round's games are over.</p>
+      <p className="playoff-muted playoff-page-note">
+        Winners fill in on their own from the stats once each round's games are over.
+        {league.isCommissioner && <> To pick or change a winner, or enter the Super Bowl final, go to <button type="button" className="playoff-link" onClick={() => go('setup/results')}>Setup › Results</button>.</>}
+      </p>
       {ROUNDS.map((round) => {
         const list = s.challenges.filter((c) => c.round === round);
         if (!list.length) return null;
@@ -2199,18 +2201,6 @@ function Challenges({ league, act, teamName }) {
                     <p className="playoff-muted">{AUTO_CHALLENGES.includes(c.key) ? 'Not played yet.' : 'No winner yet. The organizer picks this one.'}</p>
                   )}
                   {tip && winners.length > 0 && !sameSet(tip.teamIds, winners) && <p className="playoff-muted">From the stats: {tip.teamIds.map(teamName).join(' and ')} ({tip.why})</p>}
-                  {league.isCommissioner && tip && !sameSet(tip.teamIds, winners) && <div className="playoff-chips"><button type="button" className="playoff-primary" onClick={() => setWinners(c.key, tip.teamIds)}>Use that</button></div>}
-                  {league.isCommissioner && (
-                    <details className="playoff-sub challenge-pick">
-                      <summary>{winners.length ? 'Change the winner' : 'Pick the winner'}</summary>
-                      <div className="playoff-chips">
-                        {league.teams.map((t) => (
-                          <button key={t.id} type="button" className={`playoff-toggle ${winners.includes(t.id) ? 'is-on' : ''}`}
-                            onClick={() => setWinners(c.key, winners.includes(t.id) ? winners.filter((x) => x !== t.id) : [...winners, t.id])}>{t.name}</button>
-                        ))}
-                      </div>
-                    </details>
-                  )}
                 </div>
               );
             })}
@@ -2228,18 +2218,59 @@ function Challenges({ league, act, teamName }) {
           {!league.teams.some((t) => t.prediction) && <li className="playoff-muted">No guesses yet.</li>}
         </ul>
         {league.finalScore && <p><strong>Final: {league.finalScore.winner} won {league.finalScore.winnerScore}-{league.finalScore.loserScore}</strong></p>}
-        {league.isCommissioner && (
-          <form className="playoff-row playoff-sub" onSubmit={(e) => { e.preventDefault(); act('final', final, 'Final score saved.'); }}>
-            <span className="playoff-muted">Final score (organizer):</span>
-            <select value={final.winner} onChange={(e) => setFinal({ ...final, winner: e.target.value })} aria-label="Super Bowl winner">
-              <option value="">Winner</option>
-              {playoffTeams.map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <input type="number" min="0" value={final.winnerScore} onChange={(e) => setFinal({ ...final, winnerScore: e.target.value })} placeholder="Winner" aria-label="Winner final score" />
-            <input type="number" min="0" value={final.loserScore} onChange={(e) => setFinal({ ...final, loserScore: e.target.value })} placeholder="Loser" aria-label="Loser final score" />
-            <button type="submit">Save</button>
-          </form>
-        )}
+      </section>
+    </>
+  );
+}
+
+/** Organizer, Setup > Results: knocked-out NFL teams, challenge winners and the Super Bowl final. */
+function SetupResults({ league, act, teamName }) {
+  const s = league.settings;
+  const [final, setFinal] = useState({ winner: league.finalScore?.winner || '', winnerScore: league.finalScore?.winnerScore ?? '', loserScore: league.finalScore?.loserScore ?? '' });
+  const playoffTeams = s.playoffTeams.map((t) => t.team);
+  const setWinners = (key, winners) => act('challenge', { key, winners }, 'Winner saved.');
+  return (
+    <>
+      <section className="playoff-card">
+        <h2>Knocked out</h2>
+        {playoffTeams.length ? <Eliminated league={league} act={act} /> : <p className="playoff-muted">Pick the NFL playoff teams first.</p>}
+      </section>
+      <section className="playoff-card">
+        <h2>Challenge winners</h2>
+        <p className="playoff-muted">Most fill in on their own from the stats. Pick one here only to fix it or when the stats can't decide.</p>
+        {ROUNDS.map((round) => s.challenges.filter((c) => c.round === round).map((c) => {
+          const winners = league.challenges[c.key]?.winners || [];
+          const tip = league.suggestions[c.key];
+          return (
+            <div key={c.key} className="playoff-challenge">
+              <strong>{ROUND_NAMES[round]}: {c.title}</strong>
+              <p className="playoff-muted">{winners.length ? `Winner: ${winners.map(teamName).join(' and ')}` : 'No winner yet.'}{tip && !sameSet(tip.teamIds, winners) ? ` The stats say ${tip.teamIds.map(teamName).join(' and ')}.` : ''}</p>
+              {tip && !sameSet(tip.teamIds, winners) && <div className="playoff-chips"><button type="button" className="playoff-primary" onClick={() => setWinners(c.key, tip.teamIds)}>Use the stats</button></div>}
+              <details className="playoff-sub challenge-pick">
+                <summary>{winners.length ? 'Change the winner' : 'Pick the winner'}</summary>
+                <div className="playoff-chips">
+                  {league.teams.map((t) => (
+                    <button key={t.id} type="button" className={`playoff-toggle ${winners.includes(t.id) ? 'is-on' : ''}`}
+                      onClick={() => setWinners(c.key, winners.includes(t.id) ? winners.filter((x) => x !== t.id) : [...winners, t.id])}>{t.name}</button>
+                  ))}
+                </div>
+              </details>
+            </div>
+          );
+        }))}
+      </section>
+      <section className="playoff-card">
+        <h2>Super Bowl final</h2>
+        <p className="playoff-muted">Fills in on its own once ESPN has the final. Type it here if it doesn't.</p>
+        <form className="playoff-row" onSubmit={(e) => { e.preventDefault(); act('final', final, 'Final score saved.'); }}>
+          <select value={final.winner} onChange={(e) => setFinal({ ...final, winner: e.target.value })} aria-label="Super Bowl winner">
+            <option value="">Winner</option>
+            {playoffTeams.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <input type="number" min="0" value={final.winnerScore} onChange={(e) => setFinal({ ...final, winnerScore: e.target.value })} placeholder="Winner" aria-label="Winner final score" />
+          <input type="number" min="0" value={final.loserScore} onChange={(e) => setFinal({ ...final, loserScore: e.target.value })} placeholder="Loser" aria-label="Loser final score" />
+          <button type="submit">Save</button>
+        </form>
       </section>
     </>
   );
@@ -2291,30 +2322,15 @@ function AssignBowls({ league, act, drawList, others, when, gameOf }) {
   );
 }
 
-function Bowls({ league, act, teamName }) {
+/** What every bowl screen needs: ESPN's games, the draw list (with the organizer's edits) and a short "when". */
+function useBowlData(league) {
   const s = league.settings;
-  const offers = league.bowlOffers || [];
-  const myTeam = league.teams.find((t) => t.id === league.myTeamId);
-  const [target, setTarget] = useState('');
-  const [list, setList] = useState((s.bowls || []).join('\n'));
-  const [listEdited, setListEdited] = useState(false);
-  // The draw list can fill in after this page opens (ESPN loads in the background): keep the box in step until it's edited,
-  // so saving never sends an empty or old list.
-  const savedList = (s.bowls || []).join('\n');
-  useEffect(() => { if (!listEdited) setList(savedList); }, [savedList, listEdited]);
-  const [swap, setSwap] = useState({ a: '', b: '' });
-  const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
-  const assigned = league.teams.some((t) => t.bowl);
-  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
   const games = league.bowlGames || [];
   const added = s.bowlsAdded || [];
   const gameOf = (name) => games.find((g) => g.name === name) || (() => { const a = added.find((x) => x.name === name); return a ? { name, date: a.date, state: a.date && Date.parse(a.date) <= Date.now() ? 'in' : 'pre', custom: true } : null; })();
   // The draw list (games before the NFL playoffs, with the organizer's edits); members pick from these.
   const drawList = (s.bowls || []).map((name) => gameOf(name) || { name });
   const others = games.filter((g) => !(s.bowls || []).includes(g.name));
-  const [addPick, setAddPick] = useState('');
-  const [custom, setCustom] = useState({ name: '', date: '' });
-  const canEdit = league.isCommissioner && league.draft.status === 'setup';
   const when = (g) => {
     if (!g) return '';
     if (g.state === 'post') return 'Final';
@@ -2322,24 +2338,35 @@ function Bowls({ league, act, teamName }) {
     const d = new Date(g.date);
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   };
-  const draw = () => {
-    if (assigned && !window.confirm('Draw new bowl games for every team? This replaces the current ones and any trades.')) return;
-    act('bowls/random', {}, 'Bowl games drawn.');
-  };
+  return { games, gameOf, drawList, others, when };
+}
+
+function Bowls({ league, act, teamName, go }) {
+  const s = league.settings;
+  const offers = league.bowlOffers || [];
+  const myTeam = league.teams.find((t) => t.id === league.myTeamId);
+  const [target, setTarget] = useState('');
+  const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
+  const assigned = league.teams.some((t) => t.bowl);
+  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
+  const { gameOf, drawList, when } = useBowlData(league);
   return (
     <>
       <section className="playoff-card">
         <div className="playoff-head">
           <h2>Bowl games</h2>
-          <span className="playoff-muted">{open ? 'Trades open' : 'Trades closed'}</span>
+          <span className="playoff-muted">{league.draft.status !== 'setup' ? 'Locked' : open ? 'Trades open' : 'Trades closed'}</span>
         </div>
-        <p className="playoff-muted">Each team draws one of the college bowl games played before the NFL playoffs start. The highest total score picks first; ties go to the higher single-team score, then total offense. Once games are handed out, you can switch to any game nobody else has, or trade with another team, as often as you like until your game kicks off. After kickoff it's locked and its score counts for you. Games and final scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
+        <p className="playoff-muted">Each team gets one college bowl game played before the NFL playoffs. The highest total score picks first in the draft; ties go to the higher single-team score, then total offense. Until your game kicks off you can switch to any open game or trade with another team. Scores come in on their own{league.bowlsCheckedAt ? ` (checked ${new Date(league.bowlsCheckedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : ''}.</p>
+        {league.isCommissioner && league.draft.status === 'setup' && (
+          <p className="playoff-muted">To hand out, assign or edit games, go to <button type="button" className="playoff-link" onClick={() => go('setup/bowls')}>Setup › Bowl games</button>.</p>
+        )}
         {!assigned && (
           <>
             <p><strong>Not handed out yet.</strong> The {drawList.length} games in the draw:</p>
             <ul className="playoff-plain playoff-bowl-list">
               {drawList.map((g) => (
-                <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small>{canEdit && <button type="button" className="bowl-x" aria-label={`Take out ${g.name}`} title="Take out of the draw" onClick={() => act('bowls/remove', { name: g.name }, `${g.name} taken out.`)}>✕</button>}</li>
+                <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{g.matchup && g.matchup !== 'TBD vs TBD' ? `${g.matchup} · ` : ''}{when(g)}</small></li>
               ))}
             </ul>
           </>
@@ -2362,38 +2389,7 @@ function Bowls({ league, act, teamName }) {
             </table>
           </div>
         )}
-        {canEdit && (
-          <details className="playoff-sub bowl-edit">
-            <summary>Add or take out bowl games</summary>
-            {assigned && (
-              <ul className="playoff-plain playoff-bowl-list">
-                {drawList.map((g) => (
-                  <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{when(g)}</small><button type="button" className="bowl-x" aria-label={`Take out ${g.name}`} title="Take out of the draw" onClick={() => act('bowls/remove', { name: g.name }, `${g.name} taken out.`)}>✕</button></li>
-                ))}
-              </ul>
-            )}
-            {others.length > 0 && (
-              <div className="playoff-row">
-                <select value={addPick} onChange={(e) => setAddPick(e.target.value)} aria-label="Bowl game to add">
-                  <option value="">Add an ESPN game…</option>
-                  {others.map((g) => <option key={g.id || g.name} value={g.name}>{g.name} ({when(g)})</option>)}
-                </select>
-                <button type="button" className="playoff-primary" disabled={!addPick} onClick={async () => { if (await act('bowls/add', { name: addPick }, `${addPick} added.`)) setAddPick(''); }}>Add</button>
-              </div>
-            )}
-            <p className="playoff-muted">Or type a game that isn't on ESPN:</p>
-            <div className="playoff-row">
-              <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Game name" aria-label="Game name" maxLength={80} />
-              <input type="datetime-local" value={custom.date} onChange={(e) => setCustom({ ...custom, date: e.target.value })} aria-label="Kickoff" />
-              <button type="button" className="playoff-primary" disabled={!custom.name.trim() || !custom.date} onClick={async () => { if (await act('bowls/add', { name: custom.name.trim(), date: new Date(custom.date).toISOString() }, `${custom.name.trim()} added.`)) setCustom({ name: '', date: '' }); }}>Add</button>
-            </div>
-            <p className="playoff-muted">Your changes stay when the list updates from ESPN. A game someone already has can't be taken out. Type scores for games you add under Setup.</p>
-          </details>
-        )}
-        {league.isCommissioner && <p className="playoff-muted">When every team's game is final, the draft order sets itself from the bowl scores (unless you set it by hand). You can still type a score under Setup if one is missing.</p>}
       </section>
-
-      {canEdit && league.teams.length > 0 && <AssignBowls league={league} act={act} drawList={drawList} others={others} when={when} gameOf={gameOf} />}
 
       {myTeam && open && assigned && (
         <section className="playoff-card">
@@ -2454,39 +2450,94 @@ function Bowls({ league, act, teamName }) {
           </ul>
         </section>
       )}
+    </>
+  );
+}
 
-      {league.isCommissioner && (
-        <section className="playoff-card">
-          <h2>Organizer</h2>
-          {league.draft.status === 'setup' && (
-            <>
-              <div className="playoff-row">
-                <button type="button" className="playoff-primary" disabled={!league.teams.length} onClick={draw}>Randomly assign bowl games</button>
-                <button type="button" onClick={() => act('bowls/refresh', {}, 'Bowl games updated.')}>Update from ESPN now</button>
-                <button type="button" onClick={() => act('settings', { bowlTradesOpen: !open }, open ? 'Trades closed.' : 'Trades open.')}>{open ? 'Close trades' : 'Open trades'}</button>
-              </div>
-              <div className="playoff-row">
-                <span>Swap two teams' bowls:</span>
-                {['a', 'b'].map((k) => (
-                  <select key={k} value={swap[k]} onChange={(e) => setSwap({ ...swap, [k]: e.target.value })} aria-label="Team">
-                    <option value="">team</option>
-                    {league.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </select>
-                ))}
-                <button type="button" disabled={!swap.a || !swap.b || swap.a === swap.b} onClick={async () => { if (await act('bowls/swap', swap, 'Swapped.')) setSwap({ a: '', b: '' }); }}>Swap</button>
-              </div>
-              <details className="playoff-sub">
-                <summary>Change the list by hand</summary>
-                <label className="playoff-block">Bowl games to draw from (one per line, at least one per team)
-                  <textarea rows={6} value={list} onChange={(e) => { setList(e.target.value); setListEdited(true); }} />
-                </label>
-                <button type="button" onClick={async () => { if (await act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')) setListEdited(false); }}>Save bowl list</button>
-              </details>
-            </>
-          )}
-          {league.draft.status !== 'setup' && <p className="playoff-muted">Bowl games are locked now that the draft has started.</p>}
-        </section>
-      )}
+/** Organizer, Setup > Bowl games: hand out, assign, open or close trades, edit the draw list, type a missing score. */
+function SetupBowls({ league, act, teams, setTeams, saveTeams }) {
+  const s = league.settings;
+  const { gameOf, drawList, others, when } = useBowlData(league);
+  const [list, setList] = useState((s.bowls || []).join('\n'));
+  const [listEdited, setListEdited] = useState(false);
+  // The draw list can fill in after this page opens (ESPN loads in the background): keep the box in step until it's edited,
+  // so saving never sends an empty or old list.
+  const savedList = (s.bowls || []).join('\n');
+  useEffect(() => { if (!listEdited) setList(savedList); }, [savedList, listEdited]);
+  const [addPick, setAddPick] = useState('');
+  const [custom, setCustom] = useState({ name: '', date: '' });
+  const setup = league.draft.status === 'setup';
+  const open = setup && s.bowlTradesOpen !== false;
+  const assigned = league.teams.some((t) => t.bowl);
+  const draw = () => {
+    if (assigned && !window.confirm('Draw new bowl games for every team? This replaces the current ones and any trades.')) return;
+    act('bowls/random', {}, 'Bowl games drawn.');
+  };
+  if (!setup) {
+    return <section className="playoff-card"><h2>Bowl games</h2><p className="playoff-muted">Bowl games are locked now that the draft has started.</p></section>;
+  }
+  return (
+    <>
+      <section className="playoff-card">
+        <h2>Hand out games</h2>
+        <p className="playoff-muted">Draw a game for every team at random, then let people switch or trade until their game kicks off.</p>
+        <div className="playoff-row">
+          <button type="button" className="playoff-primary" disabled={!league.teams.length} onClick={draw}>{assigned ? 'Draw again' : 'Draw bowl games'}</button>
+          <button type="button" onClick={() => act('settings', { bowlTradesOpen: !open }, open ? 'Trades closed.' : 'Trades open.')}>{open ? 'Close trades' : 'Open trades'}</button>
+          <button type="button" onClick={() => act('bowls/refresh', {}, 'Bowl games updated.')}>Update from ESPN</button>
+        </div>
+      </section>
+
+      {league.teams.length > 0 && <AssignBowls league={league} act={act} drawList={drawList} others={others} when={when} gameOf={gameOf} />}
+
+      <section className="playoff-card">
+        <h2>Games in the draw</h2>
+        <ul className="playoff-plain playoff-bowl-list">
+          {drawList.map((g) => (
+            <li key={g.name}><span>{g.name}</span><small className="playoff-muted">{when(g)}</small><button type="button" className="bowl-x" aria-label={`Take out ${g.name}`} title="Take out of the draw" onClick={() => act('bowls/remove', { name: g.name }, `${g.name} taken out.`)}>✕</button></li>
+          ))}
+        </ul>
+        {others.length > 0 && (
+          <div className="playoff-row">
+            <select value={addPick} onChange={(e) => setAddPick(e.target.value)} aria-label="Bowl game to add">
+              <option value="">Add an ESPN game…</option>
+              {others.map((g) => <option key={g.id || g.name} value={g.name}>{g.name} ({when(g)})</option>)}
+            </select>
+            <button type="button" className="playoff-primary" disabled={!addPick} onClick={async () => { if (await act('bowls/add', { name: addPick }, `${addPick} added.`)) setAddPick(''); }}>Add</button>
+          </div>
+        )}
+        <details className="playoff-sub">
+          <summary>Add a game that isn't on ESPN</summary>
+          <div className="playoff-row">
+            <input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Game name" aria-label="Game name" maxLength={80} />
+            <input type="datetime-local" value={custom.date} onChange={(e) => setCustom({ ...custom, date: e.target.value })} aria-label="Kickoff" />
+            <button type="button" className="playoff-primary" disabled={!custom.name.trim() || !custom.date} onClick={async () => { if (await act('bowls/add', { name: custom.name.trim(), date: new Date(custom.date).toISOString() }, `${custom.name.trim()} added.`)) setCustom({ name: '', date: '' }); }}>Add</button>
+          </div>
+        </details>
+        <details className="playoff-sub">
+          <summary>Edit the whole list as text</summary>
+          <label className="playoff-block">One game per line, at least one per team
+            <textarea rows={6} value={list} onChange={(e) => { setList(e.target.value); setListEdited(true); }} />
+          </label>
+          <button type="button" onClick={async () => { if (await act('settings', { bowls: list.split('\n').map((b) => b.trim()).filter(Boolean) }, 'Bowl list saved.')) setListEdited(false); }}>Save bowl list</button>
+        </details>
+        <p className="playoff-muted">Your changes stay when the list updates from ESPN. A game someone already has can't be taken out.</p>
+      </section>
+
+      <section className="playoff-card">
+        <h2>Scores by hand</h2>
+        <p className="playoff-muted">Scores fill in on their own. Type one only if a game's score is missing or wrong; the draft order follows these numbers.</p>
+        <div className="playoff-team-rows">
+          {teams.map((t, i) => (
+            <div key={t.id || `new-${i}`} className="playoff-team-row playoff-score-row">
+              <span className="playoff-score-team"><strong>{t.name}</strong><small className="playoff-muted">{t.bowl || 'No game yet'}</small></span>
+              <input type="number" value={t.bowlPoints} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, bowlPoints: e.target.value } : x)))} placeholder="Total" aria-label={`${t.name} bowl total points`} />
+              <input type="number" value={t.bowlHigh} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, bowlHigh: e.target.value } : x)))} placeholder="High" aria-label={`${t.name} bowl high team score`} />
+            </div>
+          ))}
+        </div>
+        <button type="button" className="playoff-primary" onClick={() => saveTeams('Scores saved.')}>Save scores</button>
+      </section>
     </>
   );
 }
@@ -2632,7 +2683,7 @@ function draftTimeFields(basics) {
   return { draftAt: text, draftStartAt: d.toISOString(), draftTz: tz };
 }
 
-function Setup({ league, act }) {
+function Setup({ league, act, teamName, section, setSection }) {
   const navigate = useNavigate();
   const s = league.settings;
   const [basics, setBasics] = useState({
@@ -2676,7 +2727,7 @@ function Setup({ league, act }) {
     ].filter(Boolean);
     act('settings', { playoffTeams: list, sleeperWeeks: Object.fromEntries(ROUNDS.map((r) => [r, Number(weeks[r]) || 1])) }, 'Playoff teams saved.');
   };
-  const saveTeams = () => act('teams', { teams: teams.filter((t) => t.name.trim()).map(({ ownerName, ownerId, ...t }) => t) }, 'Teams saved.');
+  const saveTeams = (done = 'Teams saved.') => act('teams', { teams: teams.filter((t) => t.name.trim()).map(({ ownerName, ownerId, ...t }) => t) }, done);
   const move = (i, d) => {
     const order = [...league.draft.order];
     const j = i + d;
@@ -2702,10 +2753,39 @@ function Setup({ league, act }) {
     </div>
   );
 
+  const bowlsOut = league.teams.filter((t) => t.bowl).length;
+  const sections = [
+    ['invite', 'Invite people', league.joinCode ? `Code ${league.joinCode} · ${league.teams.length} teams` : `${league.teams.length} teams`],
+    ['league', 'League details', `${s.draftAt ? `Draft ${s.draftAt}` : 'Draft time not set'} · ${({ half: 'Half PPR', ppr: 'PPR', std: 'Standard' })[s.scoring] || s.scoring}`],
+    ['nfl', 'NFL playoff teams', s.playoffTeams.length ? `${s.playoffTeams.length} teams${league.playoffTeamsManual ? ', set by hand' : ''}` : 'Fill in once the field is set'],
+    ['teams', 'Teams and draft order', started ? `Draft ${league.draft.status === 'live' ? 'running' : 'done'}` : `${league.teams.length} teams · ${league.orderSetBy === 'manual' ? 'order set by hand' : league.orderSetBy === 'random' ? 'random order' : 'order from bowl scores'}`],
+    ['bowls', 'Bowl games', started ? 'Locked' : `${bowlsOut} of ${league.teams.length} handed out · trades ${s.bowlTradesOpen !== false ? 'open' : 'closed'}`],
+    ['results', 'Results', 'Knocked-out teams, challenge winners, Super Bowl final'],
+    ['backups', 'Backups', 'Roll back to an earlier moment, save the picks'],
+    ['danger', started ? 'Clear the draft or delete' : 'Delete league', 'Can\'t be undone'],
+  ];
+  const open = sections.find(([k]) => k === section);
+  if (!open) {
+    return (
+      <>
+        <header className="pa-largetitle playoff-setup-title"><h1>Setup</h1></header>
+        <section className="pa-group playoff-setup-list">
+          {sections.map(([k, title, sub]) => (
+            <button key={k} type="button" className={`pa-row pa-row-link${k === 'danger' ? ' is-danger' : ''}`} onClick={() => setSection(k)}>
+              <span className="pa-row-main"><strong>{title}</strong><small>{sub}</small></span>
+              <ChevronRight size={18} />
+            </button>
+          ))}
+        </section>
+      </>
+    );
+  }
   return (
     <>
+      <button type="button" className="playoff-link playoff-setup-back" onClick={() => setSection(null)}><ChevronLeft size={18} />Setup</button>
+      {section === 'invite' && (
       <section className="playoff-card">
-        <h2>Invite the league</h2>
+        <h2>Invite people</h2>
         {league.joinCode && <p className="playoff-code">Join code: <strong>{league.joinCode}</strong></p>}
         <p className="playoff-muted">Send this link (or the code). They sign in, tap Join league, and their team is added. People you already typed in can pick their name instead.</p>
         <div className="playoff-row">
@@ -2722,8 +2802,10 @@ function Setup({ league, act }) {
         </label>}
       </section>
 
+      )}
+      {section === 'league' && (
       <form className="playoff-card" onSubmit={saveBasics}>
-        <h2>League</h2>
+        <h2>League details</h2>
         <div className="playoff-grid">
           <label>League name<input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={80} /></label>
           <label>NFL season<input type="number" value={basics.season} onChange={(e) => setBasics({ ...basics, season: e.target.value })} /></label>
@@ -2748,6 +2830,8 @@ function Setup({ league, act }) {
         <button type="submit" className="playoff-primary">Save league</button>
       </form>
 
+      )}
+      {section === 'nfl' && (
       <section className="playoff-card">
         <h2>NFL playoff teams</h2>
         <p className="playoff-muted">Only players on these teams can be drafted. Each 1 seed sits out Wild Card weekend. Leave them empty and the real 14 teams fill in by themselves once every spot is clinched.</p>
@@ -2769,16 +2853,16 @@ function Setup({ league, act }) {
         <button type="button" className="playoff-primary" onClick={saveNfl}>Save playoff teams</button>
       </section>
 
+      )}
+      {section === 'teams' && (
+        <>
       <section className="playoff-card">
-        <h2>Fantasy teams</h2>
-        <p className="playoff-muted">Add everyone in the league. Their bowl game decides the draft order (highest total points picks first; ties go to the higher single-team score).</p>
+        <h2>Teams</h2>
+        <p className="playoff-muted">People who join with the code show up here on their own. You can also add a team for someone and they pick it when they join.</p>
         <div className="playoff-team-rows">
           {teams.map((t, i) => (
-            <div key={t.id || `new-${i}`} className="playoff-team-row">
+            <div key={t.id || `new-${i}`} className="playoff-team-row playoff-name-row">
               <input value={t.name} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Team / person" aria-label="Team name" />
-              <input value={t.bowl} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, bowl: e.target.value } : x)))} placeholder="Bowl game" aria-label="Bowl game" />
-              <input type="number" value={t.bowlPoints} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, bowlPoints: e.target.value } : x)))} placeholder="Total pts" aria-label="Bowl total points" />
-              <input type="number" value={t.bowlHigh} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, bowlHigh: e.target.value } : x)))} placeholder="High score" aria-label="Bowl high team score" />
               <span className="playoff-muted playoff-owner">
                 {t.ownerName || 'Unclaimed'}
                 {t.id && (!started || t.ownerId) && <button type="button" className="playoff-link" onClick={() => {
@@ -2788,13 +2872,13 @@ function Setup({ league, act }) {
                   if (window.confirm(msg)) act('leave', { teamId: t.id }, started ? 'Owner removed.' : 'Team removed.').then((ok) => { if (ok) setTeams(started ? teams.map((x) => (x.id === t.id ? { ...x, ownerId: null, ownerName: null } : x)) : teams.filter((x) => x.id !== t.id)); });
                 }}>{started ? 'Remove owner' : 'Remove team'}</button>}
               </span>
-              {!started && <button type="button" aria-label={`Delete ${t.name || 'team'}`} onClick={() => setTeams(teams.filter((_, j) => j !== i))}>✕</button>}
+              {!started && !t.id && <button type="button" aria-label={`Delete ${t.name || 'team'}`} onClick={() => setTeams(teams.filter((_, j) => j !== i))}>✕</button>}
             </div>
           ))}
         </div>
         <div className="playoff-row">
           {!started && <button type="button" onClick={() => setTeams([...teams, { name: '', bowl: '', bowlPoints: '', bowlHigh: '' }])}>Add team</button>}
-          <button type="button" className="playoff-primary" onClick={saveTeams}>Save teams</button>
+          <button type="button" className="playoff-primary" onClick={() => saveTeams()}>Save teams</button>
         </div>
       </section>
 
@@ -2821,8 +2905,12 @@ function Setup({ league, act }) {
         {started && <p className="playoff-muted">The draft {league.draft.status === 'live' ? 'is running' : 'is done'}. Run it from the Draft tab: you can pick for any team, and members can pick for their own team when it's up.</p>}
       </section>
 
-      <Backups league={league} act={act} />
-
+        </>
+      )}
+      {section === 'bowls' && <SetupBowls league={league} act={act} teams={teams} setTeams={setTeams} saveTeams={saveTeams} />}
+      {section === 'results' && <SetupResults league={league} act={act} teamName={teamName} />}
+      {section === 'backups' && <Backups league={league} act={act} />}
+      {section === 'danger' && (
       <section className="playoff-card playoff-danger">
         <h2>Start over</h2>
         {started && <button type="button" onClick={() => { if (window.confirm('Clear every pick and go back to setup?')) act('reset', {}, 'Draft cleared.'); }}>Clear the draft</button>}
@@ -2831,6 +2919,7 @@ function Setup({ league, act }) {
           try { await axios.delete(api(`/${league.id}`)); navigate('/playoffs'); } catch (e) { alert(errText(e)); }
         }}>Delete league</button>
       </section>
+      )}
     </>
   );
 }
