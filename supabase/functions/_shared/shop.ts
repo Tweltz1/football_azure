@@ -7,7 +7,7 @@ import { learnRow, scrubText, type LearnRow } from './learnTexts.ts';
 
 export interface HelpMiss { text: string; kind: 'unsure' | 'other' | 'notit' | 'picked'; guess: string; picked: string }
 const helpMissLog = new Map<string, number[]>();
-import { gsmText, smsSegments } from './smsFit.ts';
+import { branded, gsmText, smsSegments } from './smsFit.ts';
 import type { Ctx, Res } from './handlers.ts';
 import { salesRoute } from './shopSales.ts';
 
@@ -357,7 +357,7 @@ const LABEL: Record<Stage, string> = {
 // Texts are written to fit one 160-character segment (see smsFit.ts). SHORT is the fallback wording when a long
 // shop name, vehicle or hours would push the full one over; fillTemplate picks the first that fits.
 const TEMPLATES: Record<Stage, string> = {
-  invited: "{shop}: check in your vehicle and add photos here: {link} Reply STOP to opt out",
+  invited: "Talk Shops for {shop}: check in your vehicle and add photos here: {link} Reply STOP to opt out",
   checked_in: "{shop} has your {vehicle}. Track it here: {link} Reply STOP to opt out",
   diagnosing: "Hi {first}, we're inspecting your {vehicle} now.",
   approval: "Your {vehicle} estimate ({total}) is ready to approve: {link}",
@@ -368,7 +368,7 @@ const TEMPLATES: Record<Stage, string> = {
   picked_up: 'Thanks for choosing {shop}! How did we do? Reply STOP to opt out.',
 };
 const SHORT: Record<Stage, string> = {
-  invited: '{shop}: check in here: {link} Reply STOP to opt out',
+  invited: 'Talk Shops for {shop}: check in here: {link} Reply STOP to opt out',
   checked_in: '{shop} has your vehicle: {link} Reply STOP to opt out',
   diagnosing: "We're inspecting your vehicle now.",
   approval: 'Your estimate ({total}) is ready to approve: {link}',
@@ -418,9 +418,10 @@ export function fillTemplate(stage: Stage, shop: Shop, job: Job, linkBase: strin
     if (stage === 'picked_up' && reviewUrl) text = text.replace(' ' + say.stop, say.reviewTail(reviewUrl) + ' ' + say.stop);
     return text;
   };
-  // Every text names the shop, so a customer with cars at two places knows who is writing.
-  const named = (t: string) => (t.includes('{shop}') ? t : '{shop}: ' + t);
-  const fits = (t: string) => smsSegments(gsmText(t)) === 1;
+  // Every text names the shop, so a customer with cars at two places knows who is writing, and the sender, Talk Shops
+  // (the toll-free number is registered to Talk Shops; branded() adds "Talk Shops: " to texts that don't start with it).
+  const named = (t: string) => (t.includes('{shop}') ? t : (lang === 'es' ? 'Talk Shops para {shop}: ' : 'Talk Shops for {shop}: ') + t);
+  const fits = (t: string) => smsSegments(gsmText(branded(t))) === 1;
   const full = (lang === 'es' ? TEMPLATES_ES : TEMPLATES)[stage], short = (lang === 'es' ? SHORT_ES : SHORT)[stage];
   for (const t of [named(full), named(short), full]) { const text = fill(t); if (fits(text)) return text; }
   return fill(short);
@@ -508,7 +509,7 @@ async function notifyCustomer(deps: ShopDeps, shop: Shop, job: Job, body: string
     // Texts go out plain (no curly quotes, bullets or emoji) so each one bills as few segments as possible.
     // Emails drop the texting opt-out line ("Reply STOP"), which means nothing in an inbox.
     const mail = body.replace(/\s*(Reply STOP to opt out|Responda STOP para salir)\.?/g, '');
-    const text = channel === 'email' ? (job.token && !mail.includes(link) ? mail + '\n\n' + say.details + link : mail) : gsmText(body);
+    const text = channel === 'email' ? (job.token && !mail.includes(link) ? mail + '\n\n' + say.details + link : mail) : gsmText(branded(body));
     let result: SmsResult;
     if (!c.consent) result = { delivery: 'not_sent', note: 'Customer has not agreed to ' + (channel === 'sms' ? 'texts.' : 'email.') };
     else if (channel === 'sms') {
@@ -1941,8 +1942,9 @@ export function createTelnyxSender(apiKey?: string, from?: string, fetchImpl: ty
 
 /** Texts go through Telnyx when TELNYX_API_KEY is set, otherwise through Twilio (kept as a fallback). */
 export function createSmsSender(env: (name: string) => string | undefined, fetchImpl: typeof fetch = fetch): SmsSender {
-  if (env('TELNYX_API_KEY')) return createTelnyxSender(env('TELNYX_API_KEY'), env('TELNYX_FROM'), fetchImpl);
-  return createTwilioSender(env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN'), env('TWILIO_FROM'), fetchImpl);
+  const sender = env('TELNYX_API_KEY') ? createTelnyxSender(env('TELNYX_API_KEY'), env('TELNYX_FROM'), fetchImpl) : createTwilioSender(env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN'), env('TWILIO_FROM'), fetchImpl);
+  // Every text, auto-replies included, starts with the Talk Shops name (see branded()).
+  return { send: (to, body) => sender.send(to, branded(body)) };
 }
 
 /** Twilio sender. Without credentials, texts are saved on the job but marked as not sent. */

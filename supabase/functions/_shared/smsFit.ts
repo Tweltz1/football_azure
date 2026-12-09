@@ -47,5 +47,14 @@ export const ONE_SEGMENT = 160;
  */
 export function fitOne(options: string[]): string {
   const plain = options.map(gsmText);
-  return plain.find((t) => smsSegments(t) === 1) ?? plain.reduce((a, b) => (b.length < a.length ? b : a));
+  return plain.find((t) => smsSegments(branded(t)) === 1) ?? plain.reduce((a, b) => (b.length < a.length ? b : a));
+}
+
+/**
+ * Every text leaves the Talk Shops number as Talk Shops: carriers approved the toll-free number for the Talk Shops
+ * brand, so each text names it first (the shop is named in the text itself). Texts that already start with it stay as they are.
+ */
+export const BRAND = 'Talk Shops: ';
+export function branded(text: string): string {
+  return /^Talk Shops\b/i.test(text.trim()) ? text : BRAND + text;
 }
