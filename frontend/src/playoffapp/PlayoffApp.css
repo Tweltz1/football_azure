@@ -574,3 +574,47 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .draft-awards li .playoff-muted { font-size: 0.85rem; }
 .award-emoji { font-size: 1.5rem; width: 34px; text-align: center; }
 .draft-awards b { font-family: 'Showdown Display', -apple-system, sans-serif; font-weight: 800; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+
+/* ---- League page layout (Dec 2026 review) ----------------------------------------------------------
+   Home keeps the full league card; other tabs show the league name in the top bar. Setup is a list of
+   sections (iOS settings style) instead of one long page. On computers the tabs sit across the top. */
+.pa-app .playoff-league .pa-navbar-title { margin-right: 76px; }
+.playoff-live-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 16px;
+  border: none; border-radius: 14px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 0.95rem; cursor: pointer; text-align: left; box-shadow: none;
+}
+.playoff-live-bar span { font-size: 1.3rem; line-height: 1; }
+.playoff-setup-title { padding: 0 2px; }
+.playoff-setup-list .pa-row { cursor: pointer; }
+.playoff-setup-list .pa-row svg { flex: none; color: var(--pa-muted); }
+.playoff-setup-list .pa-row.is-danger strong { color: #e5484d; }
+.playoff-setup-back { display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; margin: 0 0 -4px -4px; font-size: 1rem; font-weight: 600; text-decoration: none; }
+.playoff-name-row { grid-template-columns: 1fr minmax(0, 0.9fr) auto !important; }
+.playoff-score-row { grid-template-columns: 1fr 76px 76px !important; }
+.playoff-score-team { display: grid; min-width: 0; }
+.playoff-score-team strong, .playoff-score-team small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 900px) {
+  /* Website on a computer: Leagues, league name and the tabs share one bar across the top. */
+  .pa-web .playoff-league { display: flex; flex-direction: column; }
+  .pa-web .playoff-league > .pa-navbar { order: -2; }
+  .pa-web .playoff-league > .playoff-tabbar {
+    order: -1; position: sticky; top: 48px; z-index: 29; left: auto; right: auto; bottom: auto; transform: none;
+    display: flex !important; justify-content: flex-start; gap: 4px; width: auto; margin: -22px -24px 0; padding: 0 24px 0 !important;
+    border: none; border-bottom: 1px solid var(--pa-line); border-radius: 0; background: var(--pa-bg) !important; box-shadow: none;
+  }
+  .pa-web .playoff-league > .playoff-tabbar button {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; font-size: 0.95rem; font-weight: 600;
+    border-bottom: 2px solid transparent !important; cursor: pointer;
+  }
+  .pa-web .playoff-league > .playoff-tabbar button span { height: auto; }
+  .pa-web .playoff-league > .playoff-tabbar button .tab-icon { position: relative; }
+  .pa-web .playoff-league > .playoff-tabbar button .tab-badge { top: -8px; right: -14px; }
+  .pa-web .playoff-league > .playoff-tabbar button .tab-icon:has(.tab-badge) { margin-right: 12px; }
+  .pa-web .playoff-league > .playoff-tabbar button span svg { width: 18px; height: 18px; }
+  .pa-web .playoff-league > .playoff-tabbar button.active { border-bottom-color: var(--pa-gold) !important; }
+  .pa-web .playoff-league > .playoff-tabbar button.active::after { content: none; }
+  .pa-web .playoff-league > .playoff-tabbar button:hover { color: var(--pa-text); }
+  .pa-web .playoff-league > .playoff-more-sheet { position: fixed; top: 96px; bottom: auto; right: max(24px, calc((100vw - 1180px) / 2 + 24px)); left: auto; width: 280px; animation: pa-fade 0.15s ease both; }
+  .pa-web .pa-main { padding-bottom: 40px; }
+}
