@@ -10,6 +10,7 @@ const WHATS_NEW = [
   'Alerts on draft day, an hour before the draft, and 30 minutes before your players kick off',
   'Before the draft, Home shows bowl games, the draft order so far and the NFL playoff picture',
   'Swap your bowl game, and organizers can assign or reset bowl games',
+  'Organizers pick which bowl games the league uses from every bowl, and bowl lists sort by date or name',
   'Draft grades: every team gets a letter grade and a one-line roast when the draft ends',
   'React to picks with fire, laugh or trash, and pick a walk-up GIF for your team',
   'Player rankings now use projected points and how far each team is expected to go in the playoffs',
@@ -74,6 +75,6 @@ const contact = {
     return `${locs.length} language(s)`;
   };
   process.env.SHOWDOWN_VERSION = VERSION;
-  process.env.MIN_BUILD = process.env.MIN_BUILD || '58';
+  process.env.MIN_BUILD = process.env.MIN_BUILD || '59';
   require('./submit');
 }).catch((e) => { console.log('FAIL', e.message); process.exit(1); });
