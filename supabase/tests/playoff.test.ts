@@ -1386,3 +1386,20 @@ test('draft hardening: a changed auto-pick is no longer auto; leaving mid-draft 
   assert.equal(bob.myTeamId, a.myTeamId);
   assert.deepEqual(bob.myQueue, []);
 });
+
+test('scoring matches Sleeper: 14-20 points allowed is worth 0, and a game sent without points is worked out from its stats', async () => {
+  // A real 2025 Wild Card defense line: 5 sacks, 1 INT, 1 fumble recovery, 2 forced fumbles, 16 allowed -> Sleeper 11.
+  const lac = { sack: 5, int: 1, fum_rec: 1, ff: 2, pts_allow: 16, pts_allow_14_20: 1, gp: 1 };
+  assert.equal(scoreStats({ ...lac, pts_std: 11 }, 'std', { pts_allow_14_20: 3 }, true, 11), 14);
+  const w = world({ notify: async () => 0 });
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'S', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, { name: 'Boss' });
+  const row = w.rows.get(id)!;
+  row.league.draft.status = 'done';
+  row.league.draft.picks = [{ n: 0, round: 1, teamId: row.league.teams[0].id, player: { id: 'sleeper-BUF', name: 'Buffalo Bills', position: 'DEF', team: 'BUF' }, slot: 'DEF', at: '', by: 'boss' }];
+  w.setStats({ 1: [{ player_id: 'BUF', stats: { ...lac }, player: { position: 'DEF' } }] });
+  await w.call('boss', 'POST', `playoff/${id}/refresh`, {});
+  assert.equal(w.rows.get(id)!.league.points['sleeper-BUF']?.WC, 11);
+});
