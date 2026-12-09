@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 // Writes the Playoff League player list: every active QB/RB/WR/TE/K on an NFL team plus all 32 defenses,
-// so late-season starters and backups are draftable. Ranks follow the main player pool, then Sleeper's search rank.
+// so late-season starters and backups are draftable.
+// Rank = playoff value: projected half-PPR points per game (Sleeper's weekly projections for the rest of the
+// regular season, blended with this season's points per game) x the playoff games the player's team is expected
+// to play (ESPN FPI odds: Wild Card unless a bye, Divisional, Conference, Super Bowl), compared with a
+// replacement-level player at the same position so QBs, kickers and defenses line up with everyone else.
+// Falls back to the old order (main player pool, then Sleeper's search rank) if those sources fail.
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -10,6 +15,10 @@ const NFL = new Set(['ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE', 'DA
   'LAC', 'LAR', 'LV', 'MIA', 'MIN', 'NE', 'NO', 'NYG', 'NYJ', 'PHI', 'PIT', 'SEA', 'SF', 'TB', 'TEN', 'WAS']);
 const ALIAS = { JAC: 'JAX', WSH: 'WAS', LA: 'LAR' };
 const team = (t) => ALIAS[t] ?? t;
+const AFC = new Set(['BAL', 'BUF', 'CIN', 'CLE', 'DEN', 'HOU', 'IND', 'JAX', 'KC', 'LAC', 'LV', 'MIA', 'NE', 'NYJ', 'PIT', 'TEN']);
+/** Replacement level per position: the Nth best among the 14 likeliest playoff teams. Kickers and defenses can be
+ *  shared once all are taken, so their bar is the middle of the pack (they drop behind skill players). */
+const REPLACEMENT = { QB: 12, RB: 24, WR: 36, TE: 12, K: 7, DST: 7 };
 
 const poolText = await readFile(POOL, 'utf8');
 const poolRank = new Map();
@@ -73,8 +82,11 @@ for (const p of all) {
   }
   rows.push(row);
 }
-rows.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+await addPlayoffValue(rows);
+rows.sort((a, b) => (b.vor ?? -1e9) - (a.vor ?? -1e9) || a.sort - b.sort || a.name.localeCompare(b.name));
 rows.forEach((r, i) => { r.rank = i + 1; });
+console.log('Top 40 by playoff value:');
+for (const r of rows.slice(0, 40)) console.log(`${r.rank}. ${r.name} ${r.position} ${r.team}: ${(r.perGame ?? 0).toFixed(1)} pts/game x ${(r.games ?? 0).toFixed(2)} games`);
 if (rows.length < 500 || rows.filter((r) => r.position === 'DST').length < 32) {
   console.error(`Only ${rows.length} players; not writing.`); process.exit(1);
 }
@@ -96,3 +108,84 @@ export const getPlayoffPlayers = (): (Player & { injury?: string; injuryInfo?: I
   rows.map((r) => ({ ...r, bye: 0, isDrafted: false, price: 0 }));
 `, 'utf8');
 console.log(`Playoff player list: ${rows.length} players.`);
+
+// ---- Playoff value ---------------------------------------------------------------------------------------
+async function getJson(url) {
+  const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' } });
+  if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
+  return r.json();
+}
+
+
+/** Expected playoff games per team from ESPN FPI odds (percent). Exported shape: Map team -> games. */
+function expectedGames(fpi) {
+  const cat = (fpi.categories || []).find((c) => /projection/i.test(c.name));
+  if (!cat) return new Map();
+  const at = (n) => cat.names.indexOf(n);
+  const iPo = at('probmakeplayoffs'), iDiv = at('probmakedivplayoffs'), iConf = at('probmakeconfchamp'), iSb = at('probmaketitlegame');
+  if ([iPo, iDiv, iConf, iSb].some((i) => i < 0)) return new Map();
+  const odds = [];
+  for (const t of fpi.teams || []) {
+    const v = (t.categories || []).find((c) => /projection/i.test(c.name))?.values || [];
+    const pct = (i) => Math.min(1, Math.max(0, Number(v[i]) / 100 || 0));
+    odds.push({ team: team(t.team?.abbreviation), po: pct(iPo), div: pct(iDiv), conf: pct(iConf), sb: pct(iSb) });
+  }
+  // Byes aren't in FPI. Reaching the Divisional round = bye, or no bye and a Wild Card win (call it a coin flip),
+  // so bye ~ 2*div - playoffs, scaled so each conference hands out at most one bye.
+  for (const conf of [true, false]) {
+    const list = odds.filter((o) => AFC.has(o.team) === conf);
+    list.forEach((o) => { o.bye = Math.min(o.po, Math.max(0, 2 * o.div - o.po)); });
+    const sum = list.reduce((a, o) => a + o.bye, 0);
+    if (sum > 1) list.forEach((o) => { o.bye /= sum; });
+  }
+  return new Map(odds.map((o) => [o.team, Math.max(0, o.po - o.bye) + o.div + o.conf + o.sb]));
+}
+
+async function addPlayoffValue(rows) {
+  try {
+    const state = await getJson('https://api.sleeper.app/v1/state/nfl');
+    const season = Number(state.season) || new Date().getUTCFullYear();
+    const games = expectedGames(await getJson(`https://site.web.api.espn.com/apis/fitt/v3/sports/football/nfl/powerindex?region=us&lang=en&season=${season}`));
+    if (games.size < 30) throw new Error(`ESPN FPI odds for ${games.size} teams`);
+    const pos = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map((p) => `position%5B%5D=${p}`).join('&');
+    const key = (r) => `sleeper-${r.player_id}`;
+    // This season's points per game.
+    const ppg = new Map();
+    for (const r of await getJson(`https://api.sleeper.com/stats/nfl/${season}?season_type=regular&${pos}`)) {
+      const gp = Number(r.stats?.gp) || 0, pts = Number(r.stats?.pts_half_ppr) || 0;
+      if (gp >= 2) ppg.set(key(r), pts / gp);
+    }
+    // Sleeper's projections for each regular-season week left (weeks a player is out or on bye count as missing).
+    const proj = new Map();
+    const weeks = state.season_type === 'regular' ? Array.from({ length: Math.max(0, 19 - Math.max(1, Number(state.week) || 1)) }, (_, i) => Math.max(1, Number(state.week) || 1) + i) : [];
+    for (const w of weeks) {
+      for (const r of await getJson(`https://api.sleeper.com/projections/nfl/${season}/${w}?season_type=regular&${pos}`)) {
+        const pts = Number(r.stats?.pts_half_ppr) || 0;
+        if (pts <= 0) continue;
+        const k = key(r), cur = proj.get(k) || { sum: 0, n: 0 };
+        proj.set(k, { sum: cur.sum + pts, n: cur.n + 1 });
+      }
+    }
+    for (const r of rows) {
+      const p = proj.get(r.id), seasonPpg = ppg.get(r.id);
+      const projPpg = p ? p.sum / p.n : null;
+      const perGame = projPpg != null && seasonPpg != null ? 0.7 * projPpg + 0.3 * seasonPpg : projPpg ?? seasonPpg ?? 0;
+      r.perGame = perGame;
+      r.games = games.get(r.team) ?? 0;
+      r.value = perGame * r.games;
+    }
+    if (process.env.PLAYOFF_RANK_DUMP) console.log(`DUMP ${JSON.stringify(rows.filter((r) => r.value > 0).map((r) => [r.name, r.position, r.team, +r.perGame.toFixed(2), +r.games.toFixed(3)]))}`);
+    // Value over a replacement-level starter at the same position.
+    const field = new Set([...games].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t]) => t));
+    const base = {};
+    for (const p of Object.keys(REPLACEMENT)) {
+      const vals = rows.filter((r) => r.position === p && field.has(r.team)).map((r) => r.value).sort((a, b) => b - a);
+      base[p] = vals[REPLACEMENT[p]] ?? 0;
+    }
+    for (const r of rows) r.vor = r.value > 0 ? r.value - base[r.position] : null;
+    console.log(`Playoff value: ${games.size} teams' odds, ${ppg.size} season averages, projections for weeks ${weeks.join(',') || 'none'} (${proj.size} players).`);
+    console.log(`Replacement level (points over the playoffs): ${Object.entries(base).map(([p, v]) => `${p} ${v.toFixed(1)}`).join(', ')}`);
+  } catch (e) {
+    console.warn(`Playoff value skipped, keeping the old order: ${e.message}`);
+  }
+}

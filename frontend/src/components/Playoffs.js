@@ -166,9 +166,15 @@ export function PlayoffLeaguePage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [needLogin, setNeedLogin] = useState(false);
 
+  // Every fetch and action gets a number; an answer older than one already shown is dropped. Without this a
+  // poll that left before a pause/pick/fix could land after it and flash the old clock or the old pick.
+  const seq = React.useRef({ next: 0, shown: 0 });
+  const fresh = (my) => { if (my < seq.current.shown) return false; seq.current.shown = my; return true; };
   const load = useCallback(async () => {
+    const my = ++seq.current.next;
     try {
       const r = await axios.get(api(`/${leagueId}`));
+      if (!fresh(my)) return;
       setLeague({ ...r.data, loadedAt: Date.now() });
       writeLeagueCache(r.data);
       setError('');
@@ -218,13 +224,14 @@ export function PlayoffLeaguePage() {
   const act = useCallback(async (action, body, done) => {
     try {
       // A dropped connection or a server hiccup gets one quiet retry (a pick that already landed is refused, not doubled).
+      const my = ++seq.current.next;
       const send = () => axios.post(api(`/${leagueId}/${action}`), body || {});
       const r = await send().catch(async (e) => {
         if (e?.response && e.response.status < 500) throw e;
         await new Promise((ok) => setTimeout(ok, 900));
         return send();
       });
-      setLeague({ ...r.data, loadedAt: Date.now() });
+      if (fresh(my)) setLeague({ ...r.data, loadedAt: Date.now() });
       setError('');
       haptic(action === 'pick' ? 'success' : 'light');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
@@ -912,6 +919,15 @@ function Eliminated({ league, act }) {
   );
 }
 
+/** The organizer picking for another team: the Draft buttons say whose pick it is and turn blue, so it can't be mistaken for your own. */
+const teamNameOf = (league) => (id) => league.teams.find((t) => t.id === id)?.name || '?';
+function pickLabel(league, teamName) {
+  if (!league.isCommissioner || !league.onClock || league.onClock === league.myTeamId) return { text: 'Draft', cls: '' };
+  const first = teamName(league.onClock).split(/\s+/)[0] || '';
+  const short = first.length > 8 ? `${first.slice(0, 7)}…` : first;
+  return { text: `For ${short}`, cls: 'is-proxy' };
+}
+
 // ---- Draft room (before the draft) -------------------------------------------------
 
 const ROOM_OPEN_MS = 30 * 60 * 1000;
@@ -1119,7 +1135,7 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
               <button type="button" className="queue-move" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
               <button type="button" className="queue-move" aria-label={`Move ${p.name} down`} disabled={i === left.length - 1} onClick={() => move(i, 1)}>↓</button>
               <button type="button" className="queue-move" aria-label={`Take ${p.name} off your queue`} onClick={() => save(left.filter((x) => x.id !== p.id).map((x) => x.id))}>✕</button>
-              {canPick && <button type="button" disabled={busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>Draft</button>}
+              {canPick && <button type="button" className={pickLabel(league, teamNameOf(league)).cls} disabled={busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>{pickLabel(league, teamNameOf(league)).text}</button>}
             </span>
           </li>
         ))}
@@ -1135,11 +1151,12 @@ function FixPick({ league, n, players, act, teamName, close }) {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   if (!pick) return null;
-  const fits = (p) => p.position === pick.slot || (pick.slot === 'FLX' && ['RB', 'WR', 'TE'].includes(p.position));
+  // Every available player, best ranked first; search finds any position. The server moves a player who
+  // doesn't fit this roster spot into another open spot on the same team.
   const list = players
-    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => (fits(b) - fits(a)) || (a.rank - b.rank))
-    .slice(0, 40);
+    .filter((p) => !query || `${p.name} ${p.team} ${p.position}`.toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, query ? 60 : 40);
   const swap = async (p) => {
     setBusy(true);
     if (await act('fix', { n, playerId: p.id }, `${teamName(pick.teamId)} now has ${p.name}.`)) close();
@@ -1290,10 +1307,16 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const pickCount = draft.picks.length;
   const left = useCountdown(league);
 
+  // Refetch when any picked player changes (a pick, an undo, or the organizer fixing a pick), not just the count,
+  // and keep only the newest answer so a slow older list can't bring back a drafted player or hide an open one.
+  const pickedKey = draft.picks.map((p) => p.player.id).join(',');
+  const teamsKey = settings.playoffTeams.map((t) => t.team).join(',');
+  const playersSeq = React.useRef(0);
   useEffect(() => {
     if (draft.status === 'setup' && !settings.playoffTeams.length) return;
-    axios.get(api(`/${league.id}/players`)).then((r) => setPlayers(r.data)).catch(() => {});
-  }, [league.id, pickCount, draft.status, settings.playoffTeams.length]);
+    const my = ++playersSeq.current;
+    axios.get(api(`/${league.id}/players`)).then((r) => { if (my === playersSeq.current) setPlayers(r.data); }).catch(() => {});
+  }, [league.id, pickedKey, draft.status, teamsKey, settings.playoffTeams.length]);
 
   // When the clock runs out, ask the server (it makes the auto-pick).
   useEffect(() => { if (left === 0) { const t = setTimeout(reload, 800); return () => clearTimeout(t); } return undefined; }, [left, reload]);
@@ -1438,7 +1461,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
             <div className="playoff-head">
               <h2>Available</h2>
               {!canPick && <span className="playoff-muted">{league.myTeamId ? 'Draft buttons turn on when you are up.' : 'Join the league to pick.'}</span>}
-              {canPick && league.isCommissioner && league.onClock !== league.myTeamId && <span className="playoff-muted">You're the organizer: Draft picks for {teamName(league.onClock)}.</span>}
+              {canPick && league.isCommissioner && league.onClock !== league.myTeamId && <span className="proxy-note">You're picking for <strong>{teamName(league.onClock)}</strong>, not your own team.</span>}
               {league.paused && !league.isCommissioner && <span className="playoff-muted">The organizer paused the draft.</span>}
             </div>
             <div className="playoff-row playoff-filters">
@@ -1456,7 +1479,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                   <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.bye ? ' · BYE wk 1' : ''}<InjuryTag p={p} open={hurt === p.id} onToggle={() => setHurt(hurt === p.id ? '' : p.id)} /></small></span>
                   <span className="pl-actions">
                     {star(p)}
-                    <button type="button" disabled={!canPick || busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>Draft</button>
+                    <button type="button" className={canPick ? pickLabel(league, teamName).cls : ''} disabled={!canPick || busy || !fits(p)} onClick={() => pick({ playerId: p.id })}>{canPick ? pickLabel(league, teamName).text : 'Draft'}</button>
                   </span>
                 </li>,
                 hurt === p.id && <InjuryCard key={`${p.id}-injury`} p={p} />,
@@ -1475,7 +1498,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                     <option value="">Team</option>
                     {settings.playoffTeams.map((t) => <option key={t.team}>{t.team}</option>)}
                   </select>
-                  <button type="button" disabled={!canPick || busy || !custom.name || !custom.team} onClick={async () => { await pick({ custom }); setCustom({ name: '', position: 'QB', team: '' }); }}>Draft</button>
+                  <button type="button" disabled={!canPick || busy || !custom.name || !custom.team} onClick={async () => { await pick({ custom }); setCustom({ name: '', position: 'QB', team: '' }); }}>{pickLabel(league, teamName).text}</button>
                 </div>
                 <p className="playoff-muted">Type points for added players under More, All teams, Fix points by hand.</p>
               </details>
