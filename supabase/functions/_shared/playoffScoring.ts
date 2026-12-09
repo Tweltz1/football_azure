@@ -29,6 +29,7 @@ export const SCORING_GROUPS: ScoringGroup[] = [
     { key: 'st_td', label: 'Kick/punt return TD', std: 6 },
     { key: 'fum_rec_td', label: 'Fumble recovered for TD', std: 6 },
     { key: 'st_ff', label: 'Special teams forced fumble', std: 1 },
+    { key: 'st_fum_rec', label: 'Special teams fumble recovery', std: 1 },
   ] },
   { name: 'Kicking', who: 'k', rules: [
     { key: 'fgm_0_19', label: 'FG 0-19 yds', std: 3 },
@@ -56,7 +57,8 @@ export const SCORING_GROUPS: ScoringGroup[] = [
     { key: 'pts_allow_0', label: '0 points allowed', std: 10 },
     { key: 'pts_allow_1_6', label: '1-6 allowed', std: 7 },
     { key: 'pts_allow_7_13', label: '7-13 allowed', std: 4 },
-    { key: 'pts_allow_14_20', label: '14-20 allowed', std: 1 },
+    // Sleeper gives 0 here (checked on every 2025 game, 2026-12-09), not the 1 some leagues use.
+    { key: 'pts_allow_14_20', label: '14-20 allowed', std: 0 },
     { key: 'pts_allow_21_27', label: '21-27 allowed', std: 0 },
     { key: 'pts_allow_28_34', label: '28-34 allowed', std: -1 },
     { key: 'pts_allow_35p', label: '35+ allowed', std: -4 },
@@ -106,6 +108,16 @@ export function scoreStats(stats: Record<string, unknown>, base: ScoringBase, cu
       const n = stat(stats, r.key);
       if (n) pts += n * (custom[r.key] - defaultValue(r, base));
     }
+  }
+  return Math.round(pts * 100) / 100;
+}
+
+/** Points from the stats alone with this league's values: used when Sleeper sent stats but no points for a game. */
+export function fullPoints(stats: Record<string, unknown>, base: ScoringBase, custom: Record<string, number>, isDef: boolean): number {
+  let pts = 0;
+  for (const g of SCORING_GROUPS) {
+    if ((g.who === 'def') !== isDef) continue;
+    for (const r of g.rules) pts += stat(stats, r.key) * (typeof custom[r.key] === 'number' ? custom[r.key] : defaultValue(r, base));
   }
   return Math.round(pts * 100) / 100;
 }

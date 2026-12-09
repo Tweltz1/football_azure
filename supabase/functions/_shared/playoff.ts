@@ -12,7 +12,7 @@ import type { Player } from './models.ts';
 import { hideEmail, hideEmailOrNull } from './privacy.ts';
 
 import type { NflRace } from './nflRace.ts';
-import { cleanCustom, scoreStats, scoringTable } from './playoffScoring.ts';
+import { cleanCustom, fullPoints, scoreStats, scoringTable } from './playoffScoring.ts';
 import { checkText } from './junkSafety.ts';
 import { draftGrades, expectedGames, type TeamGrade } from './playoffGrades.ts';
 
@@ -645,8 +645,11 @@ export async function refreshPoints(l: PlayoffLeague, fetchJson: FetchJson): Pro
       const custom = l.settings.scoringCustom ?? {};
       const std = Number(stats.pts_std) || 0;
       const rec = Number(stats.rec) || 0;
+      // Sleeper sometimes sends a game's stats without its points (seen on a few defenses): work them out from the stats.
+      const noPoints = stats[key] == null && stats.pts_std == null;
       const sleeper = stats[key] != null ? Number(stats[key]) || 0 : key === 'pts_ppr' ? std + rec : key === 'pts_half_ppr' ? std + rec / 2 : std;
-      const pts = round1(Object.keys(custom).length ? scoreStats(stats, l.settings.scoring, custom, isDef, sleeper) : sleeper);
+      const pts = round1(noPoints ? fullPoints(stats, l.settings.scoring, custom, isDef)
+        : Object.keys(custom).length ? scoreStats(stats, l.settings.scoring, custom, isDef, sleeper) : sleeper);
       if (l.points[id]?.[round] !== pts) { (l.points[id] ??= {})[round] = pts; changed = true; }
       const yds = round1((Number(stats.rush_yd) || 0) + (Number(stats.rec_yd) || 0));
       if (yds && l.yards[id]?.[round] !== yds) { (l.yards[id] ??= {})[round] = yds; changed = true; }
