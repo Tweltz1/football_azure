@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNflRace } from './PlayoffRace';
 import TeamMark from './TeamMark';
+import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const pct = (n) => (n == null ? '' : n >= 99.95 ? '100%' : n < 1 ? '<1%' : `${Math.round(n)}%`);
 
@@ -112,13 +113,27 @@ export default function PlayoffBracket({ season, playoffTeams = [], eliminated =
   const storeKey = `${saveKey}-${season}`;
   const [picks, setPicks] = useState(() => loadPicks(storeKey));
   const [side, setSide] = useState('AFC');
-  useEffect(() => { setPicks(loadPicks(storeKey)); }, [storeKey]);
+  // The league bracket follows your account between the website and the app; the mock draft's stays on this device.
+  const synced = saveKey === 'playoff-bracket';
+  const accountKey = `playoff_bracket_${season}`;
+  useEffect(() => {
+    setPicks(loadPicks(storeKey));
+    if (!synced) return undefined;
+    let live = true;
+    readAccountPref(accountKey).then((v) => {
+      if (!live || !v || typeof v !== 'object') return;
+      setPicks(v);
+      try { localStorage.setItem(storeKey, JSON.stringify(v)); } catch { /* private mode */ }
+    });
+    return () => { live = false; };
+  }, [storeKey, synced, accountKey]);
   const field = bracketField(playoffTeams, race);
   if (!field) return <section className="playoff-card"><p className="playoff-muted">{error || 'Loading the playoff bracket...'}</p></section>;
   const byTeam = Object.fromEntries((race?.teams || []).map((t) => [t.team, t]));
 
   const save = (next) => {
     setPicks(next);
+    if (synced) savePref(accountKey, next);
     try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { /* private mode: picks just aren't kept */ }
   };
   const pick = (key, teamName) => save({ ...picks, [key]: teamName });

@@ -28,6 +28,7 @@ import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, Mor
 import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
 import { TEAM_PICS, TeamPic } from './teamPics';
+import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
 const ROUND_NAMES = { WC: 'Wild Card', DIV: 'Divisional', CONF: 'Conference', SB: 'Super Bowl' };
@@ -1310,7 +1311,10 @@ function DraftRoom({ league, act, teamName, reload, go }) {
 
   const pick = async (body) => {
     setBusy(true);
-    await act('pick', body);
+    // The pick number on screen: if the draft moved on (time ran out, the organizer picked), the server says so
+    // instead of giving this player to whoever is up now.
+    const ok = await act('pick', { ...body, n: draft.picks.length });
+    if (!ok) reload();
     setBusy(false);
   };
   const queued = new Set(league.myQueue || []);
@@ -1590,6 +1594,7 @@ function GifPicker({ leagueId, send, close }) {
 }
 
 const HIDDEN_KEY = 'playoff-chat-hidden';
+const HIDDEN_KEY_ACCOUNT = 'playoff_chat_hidden';
 const hiddenPeople = () => { try { return JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
 
 /** Draft chat. Tap a message to report it, hide that person's messages on this device, or delete your own (organizer: any). */
@@ -1603,7 +1608,7 @@ function useChatUnread(league) {
     window.addEventListener('playoff-chat-seen', on);
     return () => window.removeEventListener('playoff-chat-seen', on);
   }, [league.id]);
-  return (league.chat || []).filter((c) => c.at > seen && (!user || c.userId !== user.id)).length;
+  return (league.chat || []).filter((c) => c.at > seen && (!user || c.userId !== user.userId)).length;
 }
 function markChatSeen(league) {
   const last = (league.chat || []).at(-1)?.at;
@@ -1623,6 +1628,17 @@ function DraftChat({ league, act }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(null);
   const [hidden, setHidden] = useState(hiddenPeople);
+  // People you hid follow your account between the website and the app.
+  useEffect(() => {
+    let live = true;
+    readAccountPref('playoff_chat_hidden').then((v) => {
+      if (!live || !Array.isArray(v)) return;
+      const merged = [...new Set([...hiddenPeople(), ...v])];
+      try { window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(merged)); } catch (e) { /* private mode */ }
+      setHidden(merged);
+    });
+    return () => { live = false; };
+  }, []);
   const listRef = React.useRef(null);
   const lines = (league.chat || []).filter((c) => !c.userId || !hidden.includes(c.userId));
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [lines.length]);
@@ -1649,6 +1665,7 @@ function DraftChat({ league, act }) {
   };
   const hide = (c) => {
     const next = [...new Set([...hidden, c.userId])];
+    savePref(HIDDEN_KEY_ACCOUNT, next);
     try { window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(next)); } catch (e) { /* private mode */ }
     setHidden(next);
     setOpen(null);
@@ -1716,7 +1733,7 @@ function DraftChat({ league, act }) {
         {!lines.length && <li className="playoff-muted">No messages yet. Talk some trash.</li>}
       </ul>
       {hidden.length > 0 && (
-        <button type="button" className="playoff-link playoff-chat-unhide" onClick={() => { try { window.localStorage.removeItem(HIDDEN_KEY); } catch (e) { /* private mode */ } setHidden([]); }}>
+        <button type="button" className="playoff-link playoff-chat-unhide" onClick={() => { try { window.localStorage.removeItem(HIDDEN_KEY); } catch (e) { /* private mode */ } savePref(HIDDEN_KEY_ACCOUNT, []); setHidden([]); }}>
           Show hidden people ({hidden.length})
         </button>
       )}
