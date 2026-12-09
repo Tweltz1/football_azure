@@ -66,6 +66,10 @@ const one = (type, id) => ({ data: { type, id } });
       data: { type: 'reviewSubmissions', attributes: { platform: 'IOS' }, relationships: { app: one('apps', app.id) } },
     } })).data;
     const items = (await api(`/v1/reviewSubmissions/${sub.id}/items?limit=10`)).data;
+    // A rejected item must be marked resolved (what "Resubmit to App Review" does) before the submission goes again.
+    for (const it of items.filter((i) => i.attributes.state === 'REJECTED')) {
+      await api(`/v1/reviewSubmissionItems/${it.id}`, { method: 'PATCH', body: { data: { type: 'reviewSubmissionItems', id: it.id, attributes: { resolved: true } } } });
+    }
     if (!items.length) {
       await api('/v1/reviewSubmissionItems', { method: 'POST', body: {
         data: { type: 'reviewSubmissionItems', relationships: { reviewSubmission: one('reviewSubmissions', sub.id), appStoreVersion: one('appStoreVersions', v.id) } },
