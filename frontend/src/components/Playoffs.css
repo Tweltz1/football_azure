@@ -10,6 +10,7 @@
 .playoff-card h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .playoff-card h3 { margin: 0 0 6px; font-size: 1rem; }
 .playoff-muted { color: var(--muted); font-size: 0.88rem; }
+.playoff-page-note { margin: 0 4px 10px; }
 .playoff-error { color: var(--danger); background: var(--danger-soft); border-radius: 10px; padding: 10px 14px; margin: 0; }
 .playoff-notice { color: var(--success); background: var(--success-soft); border-radius: 10px; padding: 10px 14px; margin: 0; }
 .playoff-live { color: var(--success) !important; font-weight: 700; }
