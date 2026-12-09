@@ -226,7 +226,9 @@ export function draftGrades(input: GradeInput): TeamGrade[] {
   const teamIds = input.teams.map((t) => t.id).filter((id) => picks.some((p) => p.teamId === id));
   if (teamIds.length < 2) return [];
   const worst = Math.max(50, ...picks.map((p) => p.rank ?? input.rankOf?.(p.player.id) ?? 0)) + 20;
-  const rankOf = (p: GradePick) => p.rank ?? input.rankOf?.(p.player.id) ?? worst;
+  // A player with no rank (one the organizer typed in) counts as taken right where he belonged: no reach, no steal.
+  const ranked = (p: GradePick) => p.rank ?? input.rankOf?.(p.player.id);
+  const rankOf = (p: GradePick) => ranked(p) ?? p.n + 1;
   const games = (t: string) => input.games[t] ?? 1.5;
   const gameList = Object.values(input.games);
   const maxGames = Math.max(1, ...gameList);
@@ -266,6 +268,7 @@ export function draftGrades(input: GradeInput): TeamGrade[] {
       if (p.player.position === 'DEF' && p.round <= rounds - 4) out.push({ key: 'earlyDef', weight: 50 + (rounds - p.round) * 4, fill: base });
       if (p.player.position === 'K' || p.player.position === 'DEF' || p.auto) continue;
       const s = p.n + 1; const r = rankOf(p);
+      if (ranked(p) == null) continue;
       if (r - s >= Math.max(12, s * 0.6) && r < worst) out.push({ key: 'reach', weight: 30 + Math.min(40, (r - s) / 2), fill: base });
       if (p.player.position === 'QB' && p.round >= Math.max(5, rounds - 3)) out.push({ key: 'qbLate', weight: 24 + p.round, fill: base });
       if (p.player.position === 'QB' && p.round === 1) out.push({ key: 'qbEarly', weight: 12, fill: base });

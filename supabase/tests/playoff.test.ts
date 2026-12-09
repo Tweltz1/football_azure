@@ -1217,6 +1217,7 @@ test('draft grades: value vs reach, curved A to D/F, a different roast for every
   let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
   await w.call('boss', 'POST', `playoff/${id}/order`, { order: l.teams.map((t) => t.id) });
   await w.call('boss', 'POST', `playoff/${id}/start`);
+  w.setRace({ teams: [{ team: 'BUF', superBowlPct: 35 }, { team: 'KC', superBowlPct: 35 }] } as unknown as NflRace);
   // A reaches (DEF first), B takes the best players.
   for (const pid of ['sleeper-BUF', 'sleeper-1', 'sleeper-3', 'sleeper-2', 'sleeper-4', 'sleeper-BUF']) {
     l = (await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: pid }))!.body as PlayoffLeague;
@@ -1327,4 +1328,30 @@ test('walk-up GIF: owner or organizer picks a family-safe GIF; clearing removes 
   assert.ok(l.teams[1].walkup);
   l = (await w.call('pat', 'POST', `playoff/${id}/walkup`, { teamId: a.id, gifId: null }))!.body as PlayoffLeague;
   assert.equal(l.teams[0].walkup, undefined);
+});
+
+test('review fixes: a stale pick is refused, ties share a place, the done alert goes once', async () => {
+  const sent: { title: string }[] = [];
+  const w = world({ notify: async (_u: string[], n: { title: string }) => { sent.push(n); } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Z', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: l.teams[1].id });
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: l.teams.map((t) => t.id) });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  // Ties before any points: everyone is 1st.
+  const v = (await w.call('boss', 'GET', `playoff/${id}`))!.body as { standings: { place: number }[] };
+  assert.deepEqual(v.standings.map((r) => r.place), [1, 1]);
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1', n: 0 });
+  // The organizer's screen still showed pick 1: refused, not given to team B.
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2', n: 0 }))!.status, 409);
+  l = (await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2', n: 1 }))!.body as PlayoffLeague;
+  assert.equal(l.draft.status, 'done');
+  assert.equal(sent.filter((n) => /grades are in/.test(n.title)).length, 1);
+  w.tick(5000);
+  await w.call('boss', 'POST', `playoff/${id}/undo`);
+  w.tick(5000);
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  assert.equal(sent.filter((n) => /grades are in/.test(n.title)).length, 1);
 });

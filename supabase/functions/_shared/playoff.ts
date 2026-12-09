@@ -150,6 +150,8 @@ export interface PlayoffLeague {
     hold?: boolean;
     /** Expected playoff games per NFL team (FPI odds) when the draft ended, so draft grades don't drift. */
     teamGames?: Record<string, number>;
+    /** When the draft first finished: the "draft grades are in" alert goes out then, not again after an undo and re-pick. */
+    firstDoneAt?: string | null;
   };
   chat?: ChatLine[];
   /** Each team's draft queue (player ids, best first). Only the team's owner sees it; auto-pick takes the top one left. */
@@ -493,7 +495,7 @@ function addPick(l: PlayoffLeague, teamId: string, player: PickedPlayer, slot: s
   // While the organizer holds the draft, the next team's clock waits too.
   l.draft.clockAt = l.draft.hold ? null : at;
   l.draft.pausedLeft = l.draft.hold ? (l.settings.pickSeconds || null) : null;
-  if (l.draft.picks.length >= totalPicks(l)) { l.draft.status = 'done'; l.draft.doneAt = at; l.draft.clockAt = null; l.pointsUpdatedAt = null; }
+  if (l.draft.picks.length >= totalPicks(l)) { l.draft.status = 'done'; l.draft.doneAt = at; l.draft.firstDoneAt ??= at; l.draft.clockAt = null; l.pointsUpdatedAt = null; }
 }
 
 /** Makes the pick for a team whose time ran out. True when it picked. */
@@ -537,7 +539,8 @@ export function standings(l: PlayoffLeague) {
     return { teamId: team.id, name: team.name, byRound, total, alive };
   });
   rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-  return rows.map((r, i) => ({ ...r, place: i + 1 }));
+  // Same points, same place (1, 2, 2, 4).
+  return rows.map((r, i) => ({ ...r, place: rows.findIndex((x) => x.total === r.total) + 1 }));
 }
 
 /** Leaders the organizer can accept for the challenges that can be worked out from the stats. */
@@ -562,7 +565,11 @@ export function challengeSuggestions(l: PlayoffLeague): Record<string, Challenge
     .map((p) => ({ teamId: p.teamId, value: pts(p.player.id, 'WC')!, label: `${p.player.name} ${pts(p.player.id, 'WC')} pts` }));
   const wcDef = best(defs); if (wcDef) out['wc-def'] = wcDef;
   // Eliminated on Wild Card weekend: played that round, team is out, and no Divisional game.
-  const elim = picks.filter((p) => l.eliminated.includes(p.player.team) && pts(p.player.id, 'WC') != null && pts(p.player.id, 'DIV') == null)
+  // The team's Wild Card game result when ESPN's schedule has it (a player who sat out the next game isn't "out").
+  const wcLosers = new Set((l.nflGames ?? []).filter((g) => g.round === 'WC' && g.state === 'post' && g.homeScore != null && g.awayScore != null && g.homeScore !== g.awayScore)
+    .map((g) => (g.homeScore! < g.awayScore! ? g.home : g.away)));
+  const outInWc = (team: string, id: string) => (wcLosers.size ? wcLosers.has(team) : l.eliminated.includes(team) && pts(id, 'DIV') == null);
+  const elim = picks.filter((p) => outInWc(p.player.team, p.player.id) && pts(p.player.id, 'WC') != null)
     .map((p) => ({ teamId: p.teamId, value: pts(p.player.id, 'WC')!, label: `${p.player.name} ${pts(p.player.id, 'WC')} pts` }));
   const wcElim = best(elim); if (wcElim) out['wc-elim'] = wcElim;
   const yds = picks.filter((p) => typeof l.yards[p.player.id]?.DIV === 'number')
@@ -872,10 +879,15 @@ export function tallyReactions(l: PlayoffLeague, rows: { n: number; playerId: st
 }
 
 /** Saves the NFL teams' expected playoff games once the draft ends, so the grades stay put after that. */
-async function snapTeamGames(l: PlayoffLeague, deps: PlayoffDeps) {
-  if (l.draft.status !== 'done' || l.draft.teamGames || !l.settings.playoffTeams.length) return;
-  const race = deps.nflRace ? await deps.nflRace(l.season).catch(() => null) : null;
+// Only saved from real odds taken before the playoffs start: if ESPN is down the grades use seeds for now and the
+// next save tries again; once a round is played the odds describe results, so seeds stay.
+async function snapTeamGames(l: PlayoffLeague, deps: PlayoffDeps): Promise<boolean> {
+  if (l.draft.status !== 'done' || l.draft.teamGames || !l.settings.playoffTeams.length || !deps.nflRace) return false;
+  if (ROUNDS.some((r) => l.roundsFinal?.[r])) return false;
+  const race = await deps.nflRace(l.season).catch(() => null);
+  if (!race?.teams.some((t) => t.superBowlPct != null)) return false;
   l.draft.teamGames = expectedGames(l.settings.playoffTeams, race);
+  return true;
 }
 
 /** Draft grades for a finished draft (empty before then). */
@@ -1009,7 +1021,7 @@ export function draftAlerts(before: PlayoffLeague | string, after: PlayoffLeague
     const owners = after.teams.map((t) => t.ownerId).filter((id): id is string => !!id && id !== actorId);
     if (owners.length) notes.push({ userIds: owners, title: `${after.name}: the draft is on`, body: 'The playoff draft just started. Tap to join the draft room.', path });
   }
-  if (after.draft.status === 'done' && !was.startsWith('done:') && !after.featured) {
+  if (after.draft.status === 'done' && !was.startsWith('done:') && !after.featured && after.draft.firstDoneAt === after.draft.doneAt) {
     const owners = after.teams.map((t) => t.ownerId).filter((id): id is string => !!id && id !== actorId);
     if (owners.length) notes.push({ userIds: owners, title: `${after.name}: draft grades are in`, body: 'The draft is done. See your grade and how the league roasted every pick.', path });
   }
@@ -1184,21 +1196,27 @@ let lastTick = 0;
 /** One pass over active leagues: draft reminders, then kickoff alerts (playoff schedule from ESPN, once per pass). */
 export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }, deps: PlayoffDeps): Promise<{ leagues: number; alerts: number; skipped?: boolean }> {
   const nowMs = ctx.now().getTime();
-  if (nowMs - lastTick < 60_000) return { leagues: 0, alerts: 0, skipped: true };
+  // The database calls this every minute; a call that lands a little early is still a new minute.
+  if (nowMs - lastTick < 45_000) return { leagues: 0, alerts: 0, skipped: true };
   lastTick = nowMs;
   const all = (await deps.store.listActive?.().catch(() => [])) ?? [];
   let alerts = 0;
   // The playoff schedule, fetched once and shared: only when some league is drafted and it's playoff season.
   const month = ctx.now().getUTCMonth();
-  let boards: Partial<Record<Round, NflPlayoffGame[]>> | null = null;
-  if (all.some(({ league }) => league.draft.status === 'done') && (month === 0 || month === 1)) {
-    boards = {};
-    for (const round of ROUNDS) {
-      const season = all.find(({ league }) => league.draft.status === 'done')!.league.season;
-      try { boards[round] = parsePlayoffGames(await ctx.fetchJson(`${ESPN_NFL}?seasontype=3&week=${ESPN_WEEK[round]}&dates=${season}`), round); } catch { /* keep what the league has */ }
+  // One schedule per season (the demo league replays an older season), fetched once per pass.
+  const boardsBySeason = new Map<number, Partial<Record<Round, NflPlayoffGame[]>>>();
+  if (month === 0 || month === 1) {
+    for (const season of new Set(all.filter(({ league }) => league.draft.status === 'done').map(({ league }) => league.season))) {
+      const b: Partial<Record<Round, NflPlayoffGame[]>> = {};
+      for (const round of ROUNDS) {
+        try { b[round] = parsePlayoffGames(await ctx.fetchJson(`${ESPN_NFL}?seasontype=3&week=${ESPN_WEEK[round]}&dates=${season}`), round); } catch { /* keep what the league has */ }
+      }
+      boardsBySeason.set(season, b);
     }
   }
+  const pool = deps.players?.() ?? null;
   for (const { league, version } of all) {
+    const boards = boardsBySeason.get(league.season) ?? null;
     const before = JSON.stringify(league.reminders ?? {});
     const gamesBefore = JSON.stringify(league.nflGames ?? []);
     if (boards && league.draft.status === 'done') {
@@ -1208,12 +1226,18 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
       }
     }
     const clockBefore = clockKey(league);
+    const cardBefore = cardKey(league);
     const started = autoStartIfDue(league, ctx.now());
-    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(started ? draftAlerts(clockBefore, league, null) : [])];
-    if (!started && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
+    // Time ran out with nobody's screen open: make the pick, so the draft (and the next team's alert) keeps going.
+    const autoPicked = !started && league.draft.status === 'live' && !!pool && autoPickIfExpired(league, pool, ctx.now());
+    if (autoPicked) await snapTeamGames(league, deps);
+    const moved = started || autoPicked;
+    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(moved ? draftAlerts(clockBefore, league, null) : [])];
+    if (!moved && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
     if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;
     await sendAlerts(deps, notes);
+    if (moved) await pushLiveCards(deps, cardBefore, league, nowMs);
     alerts += notes.length;
   }
   return { leagues: all.length, alerts };
@@ -1389,7 +1413,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (found?.league.publicView) {
       // Guests don't get anyone's account ids.
       const v = view(found.league, '');
-      return ok({ ...v, guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
+      const rows = deps.reactions && found.league.draft.status !== 'setup' ? await deps.reactions.list(found.league.id).catch(() => []) : [];
+      return ok({ ...v, ...tallyReactions(found.league, rows, ''), grades: gradesFor(found.league, deps.players?.()), guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
         chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } });
     }
   }
@@ -1445,7 +1470,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
     if (autoStartIfDue(league, ctx.now())) dirty = true;
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
-    if (league.draft.status === 'done' && !league.draft.teamGames && league.settings.playoffTeams.length) { await snapTeamGames(league, deps); dirty = true; }
+    if (await snapTeamGames(league, deps)) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
     // Keep your name as league mates see it in step with your account (a name changed in the app shows up here).
     const myTeam = league.teams.find((t) => t.ownerId === userId);
@@ -1474,6 +1499,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     if (found.league.commissionerId !== userId) return forbidden();
     await deps.store.remove(id);
+    await deps.reactions?.clear?.(id).catch(() => {});
     return ok({ deleted: true });
   }
 
@@ -1753,6 +1779,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!team) return bad('Nobody is on the clock.');
         if (!isComm(l) && team.ownerId !== userId) return forbidden(`It's ${team.name}'s pick.`);
         if (!isComm(l) && l.draft.hold) return bad('The organizer paused the draft. Picks open again when it resumes.');
+        // The pick the screen was showing: if the draft moved on meanwhile (time ran out, the organizer picked), don't
+        // put this player on whoever is up now.
+        if (body.n != null && Number(body.n) !== l.draft.picks.length) return { status: 409, body: 'That pick was already made. The board is up to date now.' };
         let player: PickedPlayer | null = null;
         const custom = body.custom && typeof body.custom === 'object' ? body.custom as Body : null;
         if (custom) {
@@ -1928,7 +1957,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!isComm(l)) return forbidden();
         if (!l.draft.picks.length) return bad('No picks to undo.');
         const last = l.draft.picks.pop()!;
-        delete l.points[last.player.id]; delete l.yards[last.player.id];
+        // A shared kicker or defense keeps its points while another team still has him.
+        if (!l.draft.picks.some((p) => p.player.id === last.player.id)) { delete l.points[last.player.id]; delete l.yards[last.player.id]; }
         if (l.draft.status === 'done') { l.draft.status = 'live'; l.draft.doneAt = null; }
         l.draft.clockAt = l.draft.hold ? null : now(); l.draft.pausedLeft = l.draft.hold ? (l.settings.pickSeconds || null) : null;
       });
@@ -1936,7 +1966,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
         l.draft = { status: 'setup', order: l.draft.order, picks: [], startedAt: null, doneAt: null, clockAt: null, pausedLeft: null };
-        l.points = {}; l.yards = {}; l.pointsUpdatedAt = null;
+        l.points = {}; l.yards = {}; l.plays = {}; l.pointsUpdatedAt = null;
       }).then(async (res) => { if (res.status === 200) await deps.reactions?.clear?.(id).catch(() => {}); return res; });
     case 'paid':
       // Members say "I paid"; the organizer marks it received (or not).
