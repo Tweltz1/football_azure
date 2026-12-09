@@ -72,6 +72,6 @@ const contact = {
     return `${locs.length} language(s)`;
   };
   process.env.SHOWDOWN_VERSION = VERSION;
-  process.env.MIN_BUILD = process.env.MIN_BUILD || '52';
+  process.env.MIN_BUILD = process.env.MIN_BUILD || '58';
   require('./submit');
 }).catch((e) => { console.log('FAIL', e.message); process.exit(1); });
