@@ -21,7 +21,7 @@ async function api(path, init = {}) {
   });
   const text = await res.text();
   if (!res.ok) {
-    const err = new Error(`${init.method || 'GET'} ${path.replace(API, '')}: ${res.status} ${text.slice(0, 700)}`);
+    const err = new Error(`${init.method || 'GET'} ${path.replace(API, '')}: ${res.status} ${text.slice(0, 4000)}`);
     err.status = res.status;
     throw err;
   }
