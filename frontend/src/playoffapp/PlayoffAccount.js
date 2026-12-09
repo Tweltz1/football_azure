@@ -6,7 +6,7 @@ import { signOut, useAuth } from '../AuthContext';
 import { deleteAccount } from '../junk/junkApi';
 import { supabase } from '../supabaseClient';
 import { usePlayoffTheme } from '../components/playoffTheme';
-import { APP_NAME, alertStatus, alertsSaved, haptic, sendTestAlert, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
+import { APP_NAME, alertStatus, alertsSaved, cardReasonText, haptic, inPlayoffApp, sendTestAlert, showSampleDraftCard, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
 import { SITE } from './PlayoffWelcome';
 import { BellIcon, ChevronLeft, ChevronRight } from './icons';
 
@@ -50,6 +50,13 @@ export default function PlayoffAccount() {
       setAlertNote('Could not send a test alert. Try again in a minute.');
     }
     setTesting(false);
+  };
+
+  const [cardNote, setCardNote] = useState('');
+  const sampleCard = async () => {
+    haptic('select');
+    const r = await showSampleDraftCard();
+    setCardNote(r.started ? 'Sample card is on. Lock your iPhone to see it on the Lock Screen. It goes away in 2 minutes.' : cardReasonText(r.reason));
   };
 
   const startName = () => { haptic('select'); setNameDraft(user?.displayName || ''); setNameNote(''); setEditingName(true); };
@@ -119,6 +126,12 @@ export default function PlayoffAccount() {
           </button>
         )}
         {alertNote && <p className="pa-row-note">{alertNote}</p>}
+        {inPlayoffApp() && (
+          <button type="button" className="pa-row pa-row-link" onClick={sampleCard}>
+            <span className="pa-row-main"><strong>Show a sample draft card</strong><small>The Lock Screen card you get during a live draft</small></span>
+          </button>
+        )}
+        {cardNote && <p className="pa-row-note">{cardNote}</p>}
         <div className="pa-row">
           <span className="pa-row-main"><strong>Appearance</strong></span>
           <div className="pa-segment" role="radiogroup" aria-label="Appearance">

@@ -115,6 +115,29 @@ export async function syncDraftCard(league, apiBase) {
       });
     }
     const myTeam = league.teams.find((x) => x.id === league.myTeamId)?.name || '';
-    await c.start({ leagueId: league.id, leagueName: league.name, myTeam, state });
-  } catch (e) { /* older build without the card */ }
+    const r = await c.start({ leagueId: league.id, leagueName: league.name, myTeam, state });
+    lastCardResult = r || null;
+  } catch (e) { lastCardResult = { started: false, reason: String(e?.message || e) }; }
 }
+let lastCardResult = null;
+
+/** Plain words for why the Lock Screen card didn't start (native reason codes from DraftCardPlugin.start). */
+export function cardReasonText(reason) {
+  if (reason === 'off') return 'Live Activities are off for Showdown. Turn them on in Settings > Showdown > Live Activities.';
+  if (reason === 'old-ios') return 'The Lock Screen card needs iOS 16.2 or newer.';
+  if (reason === 'unavailable') return 'This version of the app has no Lock Screen card. Update the app.';
+  return `The card did not start${reason ? ` (${reason})` : ''}.`;
+}
+
+/** Account > "Show a sample draft card": puts a sample card on the Lock Screen for a minute, so people (and App Review) can see it without a live draft. */
+export async function showSampleDraftCard() {
+  const c = Card();
+  if (!c) return { started: false, reason: 'unavailable' };
+  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Weltzin Warriors', paused: false, done: false };
+  try {
+    const r = await c.start({ leagueId: 'sample-card', leagueName: 'Sample draft', myTeam: 'Your team', state });
+    if (r?.started) setTimeout(() => { c.end({ leagueId: 'sample-card', state: { ...state, done: true } }).catch(() => {}); }, 2 * 60 * 1000);
+    return r || { started: false };
+  } catch (e) { return { started: false, reason: String(e?.message || e) }; }
+}
+export const lastDraftCardResult = () => lastCardResult;

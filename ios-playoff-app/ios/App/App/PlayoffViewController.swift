@@ -277,9 +277,10 @@ public class DraftCardPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Starts the card for this league (or updates the one already showing). Resolves { started }.
     @objc func start(_ call: CAPPluginCall) {
-        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled,
-              let leagueId = call.getString("leagueId"), let st = state(call) as? DraftActivityAttributes.ContentState else {
-            call.resolve(["started": false]); return
+        guard #available(iOS 16.2, *) else { call.resolve(["started": false, "reason": "old-ios"]); return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { call.resolve(["started": false, "reason": "off"]); return }
+        guard let leagueId = call.getString("leagueId"), let st = state(call) as? DraftActivityAttributes.ContentState else {
+            call.resolve(["started": false, "reason": "bad-state"]); return
         }
         let content = ActivityContent(state: st, staleDate: nil)
         if let running = activity(leagueId) {
@@ -299,7 +300,7 @@ public class DraftCardPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve(["started": true])
         } catch {
-            call.resolve(["started": false, "reason": error.localizedDescription])
+            call.resolve(["started": false, "reason": "\(error)"])
         }
     }
 
