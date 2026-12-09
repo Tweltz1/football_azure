@@ -618,3 +618,26 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
   .pa-web .playoff-league > .playoff-more-sheet { position: fixed; top: 96px; bottom: auto; right: max(24px, calc((100vw - 1180px) / 2 + 24px)); left: auto; width: 280px; animation: pa-fade 0.15s ease both; }
   .pa-web .pa-main { padding-bottom: 40px; }
 }
+
+/* Live tab (after the draft): round scoreboard and each game with the league's players in it */
+.pa-live-dot { font-size: 0.85rem; font-weight: 700; color: #e03131; display: inline-flex; align-items: center; gap: 6px; }
+.pa-live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #e03131; }
+.pa-live-board { list-style: none; margin: 4px 0 0; padding: 0; }
+.pa-live-board li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.pa-live-board li.mine .pa-live-name strong, .pa-live-board li.mine .pa-live-pts { color: var(--pa-yellow-text); }
+.pa-live-place { width: 20px; text-align: right; font-weight: 700; color: var(--muted); flex: none; }
+.pa-live-name { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.pa-live-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pa-live-name small { color: var(--muted); font-size: 0.8rem; }
+.pa-live-pts { font: 800 1.2rem 'Showdown Display', -apple-system, sans-serif; flex: none; }
+.pa-live-game h3 { margin: 0; font-size: 1.05rem; }
+.pa-live-game.is-live h3::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e03131; margin-right: 8px; vertical-align: middle; }
+.pa-live-owners li { padding: 8px 0; display: grid; gap: 4px; }
+.pa-live-owner { font-weight: 700; font-size: 0.9rem; }
+.pa-live-owners li.mine .pa-live-owner { color: var(--pa-yellow-text); }
+.pa-live-players { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+.pa-live-players > span { display: inline-flex; align-items: center; gap: 6px; }
+.pa-live-players i { width: 8px; height: 8px; border-radius: 2px; background: var(--pos-def); flex: none; }
+.pa-live-players i.pos-qb { background: var(--pos-qb); } .pa-live-players i.pos-rb { background: var(--pos-rb); } .pa-live-players i.pos-wr { background: var(--pos-wr); }
+.pa-live-players i.pos-te { background: var(--pos-te); } .pa-live-players i.pos-k { background: var(--pos-k); }
+.pa-live-players b { font-weight: 800; }
