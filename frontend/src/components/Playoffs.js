@@ -14,7 +14,7 @@ import { siteOrigin } from '../native/gamesApp';
 import './Playoffs.css';
 import NflRace, { useNflRace } from './PlayoffRace';
 import PlayoffBracket from './PlayoffBracket';
-import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
+import { InjuryCard, InjuryTag, TeamFilters, byTeam, matchesSearch, teamsIn } from './playerFilters';
 import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 import TeamMark from './TeamMark';
@@ -170,6 +170,7 @@ export function PlayoffLeaguePage() {
   // poll that left before a pause/pick/fix could land after it and flash the old clock or the old pick.
   const seq = React.useRef({ next: 0, shown: 0 });
   const fresh = (my) => { if (my < seq.current.shown) return false; seq.current.shown = my; return true; };
+  const actErrorAt = React.useRef(0);
   const load = useCallback(async () => {
     const my = ++seq.current.next;
     try {
@@ -177,7 +178,8 @@ export function PlayoffLeaguePage() {
       if (!fresh(my)) return;
       setLeague({ ...r.data, loadedAt: Date.now() });
       writeLeagueCache(r.data);
-      setError('');
+      // A refresh only clears an error a refresh made; a failed tap's message stays up until it times out.
+      if (!actErrorAt.current || Date.now() - actErrorAt.current > 6000) { actErrorAt.current = 0; setError(''); }
     } catch (e) {
       // Not signed in and the league isn't open to everyone: show the sign-in page.
       if (e?.response?.status === 401) setNeedLogin(true);
@@ -232,11 +234,18 @@ export function PlayoffLeaguePage() {
         return send();
       });
       if (fresh(my)) setLeague({ ...r.data, loadedAt: Date.now() });
+      actErrorAt.current = 0;
       setError('');
       haptic(action === 'pick' ? 'success' : 'light');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
       return true;
-    } catch (e) { setError(errText(e)); haptic('error'); return false; }
+    } catch (e) {
+      actErrorAt.current = Date.now();
+      setError(errText(e));
+      setTimeout(() => { if (actErrorAt.current && Date.now() - actErrorAt.current >= 5900) { actErrorAt.current = 0; setError(''); } }, 6000);
+      haptic('error');
+      return false;
+    }
   }, [leagueId]);
 
   if (needLogin) return <PlayoffWelcome />;
@@ -310,8 +319,12 @@ export function PlayoffLeaguePage() {
           <button type="button" onClick={() => setNeedLogin(true)}>Sign in</button>
         </div>
       )}
-      {error && <p className="playoff-error" role="alert">{error}</p>}
-      {notice && <p className="playoff-notice" role="status">{notice}</p>}
+      {(error || notice) && (
+        <div className="playoff-toasts">
+          {error && <p className="playoff-error" role="alert" onClick={() => { actErrorAt.current = 0; setError(''); }}>{error}</p>}
+          {notice && <p className="playoff-notice" role="status">{notice}</p>}
+        </div>
+      )}
       {league.draft.status !== 'done' && <AlertsAsk league={league} />}
 
       {current === 'home' && <Overview {...props} />}
@@ -1154,7 +1167,7 @@ function FixPick({ league, n, players, act, teamName, close }) {
   // Every available player, best ranked first; search finds any position. The server moves a player who
   // doesn't fit this roster spot into another open spot on the same team.
   const list = players
-    .filter((p) => !query || `${p.name} ${p.team} ${p.position}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((p) => matchesSearch(query, p.name, p.team, p.position))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, query ? 60 : 40);
   const swap = async (p) => {
@@ -1327,7 +1340,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const fits = (p) => needs.includes(p.position) || (['RB', 'WR', 'TE'].includes(p.position) && needs.includes('FLX'));
   const matching = useMemo(() => byTeam(players, nflTeam, sortBy)
     .filter((p) => pos === 'ALL' || p.position === pos)
-    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase())), [players, pos, query, nflTeam, sortBy]);
+    .filter((p) => matchesSearch(query, p.name, p.team)), [players, pos, query, nflTeam, sortBy]);
   // Players who fit an open spot of the team on the clock come first (late rounds: kickers and defenses),
   // unless the list is sorted by team.
   const shown = (needs.length && sortBy !== 'team' ? [...matching.filter(fits), ...matching.filter((p) => !fits(p))] : matching).slice(0, nflTeam ? 400 : 150);
@@ -1349,7 +1362,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   );
   const [setupQuery, setSetupQuery] = useState('');
   const setupMatches = setupQuery.trim().length >= 2
-    ? players.filter((p) => `${p.name} ${p.team}`.toLowerCase().includes(setupQuery.trim().toLowerCase())).slice(0, 8) : [];
+    ? players.filter((p) => matchesSearch(setupQuery, p.name, p.team)).slice(0, 8) : [];
 
   const order = draft.order;
   const rounds = settings.slots.length;
@@ -1429,7 +1442,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                 {league.paused
                   ? <button type="button" onClick={() => act('pause', { resume: true }, 'Draft resumed.')}>Resume</button>
                   : <button type="button" onClick={() => act('pause', {}, 'Draft paused. Only you can pick until you resume.')}>Pause</button>}
-                {pickCount > 0 && <button type="button" onClick={() => act('undo', {}, 'Last pick undone.')}>Undo</button>}
+                {pickCount > 0 && <button type="button" onClick={() => { if (window.confirm(`Undo pick ${pickCount}: ${last?.player.name} to ${teamName(last?.teamId)}?`)) act('undo', {}, `Pick ${pickCount} undone. ${last?.player.name} is back in the pool.`); }}>Undo</button>}
                 <button type="button" className="playoff-link" onClick={() => go('setup')}>Backups</button>
               </div>
             )}
@@ -1460,7 +1473,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
           <section className="playoff-card playoff-pane-players">
             <div className="playoff-head">
               <h2>Available</h2>
-              {!canPick && <span className="playoff-muted">{league.myTeamId ? 'Draft buttons turn on when you are up.' : 'Join the league to pick.'}</span>}
+              {!canPick && !league.paused && <span className="playoff-muted">{league.myTeamId ? 'Draft buttons turn on when you are up.' : 'Join the league to pick.'}</span>}
               {canPick && league.isCommissioner && league.onClock !== league.myTeamId && <span className="proxy-note">You're picking for <strong>{teamName(league.onClock)}</strong>, not your own team.</span>}
               {league.paused && !league.isCommissioner && <span className="playoff-muted">The organizer paused the draft.</span>}
             </div>

@@ -874,3 +874,11 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 /* Organizer picking for another team: blue buttons + a clear line, so it never looks like your own pick */
 .playoff-players button.is-proxy, .pa-app .playoff-players button.is-proxy, button.is-proxy { background: #2f6fed; color: #fff; white-space: nowrap; }
 .proxy-note { display: block; color: #2f6fed; font-weight: 600; }
+
+/* Messages after a tap (saved, refused, paused) float just above the tab bar, so they show wherever you scrolled to. */
+.playoff-toasts { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: grid; gap: 6px; max-width: 560px; margin: 0 auto; pointer-events: none; }
+.playoff-toasts p { pointer-events: auto; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); font-weight: 600; }
+.playoff-toasts .playoff-error { background: #3a1517; color: #ffb4b0; }
+.playoff-toasts .playoff-notice { background: #10301f; color: #9be7b8; }
+html.playoff-light .playoff-toasts .playoff-error { background: #fde8e7; color: #a4161a; }
+html.playoff-light .playoff-toasts .playoff-notice { background: #e3f6ea; color: #17643a; }
