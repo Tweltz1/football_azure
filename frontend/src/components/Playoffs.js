@@ -715,7 +715,7 @@ function Overview({ league, act, teamName, go }) {
       {myTeam && status === 'done' && row && (
         <section className="playoff-card playoff-myteam">
           <div className="playoff-head">
-            <h2>{myTeam.name} <RenameTeam league={league} team={myTeam} act={act} /></h2>
+            <h2>{myTeam.name}</h2>
             <span className="playoff-place">{ordinal(row.place)} of {league.standings.length}</span>
           </div>
           <div className="playoff-stats">
@@ -748,7 +748,7 @@ function Overview({ league, act, teamName, go }) {
         </section>
       )}
 
-      {league.myTeamId && !league.finalScore && <SbGuess league={league} act={act} compact />}
+      {myTeam && !myTeam.prediction && !league.finalScore && !(league.sbKickoff && Date.parse(league.sbKickoff) <= Date.now()) && <SbGuess league={league} act={act} compact />}
 
       {won.length > 0 && (
         <section className="playoff-card">
@@ -1928,7 +1928,7 @@ function MyTeam({ league, act, teamName, go }) {
       <section className="playoff-card playoff-myteam">
         <div className="playoff-head">
           <div>
-            <h2>{myTeam.name} <RenameTeam league={league} team={myTeam} act={act} /></h2>
+            <h2>{myTeam.name}</h2>
             <p className="playoff-muted">{myTeam.ownerName || ''}{myTeam.bowl ? ` · Bowl: ${myTeam.bowl}${myTeam.bowlPoints != null ? ` (${myTeam.bowlPoints} pts)` : ''}` : ''}</p>
           </div>
           {row && hasPicks && <span className="playoff-place">{ordinal(row.place)} of {league.standings.length}</span>}
@@ -1954,7 +1954,6 @@ function MyTeam({ league, act, teamName, go }) {
         )}
         {wins.length > 0 && <p className="playoff-won">🏅 Won: {wins.join(' · ')}</p>}
       </section>
-      <SbGuess league={league} act={act} compact />
       {hasPicks && others.length > 0 && (
         <section className="playoff-card">
           <div className="playoff-head">
@@ -2131,7 +2130,7 @@ export function SbGuess({ league, act, compact = false }) {
   if (!myTeam || !league.settings.playoffTeams.length) return null;
   const save = async (e) => {
     e.preventDefault();
-    if (await act('prediction', { teamId: myTeam.id, winner: guess.winner, winnerScore: Number(guess.winnerScore), loserScore: Number(guess.loserScore) }, 'Super Bowl guess saved.')) setEditing(false);
+    if (await act('prediction', { teamId: myTeam.id, winner: guess.winner, winnerScore: Number(guess.winnerScore), loserScore: Number(guess.loserScore) }, compact ? 'Super Bowl guess saved. Change it any time in Weekly challenges.' : 'Super Bowl guess saved.')) setEditing(false);
   };
   return (
     <section className={`playoff-card sb-guess${compact ? ' is-compact' : ''}`}>
