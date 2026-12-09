@@ -1403,3 +1403,35 @@ test('scoring matches Sleeper: 14-20 points allowed is worth 0, and a game sent 
   await w.call('boss', 'POST', `playoff/${id}/refresh`, {});
   assert.equal(w.rows.get(id)!.league.points['sleeper-BUF']?.WC, 11);
 });
+
+test('one QB spot: a second QB is refused for own picks, organizer picks, auto-pick with a queue, and pick fixes', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'QB', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB', 'FLX'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  const [a] = l.teams;
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: l.teams.map((t) => t.id) });
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: a.id });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  await w.call('pat', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-1' }); // A: Josh Allen (QB)
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-3' }); // B: James Cook
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-5' }); // B: Khalil Shakir (FLX)
+  // A already has a QB: Mahomes is refused whether A picks him or the organizer picks him for A.
+  const own = await w.call('pat', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  assert.equal(own!.status, 400);
+  const forA = await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
+  assert.equal(forA!.status, 400);
+  l = (await w.call('pat', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-6' }))!.body as PlayoffLeague; // A: Rashee Rice (FLX)
+  assert.equal(l.draft.picks.length, 4);
+  // Auto-pick skips the queued QB and takes the queued RB.
+  await w.call('pat', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-2', 'sleeper-4'] });
+  w.tick(61_000);
+  l = (await w.call('zed', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks[4].player.id, 'sleeper-4');
+  // The organizer can't fix A's RB pick into a second QB either.
+  const fix = await w.call('boss', 'POST', `playoff/${id}/fix`, { n: 4, playerId: 'sleeper-2' });
+  assert.equal(fix!.status, 400);
+  const qbs = l.draft.picks.filter((p) => p.teamId === a.id && p.player.position === 'QB');
+  assert.equal(qbs.length, 1);
+});
