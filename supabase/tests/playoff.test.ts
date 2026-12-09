@@ -1355,3 +1355,34 @@ test('review fixes: a stale pick is refused, ties share a place, the done alert 
   await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2' });
   assert.equal(sent.filter((n) => /grades are in/.test(n.title)).length, 1);
 });
+
+test('draft hardening: a changed auto-pick is no longer auto; leaving mid-draft takes your queue and walk-up GIF with you', async () => {
+  const w = world();
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'H', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }], pickSeconds: 30 });
+  await w.call('boss', 'POST', `playoff/${id}/join`, { name: 'Boss' });
+  const a = (await w.call('ann', 'POST', `playoff/${id}/join`, { name: 'Ann' }))!.body as PlayoffLeague & { myTeamId: string };
+  const row = w.rows.get(id)!;
+  row.league.draft.order = [a.myTeamId, row.league.teams.find((t) => t.ownerId === 'boss')!.id];
+  await w.call('ann', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-5'] });
+  row.league.teams.find((t) => t.id === a.myTeamId)!.walkup = { id: 'g', url: 'https://media.giphy.com/x.gif', w: 1, h: 1 } as never;
+  await w.call('boss', 'POST', `playoff/${id}/start`, {});
+  w.tick(31_000);
+  let l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks[0].auto, true);
+  assert.equal(l.draft.picks[0].player.id, 'sleeper-5');
+  l = (await w.call('boss', 'POST', `playoff/${id}/fix`, { n: 0, playerId: 'sleeper-6' }))!.body as PlayoffLeague;
+  assert.equal(l.draft.picks[0].auto, undefined);
+  assert.equal(l.draft.picks[0].fixedFrom, 'Khalil Shakir');
+  await w.call('ann', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-3'] });
+  await w.call('ann', 'POST', `playoff/${id}/leave`, {});
+  const stored = w.rows.get(id)!.league;
+  const team = stored.teams.find((t) => t.id === a.myTeamId)!;
+  assert.equal(team.ownerId, null);
+  assert.equal(team.walkup, undefined);
+  assert.equal(stored.queues?.[a.myTeamId], undefined);
+  const bob = (await w.call('bob', 'POST', `playoff/${id}/claim`, { teamId: a.myTeamId }))!.body as PlayoffLeague & { myQueue: string[]; myTeamId: string };
+  assert.equal(bob.myTeamId, a.myTeamId);
+  assert.deepEqual(bob.myQueue, []);
+});

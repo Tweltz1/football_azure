@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import PlayoffBracket from './PlayoffBracket';
-import { InjuryCard, InjuryTag, TeamFilters, byTeam, teamsIn } from './playerFilters';
+import { InjuryCard, InjuryTag, TeamFilters, byTeam, matchesSearch, teamsIn } from './playerFilters';
 import TeamMark from './TeamMark';
 
 const POSITIONS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
@@ -128,7 +128,7 @@ export default function MockDraft({ league }) {
   const fits = (p) => mockSlotFor(slots, myUsed, p.position) >= 0;
   const matching = byTeam(available, nflTeam, sortBy)
     .filter((p) => pos === 'ALL' || p.position === pos)
-    .filter((p) => !query || `${p.name} ${p.team}`.toLowerCase().includes(query.toLowerCase()));
+    .filter((p) => matchesSearch(query, p.name, p.team));
   // Players who fit one of your open spots come first.
   const shown = (sortBy === 'team' ? matching : [...matching.filter(fits), ...matching.filter((p) => !fits(p))]).slice(0, nflTeam ? 400 : 120);
   const myTurn = onClock === me;

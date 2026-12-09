@@ -70,3 +70,13 @@ export function InjuryCard({ p }) {
     </li>
   );
 }
+
+/** Player search that forgives what a phone keyboard does: case, accents, dots and dashes, extra or trailing spaces. */
+const squash = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function matchesSearch(query, ...fields) {
+  const words = squash(query).split(' ').filter(Boolean);
+  if (!words.length) return true;
+  const hay = ` ${squash(fields.join(' '))} `;
+  const joined = hay.replace(/ /g, '');
+  return words.every((w) => hay.includes(w) || joined.includes(w));
+}

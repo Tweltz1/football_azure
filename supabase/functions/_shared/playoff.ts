@@ -1251,6 +1251,14 @@ async function sendAlerts(deps: PlayoffDeps, notes: ReturnType<typeof draftAlert
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const raceWhy = (deps: PlayoffDeps) => { const w = (deps.nflRace as { lastError?: string } | undefined)?.lastError; return w ? ` (${w})` : ''; };
 
+/** A team loses its owner but stays in the draft: their private queue, walk-up GIF and Lock Screen card go with them. */
+function dropOwner(l: PlayoffLeague, team: FantasyTeam) {
+  if (team.ownerId && l.liveCards?.[team.ownerId]) { const cards = { ...l.liveCards }; delete cards[team.ownerId]; l.liveCards = cards; }
+  if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
+  delete team.walkup;
+  team.ownerId = null; team.ownerName = null;
+}
+
 const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ctx.playerPool();
 
 export function newJoinCode() {
@@ -1734,14 +1742,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
           if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
           return;
         }
-        team.ownerId = null; team.ownerName = null;
+        dropOwner(l, team);
       });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));
         if (!team) return bad('Pick a team.');
         if (team.ownerId !== userId && !isComm(l)) return forbidden();
-        team.ownerId = null; team.ownerName = null;
+        dropOwner(l, team);
       });
     case 'order':
       return mutate(ctx, deps, id, (l) => {
@@ -1949,6 +1957,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         const old = pick.player;
         if (!others.some((p) => p.player.id === old.id)) { delete l.points[old.id]; delete l.yards[old.id]; }
         pick.player = player; pick.slot = slot; pick.fixedFrom = old.name;
+        // The organizer chose this player, so it's no longer the clock's auto-pick.
+        delete pick.auto;
         const rank = custom ? undefined : rankNow(l, poolOf(ctx, deps), player.id);
         if (rank) pick.rank = rank; else delete pick.rank;
       });
