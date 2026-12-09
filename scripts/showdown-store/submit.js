@@ -59,7 +59,9 @@ const one = (type, id) => ({ data: { type, id } });
 
   await step('submit for review', async () => {
     // Reuse an open (unsent) submission if an earlier try left one.
-    const open = (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5`)).data[0];
+    // After a rejection the version stays in its old submission (UNRESOLVED_ISSUES): resubmit that one.
+    const unresolved = (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=UNRESOLVED_ISSUES&limit=5`)).data[0];
+    const open = unresolved || (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5`)).data[0];
     const sub = open || (await api('/v1/reviewSubmissions', { method: 'POST', body: {
       data: { type: 'reviewSubmissions', attributes: { platform: 'IOS' }, relationships: { app: one('apps', app.id) } },
     } })).data;
