@@ -203,6 +203,20 @@
 .jk-radius { padding: 14px; border-radius: 16px; background: var(--jk-surface); box-shadow: var(--jk-shadow); display: grid; gap: 10px; }
 .jk-radius p { font-weight: 600; font-size: 14px; color: var(--jk-ink-2); }
 .jk-radius-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.jk-zone { position: relative; overflow: hidden; border-radius: 12px; background: var(--jk-surface-2); }
+.jk-zone > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.jk-zone-loading { width: 100%; height: 100%; background: var(--jk-surface-2); }
+.jk-zone-tiles { position: absolute; inset: 0; }
+.jk-zone-tiles img { position: absolute; max-width: none; }
+.jk-zone-ring { position: absolute; inset: 0; }
+.jk-zone-ring circle { fill: var(--jk-accent); fill-opacity: 0.14; stroke: var(--jk-accent); stroke-width: 2; }
+.jk-zone-ring .jk-zone-dot-ring { fill: #fff; fill-opacity: 1; stroke: none; }
+.jk-zone-ring .jk-zone-dot { fill: var(--jk-accent); fill-opacity: 1; stroke: none; }
+.jk-zone-credit { position: absolute; right: 0; bottom: 0; padding: 1px 6px; border-top-left-radius: 6px; background: rgba(255, 255, 255, 0.8); color: #333; font-size: 10px; text-decoration: none; }
+@media (prefers-color-scheme: dark) {
+  .jk-zone-tiles img { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+  .jk-zone-credit { background: rgba(0, 0, 0, 0.6); color: #ddd; }
+}
 
 .jk-cats {
   display: flex;

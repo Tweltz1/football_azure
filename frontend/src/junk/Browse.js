@@ -7,6 +7,7 @@ import { turnOnAlerts } from './store';
 import { CATEGORIES, MILES, distanceLabel, milesToKm, timeAgo } from './device';
 import { IconBox, IconCamera, IconCar, IconClose, IconPin, IconSearch } from './icons';
 import Wants from './Wants';
+import ZoneMap from './ZoneMap';
 
 export function ItemCard({ item }) {
   const pieces = item.pieces || [];
@@ -226,6 +227,7 @@ export default function Browse() {
         {showRadius && (
           <div className="jk-radius" role="group" aria-label="How far to look">
             <p>Show items within</p>
+            {spot && <ZoneMap spot={spot} radiusMi={radiusMi} />}
             <div className="jk-radius-options">
               {MILES.map((mi) => (
                 <button key={mi} type="button" className={`jk-chip${mi === radiusMi ? ' is-on' : ''}${mi > maxMiles ? ' is-plus' : ''}`} onClick={() => pickRadius(mi)}>

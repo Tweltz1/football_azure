@@ -8,6 +8,7 @@ import CryptoKit
 import StoreKit
 import UserNotifications
 import DeviceCheck
+import MapKit
 
 // Registers the app's own native plugins with the web view.
 class HoodViewController: CAPBridgeViewController {
@@ -20,6 +21,7 @@ class HoodViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(DeviceTrustPlugin())
         bridge?.registerPluginInstance(StorePlugin())
         bridge?.registerPluginInstance(PushPlugin())
+        bridge?.registerPluginInstance(ZoneMapPlugin())
     }
 }
 
@@ -922,6 +924,82 @@ public class PushPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                 }
                 UIApplication.shared.registerForRemoteNotifications()
+            }
+        }
+    }
+}
+
+// Curbsy Browse "Show items within": a small Apple Maps picture of the area being searched, with the chosen
+// distance drawn as a circle around the person's own spot. Only they see it; nothing is sent anywhere.
+// JS: frontend/src/junk/ZoneMap.js (browsers use map tiles there instead).
+@objc(ZoneMapPlugin)
+public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ZoneMapPlugin"
+    public let jsName = "ZoneMap"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+    ]
+    // A snapshotter must stay alive until it finishes.
+    private var running: [ObjectIdentifier: MKMapSnapshotter] = [:]
+
+    @objc func snapshot(_ call: CAPPluginCall) {
+        guard let lat = call.getDouble("lat"), let lng = call.getDouble("lng"), let km = call.getDouble("km"), km > 0 else {
+            call.reject("lat, lng and km are required")
+            return
+        }
+        let width = min(max(call.getDouble("width") ?? 340, 80), 1000)
+        let height = min(max(call.getDouble("height") ?? 150, 60), 600)
+        let dark = call.getBool("dark") ?? false
+        DispatchQueue.main.async {
+            let center = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+            let meters = km * 1000
+            let options = MKMapSnapshotter.Options()
+            // The circle fills most of the height, with some map showing around it.
+            let tall = meters * 2.6
+            options.region = MKCoordinateRegion(center: center, latitudinalMeters: tall, longitudinalMeters: tall * width / height)
+            options.size = CGSize(width: width, height: height)
+            options.traitCollection = UITraitCollection(traitsFrom: [
+                UITraitCollection(displayScale: UIScreen.main.scale),
+                UITraitCollection(userInterfaceStyle: dark ? .dark : .light),
+            ])
+            options.pointOfInterestFilter = .excludingAll
+            let snapper = MKMapSnapshotter(options: options)
+            let key = ObjectIdentifier(snapper)
+            self.running[key] = snapper
+            snapper.start(with: .global(qos: .userInitiated)) { snap, error in
+                DispatchQueue.main.async { self.running[key] = nil }
+                guard let snap = snap else {
+                    call.reject(error?.localizedDescription ?? "Couldn't draw the map.")
+                    return
+                }
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = snap.image.scale
+                let image = UIGraphicsImageRenderer(size: options.size, format: format).image { ctx in
+                    snap.image.draw(at: .zero)
+                    let c = snap.point(for: center)
+                    let north = CLLocationCoordinate2D(latitude: lat + km / 111.32, longitude: lng)
+                    let r = abs(c.y - snap.point(for: north).y)
+                    let green = dark
+                        ? UIColor(red: 0x3f / 255.0, green: 0xbf / 255.0, blue: 0x6c / 255.0, alpha: 1)
+                        : UIColor(red: 0x15 / 255.0, green: 0x80 / 255.0, blue: 0x3d / 255.0, alpha: 1)
+                    let g = ctx.cgContext
+                    let circle = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+                    g.setFillColor(green.withAlphaComponent(0.14).cgColor)
+                    g.fillEllipse(in: circle)
+                    g.setStrokeColor(green.cgColor)
+                    g.setLineWidth(2)
+                    g.strokeEllipse(in: circle.insetBy(dx: 1, dy: 1))
+                    // You are here: a dot with a white ring.
+                    g.setFillColor(UIColor.white.cgColor)
+                    g.fillEllipse(in: CGRect(x: c.x - 7, y: c.y - 7, width: 14, height: 14))
+                    g.setFillColor(green.cgColor)
+                    g.fillEllipse(in: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10))
+                }
+                guard let data = image.jpegData(compressionQuality: 0.85) else {
+                    call.reject("Couldn't draw the map.")
+                    return
+                }
+                call.resolve(["src": "data:image/jpeg;base64," + data.base64EncodedString()])
             }
         }
     }
