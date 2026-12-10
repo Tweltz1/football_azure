@@ -944,3 +944,11 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-first-how span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--jk-accent-soft); color: var(--jk-accent); }
 .jk-first-note { font-size: 14px; text-align: center; }
 .jk-first-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+
+/* ---------- "Hold it for me" / "Need more time?" ---------- */
+.jk-trip-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
+.jk-trip-actions:empty { display: none; }
+.jk-hold { display: grid; gap: 8px; margin-top: 4px; }
+.jk-hold .jk-muted { margin: 0; }
+.jk-hold-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.jk-hold-row .jk-btn { justify-content: center; padding-left: 8px; padding-right: 8px; }

@@ -479,7 +479,9 @@ test('heading the other way releases the claim', async () => {
 test('not getting closer releases the claim', async () => {
   const w = world();
   const item = await w.post(ALICE);
-  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(5));
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(5.5));
+  w.tick(MIN);
+  await w.call(BOB, 'POST', 'junk/claim/ping', north(5)); // got going, then stuck
   for (let k = 0; k < 6; k++) {
     w.tick(2 * MIN);
     await w.call(BOB, 'POST', 'junk/claim/ping', north(5.1));
@@ -573,6 +575,9 @@ test('first come, first served: several people can be on the way, the listing st
   assert.equal(mine.claim.mine, true);
   const owner = (await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { claimers: (ClaimOut & { id: string; claimerName: string })[] };
   assert.deepEqual(owner.claimers.map((c) => c.claimerName), ['Bob', 'Carl']);
+  // Both get going (a claim nobody starts driving for lapses after 5 minutes).
+  await w.call(BOB, 'POST', 'junk/claim/ping', north(2.5));
+  await w.call(CARL, 'POST', 'junk/claim/ping', north(1.5));
 
   // Shown in place in the feed, not pushed to the end.
   const other = await w.post(CARL, { title: 'Bike', lat: north(3).lat });
@@ -623,8 +628,9 @@ test('multi-item post: claim some things or take it all, each is taken on its ow
   assert.equal(seen.onTheWay, 2);
   assert.equal(seen.claim?.mine, true);
 
-  // Bob picks up the lamp: just the lamp is taken.
+  // Bob picks up the lamp: just the lamp is taken. (Carl is driving over meanwhile.)
   w.tick(2 * MIN);
+  await w.call(CARL, 'POST', 'junk/claim/ping', north(1.5));
   await w.call(BOB, 'POST', 'junk/claim/ping', north(0.1));
   await w.call(BOB, 'POST', 'junk/claim/done');
   let now = w.items.get(item.id)!;
@@ -1242,4 +1248,192 @@ test('"tell me when something is posted near me" saves an anything search', asyn
   await w.post(ALICE, { title: 'Pine dresser', fresh: true });
   assert.equal(w.pushed.length, 1);
   assert.equal(w.pushed[0].body, 'Right nearby · new near you');
+});
+
+// ---- Start within 5 minutes, or "Hold it for me" ----
+
+type HoldOut = ClaimOut & { held?: boolean; heldUntil?: string | null; startBy?: string | null; canHold?: boolean };
+
+test('a claim nobody starts driving for goes back up after about 5 minutes', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const res = await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
+  const c = (res?.body as { claim: HoldOut }).claim;
+  assert.ok(c.startBy, 'the claimer is told when to get going by');
+  assert.equal(c.held, false);
+  w.tick(3 * MIN);
+  assert.equal(((await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: ClaimOut }).claim.state, 'active', 'still theirs at 4 minutes');
+  w.tick(3 * MIN);
+  const seen = (await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: unknown };
+  assert.equal(seen.claim, null, 'up for grabs again');
+  const mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: ClaimOut };
+  assert.match(mine.claim.reason!, /within 5 minutes/);
+
+  // Getting going in time keeps it, and the start-by time goes away.
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  await w2.call(BOB, 'POST', `junk/items/${item2.id}/claim`, north(3));
+  w2.tick(2 * MIN);
+  const r = (await w2.call(BOB, 'POST', 'junk/claim/ping', north(2.6)))?.body as { claim: HoldOut; tracking: boolean };
+  assert.equal(r.tracking, true);
+  assert.equal(r.claim.startBy, null);
+  assert.equal(r.claim.canHold, false, 'no holding once on the way');
+  w2.tick(4 * MIN);
+  assert.equal(((await w2.call(BOB, 'POST', 'junk/claim/ping', north(1.8)))?.body as { claim: ClaimOut }).claim.state, 'active');
+});
+
+test('hold it for me: nothing is judged during the hold, then 5 minutes to get going', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const res = await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, { ...north(3), holdMin: 30 });
+  assert.equal(res?.status, 200);
+  const c = (res?.body as { claim: HoldOut }).claim;
+  assert.equal(c.held, true);
+  assert.ok(c.heldUntil);
+  assert.equal(c.startBy, null);
+  assert.match(w.messages.at(-1)!.body, /hold it for me\? I'll head over in about 30 min/);
+  // The poster sees the hold and a rough time, never a distance.
+  const owner = (await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { claim: HoldOut };
+  assert.equal(owner.claim.held, true);
+  assert.ok(owner.claim.heldUntil);
+  assert.equal(owner.claim.km, undefined);
+  assert.ok(owner.claim.etaMin >= 30);
+  // Others only learn it's held.
+  const other = (await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: HoldOut };
+  assert.equal(other.claim.held, true);
+  assert.equal(other.claim.heldUntil, undefined);
+  assert.equal((await w.call(CARL, 'POST', `junk/items/${item.id}/claim`, north(1)))?.status, 409);
+
+  // Phone off, sitting still, even wandering off for errands: all fine during the hold.
+  w.tick(15 * MIN);
+  await w.call(BOB, 'POST', 'junk/claim/ping', north(8));
+  w.tick(10 * MIN);
+  assert.equal(((await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: ClaimOut }).claim.state, 'active');
+  // Hold over (about 30 min in): the trip starts from where he is, with 5 minutes to get going.
+  w.tick(5 * MIN);
+  let mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: HoldOut };
+  assert.equal(mine.claim.state, 'active');
+  assert.equal(mine.claim.held, false);
+  assert.ok(mine.claim.startBy);
+  w.tick(2 * MIN);
+  await w.call(BOB, 'POST', 'junk/claim/ping', north(7.4));
+  w.tick(4 * MIN);
+  mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: HoldOut };
+  assert.equal(mine.claim.state, 'active', 'heading over after the hold keeps it');
+
+  // Not heading over after a hold releases it.
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  await w2.call(BOB, 'POST', `junk/items/${item2.id}/claim`, { ...north(3), holdMin: 15 });
+  w2.tick(15 * MIN);
+  assert.equal(((await w2.call(BOB, 'GET', 'junk/claim'))?.body as { claim: ClaimOut }).claim.state, 'active');
+  w2.tick(7 * MIN);
+  mine = (await w2.call(BOB, 'GET', 'junk/claim'))?.body as { claim: HoldOut };
+  assert.equal(mine.claim.state, 'released');
+  assert.match(mine.claim.reason!, /within 5 minutes/);
+  assert.equal((await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(1)))?.status, 200);
+});
+
+test('need more time: holds can be added up to an hour in all, and "Leaving now" ends one', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
+  w.tick(2 * MIN);
+  // Still at home: ask for 15 more minutes.
+  let r = await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 15 });
+  assert.equal(r?.status, 200);
+  let c = (r?.body as { claim: HoldOut }).claim;
+  assert.equal(c.held, true);
+  assert.match(w.messages.at(-1)!.body, /more time/);
+  // And more, stacked on the hold, but never past an hour after the claim.
+  r = await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 60 });
+  c = (r?.body as { claim: HoldOut }).claim;
+  const claimedAt = Date.parse(w.claims[0].createdAt);
+  assert.equal(Date.parse(c.heldUntil!) - claimedAt, 60 * MIN);
+  assert.equal(c.canHold, false);
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 15 }))?.status, 400, 'that is the longest');
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: -3 }))?.status, 400);
+  assert.equal((await w.call(CARL, 'POST', 'junk/claim/hold', { holdMin: 15 }))?.status, 409, 'no claim to hold');
+  // Leaving now ends the hold and starts the trip clock.
+  r = await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 0 });
+  c = (r?.body as { claim: HoldOut }).claim;
+  assert.equal(c.held, false);
+  assert.ok(c.startBy);
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 0 }))?.status, 400, 'already leaving');
+  w.tick(MIN);
+  await w.call(BOB, 'POST', 'junk/claim/ping', north(2.5));
+  // On the way: no more holding.
+  r = await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 15 });
+  assert.equal(r?.status, 400);
+  assert.match(String(r?.body), /already on your way/);
+  // Arriving during the trip works as always.
+  w.tick(3 * MIN);
+  await w.call(BOB, 'POST', 'junk/claim/ping', north(0.1));
+  assert.equal(((await w.call(BOB, 'POST', 'junk/claim/done'))?.body as { claim: ClaimOut }).claim.state, 'picked_up');
+});
+
+test('holds: arriving early during a hold is fine, cancel and re-claim gets no fresh hold', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, { ...north(3), holdMin: 30 });
+
+  // Showing up during the hold: arrived, and Got it works.
+  w.tick(5 * MIN);
+  const r = (await w.call(BOB, 'POST', 'junk/claim/ping', north(0.1)))?.body as { claim: ClaimOut };
+  assert.equal(r.state, undefined);
+  assert.equal(r.claim.state, 'arrived');
+  assert.equal(((await w.call(BOB, 'POST', 'junk/claim/done'))?.body as { claim: ClaimOut }).claim.state, 'picked_up');
+
+  // Cancel a hold and claim again: no new hold (leaving now is fine).
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, { ...north(3), holdMin: 60 });
+  w2.tick(50 * MIN);
+  await w2.call(CARL, 'POST', 'junk/claim/cancel');
+  const again = await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, { ...north(3), holdMin: 60 });
+  assert.equal(again?.status, 400);
+  assert.match(String(again?.body), /held this one/);
+  assert.equal((await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(3)))?.status, 200);
+});
+
+// ---- Breaking the pickup flow on purpose ----
+
+test('poster marks it taken by mistake and undoes it: the person who was coming can claim again right away', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
+  await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'gone' });
+  const ping = (await w.call(BOB, 'POST', 'junk/claim/ping', north(2.5)))?.body as { claim: ClaimOut; tracking: boolean };
+  assert.equal(ping.tracking, false, 'the phone stops tracking');
+  assert.equal(ping.claim.state, 'item_gone');
+  await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'available' });
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(2.5)))?.status, 200);
+});
+
+test('poster marks it taken while the claimer is there: counts as a pickup', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(0.1));
+  await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'gone' });
+  const mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: ClaimOut };
+  assert.equal(mine.claim.state, 'picked_up');
+  // While someone only on the way just loses it.
+  const item2 = await w.post(ALICE, { title: 'Bike' });
+  await w.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(3));
+  await w.call(ALICE, 'POST', `junk/items/${item2.id}`, { status: 'gone' });
+  assert.equal(((await w.call(CARL, 'GET', 'junk/claim'))?.body as { claim: ClaimOut }).claim.state, 'item_gone');
+});
+
+test('blocking ends a trip between the two people, either way', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, { ...north(3), holdMin: 30 });
+  await w.call(ALICE, 'POST', 'junk/block', { userId: BOB });
+  assert.equal(((await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: ClaimOut }).claim.state, 'owner_released');
+  assert.equal(((await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: unknown }).claim, null);
+
+  const item2 = await w.post(ALICE, { title: 'Bike' });
+  await w.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(3));
+  await w.call(CARL, 'POST', 'junk/block', { userId: ALICE });
+  assert.equal(((await w.call(CARL, 'GET', 'junk/claim'))?.body as { claim: ClaimOut }).claim.state, 'cancelled');
 });

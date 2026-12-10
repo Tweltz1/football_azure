@@ -9,18 +9,18 @@ import type { JunkClaim } from '../_shared/junkClaims.ts';
 interface ClaimDb {
   id: string; item_id: string; owner_id: string; claimer_id: string; claimer_name: string; shared: boolean; piece_ids?: string[]; status: string; reason: string;
   start_km: number; best_km: number; best_at: string; last_km: number; last_ping_at: string; created_at: string;
-  deadline_at: string; arrived_at: string | null; ended_at: string | null;
+  deadline_at: string; hold_until?: string | null; arrived_at: string | null; ended_at: string | null;
 }
 const claimRow = (r: ClaimDb): JunkClaim => ({
   id: r.id, itemId: r.item_id, ownerId: r.owner_id, claimerId: r.claimer_id, claimerName: r.claimer_name, shared: !!r.shared, pieceIds: r.piece_ids ?? [],
   status: r.status as JunkClaim['status'], reason: r.reason, startKm: r.start_km, bestKm: r.best_km, bestAt: r.best_at,
-  lastKm: r.last_km, lastPingAt: r.last_ping_at, createdAt: r.created_at, deadlineAt: r.deadline_at,
+  lastKm: r.last_km, lastPingAt: r.last_ping_at, createdAt: r.created_at, deadlineAt: r.deadline_at, holdUntil: r.hold_until ?? null,
   arrivedAt: r.arrived_at, endedAt: r.ended_at,
 });
 const claimDb = (c: JunkClaim): ClaimDb => ({
   id: c.id, item_id: c.itemId, owner_id: c.ownerId, claimer_id: c.claimerId, claimer_name: c.claimerName, shared: c.shared, piece_ids: c.pieceIds, status: c.status,
   reason: c.reason, start_km: c.startKm, best_km: c.bestKm, best_at: c.bestAt, last_km: c.lastKm, last_ping_at: c.lastPingAt,
-  created_at: c.createdAt, deadline_at: c.deadlineAt, arrived_at: c.arrivedAt, ended_at: c.endedAt,
+  created_at: c.createdAt, deadline_at: c.deadlineAt, hold_until: c.holdUntil ?? null, arrived_at: c.arrivedAt, ended_at: c.endedAt,
 });
 const OPEN = ['active', 'arrived'];
 

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { signIn, useAuth } from '../AuthContext';
-import { distanceLabel, lastSpot, locate } from './device';
+import { clockTime, distanceLabel, lastSpot, locate } from './device';
 import { getPlus, inbox as fetchInbox, myClaim, pendingReviews } from './junkApi';
 import { RateSheet } from './Safety';
 import { onAlertOpen, onStoreUpdates, refreshAlerts, syncPurchases } from './store';
@@ -115,8 +115,13 @@ function TripBanner({ trip, onDismiss }) {
     <Link to={`/junk/item/${claim.itemId}`} className="jk-trip-banner" role="status">
       <span className="jk-trip-dot" aria-hidden="true"><IconCar size={20} /></span>
       <div className="jk-trip-text">
-        <strong>{claim.state === 'arrived' ? 'You\'re there! Tap Got it once it\'s loaded' : `On your way to ${item ? item.title : 'your pickup'}`}</strong>
-        {claim.state === 'active' && <span>{distanceLabel(claim.km)} · about {claim.etaMin} min</span>}
+        <strong>{claim.state === 'arrived' ? 'You\'re there! Tap Got it once it\'s loaded'
+          : claim.held ? `Holding ${item ? item.title : 'your pickup'} for you` : `On your way to ${item ? item.title : 'your pickup'}`}</strong>
+        {claim.state === 'active' && (claim.held
+          ? <span>Head over by {clockTime(claim.heldUntil)}</span>
+          : claim.startBy
+            ? <span>Start heading over by {clockTime(claim.startBy)}</span>
+            : <span>{distanceLabel(claim.km)} · about {claim.etaMin} min</span>)}
       </div>
     </Link>
   );

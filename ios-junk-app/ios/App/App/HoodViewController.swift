@@ -136,8 +136,8 @@ public class TripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate 
     private var lastSent: Date?
     private var startedAt: Date?
     private var sending = false
-    /** No trip is allowed longer than 2.5 hours (junkClaims.ts tripMinutes), so location stops by then no matter what. */
-    private let maxTripSeconds: TimeInterval = 3 * 60 * 60
+    /** A claim lasts at most an hour on hold plus a 2.5 hour trip (junkClaims.ts HOLD_MAX_MIN, tripMinutes), so location stops by then no matter what. */
+    private let maxTripSeconds: TimeInterval = 4 * 60 * 60
 
     @objc func start(_ call: CAPPluginCall) {
         guard let address = call.getString("url"), let url = URL(string: address),
