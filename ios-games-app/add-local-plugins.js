@@ -17,3 +17,10 @@ const hubDir = path.join(__dirname, 'ios/App/App/public/hood-games');
 fs.mkdirSync(hubDir, { recursive: true });
 fs.writeFileSync(path.join(hubDir, 'README.txt'), 'Placeholder so Capacitor finds the app start path; the page is /index.html.\n');
 console.log('App start path: /hood-games');
+
+// Update prompt (frontend/src/native/appUpdate.js): tell the page which App Store app this is and its version,
+// so it can compare with weltzcraft.com/api/app-versions.
+const pbx = fs.readFileSync(path.join(__dirname, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
+const appVersion = (/MARKETING_VERSION = ([0-9.]+);/.exec(pbx) || [])[1] || '';
+fs.writeFileSync(path.join(__dirname, 'ios/App/App/public/app-build.json'), `${JSON.stringify({ app: 'games', version: appVersion })}\n`);
+console.log(`App version for the update prompt: ${appVersion || '(not found)'}`);
