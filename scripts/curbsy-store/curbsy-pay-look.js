@@ -17,3 +17,16 @@ const q = async (sql) => {
   console.log('members:', JSON.stringify(await q("select count(*)::int members from public.junk_members")));
   console.log('items:', JSON.stringify(await q("select status, count(*)::int n from public.junk_items group by 1")));
 })().catch((e) => { console.log('FAIL', e.message); process.exit(1); });
+
+// Recent calls to /junk/purchases and any "purchase refused" warnings (last 3 days).
+(async () => {
+  if (!process.env.SUPABASE_ACCESS_TOKEN) return;
+  const logs = async (sql) => {
+    const end = new Date().toISOString(); const start = new Date(Date.now() - 3 * 86400e3).toISOString();
+    const u = `https://api.supabase.com/v1/projects/${REF}/analytics/endpoints/logs.all?iso_timestamp_start=${start}&iso_timestamp_end=${end}&sql=${encodeURIComponent(sql)}`;
+    const res = await fetch(u, { headers: { Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}` } });
+    return `${res.status} ${(await res.text()).slice(0, 3000)}`;
+  };
+  console.log('purchase calls:', await logs("select timestamp, request.method, request.path, response.status_code from edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as request cross join unnest(m.response) as response where request.path like '%junk/purchases%' order by timestamp desc limit 30"));
+  console.log('refused:', await logs("select timestamp, event_message from function_logs where event_message like '%purchase%' order by timestamp desc limit 30"));
+})().catch((e) => console.log('logs FAIL', e.message));
