@@ -1,0 +1,13 @@
+{
+  "about": "Update prompts in the iPhone apps read this through weltzcraft.com/api/app-versions. Set an app's minimum to a version number (like \"1.0.2\") to make anyone on an older version update before they can keep using the app. It only takes effect once that version is live on the App Store. Leave minimum empty for no required update. message (optional) replaces the standard required-update text.",
+  "apps": {
+    "curbsy": { "id": 6832274125, "name": "Curbsy", "minimum": "", "message": "" },
+    "totetrack": { "id": 6832276011, "name": "ToteTrack", "minimum": "", "message": "" },
+    "shopstride": { "id": 6832729509, "name": "Shop Stride", "minimum": "", "message": "" },
+    "storkview": { "id": 6823795258, "name": "Stork View", "minimum": "", "message": "" },
+    "playoffs": { "id": 6843855410, "name": "Fantasy Playoff Showdown", "minimum": "", "message": "" },
+    "hoodleague": { "id": 6823646596, "name": "Hood League", "minimum": "", "message": "" },
+    "games": { "id": 6830993432, "name": "Weltzcraft Games", "minimum": "", "message": "" },
+    "hoodprotocol": { "id": 6826935314, "name": "Hood Protocol", "minimum": "", "message": "" }
+  }
+}

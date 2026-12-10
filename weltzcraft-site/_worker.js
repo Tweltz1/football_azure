@@ -102,6 +102,42 @@ async function printfulShippingCents(env, items) {
   return cents;
 }
 
+// Update prompts in the iPhone apps: each app asks this once when it opens. The App Store's current version of
+// every app (Apple's public lookup) plus the required minimum we set by hand in app-versions.json. Cached 15 min.
+async function appVersions(request, env, ctx) {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900' };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET' } });
+  const cache = typeof caches !== 'undefined' && caches.default;
+  const key = new Request(new URL('/api/app-versions', request.url).toString());
+  const cached = cache && await cache.match(key).catch(() => null);
+  if (cached) return cached;
+  const r = await env.ASSETS.fetch(new Request(new URL('/app-versions.json', request.url)));
+  const config = r.ok ? await r.json().catch(() => null) : null;
+  const apps = (config && config.apps) || {};
+  const out = {};
+  await Promise.all(Object.entries(apps).map(async ([slug, a]) => {
+    let store = null;
+    try {
+      const res = await fetch('https://itunes.apple.com/lookup?country=us&id=' + Number(a.id), { cf: { cacheTtl: 900 } });
+      const found = res.ok ? ((await res.json()).results || [])[0] : null;
+      if (found && found.version) store = { version: String(found.version), minOs: String(found.minimumOsVersion || ''), released: found.currentVersionReleaseDate || null };
+    } catch (e) { /* App Store lookup down: no optional prompt this time */ }
+    out[slug] = {
+      id: Number(a.id),
+      name: a.name || '',
+      url: 'https://apps.apple.com/app/id' + Number(a.id),
+      store: store ? store.version : null,
+      storeMinOs: store ? store.minOs : null,
+      released: store ? store.released : null,
+      minimum: String(a.minimum || ''),
+      message: String(a.message || ''),
+    };
+  }));
+  const resp = new Response(JSON.stringify({ checked: new Date().toISOString(), apps: out }), { headers: cors });
+  if (cache && Object.keys(out).length) ctx.waitUntil(cache.put(key, resp.clone()).catch(() => {}));
+  return resp;
+}
+
 async function catalog(request, env) {
   const r = await env.ASSETS.fetch(new Request(new URL('/merch-catalog.json', request.url)));
   if (!r.ok) return null;
@@ -2131,6 +2167,9 @@ export default {
       return new Response(page.body, page);
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
+    if (url.pathname === '/api/app-versions') {
+      try { return await appVersions(request, env, ctx); } catch (e) { return new Response(JSON.stringify({ apps: {} }), { status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' } }); }
+    }
     if (url.pathname === '/api/brief') {
       try { return await brief(request, env); } catch (e) { return json(500, { error: 'Something went wrong' }); }
     }
