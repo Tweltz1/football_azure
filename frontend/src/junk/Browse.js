@@ -126,7 +126,7 @@ export default function Browse() {
   const [sort, setSort] = useState('near');
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
-  const [showRadius, setShowRadius] = useState(false);
+  const [showRadius, setShowRadius] = useState(true);
   const inputRef = useRef(null);
 
   // Search as you type, after a short pause.
