@@ -102,45 +102,34 @@ async function printfulShippingCents(env, items) {
   return cents;
 }
 
-// Update prompts in the iPhone apps: each app asks this once when it opens. The App Store's current version of
-// every app (Apple's public lookup) plus the required minimum we set by hand in app-versions.json. Cached 15 min.
-async function appVersions(request, env, ctx) {
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900' };
+// Update prompts in the iPhone apps: each app asks this when it opens. The version of every app live on the
+// App Store (app-store-versions.json, refreshed every 3 hours by .github/workflows/app-store-versions.yml, because
+// Apple refuses its lookup from Cloudflare) plus the required minimum we set by hand in app-versions.json.
+async function appVersions(request, env) {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET' } });
-  const cache = typeof caches !== 'undefined' && caches.default;
-  const key = new Request(new URL('/api/app-versions', request.url).toString());
-  const cached = cache && await cache.match(key).catch(() => null);
-  if (cached) return cached;
-  const r = await env.ASSETS.fetch(new Request(new URL('/app-versions.json', request.url)));
-  const config = r.ok ? await r.json().catch(() => null) : null;
+  const read = async (path) => {
+    const r = await env.ASSETS.fetch(new Request(new URL(path, request.url)));
+    return r.ok ? r.json().catch(() => null) : null;
+  };
+  const [config, store] = await Promise.all([read('/app-versions.json'), read('/app-store-versions.json')]);
   const apps = (config && config.apps) || {};
+  const live = (store && store.apps) || {};
   const out = {};
-  await Promise.all(Object.entries(apps).map(async ([slug, a]) => {
-    let store = null, lookup = '';
-    try {
-      const res = await fetch('https://itunes.apple.com/lookup?country=us&entity=software&id=' + Number(a.id), {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WeltzcraftAppVersions/1.0)', Accept: 'application/json' },
-      });
-      lookup = String(res.status);
-      const found = res.ok ? (JSON.parse(await res.text()).results || [])[0] : null;
-      if (found && found.version) store = { version: String(found.version), minOs: String(found.minimumOsVersion || ''), released: found.currentVersionReleaseDate || null };
-      else if (res.ok) lookup = 'not on the store';
-    } catch (e) { lookup = 'error ' + String(e && e.message || e).slice(0, 80); /* no optional prompt this time */ }
+  for (const [slug, a] of Object.entries(apps)) {
+    const s = live[slug] || {};
     out[slug] = {
       id: Number(a.id),
       name: a.name || '',
       url: 'https://apps.apple.com/app/id' + Number(a.id),
-      store: store ? store.version : null,
-      storeMinOs: store ? store.minOs : null,
-      released: store ? store.released : null,
+      store: s.store || null,
+      storeMinOs: s.storeMinOs || null,
+      released: s.released || null,
       minimum: String(a.minimum || ''),
       message: String(a.message || ''),
-      lookup,
     };
-  }));
-  const resp = new Response(JSON.stringify({ checked: new Date().toISOString(), apps: out }), { headers: cors });
-  if (cache && Object.values(out).some((a) => a.store)) ctx.waitUntil(cache.put(key, resp.clone()).catch(() => {}));
-  return resp;
+  }
+  return new Response(JSON.stringify({ apps: out }), { headers: cors });
 }
 
 async function catalog(request, env) {
@@ -2173,7 +2162,7 @@ export default {
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
     if (url.pathname === '/api/app-versions') {
-      try { return await appVersions(request, env, ctx); } catch (e) { return new Response(JSON.stringify({ apps: {} }), { status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' } }); }
+      try { return await appVersions(request, env); } catch (e) { return new Response(JSON.stringify({ apps: {} }), { status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' } }); }
     }
     if (url.pathname === '/api/brief') {
       try { return await brief(request, env); } catch (e) { return json(500, { error: 'Something went wrong' }); }

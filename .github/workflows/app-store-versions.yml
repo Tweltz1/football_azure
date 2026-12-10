@@ -1,0 +1,42 @@
+name: App Store versions for update prompts
+
+# Every 3 hours: asks Apple which version of each iPhone app is live and saves it in
+# weltzcraft-site/app-store-versions.json (weltzcraft.com/api/app-versions serves it to the apps' update prompts).
+# Commits and redeploys weltzcraft.com only when a version changed.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/app-store-versions/**', '.github/workflows/app-store-versions.yml', 'weltzcraft-site/app-versions.json']
+
+concurrency: { group: app-store-versions, cancel-in-progress: false }
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Ask the App Store
+        run: node scripts/app-store-versions/update.mjs
+      - name: Save and redeploy weltzcraft.com if anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- weltzcraft-site/app-store-versions.json; then echo "No change."; exit 0; fi
+          git diff -- weltzcraft-site/app-store-versions.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add weltzcraft-site/app-store-versions.json
+          git commit -m "App Store versions for update prompts"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
+          # A push made with the job's own token starts no workflows, so start the site deploy directly.
+          gh workflow run deploy-weltzcraft-site.yml --ref main
