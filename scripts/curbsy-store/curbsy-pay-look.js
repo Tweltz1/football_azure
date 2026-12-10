@@ -23,7 +23,7 @@ const q = async (sql) => {
   if (!process.env.SUPABASE_ACCESS_TOKEN) return;
   const logs = async (sql) => {
     const end = new Date().toISOString(); const start = new Date(Date.now() - 3 * 86400e3).toISOString();
-    const u = `https://api.supabase.com/v1/projects/${REF}/analytics/endpoints/logs.all?iso_timestamp_start=${start}&iso_timestamp_end=${end}&sql=${encodeURIComponent(sql)}`;
+    const u = `https://api.supabase.com/v1/projects/${REF}/analytics/endpoints/logs?iso_timestamp_start=${start}&iso_timestamp_end=${end}&sql=${encodeURIComponent(sql)}`;
     const res = await fetch(u, { headers: { Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}` } });
     return `${res.status} ${(await res.text()).slice(0, 3000)}`;
   };
