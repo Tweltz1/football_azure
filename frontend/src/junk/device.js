@@ -105,3 +105,6 @@ export const CONDITIONS = [
   ['like_new', 'Like new'], ['good', 'Good'], ['fair', 'Fair'], ['needs_work', 'Needs work'], ['for_parts', 'For parts / scrap'],
 ];
 export const conditionLabel = (c) => (CONDITIONS.find(([k]) => k === c) || CONDITIONS[1])[1];
+
+/** "5:40 PM" for a time today (holds and start-by times). */
+export const clockTime = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');

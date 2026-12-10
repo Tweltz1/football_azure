@@ -1,10 +1,15 @@
 // Curbsy "I'm on my way": one tap claims an item while you drive over, and the trip is tracked so a
 // claim nobody is actually acting on goes back up for grabs.
 //
+// After tapping it they have START_MIN minutes to actually start heading over (get noticeably closer), or
+// the item goes back up for grabs. Someone who can't leave right away can hold it for a while first
+// (up to HOLD_MAX_MIN, from the claim sheet or "Need more time?"); the start clock runs from the end of the hold.
+//
 // While a claim is open the claimer's phone sends its position every minute or so (the iPhone app keeps
 // sending with the screen off, see TripPlugin in ios-junk-app). The claim is released automatically when:
 //   - the phone stops sending (location off, app closed) for STALE_MIN minutes,
 //   - the claimer heads the other way (much farther than the closest they got),
+//   - they haven't started heading over START_MIN minutes after the claim (or after their hold ends),
 //   - they stop getting closer for STALL_MIN minutes,
 //   - or the trip takes far longer than the drive should.
 // Rules are checked on every ping and whenever someone looks at the item, so no timer job is needed.
@@ -35,6 +40,8 @@ export interface JunkClaim {
   lastPingAt: string;
   createdAt: string;
   deadlineAt: string;
+  /** "Hold it for me": nothing is judged until then, and the trip starts from here. Null for "leaving now". */
+  holdUntil?: string | null;
   arrivedAt: string | null;
   endedAt: string | null;
 }
@@ -57,6 +64,12 @@ export const PROGRESS_KM = 0.25;
 export const STALE_MIN = 12;
 /** No progress for this long releases the claim. */
 export const STALL_MIN = 12;
+/** Time to start heading over (get PROGRESS_KM closer) after the claim, or after the hold ends. */
+export const START_MIN = 5;
+/** A minute more than we say, so a position that's on its way from the phone isn't beaten by the clock. */
+const START_SLACK_MIN = 1;
+/** Longest anyone can hold an item before heading over (all holds on one claim together). */
+export const HOLD_MAX_MIN = 60;
 /** No judging of direction in the first few minutes (backing out of the driveway, finding the car). */
 export const GRACE_MIN = 5;
 /** After arriving, this long to load up and tap "Got it" before the item goes back up. */
@@ -83,18 +96,64 @@ export function judgeClaim(c: JunkClaim, now: Date): JunkClaim {
   if (!OPEN_CLAIM.includes(c.status)) return c;
   const t = now.getTime();
   const nowIso = now.toISOString();
-  const end = (reason: string): JunkClaim => ({ ...c, status: 'released', reason, endedAt: nowIso });
   if (c.status === 'arrived') {
+    const end = (reason: string): JunkClaim => ({ ...c, status: 'released', reason, endedAt: nowIso });
     if (c.arrivedAt && t - Date.parse(c.arrivedAt) > ARRIVED_MIN * MIN) return end('Pickup wasn\'t confirmed in time.');
     return c;
   }
-  if (t > Date.parse(c.deadlineAt)) return end('The trip took too long.');
-  if (t - Date.parse(c.lastPingAt) > STALE_MIN * MIN) return end('We stopped getting your location.');
-  if (t - Date.parse(c.createdAt) >= GRACE_MIN * MIN) {
-    if (c.lastKm > c.bestKm + awayAllowanceKm(c.startKm)) return end('You were heading away from it.');
-    if (t - Date.parse(c.bestAt) > STALL_MIN * MIN) return end('You weren\'t getting any closer.');
+  let next = c;
+  if (c.holdUntil) {
+    const until = Date.parse(c.holdUntil);
+    // On hold: nothing to judge yet (they may still be at home, or running errands first).
+    if (t < until) return c;
+    // The hold just ran out: the trip starts now, from wherever they are.
+    if (Date.parse(c.bestAt) < until) {
+      next = {
+        ...c, startKm: c.lastKm, bestKm: c.lastKm, bestAt: c.holdUntil,
+        lastPingAt: Date.parse(c.lastPingAt) > until ? c.lastPingAt : c.holdUntil,
+        deadlineAt: new Date(until + tripMinutes(c.lastKm) * MIN).toISOString(),
+      };
+    }
   }
-  return c;
+  const end = (reason: string): JunkClaim => ({ ...next, status: 'released', reason, endedAt: nowIso });
+  const start = Date.parse(tripStart(next));
+  if (t > Date.parse(next.deadlineAt)) return end('The trip took too long.');
+  if (t - Date.parse(next.lastPingAt) > STALE_MIN * MIN) return end('We stopped getting your location.');
+  const judging = t - start >= GRACE_MIN * MIN;
+  if (judging && next.lastKm > next.bestKm + awayAllowanceKm(next.startKm)) return end('You were heading away from it.');
+  if (!movedYet(next) && t - start > (START_MIN + START_SLACK_MIN) * MIN) {
+    return end(`You didn't start heading over within ${START_MIN} minutes.`);
+  }
+  if (judging && t - Date.parse(next.bestAt) > STALL_MIN * MIN) return end('You weren\'t getting any closer.');
+  return next;
+}
+
+/** When the trip itself starts: the end of the hold, or the claim. */
+export const tripStart = (c: JunkClaim) => (c.holdUntil && c.holdUntil > c.createdAt ? c.holdUntil : c.createdAt);
+/** Whether they've got noticeably closer since the trip started. */
+export const movedYet = (c: JunkClaim) => Date.parse(c.bestAt) > Date.parse(tripStart(c));
+/** Still inside the hold at `now`. */
+export const onHold = (c: JunkClaim, now: Date) => c.status === 'active' && !!c.holdUntil && now.getTime() < Date.parse(c.holdUntil);
+
+/**
+ * Holds (or holds longer) an open claim until `holdMin` minutes from now, or from the end of the current hold
+ * if that's later. 0 ends a hold ("Leaving now"). Never past `maxMin` after the claim. Returns null when it
+ * can't: already there, already on the way, or the hold is as long as it can be.
+ */
+export function holdClaim(c: JunkClaim, holdMin: number, now: Date, maxMin = HOLD_MAX_MIN): JunkClaim | null {
+  if (c.status !== 'active') return null;
+  const t = now.getTime();
+  const held = onHold(c, now);
+  if (holdMin <= 0) {
+    if (!held) return null;
+    return { ...c, holdUntil: now.toISOString(), deadlineAt: new Date(t + tripMinutes(c.lastKm) * MIN).toISOString() };
+  }
+  if (!held && movedYet(c)) return null;
+  const from = held ? Date.parse(c.holdUntil!) : t;
+  const cap = Date.parse(c.createdAt) + maxMin * MIN;
+  const until = Math.min(from + holdMin * MIN, cap);
+  if (until <= from + MIN) return null;
+  return { ...c, holdUntil: new Date(until).toISOString(), deadlineAt: new Date(until + tripMinutes(c.lastKm) * MIN).toISOString() };
 }
 
 /** Records a new position (distance to the item) on an open claim, then judges it. */
@@ -115,44 +174,57 @@ export function pingClaim(c: JunkClaim, km: number, now: Date): JunkClaim {
   return judgeClaim(next, now);
 }
 
-export function newClaim(f: { id: string; itemId: string; ownerId: string; claimerId: string; claimerName: string; km: number; now: Date; shared?: boolean; pieceIds?: string[] }): JunkClaim {
+export function newClaim(f: { id: string; itemId: string; ownerId: string; claimerId: string; claimerName: string; km: number; now: Date; shared?: boolean; pieceIds?: string[]; holdMin?: number; maxHoldMin?: number }): JunkClaim {
   const nowIso = f.now.toISOString();
   const arrived = f.km <= ARRIVE_KM;
-  return {
+  const claim: JunkClaim = {
     id: f.id, itemId: f.itemId, ownerId: f.ownerId, claimerId: f.claimerId, claimerName: f.claimerName, shared: !!f.shared, pieceIds: f.pieceIds ?? [],
     status: arrived ? 'arrived' : 'active', reason: '',
     startKm: f.km, bestKm: f.km, bestAt: nowIso, lastKm: f.km, lastPingAt: nowIso,
     createdAt: nowIso, deadlineAt: new Date(f.now.getTime() + tripMinutes(f.km) * MIN).toISOString(),
-    arrivedAt: arrived ? nowIso : null, endedAt: null,
+    holdUntil: null, arrivedAt: arrived ? nowIso : null, endedAt: null,
   };
+  if (arrived || !f.holdMin || f.holdMin <= 0) return claim;
+  return holdClaim(claim, f.holdMin, f.now, f.maxHoldMin ?? HOLD_MAX_MIN) ?? claim;
 }
 
 /** Getting closer, holding steady, or drifting away, from the last two readings we judge on. */
 const trend = (c: JunkClaim) => (c.lastKm <= c.bestKm + 0.05 ? 'closer' : c.lastKm > c.bestKm + 0.5 ? 'away' : 'steady');
 
 /** What each person may see about a claim. */
-export function claimOut(c: JunkClaim, me: string | null) {
+export function claimOut(c: JunkClaim, me: string | null, now?: Date) {
   const open = OPEN_CLAIM.includes(c.status);
+  const t = (now ?? new Date()).getTime();
+  const held = open && onHold(c, now ?? new Date());
+  const heldMin = held ? Math.ceil((Date.parse(c.holdUntil!) - t) / MIN) : 0;
   const base = {
     id: c.id,
     itemId: c.itemId,
     state: c.status,
     open,
-    etaMin: open && c.status === 'active' ? roughEta(etaMinutes(c.lastKm)) : 0,
+    // While held: the time left on the hold plus the drive.
+    etaMin: open && c.status === 'active' ? roughEta(heldMin + etaMinutes(c.lastKm)) : 0,
     since: c.createdAt,
     pieceIds: c.pieceIds ?? [],
+    held,
   };
   if (me === c.claimerId) {
+    // Until they get going: the time to start heading over by, or it's released.
+    const startBy = open && c.status === 'active' && !held && !movedYet(c)
+      ? new Date(Date.parse(tripStart(c)) + START_MIN * MIN).toISOString() : null;
     return {
-      ...base, etaMin: open && c.status === 'active' ? etaMinutes(c.lastKm) : 0, mine: true, reason: c.reason, km: Math.round(c.lastKm * 100) / 100, startKm: Math.round(c.startKm * 100) / 100,
+      ...base, etaMin: open && c.status === 'active' ? heldMin + etaMinutes(c.lastKm) : 0, mine: true, reason: c.reason, km: Math.round(c.lastKm * 100) / 100, startKm: Math.round(c.startKm * 100) / 100,
       trend: trend(c), deadlineAt: c.deadlineAt, lastPingAt: c.lastPingAt, arrivedAt: c.arrivedAt,
+      heldUntil: held ? c.holdUntil : null, startBy,
+      // Whether "Need more time?" can still add some.
+      canHold: open && c.status === 'active' && (held || !movedYet(c)) && Date.parse(c.createdAt) + HOLD_MAX_MIN * MIN - Math.max(t, held ? Date.parse(c.holdUntil!) : t) > MIN,
     };
   }
   if (me === c.ownerId) {
     // A status and a rough arrival time only: no distance, no position.
     return {
       ...base, mine: false, forMyItem: true, claimerId: c.claimerId, claimerName: c.claimerName, reason: c.reason,
-      trend: trend(c), arrivedAt: c.arrivedAt,
+      trend: trend(c), arrivedAt: c.arrivedAt, heldUntil: held ? c.holdUntil : null,
     };
   }
   // Everyone else just learns the item is spoken for.

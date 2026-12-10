@@ -20,7 +20,7 @@ export function ItemCard({ item }) {
   const left = pieces.filter((p) => !p.gone).length;
   const tag = item.status === 'pending' ? 'Pending pickup'
     : mineOpen ? 'You\'re on the way'
-      : held ? 'Someone\'s on the way'
+      : held ? (item.claim && item.claim.held ? 'On hold' : 'Someone\'s on the way')
         : shared && item.onTheWay > 0 ? `${item.onTheWay} on the way`
           : item.early ? 'Plus early look' : '';
   return (

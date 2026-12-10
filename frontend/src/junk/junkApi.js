@@ -97,7 +97,12 @@ export const sendMessage = (itemId, otherId, body) => call('POST', `chat/${encod
 export const deleteAccount = () => call('DELETE', 'account');
 // "I'm on my way" claims (see trip.js).
 // pieces: on a multi-item post, the ids of the things you're coming for (leave out to take all that's left).
-export const claimItem = (id, here, pieces) => call('POST', `items/${encodeURIComponent(id)}/claim`, { lat: here.lat, lng: here.lng, ...(pieces ? { pieces } : {}) });
+// holdMin: "Hold it for me" minutes before heading over (leave out for leaving now).
+export const claimItem = (id, here, pieces, holdMin) => call('POST', `items/${encodeURIComponent(id)}/claim`, {
+  lat: here.lat, lng: here.lng, ...(pieces ? { pieces } : {}), ...(holdMin ? { holdMin } : {}),
+});
+// "Need more time?" (minutes more) or "Leaving now" (0) on my open claim.
+export const holdClaim = (holdMin) => call('POST', 'claim/hold', { holdMin });
 // claimId: one person's trip; leave out to release everyone's.
 export const releaseClaim = (id, claimId) => call('POST', `items/${encodeURIComponent(id)}/release`, claimId ? { claimId } : {});
 export const myClaim = () => call('GET', 'claim');

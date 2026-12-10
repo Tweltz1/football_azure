@@ -11,7 +11,7 @@
 
 import type { Ctx, Res } from './handlers.ts';
 import {
-  CLAIMS_PER_DAY, MAX_CLAIM_KM, OPEN_CLAIM, RECLAIM_COOLDOWN_MIN, claimOut, etaMinutes, judgeClaim, newClaim, pingClaim, roughEta,
+  CLAIMS_PER_DAY, HOLD_MAX_MIN, MAX_CLAIM_KM, OPEN_CLAIM, RECLAIM_COOLDOWN_MIN, claimOut, etaMinutes, holdClaim, judgeClaim, newClaim, pingClaim, roughEta,
   type ClaimStore, type JunkClaim,
 } from './junkClaims.ts';
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
@@ -392,7 +392,7 @@ export interface OwnerCard {
 
 const itemOut = (
   deps: JunkDeps, i: JunkItem, me: string | null, km?: number, claims: JunkClaim[] = [],
-  extra: { spotOk?: boolean; owner?: OwnerCard; cards?: Map<string, OwnerCard> } = {},
+  extra: { spotOk?: boolean; owner?: OwnerCard; cards?: Map<string, OwnerCard>; now?: Date } = {},
 ) => ({
   id: i.id,
   title: i.title,
@@ -428,10 +428,10 @@ const itemOut = (
   claim: (() => {
     const shared = i.firstCome || (i.pieces ?? []).length > 0;
     const c = shared ? claims.find((x) => x.claimerId === me) : claims[0];
-    return c ? withCard(claimOut(c, me), c, me, extra.cards) : null;
+    return c ? withCard(claimOut(c, me, extra.now), c, me, extra.cards) : null;
   })(),
   onTheWay: claims.length,
-  ...(me !== null && me === i.ownerId ? { claimers: claims.map((c) => withCard(claimOut(c, me), c, me, extra.cards)) } : {}),
+  ...(me !== null && me === i.ownerId ? { claimers: claims.map((c) => withCard(claimOut(c, me, extra.now), c, me, extra.cards)) } : {}),
 });
 
 /** The poster sees the member card (stars, pickups, badges) of whoever is on the way. */
@@ -653,7 +653,7 @@ export async function junkRoute(
     const claims = await liveClaimsFor(shown.map((r) => r.id));
     // Items someone is already driving to go after the ones still up for grabs (the order is otherwise kept).
     // First come, first served listings stay where they are.
-    const out = shown.map((r) => ({ ...itemOut(deps, r, me, r.km, claims.get(r.id)), ...(plus && r.ownerId !== me && isEarly(r.createdAt, now) ? { early: true } : {}) }));
+    const out = shown.map((r) => ({ ...itemOut(deps, r, me, r.km, claims.get(r.id), { now }), ...(plus && r.ownerId !== me && isEarly(r.createdAt, now) ? { early: true } : {}) }));
     const held = (o: typeof out[number]) => !o.firstCome && o.onTheWay > 0 && o.pieces.every((p) => p.gone || p.held);
     return ok([...out.filter((o) => !held(o)), ...out.filter(held)]);
   }
@@ -666,6 +666,7 @@ export async function junkRoute(
     const km = isLat(lat) && isLng(lng) ? distanceKm(lat, lng, item.lat, item.lng) : undefined;
     const claims = await liveClaimsOn(item.id);
     return ok(itemOut(deps, item, me, km, claims, {
+      now,
       spotOk: await canSeeSpot(item, claims), owner: await ownerCard(item.ownerId),
       ...(me && me === item.ownerId && claims.length ? { cards: await claimerCards(claims) } : {}),
     }));
@@ -978,17 +979,21 @@ export async function junkRoute(
     const dropped = item.photos.filter((p) => !next.photos.includes(p));
     if (dropped.length) await photos.remove(dropped).catch((error) => ctx.log.warn('junk: photo cleanup failed', error));
     let claims = await liveClaimsOn(item.id);
+    // Someone already there when the poster marks it taken got it: that's a finished pickup (stars, pickups count).
+    const takenBy = (c: JunkClaim) => (c.status === 'arrived'
+      ? endClaim(c, 'picked_up', 'Picked up. Enjoy!')
+      : endClaim(c, 'item_gone', 'The poster marked it taken.'));
     if (claims.length && next.status === 'gone') {
-      for (const c of claims) await endClaim(c, 'item_gone', 'The poster marked it taken.');
+      for (const c of claims) await takenBy(c);
       claims = [];
     }
     // Trips for things the poster just marked taken end too.
     const gone = new Set((next.pieces ?? []).filter((p) => p.gone).map((p) => p.id));
     for (const c of claims) {
-      if (c.pieceIds?.length && c.pieceIds.every((id) => gone.has(id))) await endClaim(c, 'item_gone', 'The poster marked it taken.');
+      if (c.pieceIds?.length && c.pieceIds.every((id) => gone.has(id))) await takenBy(c);
     }
     if (gone.size) claims = await liveClaimsOn(item.id);
-    return ok(itemOut(deps, next, me, undefined, claims));
+    return ok(itemOut(deps, next, me, undefined, claims, { now }));
   }
 
   // ---- "I'm on my way": claim an item while you drive over; the trip is tracked ----
@@ -1010,7 +1015,7 @@ export async function junkRoute(
     }
     const latest = await store.latestClaimForUser(me);
     const mine = latest && OPEN_CLAIM.includes(latest.status) ? await liveClaim(latest) : null;
-    if (mine && mine.itemId === item.id) return ok({ claim: claimOut(mine, me) });
+    if (mine && mine.itemId === item.id) return ok({ claim: claimOut(mine, me, now) });
     if (mine) return { status: 409, body: 'You\'re already on your way to something. Finish or cancel that trip first.' };
     // A multi-item post: the trip is for some of the things in it ("pieces"), or all that are still up for grabs.
     const bundle = (item.pieces ?? []).length > 0;
@@ -1027,13 +1032,27 @@ export async function junkRoute(
       return { status: 409, body: 'Someone else is already on the way.' };
     }
     const last = await store.lastEndedClaim(me, item.id);
-    if (last && last.status !== 'cancelled' && last.endedAt && now.getTime() - Date.parse(last.endedAt) < RECLAIM_COOLDOWN_MIN * 60_000) {
+    const lastRecent = !!last?.endedAt && now.getTime() - Date.parse(last.endedAt) < RECLAIM_COOLDOWN_MIN * 60_000;
+    // Released by the trip rules or by the poster: wait a bit. (Not when the poster marked it taken by mistake
+    // and put it back, or when you cancelled yourself.)
+    if (last && lastRecent && (last.status === 'released' || last.status === 'owner_released')) {
       return { status: 429, body: 'Your last claim on this was released. Give others a chance for a bit, or message the poster.' };
     }
-    if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
+    // "Hold it for me": minutes before heading over (0 or missing = leaving now).
+    const holdAsk = Math.round(num(body.holdMin));
+    const holdMin = Number.isFinite(holdAsk) && holdAsk > 0 ? Math.min(holdAsk, HOLD_MAX_MIN) : 0;
+    // Cancelling and claiming again doesn't start a fresh hold.
+    if (holdMin && last && lastRecent && last.holdUntil) {
+      return bad('You held this one a moment ago. Head over now, or give others a chance.');
+    }
+    const fresh = await newAccount();
+    if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (fresh ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
       return { status: 429, body: 'That\'s a lot of trips today. Try again tomorrow.' };
     }
-    const claim = newClaim({ id: ctx.newId(), itemId: item.id, ownerId: item.ownerId, claimerId: me, claimerName: myName, km, now, shared: !!item.firstCome || bundle, pieceIds });
+    const claim = newClaim({
+      id: ctx.newId(), itemId: item.id, ownerId: item.ownerId, claimerId: me, claimerName: myName, km, now, shared: !!item.firstCome || bundle, pieceIds,
+      holdMin,
+    });
     if (!await store.insertClaim(claim)) return { status: 409, body: 'Someone else just claimed it.' };
     // Let the poster know in the item's chat.
     await store.addMessage({
@@ -1042,12 +1061,15 @@ export async function junkRoute(
         const what = bundle && pieceIds.length < item.pieces.filter((p) => !p.gone).length
           ? item.pieces.filter((p) => pieceIds.includes(p.id)).map((p) => p.title).join(', ')
           : bundle ? 'all of it' : 'this';
+        const leaveIn = claim.holdUntil ? Math.round((Date.parse(claim.holdUntil) - now.getTime()) / 60_000) : 0;
         return claim.status === 'arrived'
           ? `I'm here to pick up ${what}! (sent by Curbsy)`
-          : `I'm on my way to pick up ${what}, about ${roughEta(etaMinutes(km))} min out. (sent by Curbsy)`;
+          : leaveIn > 0
+            ? `I'd like ${what}! Can you hold it for me? I'll head over in about ${leaveIn} min. (sent by Curbsy)`
+            : `I'm on my way to pick up ${what}, about ${roughEta(etaMinutes(km))} min out. (sent by Curbsy)`;
       })(),
     }).catch((error) => ctx.log.warn('junk: claim message failed', error));
-    return ok({ claim: claimOut(claim, me) });
+    return ok({ claim: claimOut(claim, me, now) });
   }
 
   if (section === 'items' && a && b === 'release' && method === 'POST') {
@@ -1061,7 +1083,7 @@ export async function junkRoute(
     for (const c of claims) {
       if (!which || c.id === which) await endClaim(c, 'owner_released', 'The poster released your claim.');
     }
-    return ok(itemOut(deps, item, me, undefined, await liveClaimsOn(item.id)));
+    return ok(itemOut(deps, item, me, undefined, await liveClaimsOn(item.id), { now }));
   }
 
   if (section === 'claim' && !a && method === 'GET') {
@@ -1077,26 +1099,50 @@ export async function junkRoute(
     }
     // Ended claims are shown for an hour so the claimer learns why.
     if (!claim || (claim.endedAt && now.getTime() - Date.parse(claim.endedAt) > 3_600_000)) return ok({ claim: null });
-    return ok({ claim: claimOut(claim, me), item: item && item.status !== 'hidden' ? itemOut(deps, item, me) : null });
+    return ok({ claim: claimOut(claim, me, now), item: item && item.status !== 'hidden' ? itemOut(deps, item, me) : null });
   }
 
   if (section === 'claim' && a && method === 'POST') {
     const latest = await store.latestClaimForUser(me);
     const open = latest && OPEN_CLAIM.includes(latest.status) ? latest : null;
     if (a === 'ping') {
-      if (!open) return ok({ claim: latest ? claimOut(latest, me) : null, tracking: false });
+      if (!open) return ok({ claim: latest ? claimOut(latest, me, now) : null, tracking: false });
       const item = await store.getItem(open.itemId);
       const piecesGone = !!open.pieceIds?.length && !!item?.pieces?.length
         && open.pieceIds.every((id) => item.pieces.find((p) => p.id === id)?.gone !== false);
       if (!item || item.status === 'gone' || item.status === 'hidden' || piecesGone) {
         const ended = await endClaim(open, 'item_gone', piecesGone ? 'Someone else got there first.' : 'The item isn\'t available anymore.');
-        return ok({ claim: claimOut(ended, me), tracking: false });
+        return ok({ claim: claimOut(ended, me, now), tracking: false });
       }
       const here = readSpot(body);
       if (!here) return bad('Location missing.');
       const next = pingClaim(open, distanceKm(here.lat, here.lng, item.lat, item.lng), now);
       await store.updateClaim(next);
-      return ok({ claim: claimOut(next, me), tracking: OPEN_CLAIM.includes(next.status) });
+      return ok({ claim: claimOut(next, me, now), tracking: OPEN_CLAIM.includes(next.status) });
+    }
+    // "Need more time?" (holdMin > 0) or "Leaving now" (holdMin 0).
+    if (a === 'hold') {
+      const live = open ? await liveClaim(open) : null;
+      if (!live) return { status: 409, body: 'Your claim already ended.' };
+      const ask = Math.round(num(body.holdMin));
+      if (!Number.isFinite(ask) || ask < 0) return bad('How long?');
+      const next = holdClaim(live, Math.min(ask, HOLD_MAX_MIN), now);
+      if (!next) {
+        if (live.status === 'arrived') return bad('You\'re already there.');
+        if (ask === 0) return bad('You\'re already on your way.');
+        return bad(live.holdUntil && Date.parse(live.holdUntil) > now.getTime()
+          ? 'That\'s as long as we can hold it. Head over when you can, or cancel so someone else can have it.'
+          : 'You\'re already on your way. If plans changed, cancel so someone else can have it.');
+      }
+      await store.updateClaim(next);
+      if (ask > 0) {
+        const leaveIn = Math.round((Date.parse(next.holdUntil!) - now.getTime()) / 60_000);
+        await store.addMessage({
+          id: ctx.newId(), itemId: live.itemId, fromId: me, toId: live.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
+          body: `I need a little more time. I'll head over in about ${leaveIn} min. (sent by Curbsy)`,
+        }).catch((error) => ctx.log.warn('junk: claim message failed', error));
+      }
+      return ok({ claim: claimOut(next, me, now) });
     }
     if (a === 'cancel') {
       if (!open) return ok({ claim: null });
@@ -1105,7 +1151,7 @@ export async function junkRoute(
         id: ctx.newId(), itemId: open.itemId, fromId: me, toId: open.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
         body: 'Change of plans, I\'m not coming for this after all. (sent by Curbsy)',
       }).catch((error) => ctx.log.warn('junk: claim message failed', error));
-      return ok({ claim: claimOut(ended, me) });
+      return ok({ claim: claimOut(ended, me, now) });
     }
     if (a === 'done') {
       const live = open ? await liveClaim(open) : null;
@@ -1124,7 +1170,7 @@ export async function junkRoute(
       } else if (item && item.status !== 'hidden' && !item.firstCome) {
         await store.putItem({ ...item, status: 'gone', updatedAt: nowIso });
       }
-      return ok({ claim: claimOut(ended, me) });
+      return ok({ claim: claimOut(ended, me, now) });
     }
   }
 
@@ -1189,6 +1235,13 @@ export async function junkRoute(
     const other = str(body.userId, 64);
     if (!UUID.test(other) || other === me) return bad('Who?');
     await store.block(me, other, nowIso);
+    // A trip between the two ends: their trip to my item, or mine to theirs.
+    for (const who of [me, other]) {
+      const c = await store.latestClaimForUser(who);
+      if (!c || !OPEN_CLAIM.includes(c.status)) continue;
+      if (who === other && c.ownerId === me) await endClaim(c, 'owner_released', 'The poster released your claim.');
+      if (who === me && c.ownerId === other) await endClaim(c, 'cancelled', 'You blocked the poster.');
+    }
     return ok({ blocked: true });
   }
 
