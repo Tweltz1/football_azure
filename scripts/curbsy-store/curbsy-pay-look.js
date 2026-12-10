@@ -27,6 +27,7 @@ const q = async (sql) => {
     const res = await fetch(u, { headers: { Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}` } });
     return `${res.status} ${(await res.text()).slice(0, 3000)}`;
   };
-  console.log('purchase calls:', await logs("select timestamp, request.method, request.path, response.status_code from edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as request cross join unnest(m.response) as response where request.path like '%junk/purchases%' order by timestamp desc limit 30"));
+  console.log('purchase calls:', await logs("select timestamp, event_message from edge_logs where event_message like '%junk/purchases%' order by timestamp desc limit 30"));
+  console.log('plus calls:', await logs("select timestamp, event_message from edge_logs where event_message like '%junk/plus%' order by timestamp desc limit 5"));
   console.log('refused:', await logs("select timestamp, event_message from function_logs where event_message like '%purchase%' order by timestamp desc limit 30"));
 })().catch((e) => console.log('logs FAIL', e.message));
