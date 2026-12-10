@@ -141,6 +141,8 @@ export default function ItemPage() {
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(null); // 'report' | 'confirm-delete' | 'claim'
   const [notice, setNotice] = useState('');
+  // The status before the poster's last Taken / Pending tap, so the notice can offer Undo.
+  const [undo, setUndo] = useState(null);
   // Right after posting: offer to share it (every shared listing is an ad for Curbsy).
   const justPosted = Boolean(useLocation().state?.justPosted);
   const share = async () => {
@@ -251,15 +253,19 @@ export default function ItemPage() {
     }
   };
 
-  const setStatus = async (status) => {
+  const setStatus = async (status, isUndo) => {
+    const before = item.status;
     setBusy(true);
     try {
       // Keep the distance and member card the page already had (the save answer doesn't repeat them).
       const next = await updateItem(item.id, { status });
       setItem((prev) => ({ ...prev, ...next }));
-      setNotice(status === 'gone' ? 'Marked as taken. It\'s off the map.' : status === 'pending' ? 'Marked as pending pickup.' : 'Back up for grabs.');
+      setNotice(status === 'gone' ? 'Marked as taken. It\'s off the map.' : status === 'pending' ? 'Marked as pending pickup. Nobody else can claim it.' : 'Back up for grabs.');
+      // A slip of the thumb: one tap puts it back the way it was.
+      setUndo(!isUndo && before !== status && (status === 'gone' || status === 'pending') ? before : null);
     } catch (err) {
       setNotice(err.message);
+      setUndo(null);
     } finally {
       setBusy(false);
     }
@@ -432,22 +438,31 @@ export default function ItemPage() {
           {item.handoff === 'meet' ? 'Meet in a public place in daylight, like a store parking lot. ' : ''}
           Bring a friend for big items, tell someone where you're going, and never send money for free stuff.
         </p>
-        {notice && <p className="jk-notice" role="status">{notice}</p>}
+        {notice && (
+          <p className="jk-notice" role="status">
+            {notice}
+            {undo && item.mine && <> <button type="button" className="jk-link" disabled={busy} onClick={() => setStatus(undo, true)}>Undo</button></>}
+          </p>
+        )}
       </section>
 
       <div className="jk-actionbar">
         {item.mine ? (
           <>
             <Link to={`/junk/edit/${item.id}`} className="jk-btn jk-btn-icon" aria-label="Edit"><IconEdit /></Link>
-            {item.status !== 'gone' && (
+            {item.status !== 'hidden' && (
               <button type="button" className="jk-btn jk-btn-icon" aria-label="Delete listing" disabled={busy} onClick={() => setMenu('confirm-delete')}><IconTrash /></button>
             )}
             {item.status === 'available' && <button type="button" className="jk-btn" disabled={busy} onClick={() => setStatus('pending')}>Pending</button>}
             {/* A listing hidden after reports stays down until a person reviews it (Ask for a review above). */}
-            {item.status !== 'available' && item.status !== 'hidden' && <button type="button" className="jk-btn" disabled={busy} onClick={() => setStatus('available')}>Relist</button>}
-            {item.status !== 'gone' && item.status !== 'hidden'
+            {item.status !== 'available' && item.status !== 'hidden' && (
+              <button type="button" className={`jk-btn${item.status === 'gone' ? ' jk-btn-primary jk-grow' : ''}`} disabled={busy} onClick={() => setStatus('available')}>
+                {item.status === 'gone' ? 'Mark available again' : 'Available'}
+              </button>
+            )}
+            {item.status === 'available' || item.status === 'pending'
               ? <button type="button" className="jk-btn jk-btn-primary jk-grow" disabled={busy} onClick={() => setStatus('gone')}><IconCheck /> Mark taken</button>
-              : <button type="button" className="jk-btn jk-btn-danger jk-grow" disabled={busy} onClick={() => setMenu('confirm-delete')}><IconTrash /> Delete</button>}
+              : item.status === 'hidden' && <button type="button" className="jk-btn jk-btn-danger jk-grow" disabled={busy} onClick={() => setMenu('confirm-delete')}><IconTrash /> Delete</button>}
           </>
         ) : (
           <>

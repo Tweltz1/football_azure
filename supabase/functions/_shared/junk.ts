@@ -966,6 +966,10 @@ export async function junkRoute(
     const next: JunkItem = { ...item, ...read.fields, ownerName: myName, updatedAt: nowIso };
     // A multi-item post is taken once everything in it is; marking something back up reopens it.
     if (next.pieces?.length && next.status !== 'hidden') {
+      // "Mark available" on a post where everything was marked taken (an accidental tap): all of it goes back up.
+      if (body.status === 'available' && !('pieces' in body) && next.pieces.every((p) => p.gone)) {
+        next.pieces = next.pieces.map((p) => ({ ...p, gone: false }));
+      }
       if (next.pieces.every((p) => p.gone)) next.status = 'gone';
       else if (item.status === 'gone' && !('status' in body)) next.status = 'available';
     }

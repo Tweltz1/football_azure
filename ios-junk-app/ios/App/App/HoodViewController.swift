@@ -134,7 +134,10 @@ public class TripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate 
     private var apiKey = ""
     private var minSeconds: TimeInterval = 45
     private var lastSent: Date?
+    private var startedAt: Date?
     private var sending = false
+    /** No trip is allowed longer than 2.5 hours (junkClaims.ts tripMinutes), so location stops by then no matter what. */
+    private let maxTripSeconds: TimeInterval = 3 * 60 * 60
 
     @objc func start(_ call: CAPPluginCall) {
         guard let address = call.getString("url"), let url = URL(string: address),
@@ -148,6 +151,7 @@ public class TripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate 
             self.apiKey = call.getString("apiKey") ?? ""
             self.minSeconds = max(15, call.getDouble("minSeconds") ?? 45)
             self.lastSent = nil
+            self.startedAt = Date()
             let manager = self.manager ?? CLLocationManager()
             manager.delegate = self
             manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
@@ -184,10 +188,13 @@ public class TripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate 
         manager?.stopUpdatingLocation()
         manager?.allowsBackgroundLocationUpdates = false
         url = nil
+        startedAt = nil
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last, let url = url, !sending else { return }
+        // Never keep tracking past the longest possible trip (for example the app was closed mid-trip).
+        if let started = startedAt, Date().timeIntervalSince(started) > maxTripSeconds { finish(); return }
         if location.horizontalAccuracy < 0 || location.horizontalAccuracy > 500 { return }
         if let last = lastSent, Date().timeIntervalSince(last) < minSeconds { return }
         sending = true
@@ -206,6 +213,9 @@ public class TripPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate 
                 guard let self = self else { return }
                 self.sending = false
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                // Signed out or the sign-in ran out while the app was in the background: the server can't use
+                // these, so stop. Opening Curbsy again restarts the trip if it's still open (trip.js).
+                if status == 401 || status == 403 { self.finish(); return }
                 guard status == 200, let data = data,
                       let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
                 self.notifyListeners("trip", data: body)

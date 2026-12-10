@@ -40,12 +40,15 @@ export async function startTrip(onUpdate) {
   }, () => { /* the server releases the claim if positions stop */ }, { enableHighAccuracy: true, maximumAge: 15000 });
 }
 
-/** Hands the native sender a fresh sign-in token (they last about an hour). */
+/** Hands the native sender a fresh sign-in token (they last about an hour). Only called while a trip is open. */
 export async function refreshTripToken() {
   const Trip = nativeTrip();
   if (!Trip) return;
   const t = await freshToken();
-  if (t) await Trip.update({ token: t }).catch(() => {});
+  if (!t) return;
+  const r = await Trip.update({ token: t }).catch(() => null);
+  // The phone stopped sending (its sign-in ran out in the background): start again while the trip is open.
+  if (r && r.tracking === false) await Trip.start({ url: `${API_BASE}/junk/claim/ping`, token: t, minSeconds: PING_SECONDS }).catch(() => {});
 }
 
 export async function stopTrip() {

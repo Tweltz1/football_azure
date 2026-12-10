@@ -421,6 +421,10 @@
   backdrop-filter: blur(18px);
   border-top: 1px solid var(--jk-line);
 }
+/* Four buttons share a phone's width: keep each label on one line. */
+.jk-actionbar { gap: 8px; }
+.jk-actionbar .jk-btn { white-space: nowrap; }
+.jk-actionbar .jk-btn:not(.jk-btn-icon) { padding: 0 14px; }
 
 /* ---------- Sheets ---------- */
 
@@ -929,3 +933,14 @@ body.jk-body::before { background: #f5f3ee; }
 /* "Loving Curbsy?" pop-up (loving.js) */
 .jk-loving-buttons { display: grid; gap: 10px; margin-top: 16px; }
 .jk-loving-buttons .jk-btn { width: 100%; justify-content: center; }
+
+/* ---------- Nothing posted near you yet (Browse) ---------- */
+
+.jk-first { display: grid; gap: 12px; margin: 8px 16px 20px; padding: 20px; border-radius: var(--jk-radius); background: var(--jk-surface); box-shadow: var(--jk-shadow); }
+.jk-first h2 { font-size: 21px; font-weight: 750; line-height: 1.2; }
+.jk-first > p { font-size: 15px; }
+.jk-first-how { display: grid; gap: 10px; margin: 4px 0 6px; padding: 0; list-style: none; font-size: 15px; }
+.jk-first-how li { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; }
+.jk-first-how span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--jk-accent-soft); color: var(--jk-accent); }
+.jk-first-note { font-size: 14px; text-align: center; }
+.jk-first-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
