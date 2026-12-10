@@ -1,5 +1,5 @@
 /* Playoff league tab (components/Playoffs.js). Uses the site's dark theme variables. */
-.playoff-page { display: grid; gap: 16px; }
+.playoff-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .playoff-card {
   background: var(--surface);
   border: 1px solid var(--hairline);
