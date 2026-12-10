@@ -1,0 +1,30 @@
+name: App Store review reply
+
+# Posts the public developer reply to one App Store review. Run by hand only, after Tyler approves that reply
+# in the daily review thread. review_id comes from the APPSTORE_REVIEW_JSON line of "App Store feedback".
+on:
+  workflow_dispatch:
+    inputs:
+      review_id:
+        description: 'Review id from App Store feedback'
+        required: true
+      reply:
+        description: 'The reply text, exactly as approved'
+        required: true
+
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - run: pip install --quiet 'pyjwt[crypto]'
+      - name: Post the reply
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          REVIEW_ID: ${{ github.event.inputs.review_id }}
+          REPLY: ${{ github.event.inputs.reply }}
+        run: python3 .github/scripts/app_store_reply.py
