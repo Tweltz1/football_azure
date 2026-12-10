@@ -1,0 +1,45 @@
+{
+  "about": "Written by .github/workflows/app-store-versions.yml; do not edit by hand.",
+  "apps": {
+    "curbsy": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "totetrack": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "shopstride": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "storkview": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "playoffs": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "hoodleague": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "games": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    },
+    "hoodprotocol": {
+      "store": null,
+      "storeMinOs": null,
+      "released": null
+    }
+  }
+}
