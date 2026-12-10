@@ -32,6 +32,7 @@ struct RootView: View {
                 }
             } else {
                 HomeView { table = $0 }
+                    .modifier(AppUpdateModifier())
             }
         }
         .tint(Theme.accent)
