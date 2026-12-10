@@ -152,6 +152,7 @@ struct StartScreen: View {
         }
         .onAppear { snap = LastSnapshot.load() }
         .modifier(LovingPromptModifier())
+        .modifier(AppUpdateModifier())
     }
 
     private struct ModeGroup<Content: View>: View {
