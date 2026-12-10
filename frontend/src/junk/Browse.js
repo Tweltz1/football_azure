@@ -5,7 +5,7 @@ import { saveSearch, searchItems, seeSavedSearch } from './junkApi';
 import { SponsorCard, useSponsor } from './Plus';
 import { turnOnAlerts } from './store';
 import { CATEGORIES, MILES, distanceLabel, milesToKm, timeAgo } from './device';
-import { IconBox, IconClose, IconPin, IconSearch } from './icons';
+import { IconBox, IconCamera, IconCar, IconClose, IconPin, IconSearch } from './icons';
 import Wants from './Wants';
 
 export function ItemCard({ item }) {
@@ -54,6 +54,60 @@ function invite() {
     text: 'I\'m using Curbsy to give away and pick up free stuff nearby. Post something you\'re getting rid of and a neighbor can grab it.',
     url: 'https://weltzcraft.com/curbsy/',
   }).catch(() => {}); // closing the share sheet is not an error
+}
+
+/**
+ * What someone sees when nothing has been posted near them yet (often their very first look at Curbsy):
+ * how it works in three lines, a way to post the first thing, and a way to hear when something shows up,
+ * instead of an empty feed.
+ */
+function FirstPostCard({ radiusMi, maxMiles, onFurther, onPlus100 }) {
+  const { spot, me, askSignIn, plus } = useJunk();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const watch = async () => {
+    if (!me) { askSignIn('Sign in to hear when someone posts near you.'); return; }
+    setBusy(true);
+    try {
+      await saveSearch({ anything: true, lat: spot.lat, lng: spot.lng, miles: radiusMi });
+      if (plus && plus.plus) {
+        const alerts = await turnOnAlerts();
+        setNote(alerts.ok ? 'Done. You\'ll get an alert the moment something is posted near you.' : `Saved. ${alerts.reason}`);
+      } else {
+        setNote('Done. New posts near you will show in Me > Saved searches.');
+      }
+    } catch (err) {
+      setNote(err.status === 402 ? 'You already have a saved search. Delete it in the Me tab to watch this area instead, or get Curbsy Plus for up to 10.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="jk-first" aria-label="Nothing posted near you yet">
+      <h2>Be the first to post near you</h2>
+      <p className="jk-muted">
+        Nobody within {radiusMi} miles has posted yet. Curbsy is new here, so the first things people post get
+        seen by every neighbor who opens the app.
+      </p>
+      <ul className="jk-first-how">
+        <li><span aria-hidden="true"><IconCamera size={20} /></span>Snap a photo of something you don&apos;t need. Curbsy fills in the name.</li>
+        <li><span aria-hidden="true"><IconPin size={20} /></span>Leave it on the porch or meet somewhere public. Your address stays private.</li>
+        <li><span aria-hidden="true"><IconCar size={20} /></span>A neighbor taps I&apos;m on my way and picks it up.</li>
+      </ul>
+      <Link to="/junk/post" className="jk-btn jk-btn-primary jk-full">Post the first item</Link>
+      {note
+        ? <p className="jk-muted jk-first-note" role="status">{note}</p>
+        : <button type="button" className="jk-btn jk-full" disabled={busy} onClick={watch}>{busy ? 'Saving…' : 'Notify me about new posts'}</button>}
+      <div className="jk-first-links">
+        {canInvite && <button type="button" className="jk-link" onClick={invite}>Invite a neighbor</button>}
+        {radiusMi < maxMiles
+          ? <button type="button" className="jk-link" onClick={onFurther}>Look further than {radiusMi} miles</button>
+          : radiusMi < 100 ? <button type="button" className="jk-link" onClick={onPlus100}>Look up to 100 miles with Plus</button> : null}
+      </div>
+    </section>
+  );
 }
 
 export default function Browse() {
@@ -108,6 +162,7 @@ export default function Browse() {
   }, [spot, radiusMi, query, category, sort]);
 
   const searching = Boolean(query || category);
+  const emptyArea = !searching && !!items && items.length === 0 && !error;
 
   useEffect(() => {
     const saved = params.get('saved');
@@ -204,14 +259,23 @@ export default function Browse() {
 
       {spot && (
         <>
+          {/* Nothing near you yet (and not a search): the first-post card leads, before "Looking for". */}
+          {emptyArea && (
+            <FirstPostCard
+              radiusMi={radiusMi}
+              maxMiles={maxMiles}
+              onFurther={() => setRadiusMi(MILES.find((m) => m > radiusMi && m <= maxMiles) || maxMiles)}
+              onPlus100={() => pickRadius(100)}
+            />
+          )}
           {!searching && <Wants />}
-          <div className="jk-list-head">
+          {!emptyArea && <div className="jk-list-head">
             <h2>{searching ? `${items ? items.length : '…'} ${items && items.length === 1 ? 'match' : 'matches'}` : 'Up for grabs'}</h2>
             <div className="jk-seg" role="group" aria-label="Sort">
               <button type="button" className={sort === 'near' ? 'is-on' : ''} onClick={() => setSort('near')}>Closest</button>
               <button type="button" className={sort === 'new' ? 'is-on' : ''} onClick={() => setSort('new')}>Newest</button>
             </div>
-          </div>
+          </div>}
           {searching && (
             <div className="jk-save-search">
               {saveNote
@@ -233,23 +297,16 @@ export default function Browse() {
               ))}
             </div>
           )}
-          {items && items.length === 0 && !error && (
+          {searching && items && items.length === 0 && !error && (
             <div className="jk-empty">
               <div className="jk-empty-art" aria-hidden="true"><IconBox size={34} /></div>
-              <h2>{searching ? 'Nothing like that yet' : 'Nothing nearby yet'}</h2>
-              <p className="jk-muted">
-                {searching
-                  ? `No free ${query || 'items'} within ${radiusMi} miles. Try a bigger radius or check back soon.`
-                  : 'Be the first! Post something you\'re getting rid of and a neighbor can grab it.'}
-              </p>
+              <h2>Nothing like that yet</h2>
+              <p className="jk-muted">No free {query || 'items'} within {radiusMi} miles. Try a bigger radius or check back soon.</p>
               <div className="jk-empty-actions">
-                {/* An empty feed is the moment to post or bring a neighbor in, not only to widen the search. */}
-                {!searching && <Link to="/junk/post" className="jk-btn jk-btn-primary">Post an item</Link>}
                 {radiusMi < maxMiles
                   ? <button type="button" className="jk-btn" onClick={() => setRadiusMi(MILES.find((m) => m > radiusMi && m <= maxMiles) || maxMiles)}>Look further</button>
                   : radiusMi < 100 ? <button type="button" className="jk-btn" onClick={() => pickRadius(100)}>Look up to 100 miles with Plus</button>
-                  : searching ? <Link to="/junk/post" className="jk-btn jk-btn-primary">Post an item</Link> : null}
-                {!searching && canInvite && <button type="button" className="jk-link" onClick={invite}>Invite a neighbor</button>}
+                  : <Link to="/junk/post" className="jk-btn jk-btn-primary">Post an item</Link>}
               </div>
             </div>
           )}

@@ -1212,3 +1212,34 @@ test('not Verified: new-account limits stay until the first real pickup', async 
   // Apple sign-in (older than 48 hours) gets the normal limits.
   for (let k = 0; k < 4; k++) await w.post(ALICE, { title: `Lamp ${k}` });
 });
+
+test('Mark available undoes an accidental Taken, also on a multi-item post where everything was marked taken', async () => {
+  const w = world();
+  const item = await w.post(ALICE, {});
+  assert.equal((await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'pending' }))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(2)))?.status, 409, 'pending pickup holds it');
+  await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'gone' });
+  assert.equal(w.items.get(item.id)!.status, 'gone');
+  assert.equal((await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'available' }))?.status, 200);
+  assert.equal(w.items.get(item.id)!.status, 'available');
+  const found = (await w.call(null, 'GET', 'junk/items', undefined, { ...HOME, km: 10 }))?.body as { id: string }[];
+  assert.ok(found.some((f) => f.id === item.id), 'back in the feed');
+
+  const multi = await w.post(ALICE, { title: '', category: undefined, pieces: [{ title: 'Chair', category: 'furniture' }, { title: 'Lamp', category: 'home' }] });
+  const saved = w.items.get(multi.id)!;
+  await w.call(ALICE, 'POST', `junk/items/${multi.id}`, { pieces: saved.pieces.map((p) => ({ ...p, gone: true })) });
+  assert.equal(w.items.get(multi.id)!.status, 'gone');
+  await w.call(ALICE, 'POST', `junk/items/${multi.id}`, { status: 'available' });
+  const back = w.items.get(multi.id)!;
+  assert.deepEqual([back.status, back.pieces.map((p) => p.gone)], ['available', [false, false]]);
+});
+
+test('"tell me when something is posted near me" saves an anything search', async () => {
+  const w = world();
+  assert.equal((await w.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME, miles: 25 }))?.status, 200);
+  await w.call(BOB, 'POST', 'junk/purchases', { transactions: [plusFor(BOB)] });
+  await w.call(BOB, 'POST', 'junk/push', { token: 'c'.repeat(64) });
+  await w.post(ALICE, { title: 'Pine dresser', fresh: true });
+  assert.equal(w.pushed.length, 1);
+  assert.equal(w.pushed[0].body, 'Right nearby · new near you');
+});

@@ -162,7 +162,7 @@ export async function alertSavedSearches(ctx: Ctx, deps: PlusDeps, item: JunkIte
     const dist = km / MI < 0.2 ? 'Right nearby' : `${(km / MI).toFixed(km / MI < 10 ? 1 : 0)} mi away`;
     const dead = await push.send(mine.map((t) => ({ token: t.token, sandbox: t.sandbox })), {
       title: `Free: ${item.title}`,
-      body: `${dist} · matches your “${savedLabel(s)}” search`,
+      body: s.q || s.category ? `${dist} · matches your “${savedLabel(s)}” search` : `${dist} · new near you`,
       path: `/junk/item/${item.id}`,
     });
     if (dead.length) await store.dropPushTokens(dead);
@@ -287,9 +287,11 @@ export async function junkPlusRoute(
     return ok(out);
   }
   if (section === 'searches' && !a && method === 'POST') {
-    const q = str(body.q, 60);
-    const category = asCategory(body.category);
-    if (!searchWords(q).length && !category) return bad('Search for something first, then save it.');
+    // `anything`: "tell me when something's posted near me" (the empty-area card on Browse).
+    const anything = body.anything === true;
+    const q = anything ? '' : str(body.q, 60);
+    const category = anything ? '' : asCategory(body.category);
+    if (!anything && !searchWords(q).length && !category) return bad('Search for something first, then save it.');
     const lat = num(body.lat), lng = num(body.lng);
     if (!isLat(lat) || !isLng(lng)) return bad('Location needed.');
     const plus = !!(await plusUntil(store, me, now));
