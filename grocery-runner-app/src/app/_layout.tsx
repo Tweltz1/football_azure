@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../lib/auth';
 import { DEMO, DEMO_DWELL_MS, DEMO_TOUR } from '../lib/demo';
 import { FamilyProvider } from '../lib/family';
+import { AppUpdatePrompt } from '../lib/appUpdate';
 import { LovingPrompt } from '../lib/loving';
 import { PlanProvider } from '../lib/plan';
 import { RecipeSync } from '../lib/recipeSync';
@@ -56,6 +57,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <RecipeSync />
       <LovingPrompt />
+      <AppUpdatePrompt />
       {DEMO ? <DemoTour /> : <StartRoute />}
       <Stack
         screenOptions={{
