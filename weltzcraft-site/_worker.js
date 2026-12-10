@@ -116,12 +116,16 @@ async function appVersions(request, env, ctx) {
   const apps = (config && config.apps) || {};
   const out = {};
   await Promise.all(Object.entries(apps).map(async ([slug, a]) => {
-    let store = null;
+    let store = null, lookup = '';
     try {
-      const res = await fetch('https://itunes.apple.com/lookup?country=us&id=' + Number(a.id), { cf: { cacheTtl: 900 } });
-      const found = res.ok ? ((await res.json()).results || [])[0] : null;
+      const res = await fetch('https://itunes.apple.com/lookup?country=us&entity=software&id=' + Number(a.id), {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WeltzcraftAppVersions/1.0)', Accept: 'application/json' },
+      });
+      lookup = String(res.status);
+      const found = res.ok ? (JSON.parse(await res.text()).results || [])[0] : null;
       if (found && found.version) store = { version: String(found.version), minOs: String(found.minimumOsVersion || ''), released: found.currentVersionReleaseDate || null };
-    } catch (e) { /* App Store lookup down: no optional prompt this time */ }
+      else if (res.ok) lookup = 'not on the store';
+    } catch (e) { lookup = 'error ' + String(e && e.message || e).slice(0, 80); /* no optional prompt this time */ }
     out[slug] = {
       id: Number(a.id),
       name: a.name || '',
@@ -131,10 +135,11 @@ async function appVersions(request, env, ctx) {
       released: store ? store.released : null,
       minimum: String(a.minimum || ''),
       message: String(a.message || ''),
+      lookup,
     };
   }));
   const resp = new Response(JSON.stringify({ checked: new Date().toISOString(), apps: out }), { headers: cors });
-  if (cache && Object.keys(out).length) ctx.waitUntil(cache.put(key, resp.clone()).catch(() => {}));
+  if (cache && Object.values(out).some((a) => a.store)) ctx.waitUntil(cache.put(key, resp.clone()).catch(() => {}));
   return resp;
 }
 
