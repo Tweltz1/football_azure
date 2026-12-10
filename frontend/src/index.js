@@ -9,6 +9,8 @@ import App from './App';
 import { AuthProvider } from './AuthContext';
 import ErrorBoundary from './ErrorBoundary';
 import { finishWebSignIn } from './native/googleSignIn';
+// iPhone apps: "Update available" pop-up (does nothing on the website).
+import AppUpdatePrompt from './native/appUpdate';
 // iPhone app: nearby-phones drafts (does nothing on the website).
 import './offline/nearbyDraft';
 // iPhone app: download the latest player list each day (does nothing on the website).
@@ -21,6 +23,7 @@ finishWebSignIn().catch(() => {}).finally(() => {
       <ErrorBoundary>
         <AuthProvider>
           <App />
+          <AppUpdatePrompt />
         </AuthProvider>
       </ErrorBoundary>
     </React.StrictMode>,
