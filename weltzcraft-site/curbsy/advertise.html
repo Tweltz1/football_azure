@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advertise on Curbsy | Weltzcraft Studios</title>
+<meta name="description" content="Junk haulers and local businesses: get in front of people giving away and picking up free stuff nearby. $19 or $39 a month, cancel any time.">
+<link rel="canonical" href="https://weltzcraft.com/curbsy/advertise">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>(function(){var t;try{t=localStorage.getItem("wc-theme")}catch(e){}if(!t){var m=/(?:^|; )wc-theme=(dark|light)/.exec(document.cookie);t=m&&m[1]}if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)})()</script>
+<style>:root{--bg:#f6f1e7;--card:#fffdf8;--fg:#1d1b16;--muted:#625d52;--line:#e4dccb;--accent:#b4441c;--ok:#15803d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151410;--card:#1e1c17;--fg:#f1ece1;--muted:#a8a193;--line:#33302a;--accent:#f08a5d;--ok:#4ade80}}:root[data-theme="dark"]{--bg:#151410;--card:#1e1c17;--fg:#f1ece1;--muted:#a8a193;--line:#33302a;--accent:#f08a5d;--ok:#4ade80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 56px}a{color:var(--accent)}.muted{color:var(--muted);font-size:14px}.back{text-decoration:none}
+h1{font-size:34px;line-height:1.15;margin:20px 0 8px}h2{font-size:20px;margin:30px 0 10px}.lede{font-size:17px;margin:0 0 8px}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.plan{background:var(--card);border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.plan h3{margin:0 0 4px;font-size:18px}.plan .price{font-size:26px;font-weight:700;margin:0 0 6px}.plan .price small{font-size:15px;font-weight:500;color:var(--muted)}.plan p{margin:0;font-size:15px;color:var(--muted)}
+form{background:var(--card);border-radius:18px;padding:20px;display:grid;gap:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}label small{font-weight:500;color:var(--muted)}
+input{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);width:100%}input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.choice{display:flex;gap:8px;flex-wrap:wrap}.choice label{display:flex;align-items:center;gap:8px;font-weight:600;padding:10px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;flex:1;min-width:140px}
+.choice input{width:auto;margin:0}.choice label:has(input:checked){border-color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{font:inherit;display:inline-block;padding:12px 22px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border:0;cursor:pointer}.btn[disabled]{opacity:.6;cursor:default}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.err{color:#b3402a;margin:0}.done{background:var(--card);border-radius:18px;padding:22px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.fine li{margin:0 0 6px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.stat{background:var(--card);border-radius:16px;padding:16px;text-align:center}.stat b{display:block;font-size:30px}.stat span{color:var(--muted);font-size:14px}
+.preview{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}.preview strong{display:block;font-size:17px}.state{font-weight:700}.state.on{color:var(--ok)}
+@media (max-width:560px){.plans,.row{grid-template-columns:1fr}h1{font-size:28px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<a class="muted back" href="/curbsy/">&larr; Curbsy</a>
+
+<div id="signup">
+<h1>Advertise on Curbsy</h1>
+<p class="lede">Curbsy is where neighbors give away and pick up free stuff. Put your business in front of them right when they need you.</p>
+
+<div class="plans">
+<div class="plan"><h3>Junk hauler</h3><p class="price">$19 <small>a month</small></p><p>When someone's free stuff isn't getting picked up, Curbsy shows them local haulers with Call and Website buttons.</p></div>
+<div class="plan"><h3>Feed sponsor</h3><p class="price">$39 <small>a month</small></p><p>One card marked Sponsored in the free stuff feed for people in your area. At most 3 sponsors share an area.</p></div>
+</div>
+
+<h2>Sign up</h2>
+<form id="f" novalidate>
+<div class="choice" role="radiogroup" aria-label="Listing type">
+<label><input type="radio" name="kind" value="hauler" checked> Junk hauler, $19/mo</label>
+<label><input type="radio" name="kind" value="sponsor"> Feed sponsor, $39/mo</label>
+</div>
+<label>Business name<input name="name" maxlength="60" autocomplete="organization" required></label>
+<label><span>One line about it <small>(optional, shown under your name)</small></span><input name="blurb" maxlength="90" placeholder="Same-day junk removal, fair prices"></label>
+<div class="row">
+<label>Phone<input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+<label><span>Website <small>(optional)</small></span><input name="url" type="url" maxlength="200" placeholder="https://"></label>
+</div>
+<div class="row">
+<label>Town or ZIP you serve<input name="town" maxlength="60" autocomplete="postal-code" required></label>
+<label>How far you go
+<select name="miles" style="font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)"><option value="10">10 miles</option><option value="25" selected>25 miles</option><option value="50">50 miles</option></select></label>
+</div>
+<div class="row">
+<label>Your name<input name="contact" maxlength="60" autocomplete="name"></label>
+<label>Email<input name="email" type="email" maxlength="120" autocomplete="email" required></label>
+</div>
+<div class="hp" aria-hidden="true"><label>Leave this empty<input name="website2" tabindex="-1" autocomplete="off"></label></div>
+<p class="err" id="err" hidden></p>
+<div><button class="btn" id="send" type="submit">Send for review</button></div>
+<p class="muted" style="margin:0">Nothing is charged now. We look at every business ourselves, usually within 1 business day, then email you a link to start.</p>
+</form>
+<div class="done" id="done" hidden><h2 style="margin-top:0">Thanks, we got it</h2><p>We'll look it over and email you within 1 business day. Nothing is charged until you use the link in that email.</p></div>
+
+<h2>The fine print</h2>
+<ul class="fine">
+<li>Monthly, starting the day you pay. Cancel any time from your listing page; it stays up until the end of the month you paid for. No refunds for part of a month.</li>
+<li>Your card is marked Sponsored. People with Curbsy Plus don't see sponsor cards. Hauler listings show to everyone posting nearby.</li>
+<li>We count taps on your listing and email you the total each month. We never share who tapped or where they are.</li>
+<li>We can turn down or remove a listing that is misleading, unsafe or not a real local business, and refund what's left of that month.</li>
+<li>Questions? <a href="mailto:curbsy@weltzcraft.com">curbsy@weltzcraft.com</a></li>
+</ul>
+</div>
+
+<div id="mine" hidden>
+<h1 id="m-name">Your Curbsy listing</h1>
+<p id="m-paid" class="lede" hidden>Payment received. Your listing is on.</p>
+<p>Status: <span class="state" id="m-state"></span></p>
+<div class="preview"><strong id="m-title"></strong><span class="muted" id="m-sub"></span></div>
+<div class="stats">
+<div class="stat"><b id="t-this">-</b><span>taps this month</span></div>
+<div class="stat"><b id="t-last">-</b><span>last month</span></div>
+<div class="stat"><b id="t-all">-</b><span>since you started</span></div>
+</div>
+<p class="muted">A tap is someone pressing your Call or Website button, or your Sponsored card. We never share who tapped or where they are.</p>
+<p><a class="btn" id="m-pay" hidden>Start my listing</a> <button class="btn ghost" id="m-bill" type="button" hidden>Change or cancel my plan</button></p>
+<p class="err" id="m-err" hidden></p>
+<p class="muted">Want to change your wording, phone or area? Email <a href="mailto:curbsy@weltzcraft.com">curbsy@weltzcraft.com</a>.</p>
+</div>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), p = q.get('p'), k = q.get('k');
+  var $ = function (id) { return document.getElementById(id); };
+  if (p && k) {
+    $('signup').hidden = true; $('mine').hidden = false;
+    if (q.get('paid')) $('m-paid').hidden = false;
+    var STATE = { pending: 'Waiting for review', approved: 'Approved, not started yet', active: 'Live in Curbsy', ended: 'Ended', declined: 'Not approved' };
+    fetch('/api/curbsy/advertise/me?p=' + encodeURIComponent(p) + '&k=' + encodeURIComponent(k)).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { $('m-err').textContent = d.error; $('m-err').hidden = false; return; }
+      $('m-name').textContent = d.name;
+      $('m-state').textContent = STATE[d.status] || d.status;
+      if (d.status === 'active') $('m-state').className = 'state on';
+      $('m-title').textContent = d.name;
+      $('m-sub').textContent = (d.blurb ? d.blurb + ' · ' : '') + (d.kind === 'sponsor' ? 'Feed sponsor' : 'Junk hauler') + ', $' + d.price + '/month, within ' + d.miles + ' miles of ' + d.town;
+      $('t-this').textContent = d.taps.thisMonth; $('t-last').textContent = d.taps.lastMonth; $('t-all').textContent = d.taps.total;
+      if (d.pay) { $('m-pay').href = d.pay; $('m-pay').textContent = d.status === 'ended' ? 'Start my listing again' : 'Start my listing'; $('m-pay').hidden = false; }
+      if (d.billing) $('m-bill').hidden = false;
+    }).catch(function () { $('m-err').textContent = 'Could not load your listing. Try again in a minute.'; $('m-err').hidden = false; });
+    $('m-bill').onclick = function () {
+      $('m-bill').disabled = true;
+      fetch('/api/curbsy/advertise/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: p, k: k }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.url) { location.href = d.url; return; }
+          $('m-err').textContent = d.error || 'Could not open billing. Email curbsy@weltzcraft.com and we will change it for you.'; $('m-err').hidden = false; $('m-bill').disabled = false;
+        }).catch(function () { $('m-err').textContent = 'Could not open billing. Try again in a minute.'; $('m-err').hidden = false; $('m-bill').disabled = false; });
+    };
+    return;
+  }
+  var f = $('f');
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = Object.fromEntries(new FormData(f).entries()), err = $('err');
+    var fail = !d.name.trim() ? 'Add your business name.' : (!d.phone.trim() && !d.url.trim()) ? 'Add a phone number or website so customers can reach you.'
+      : !d.town.trim() ? 'Add the town or ZIP you serve.' : !/\S+@\S+\.\S+/.test(d.email) ? 'Add an email address for next steps.' : '';
+    if (fail) { err.textContent = fail; err.hidden = false; return; }
+    err.hidden = true; $('send').disabled = true; $('send').textContent = 'Sending…';
+    d.miles = Number(d.miles); d.from = 'web';
+    fetch('/api/curbsy/advertise', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error(x.b.error || 'Could not send that.');
+        f.hidden = true; $('done').hidden = false; $('done').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      })
+      .catch(function (e2) { err.textContent = e2.message || 'Could not send that. Try again in a minute.'; err.hidden = false; $('send').disabled = false; $('send').textContent = 'Send for review'; });
+  });
+})();
+</script>
+</body>
+</html>

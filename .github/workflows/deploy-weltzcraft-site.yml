@@ -91,16 +91,35 @@ jobs:
           ids=$(st "https://api.stripe.com/v1/webhook_endpoints?limit=100" | jq -r --arg u "$HOOK" '[.data[]? | select(.url == $u) | .id] | join(" ")')
           if [ -n "$ids" ] && [ "$have" = "true" ]; then
             # Keep the endpoint (and its secret) and make sure it hears about ended subscriptions too.
-            for id in $ids; do st "https://api.stripe.com/v1/webhook_endpoints/$id" -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.deleted" | jq -c '{events: .enabled_events, error: .error.message}' || true; done
+            for id in $ids; do st "https://api.stripe.com/v1/webhook_endpoints/$id" -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.updated" -d "enabled_events[]=customer.subscription.deleted" | jq -c '{events: .enabled_events, error: .error.message}' || true; done
             echo "merch webhook ok"; exit 0
           fi
           for id in $ids; do st -X DELETE "https://api.stripe.com/v1/webhook_endpoints/$id" | jq -c '{deleted}'; done
-          r=$(st https://api.stripe.com/v1/webhook_endpoints -d url="$HOOK" -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.deleted" -d description="weltzcraft.com merch orders to Printful")
+          r=$(st https://api.stripe.com/v1/webhook_endpoints -d url="$HOOK" -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.updated" -d "enabled_events[]=customer.subscription.deleted" -d description="weltzcraft.com merch orders to Printful")
           sec=$(echo "$r" | jq -r '.secret // empty')
           if [ -z "$sec" ]; then echo "::error::Could not create the Stripe webhook: $(echo "$r" | jq -r '.error.message // "unknown"')"; exit 1; fi
           echo "::add-mask::$sec"
           printf '%s' "$sec" | put STRIPE_MERCH_WEBHOOK_SECRET
           echo "merch webhook created"
+
+      - name: Billing page for monthly customers (Curbsy ads)
+        # Curbsy advertisers manage or cancel their monthly plan on Stripe's billing page. Stripe needs a saved
+        # billing page setup for that; make a simple one if the account has none. Never fails the deploy.
+        continue-on-error: true
+        env:
+          STRIPE_KEY: ${{ secrets.WELTZCRAFT_STRIPE_SECRET_KEY }}
+        run: |
+          if [ -z "$STRIPE_KEY" ]; then echo "::warning::No WELTZCRAFT_STRIPE_SECRET_KEY; skipping."; exit 0; fi
+          st() { curl --silent --show-error -u "$STRIPE_KEY:" "$@"; }
+          have=$(st "https://api.stripe.com/v1/billing_portal/configurations?is_default=true&active=true&limit=1" | jq -r '.data[0].id // empty')
+          if [ -n "$have" ]; then echo "Billing page already set up."; exit 0; fi
+          st https://api.stripe.com/v1/billing_portal/configurations \
+            -d "business_profile[headline]=Weltzcraft Studios" \
+            -d "business_profile[privacy_policy_url]=https://$DOMAIN/privacy" -d "business_profile[terms_of_service_url]=https://$DOMAIN/terms" \
+            -d "features[invoice_history][enabled]=true" -d "features[payment_method_update][enabled]=true" \
+            -d "features[customer_update][enabled]=true" -d "features[customer_update][allowed_updates][]=email" -d "features[customer_update][allowed_updates][]=address" \
+            -d "features[subscription_cancel][enabled]=true" -d "features[subscription_cancel][mode]=at_period_end" \
+            | jq -c '{id, is_default, error: .error.message}'
 
       - name: Merch checkout wallets (Apple Pay + Google Pay)
         # Merch uses Stripe Checkout with no fixed payment method list, so the account's default

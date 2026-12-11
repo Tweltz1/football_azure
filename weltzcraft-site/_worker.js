@@ -318,6 +318,7 @@ async function merchWebhook(request, env) {
   if (!(await stripeSignatureOk(raw, request.headers.get('Stripe-Signature'), env.STRIPE_MERCH_WEBHOOK_SECRET))) return json(400, { error: 'Bad signature' });
   const event = JSON.parse(raw);
   const s = event.data && event.data.object || {};
+  if ((s.metadata || {}).shop === 'curbsy-ad') return curbsyAdWebhook(env, event, s, new URL(request.url).origin);
   if (event.type === 'checkout.session.completed' && (s.metadata || {}).shop === 'weltzcraft-live') return liveWebhook(env, s, new URL(request.url).origin);
   // A site owner's care plan or yearly domain payment ended: Tyler decides what happens to the domain.
   if (event.type === 'customer.subscription.deleted' && /^[0-9a-f-]{36}$/.test((s.metadata || {}).order || '') && (s.metadata || {}).domain) {
@@ -2133,6 +2134,286 @@ function hit(request) {
   return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 }
 
+// ---- Curbsy advertising -----------------------------------------------------------------------------------
+// Local businesses pay monthly to show in Curbsy: a "hauler" (Call/Website buttons shown to a poster whose stuff
+// isn't getting picked up) or a "sponsor" (one card marked Sponsored in the free stuff feed). Rows live in the
+// shared hobby Supabase project, table junk_partners (Curbsy's API reads only active ones).
+// 1. POST /api/curbsy/advertise: the form on /curbsy/advertise or in the Curbsy app -> a pending row + an email to
+//    sales@ with Approve / Decline links.
+// 2. /curbsy/advertise/decide?p&a&k: Tyler approves -> the business is emailed a pay link (nothing is charged before).
+// 3. /curbsy/advertise/pay?p&k: a fresh Stripe Checkout (monthly subscription, Weltzcraft Studios account) each time.
+// 4. The merch Stripe webhook hands curbsy-ad events here: paid -> listing on; cancelled or unpaid -> listing off.
+// 5. /curbsy/advertise?p&k: the business's own page (taps this month and last, manage billing).
+// 6. POST /api/curbsy/advertise/report (monthly workflow): each paying business gets last month's tap count.
+const CURBSY_AD_CENTS = { hauler: 1900, sponsor: 3900 };
+const CURBSY_AD_MILES = [10, 25, 50];
+const CURBSY_SPONSOR_CAP = 3;          // sponsors sharing one area (the feed shows one of them at random each time)
+const CURBSY_SPONSOR_NEAR_KM = 40;     // "the same area" for that cap
+const CURBSY_AD_ORIGINS = new Set(['capacitor://localhost', 'ionic://localhost', 'https://hood-league.com', 'https://www.hood-league.com', 'https://weltzcraft.com', 'https://www.weltzcraft.com', 'http://localhost:3000']);
+const CURBSY_AD_KIND_NAME = { hauler: 'junk hauler listing', sponsor: 'feed sponsor card' };
+const adDollars = (c) => '$' + (c / 100).toFixed(0);
+
+function adJson(request, status, body) {
+  const res = json(status, body);
+  const o = request.headers.get('Origin');
+  if (o && CURBSY_AD_ORIGINS.has(o)) {
+    res.headers.set('Access-Control-Allow-Origin', o);
+    res.headers.set('Vary', 'Origin');
+  }
+  return res;
+}
+async function adSig(env, id, action) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('wc-curbsy-ad:' + env.SUPABASE_SERVICE_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(id + ':' + action))).slice(0, 32);
+}
+const adKm = (aLat, aLng, bLat, bLng) => {
+  const r = (d) => d * Math.PI / 180, x = Math.sin(r(bLat - aLat) / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLng - aLng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+};
+async function adRow(env, id) {
+  if (!/^[0-9a-f-]{36}$/.test(id || '')) return null;
+  const r = await sb(env, 'junk_partners?select=*&id=eq.' + id);
+  return r.ok ? (await r.json())[0] || null : null;
+}
+async function adUpdate(env, id, patch, onlyStatus) {
+  const r = await sb(env, 'junk_partners?id=eq.' + id + (onlyStatus ? '&status=in.(' + onlyStatus + ')' : ''), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(patch) });
+  return r.ok ? (await r.json())[0] || null : null;
+}
+/** Sponsors already on (or approved and about to pay) near a spot. */
+async function adSponsorsNear(env, lat, lng, notId) {
+  const r = await sb(env, 'junk_partners?select=id,name,lat,lng&kind=eq.sponsor&status=in.(active,approved)&limit=1000');
+  const rows = r.ok ? await r.json() : [];
+  return rows.filter((x) => x.id !== notId && adKm(lat, lng, x.lat, x.lng) <= CURBSY_SPONSOR_NEAR_KM);
+}
+async function adGeocode(town) {
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(town), {
+    headers: { 'User-Agent': 'weltzcraft.com Curbsy advertiser sign-up', Accept: 'application/json' },
+  }).catch(() => null);
+  const hit = r && r.ok ? (await r.json().catch(() => []))[0] : null;
+  if (!hit) return null;
+  const lat = Number(hit.lat), lng = Number(hit.lon);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+const adMeLink = async (env, base, id) => base + '/curbsy/advertise?p=' + id + '&k=' + (await adSig(env, id, 'me'));
+const adPayLink = async (env, base, id) => base + '/curbsy/advertise/pay?p=' + id + '&k=' + (await adSig(env, id, 'me'));
+const adWebsite = (v) => {
+  let u = oneLine(v, 200);
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try { const x = new URL(u); return /\./.test(x.hostname) ? x.toString() : null; } catch (e) { return null; }
+};
+
+async function curbsyAdSignup(request, env) {
+  if (request.method === 'OPTIONS') {
+    const o = request.headers.get('Origin');
+    return new Response(null, { status: 204, headers: o && CURBSY_AD_ORIGINS.has(o)
+      ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' } : {} });
+  }
+  if (request.method !== 'POST') return adJson(request, 405, { error: 'POST only' });
+  const origin = request.headers.get('Origin');
+  if (origin && !CURBSY_AD_ORIGINS.has(origin) && new URL(origin).host !== new URL(request.url).host) return adJson(request, 403, { error: 'Wrong site' });
+  if (Number(request.headers.get('Content-Length') || 0) > 10000) return adJson(request, 413, { error: 'Too long' });
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY || !env.RESEND_API_KEY) return adJson(request, 503, { error: 'Sign-up isn\'t open yet. Email curbsy@weltzcraft.com instead.' });
+  let b;
+  try { b = await request.json(); } catch (e) { return adJson(request, 400, { error: 'Bad request' }); }
+  if (!b || typeof b !== 'object') return adJson(request, 400, { error: 'Bad request' });
+  // Bots fill the hidden "website2" box (web form only). Say OK and keep nothing.
+  if (clean(b.website2, 200)) return adJson(request, 200, { ok: true });
+  const kind = b.kind === 'sponsor' ? 'sponsor' : b.kind === 'hauler' ? 'hauler' : null;
+  const name = oneLine(b.name, 60), blurb = oneLine(b.blurb, 90), phone = oneLine(b.phone, 20), town = oneLine(b.town, 60);
+  const contact = oneLine(b.contact, 60), email = oneLine(b.email, 120).toLowerCase(), url = adWebsite(b.url);
+  const miles = CURBSY_AD_MILES.includes(Number(b.miles)) ? Number(b.miles) : 25;
+  if (!kind) return adJson(request, 400, { error: 'Pick junk hauler or feed sponsor.' });
+  if (!name) return adJson(request, 400, { error: 'Add your business name.' });
+  if (url === null) return adJson(request, 400, { error: 'That website address doesn\'t look right.' });
+  if (phone && phone.replace(/\D/g, '').length < 10) return adJson(request, 400, { error: 'Add the full phone number, with area code.' });
+  if (!phone && !url) return adJson(request, 400, { error: 'Add a phone number or website so customers can reach you.' });
+  if (!town) return adJson(request, 400, { error: 'Add the town or ZIP you serve.' });
+  if (!okEmail(email)) return adJson(request, 400, { error: 'Add an email address for next steps.' });
+
+  const ip = await sha('wc-curbsy-ad:' + new Date().toISOString().slice(0, 10) + ':' + (request.headers.get('CF-Connecting-IP') || ''));
+  if (await sbCount(env, 'kind=eq.curbsy-ad&ip_hash=eq.' + ip, 'weltzcraft_site_requests').catch(() => 0) >= 5) {
+    return adJson(request, 429, { error: 'That\'s a lot of sign-ups for one day. Email curbsy@weltzcraft.com instead.' });
+  }
+  await sb(env, 'weltzcraft_site_requests', { method: 'POST', body: JSON.stringify({ site: 'curbsy', kind: 'curbsy-ad', ip_hash: ip, data: {} }) }).catch(() => null);
+
+  let at = await adGeocode(town);
+  const lat = Number(b.lat), lng = Number(b.lng);
+  if (!at && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng)) at = { lat, lng };
+  if (!at) return adJson(request, 400, { error: 'We couldn\'t find that town. Try a ZIP code.' });
+
+  const ins = await sb(env, 'junk_partners', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({
+    kind, name, blurb, phone, url, lat: at.lat, lng: at.lng, km: Math.round(miles * 1.609 * 10) / 10, active: false, status: 'pending',
+    email, contact, town, price_cents: CURBSY_AD_CENTS[kind], notes: 'Signed up from the ' + (b.from === 'app' ? 'app' : 'website') + ' ' + new Date().toISOString().slice(0, 10),
+  }) });
+  if (!ins.ok) return adJson(request, 502, { error: 'Couldn\'t send that. Try again in a minute.' });
+  const row = (await ins.json())[0];
+  const base = new URL(request.url).origin;
+  const near = kind === 'sponsor' ? await adSponsorsNear(env, at.lat, at.lng, row.id) : [];
+  await emailSales(env, 'Approve Curbsy ' + (kind === 'sponsor' ? 'sponsor' : 'hauler') + ': ' + name + ', ' + town, [
+    name + ' wants a Curbsy ' + CURBSY_AD_KIND_NAME[kind] + ' (' + adDollars(CURBSY_AD_CENTS[kind]) + '/month).', '',
+    'Shows as: ' + name + (blurb ? ' - ' + blurb : ''), 'Phone: ' + (phone || '-'), 'Website: ' + (url || '-'),
+    'Area: ' + miles + ' miles around ' + town, 'Contact: ' + [contact, email].filter(Boolean).join(', '),
+    kind === 'sponsor' ? 'Other sponsors already in that area: ' + near.length + ' of ' + CURBSY_SPONSOR_CAP + (near.length ? ' (' + near.map((x) => x.name).join(', ') + ')' : '') : null, '',
+    'Approve (they get a pay link; the listing turns on once they pay): ' + base + '/curbsy/advertise/decide?p=' + row.id + '&a=yes&k=' + (await adSig(env, row.id, 'yes')),
+    'Decline (they get a polite no): ' + base + '/curbsy/advertise/decide?p=' + row.id + '&a=no&k=' + (await adSig(env, row.id, 'no')), '',
+    'Want to change the wording first? Edit the row in Supabase (table junk_partners) before you approve.',
+  ].filter((l) => l !== null).join('\n'));
+  await emailBuyer(env, email, 'We got your Curbsy sign-up', ['Hi ' + firstName(contact) + ',', '',
+    'Thanks for signing ' + name + ' up to advertise on Curbsy. A person looks at every business, usually within 1 business day.', '',
+    'Once it\'s approved you\'ll get an email with a link to start your listing. Nothing is charged until you use that link.', '',
+    'Questions? Just reply to this email.', '', 'Curbsy by Weltzcraft Studios'].join('\n'));
+  return adJson(request, 200, { ok: true });
+}
+
+// GET /curbsy/advertise/decide?p&a=yes|no&k: the first tap shows a button (an email scanner opening links can't decide).
+async function curbsyAdDecide(request, url, env) {
+  const id = url.searchParams.get('p') || '', act = url.searchParams.get('a') === 'no' ? 'no' : 'yes';
+  if (url.searchParams.get('k') !== (await adSig(env, id, act))) return sitePage('This link isn\'t valid', 'Open the newest sign-up email and try its link again.');
+  const row = await adRow(env, id);
+  if (!row) return sitePage('Sign-up not found', 'It may have been removed.');
+  const who = escHtml(row.name) + ' (' + (row.kind === 'sponsor' ? 'feed sponsor' : 'junk hauler') + ', ' + escHtml(row.town || 'no town') + ')';
+  if (row.status !== 'pending') return sitePage('Already ' + (row.status === 'declined' ? 'declined' : 'approved'), who + ' is ' + escHtml(row.status) + '.');
+  if (act === 'yes' && row.kind === 'sponsor') {
+    const near = await adSponsorsNear(env, row.lat, row.lng, row.id);
+    if (near.length >= CURBSY_SPONSOR_CAP) return sitePage('That area is full', 'There are already ' + near.length + ' sponsors near ' + escHtml(row.town) + ' (' + near.map((x) => escHtml(x.name)).join(', ') + '). Decline this one, or end one of those first.');
+  }
+  if (request.method !== 'POST') return sitePage(act === 'yes' ? 'Approve this business?' : 'Decline this business?', who + '.' +
+    '<form method="post" style="margin-top:22px"><button style="font:700 17px system-ui;padding:14px 26px;border:0;border-radius:999px;background:' + (act === 'yes' ? '#1f8a55' : '#b3402a') + ';color:#fff;cursor:pointer">' + (act === 'yes' ? 'Yes, approve it' : 'Yes, decline it') + '</button></form>');
+  const done = await adUpdate(env, id, { status: act === 'yes' ? 'approved' : 'declined', decided_at: new Date().toISOString() }, 'pending');
+  if (!done) return sitePage('Something went wrong', 'Try the link again in a minute.');
+  const base = new URL(request.url).origin, price = adDollars(row.price_cents || CURBSY_AD_CENTS[row.kind]);
+  if (act === 'yes') {
+    await emailBuyer(env, row.email, 'You\'re approved for Curbsy', ['Hi ' + firstName(row.contact) + ',', '',
+      'Good news: ' + row.name + ' is approved for a Curbsy ' + CURBSY_AD_KIND_NAME[row.kind] + '.', '',
+      row.kind === 'sponsor'
+        ? 'Your card shows in the free stuff feed, marked Sponsored, for people within ' + Math.round(row.km / 1.609) + ' miles of ' + row.town + '.'
+        : 'When someone near ' + row.town + ' posts free stuff that isn\'t getting picked up, Curbsy shows them your business with Call and Website buttons.', '',
+      'It\'s ' + price + ' a month. Cancel any time and it stops at the end of the month you paid for. Start here:', await adPayLink(env, base, id), '',
+      'Your listing turns on as soon as the payment goes through. Each month we email you how many people tapped it.', '',
+      'Questions? Just reply to this email.', '', 'Curbsy by Weltzcraft Studios'].join('\n'));
+    return sitePage('Approved', who + ' has been emailed a link to pay ' + price + '/month. The listing turns on once they pay.');
+  }
+  await emailBuyer(env, row.email, 'About your Curbsy sign-up', ['Hi ' + firstName(row.contact) + ',', '',
+    'Thanks for your interest in advertising ' + row.name + ' on Curbsy. We aren\'t able to add it right now.', '',
+    'If you have questions, just reply to this email.', '', 'Curbsy by Weltzcraft Studios'].join('\n'));
+  return sitePage('Declined', who + ' has been emailed a polite no.');
+}
+
+// GET /curbsy/advertise/pay?p&k: a fresh Stripe Checkout each time (sessions expire after a day; the email link doesn't).
+async function curbsyAdPay(url, env) {
+  const id = url.searchParams.get('p') || '';
+  if (url.searchParams.get('k') !== (await adSig(env, id, 'me'))) return sitePage('This link isn\'t valid', 'Open the newest email from Curbsy and try its link again.');
+  const row = await adRow(env, id);
+  const base = url.origin;
+  if (!row || !['approved', 'ended', 'active'].includes(row.status)) return sitePage('Not ready yet', 'This listing isn\'t approved. Reply to the Curbsy email and we\'ll sort it out.');
+  if (row.status === 'active') return Response.redirect(await adMeLink(env, base, id), 303);
+  if (!env.STRIPE_SECRET_KEY) return sitePage('Payments are not open yet', 'Reply to the Curbsy email and we\'ll sort it out.');
+  const cents = row.price_cents || CURBSY_AD_CENTS[row.kind];
+  const me = await adMeLink(env, base, id);
+  const s = await stripe(env, 'checkout/sessions', {
+    mode: 'subscription',
+    success_url: me + '&paid=1',
+    cancel_url: me,
+    client_reference_id: id,
+    ...(row.stripe_customer ? { customer: row.stripe_customer } : { customer_email: row.email }),
+    'metadata[shop]': 'curbsy-ad', 'metadata[partner]': id,
+    'subscription_data[metadata][shop]': 'curbsy-ad', 'subscription_data[metadata][partner]': id,
+    'line_items[0][quantity]': '1',
+    'line_items[0][price_data][currency]': 'usd',
+    'line_items[0][price_data][unit_amount]': String(cents),
+    'line_items[0][price_data][recurring][interval]': 'month',
+    'line_items[0][price_data][product_data][name]': 'Curbsy ' + CURBSY_AD_KIND_NAME[row.kind] + ': ' + row.name,
+    'line_items[0][price_data][product_data][description]': 'Within ' + Math.round(row.km / 1.609) + ' miles of ' + row.town + '. Renews monthly; cancel any time.',
+    'custom_text[submit][message]': 'Your listing turns on as soon as this goes through. Cancel any time from your Curbsy listing page.',
+  });
+  return Response.redirect(s.url, 303);
+}
+
+/** Stripe events for Curbsy ads (from merchWebhook): paid -> on; cancelled or unpaid -> off. */
+async function curbsyAdWebhook(env, event, s, base) {
+  const id = String((s.metadata || {}).partner || '');
+  const row = await adRow(env, id);
+  if (!row) return json(200, { ignored: 'unknown partner' });
+  if (event.type === 'checkout.session.completed') {
+    if (s.payment_status !== 'paid' && s.payment_status !== 'no_payment_required') return json(200, { ignored: 'unpaid' });
+    if (row.status === 'active' && row.stripe_subscription === s.subscription) return json(200, { ok: true, duplicate: true });
+    await adUpdate(env, id, { status: 'active', active: true, stripe_customer: s.customer || null, stripe_subscription: s.subscription || null, paid_at: new Date().toISOString() });
+    await emailBuyer(env, row.email, row.name + ' is live on Curbsy', ['Hi ' + firstName(row.contact) + ',', '',
+      'You\'re all set: ' + row.name + ' is now showing in Curbsy around ' + row.town + '.', '',
+      'See how many people tapped it, or change or cancel your plan, here:', await adMeLink(env, base, id), '',
+      'We\'ll also email you the count at the start of each month.', '', 'Curbsy by Weltzcraft Studios'].join('\n'));
+    await emailSales(env, 'Curbsy ad paid: ' + row.name, row.name + ' (' + CURBSY_AD_KIND_NAME[row.kind] + ', ' + row.town + ') paid ' + adDollars(s.amount_total || 0) + ' and is live in Curbsy.\nStripe: https://dashboard.stripe.com/subscriptions/' + s.subscription);
+    return json(200, { ok: true });
+  }
+  if (event.type !== 'customer.subscription.updated' && event.type !== 'customer.subscription.deleted') return json(200, { ignored: true });
+  if (row.stripe_subscription && row.stripe_subscription !== s.id) return json(200, { ignored: 'older subscription' });
+  const on = event.type === 'customer.subscription.updated' && ['active', 'trialing', 'past_due'].includes(s.status);
+  if (on && !row.active) {
+    await adUpdate(env, id, { status: 'active', active: true });
+  } else if (!on && row.active) {
+    await adUpdate(env, id, { status: 'ended', active: false });
+    await emailSales(env, 'Curbsy ad ended: ' + row.name, row.name + ' (' + CURBSY_AD_KIND_NAME[row.kind] + ', ' + row.town + ') is no longer paying (' + (event.type === 'customer.subscription.deleted' ? 'cancelled' : s.status) + '), so it was taken out of Curbsy.');
+    await emailBuyer(env, row.email, row.name + ' is no longer showing on Curbsy', ['Hi ' + firstName(row.contact) + ',', '',
+      'Your Curbsy listing has ended, so ' + row.name + ' isn\'t showing in the app anymore.', '',
+      'Want it back? Start again here any time: ' + (await adPayLink(env, base, id)), '', 'Curbsy by Weltzcraft Studios'].join('\n'));
+  }
+  return json(200, { ok: true });
+}
+
+/** Taps for a listing between two times. */
+const adTaps = (env, id, from, to) => sbCount(env, 'partner_id=eq.' + id + (from ? '&created_at=gte.' + from : '') + (to ? '&created_at=lt.' + to : ''), 'junk_partner_taps').catch(() => 0);
+const monthStart = (d, back = 0) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)).toISOString();
+
+// GET /api/curbsy/advertise/me?p&k -> the business's own numbers. POST .../billing {p, k} -> Stripe's billing page.
+async function curbsyAdMe(request, url, env) {
+  let id = url.searchParams.get('p') || '', k = url.searchParams.get('k') || '';
+  if (request.method === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    id = String(b.p || ''); k = String(b.k || '');
+  }
+  if (k !== (await adSig(env, id, 'me'))) return json(403, { error: 'This link isn\'t valid. Open the newest email from Curbsy.' });
+  const row = await adRow(env, id);
+  if (!row) return json(404, { error: 'Not found' });
+  const base = url.origin;
+  if (url.pathname.endsWith('/billing')) {
+    if (!row.stripe_customer) return json(400, { error: 'Nothing to manage yet.' });
+    const s = await stripe(env, 'billing_portal/sessions', { customer: row.stripe_customer, return_url: await adMeLink(env, base, id) });
+    return json(200, { url: s.url });
+  }
+  const now = new Date();
+  return json(200, {
+    name: row.name, kind: row.kind, status: row.status, town: row.town, miles: Math.round(row.km / 1.609), blurb: row.blurb, phone: row.phone, url: row.url,
+    price: (row.price_cents || CURBSY_AD_CENTS[row.kind]) / 100,
+    taps: { thisMonth: await adTaps(env, id, monthStart(now)), lastMonth: await adTaps(env, id, monthStart(now, 1), monthStart(now)), total: await adTaps(env, id) },
+    pay: ['approved', 'ended'].includes(row.status) ? await adPayLink(env, base, id) : null,
+    billing: !!row.stripe_customer,
+  });
+}
+
+// POST /api/curbsy/advertise/report: last month's taps to each paying business, once a month. Safe for anyone to
+// call (the monthly workflow does): it only sends what is due, once per business per month.
+async function curbsyAdReport(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'POST only' });
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json(503, { error: 'Not set up' });
+  const now = new Date(), start = monthStart(now), last = monthStart(now, 1);
+  const r = await sb(env, 'junk_partners?select=*&status=eq.active&email=neq.&paid_at=lt.' + start + '&or=(report_at.is.null,report_at.lt."' + start + '")&limit=40');
+  if (!r.ok) return json(200, { ok: true, sent: 0 });
+  const base = new URL(request.url).origin, month = new Date(last).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+  let sent = 0;
+  for (const row of await r.json()) {
+    const taps = await adTaps(env, row.id, last, start), total = await adTaps(env, row.id);
+    await emailBuyer(env, row.email, row.name + ' on Curbsy in ' + month + ': ' + taps + (taps === 1 ? ' tap' : ' taps'), ['Hi ' + firstName(row.contact) + ',', '',
+      'In ' + month + ', ' + taps + (taps === 1 ? ' person' : ' people') + ' tapped ' + row.name + ' in Curbsy' + (row.kind === 'hauler' ? ' (Call or Website)' : ' (your Sponsored card)') + '.',
+      'Since you started: ' + total + '.', '',
+      'We count taps only. We never share who tapped or where they are.', '',
+      'Your listing page (change or cancel your plan): ' + (await adMeLink(env, base, row.id)), '', 'Curbsy by Weltzcraft Studios'].join('\n'));
+    await adUpdate(env, row.id, { report_at: now.toISOString() });
+    sent++;
+  }
+  return json(200, { ok: true, sent });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2161,6 +2442,21 @@ export default {
       return new Response(page.body, page);
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
+    if (url.pathname === '/api/curbsy/advertise') {
+      try { return await curbsyAdSignup(request, env); } catch (e) { return adJson(request, 500, { error: 'Something went wrong. Try again in a minute.' }); }
+    }
+    if (url.pathname === '/api/curbsy/advertise/me' || url.pathname === '/api/curbsy/advertise/billing') {
+      try { return await curbsyAdMe(request, url, env); } catch (e) { return json(502, { error: 'Something went wrong. Try again in a minute.' }); }
+    }
+    if (url.pathname === '/api/curbsy/advertise/report') {
+      try { return await curbsyAdReport(request, env); } catch (e) { return json(500, { error: 'Something went wrong' }); }
+    }
+    if (url.pathname === '/curbsy/advertise/decide') {
+      try { return await curbsyAdDecide(request, url, env); } catch (e) { return sitePage('Something went wrong', 'Try the link again in a minute.'); }
+    }
+    if (url.pathname === '/curbsy/advertise/pay') {
+      try { return await curbsyAdPay(url, env); } catch (e) { return sitePage('Checkout is busy', 'Try the link again in a minute.'); }
+    }
     if (url.pathname === '/api/app-versions') {
       try { return await appVersions(request, env); } catch (e) { return new Response(JSON.stringify({ apps: {} }), { status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' } }); }
     }
