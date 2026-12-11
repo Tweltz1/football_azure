@@ -94,6 +94,12 @@ export const blockUser = (userId) => call('POST', 'block', { userId });
 export const inbox = () => call('GET', 'inbox');
 export const getChat = (itemId, otherId) => call('GET', `chat/${encodeURIComponent(itemId)}/${encodeURIComponent(otherId)}`);
 export const sendMessage = (itemId, otherId, body) => call('POST', `chat/${encodeURIComponent(itemId)}/${encodeURIComponent(otherId)}`, { body });
+// Your own messages: edit for 15 minutes, unsend for 2 (the server checks; it keeps the original privately for 30 days).
+const msgPath = (itemId, otherId, id) => `chat/${encodeURIComponent(itemId)}/${encodeURIComponent(otherId)}/${encodeURIComponent(id)}`;
+export const editMessage = (itemId, otherId, id, body) => call('POST', msgPath(itemId, otherId, id), { body });
+export const unsendMessage = (itemId, otherId, id) => call('POST', msgPath(itemId, otherId, id), { unsend: true });
+export const MESSAGE_UNSEND_MS = 2 * 60_000;
+export const MESSAGE_EDIT_MS = 15 * 60_000;
 export const deleteAccount = () => call('DELETE', 'account');
 // "I'm on my way" claims (see trip.js).
 // pieces: on a multi-item post, the ids of the things you're coming for (leave out to take all that's left).

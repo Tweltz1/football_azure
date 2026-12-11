@@ -30,7 +30,7 @@ interface ItemDb {
   pin_lat?: number | null; pin_lng?: number | null; place_name?: string;
   reports: number; search_text: string; created_at: string; updated_at: string;
 }
-interface MessageDb { id: string; item_id: string; from_id: string; to_id: string; from_name: string; body: string; created_at: string; read_at: string | null }
+interface MessageDb { id: string; item_id: string; from_id: string; to_id: string; from_name: string; body: string; created_at: string; read_at: string | null; edited_at?: string | null; unsent_at?: string | null }
 
 const itemRow = (r: ItemDb): JunkItem => ({
   id: r.id, ownerId: r.owner_id, ownerName: r.owner_name, title: r.title, description: r.description,
@@ -47,6 +47,7 @@ const itemDb = (i: JunkItem): ItemDb => ({
 });
 const messageRow = (r: MessageDb): JunkMessage => ({
   id: r.id, itemId: r.item_id, fromId: r.from_id, toId: r.to_id, fromName: r.from_name, body: r.body, createdAt: r.created_at, readAt: r.read_at,
+  editedAt: r.edited_at ?? null, unsentAt: r.unsent_at ?? null,
 });
 
 interface PlusDb { original_transaction_id: string; user_id: string; product_id: string; expires_at: string; environment: string; updated_at: string }
@@ -116,6 +117,9 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
         id: m.id, item_id: m.itemId, from_id: m.fromId, to_id: m.toId, from_name: m.fromName, body: m.body, created_at: m.createdAt, read_at: m.readAt,
       }));
     },
+    async updateMessage(m) {
+      must(await db.from('junk_messages').update({ body: m.body, edited_at: m.editedAt ?? null, unsent_at: m.unsentAt ?? null }).eq('id', m.id).eq('from_id', m.fromId));
+    },
     async messagesFor(userId, limit) {
       const data = must(await db.from('junk_messages').select('*').or(`from_id.eq.${userId},to_id.eq.${userId}`)
         .order('created_at', { ascending: false }).limit(limit));
@@ -166,6 +170,8 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       const paths = [...new Set([...(uploads ?? []).map((r) => r.path), ...(items ?? []).flatMap((r) => r.photos ?? [])])];
       must(await db.from('junk_items').delete().eq('owner_id', userId));
       must(await db.from('junk_messages').delete().or(`from_id.eq.${userId},to_id.eq.${userId}`));
+      // Private copies of their edited/unsent chat messages (every app; account deletion covers them all).
+      must(await db.from('chat_history').delete().eq('user_id', userId));
       must(await db.from('junk_reports').delete().eq('reporter_id', userId));
       must(await db.from('junk_blocks').delete().or(`user_id.eq.${userId},blocked_id.eq.${userId}`));
       must(await db.from('junk_uploads').delete().eq('user_id', userId));

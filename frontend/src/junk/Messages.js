@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SignInPrompt, useJunk } from './JunkApp';
-import { blockUser, getChat, inbox, sendMessage } from './junkApi';
+import { MESSAGE_EDIT_MS, MESSAGE_UNSEND_MS, blockUser, editMessage, getChat, inbox, sendMessage, unsendMessage } from './junkApi';
 import { ContactSheet, TermsSheet } from './Safety';
 import { timeAgo } from './device';
 import { BackButton } from './ItemPage';
@@ -75,6 +75,10 @@ export function Chat() {
   const retryAfterTerms = useRef(null);
   const [menu, setMenu] = useState(false);
   const [contact, setContact] = useState(false);
+  // Tapping your own message: Edit (15 minutes) or Unsend (2 minutes).
+  const [picked, setPicked] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const inputRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -95,11 +99,44 @@ export function Chat() {
   const count = chat ? chat.messages.length : 0;
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [count]);
 
+  const replaceMessage = (m) => setChat((c) => ({ ...c, messages: (c?.messages || []).map((x) => (x.id === m.id ? m : x)) }));
+  const age = (m) => Date.now() - Date.parse(m.createdAt);
+  const canEdit = (m) => m.mine && m.canEdit && !m.unsent && age(m) <= MESSAGE_EDIT_MS;
+  const canUnsend = (m) => m.mine && !m.unsent && age(m) <= MESSAGE_UNSEND_MS;
+  const startEdit = (m) => {
+    setPicked(null);
+    setEditing(m);
+    setText(m.body);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const cancelEdit = () => { setEditing(null); setText(''); };
+  const unsend = async (m) => {
+    setPicked(null);
+    if (editing?.id === m.id) cancelEdit();
+    try {
+      replaceMessage(await unsendMessage(itemId, otherId, m.id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const send = async (body) => {
     const msg = (body ?? text).trim();
     if (!msg || sending) return;
     setSending(true);
     setError('');
+    if (editing && body == null) {
+      try {
+        replaceMessage(await editMessage(itemId, otherId, editing.id, msg));
+        setEditing(null);
+        setText('');
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     try {
       const sent = await sendMessage(itemId, otherId, msg);
       setChat((c) => ({ ...c, messages: [...(c?.messages || []), sent] }));
@@ -158,19 +195,33 @@ export function Chat() {
             </div>
           </div>
         )}
-        {chat && chat.messages.map((m) => (
-          <div key={m.id} className={`jk-bubble${m.mine ? ' is-mine' : ''}`}>
-            <p>{m.body}</p>
-            {m.offApp && !m.mine && <small className="jk-bubble-warn">Careful moving off Curbsy. Never send money or codes.</small>}
-            <time dateTime={m.createdAt}>{timeAgo(m.createdAt)}</time>
-          </div>
-        ))}
+        {chat && chat.messages.map((m) => {
+          const changeable = canEdit(m) || canUnsend(m);
+          const inner = (
+            <>
+              <p>{m.unsent ? 'Message unsent' : m.body}</p>
+              {m.offApp && !m.mine && <small className="jk-bubble-warn">Careful moving off Curbsy. Never send money or codes.</small>}
+              <time dateTime={m.createdAt}>{m.editedAt && !m.unsent ? 'Edited · ' : ''}{timeAgo(m.createdAt)}</time>
+            </>
+          );
+          const cls = `jk-bubble${m.mine ? ' is-mine' : ''}${m.unsent ? ' is-unsent' : ''}${editing?.id === m.id ? ' is-editing' : ''}`;
+          return changeable
+            ? <button key={m.id} type="button" className={cls} onClick={() => setPicked(m)} aria-label="Edit or unsend this message">{inner}</button>
+            : <div key={m.id} className={cls}>{inner}</div>;
+        })}
         <div ref={endRef} />
       </div>
 
       {error && <p className="jk-error jk-chat-error">{error}</p>}
+      {editing && (
+        <div className="jk-chat-editing">
+          <span>Editing message</span>
+          <button type="button" className="jk-link-btn" onClick={cancelEdit}>Cancel</button>
+        </div>
+      )}
       <form className="jk-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <textarea
+          ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
@@ -179,8 +230,21 @@ export function Chat() {
           maxLength={1000}
           aria-label="Message"
         />
-        <button type="submit" className="jk-send" disabled={!text.trim() || sending} aria-label="Send"><IconSend size={20} /></button>
+        <button type="submit" className="jk-send" disabled={!text.trim() || sending} aria-label={editing ? 'Save' : 'Send'}><IconSend size={20} /></button>
       </form>
+
+      {picked && (
+        <div className="jk-sheet-backdrop" role="presentation" onClick={() => setPicked(null)}>
+          <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Your message" onClick={(e) => e.stopPropagation()}>
+            <p className="jk-sheet-quote">{picked.body}</p>
+            <div className="jk-sheet-list">
+              {canEdit(picked) && <button type="button" onClick={() => startEdit(picked)}>Edit</button>}
+              {canUnsend(picked) && <button type="button" className="jk-danger-text" onClick={() => unsend(picked)}>Unsend</button>}
+              <button type="button" onClick={() => setPicked(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {menu && (
         <div className="jk-sheet-backdrop" role="presentation" onClick={() => setMenu(false)}>

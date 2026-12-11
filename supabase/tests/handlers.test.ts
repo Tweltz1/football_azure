@@ -1,4 +1,5 @@
 // Runs the API handlers against in-memory storage: `node --test supabase/tests/`
+import { chatSigner, type ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearSnapshotTimes, handle, type Ctx } from '../functions/_shared/handlers.ts';
@@ -82,6 +83,7 @@ function memoryWorld({ latencyMs = 0 } = {}) {
     async countBetter(game, board, score, lowFirst) { return onBoard(game, board).filter((r) => (lowFirst ? r.score < score : r.score > score)).length; },
   };
 
+  const chatKept: ChatHistoryRow[] = [];
   const ctxFor = (userId: string | null): Ctx => ({
     leagues,
     profiles,
@@ -97,13 +99,15 @@ function memoryWorld({ latencyMs = 0 } = {}) {
     userId,
     displayName: userId ? `${userId}-name` : null,
     async notify(userIds, note) { notified.push({ userIds: [...userIds], ...note }); },
+    chatHistory: { async save(r) { chatKept.push(clone(r)); } },
+    chatSign: chatSigner('test-secret'),
   });
 
   const call = (userId: string | null, method: string, path: string, body?: unknown, query = '') =>
     handle(ctxFor(userId), method, path, new URLSearchParams(query), body);
 
   return {
-    call, sent, notified, leagueRows, historyRows, snapshotRows, fetched,
+    call, sent, notified, chatKept, leagueRows, historyRows, snapshotRows, fetched,
     respondWith: (fn: (url: string) => unknown) => { fetchResponses = fn; },
     advance: (seconds: number) => { clock += seconds * 1000; },
     league: (id: string) => leagueRows.get(id)!.league as League,
@@ -1837,4 +1841,35 @@ test('draft room alert: the commissioner opening the room pings members who are 
   world.advance(13 * 3600);
   await world.call('admin', 'POST', `leagues/${leagueId}/connect`);
   assert.equal(world.notified.length, 2);
+});
+
+test('draft chat: signed messages, edit within 15 minutes, unsend within 2, originals kept privately', async () => {
+  const world = memoryWorld();
+  const leagueId = await setupAuctionLeague(world);
+  const sent = (await world.call('bob', 'POST', `leagues/${leagueId}/chat`, { message: 'Cara overpaid' })).body as any;
+  assert.ok(sent.id && sent.sig);
+  const edit = (who: string, m: any, extra: Record<string, unknown>) => world.call(who, 'POST', `leagues/${leagueId}/chat-edit`,
+    { id: m.id, userId: m.userId, sentAt: m.sentAt, original: m.message, sig: m.sig, teamName: m.teamName, ...extra });
+  // Someone else, or a forged original, is refused.
+  assert.equal((await edit('cara', sent, { message: 'hacked' })).status, 403);
+  assert.equal((await edit('bob', { ...sent, message: 'Cara is great' }, { message: 'x' })).status, 403);
+  const r = await edit('bob', sent, { message: 'Cara paid fair' });
+  assert.equal(r.status, 200, String(r.body));
+  const update = world.sent.at(-1)!;
+  assert.equal(update.event, 'draftChatUpdate');
+  assert.equal((update.payload as any).message, 'Cara paid fair');
+  assert.ok((update.payload as any).editedAt);
+  assert.deepEqual(world.chatKept.map((k) => [k.app, k.kind, k.userId, k.original.text]), [['hoodleague', 'edited', 'bob', 'Cara overpaid']]);
+  // The new signature covers the new text.
+  const now = { ...sent, message: 'Cara paid fair', sig: (r.body as any).sig };
+  world.advance(121);
+  const late = await edit('bob', now, { unsend: true });
+  assert.equal(late.status, 400);
+  assert.match(String(late.body), /2 minutes/);
+  world.advance(15 * 60);
+  assert.match(String((await edit('bob', now, { message: 'later' })).body), /15 minutes/);
+  const fresh = (await world.call('bob', 'POST', `leagues/${leagueId}/chat`, { message: 'oops' })).body as any;
+  assert.equal((await edit('bob', fresh, { unsend: true })).status, 200);
+  assert.deepEqual(world.sent.at(-1)!.payload, { id: fresh.id, unsent: true, message: 'Message unsent' });
+  assert.equal(world.chatKept.at(-1)!.original.text, 'oops');
 });

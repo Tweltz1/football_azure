@@ -15,6 +15,7 @@ import { hideEmail, hideEmailOrNull } from './privacy.ts';
 import type { NflRace } from './nflRace.ts';
 import { cleanCustom, fullPoints, scoreStats, scoringTable } from './playoffScoring.ts';
 import { checkText } from './junkSafety.ts';
+import { editBlock, keepOriginal, UNSENT_TEXT, unsendBlock } from './chatEdits.ts';
 import { draftGrades, expectedGames, type TeamGrade } from './playoffGrades.ts';
 
 export const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'] as const;
@@ -70,7 +71,13 @@ export interface Pick { n: number; round: number; teamId: string; player: Picked
   fixedFrom?: string }
 export interface ChatGif { id: string; url: string; w: number; h: number; title?: string }
 export interface ChatPhoto { path: string; url: string; w: number; h: number }
-export interface ChatLine { id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto }
+export interface ChatLine {
+  id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto;
+  /** Last edit (the writer, within 15 minutes). */
+  editedAt?: string;
+  /** Unsent by the writer (within 2 minutes): text is "Message unsent", GIF and photo are gone. */
+  unsent?: boolean;
+}
 export const MAX_TEAMS = 40;
 export interface FantasyTeam {
   id: string;
@@ -1889,21 +1896,66 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       });
     case 'chat':
       // chat/report: anyone in the league reports a message; it leaves the chat for everyone and is kept for review.
-      // chat/delete: the organizer or the writer takes a message down.
-      if (parts[3] === 'report' || parts[3] === 'delete') {
-        const sub = parts[3];
+      // chat/delete: the organizer takes any message down. The writer's own Delete (older app versions) is an unsend.
+      // chat/unsend: the writer, within 2 minutes; a "Message unsent" line stays. chat/edit: the writer's text,
+      // within 15 minutes, shown as Edited. GIFs and photos can't be edited. The version people saw is kept privately
+      // for 30 days first (chatEdits.ts).
+      if (parts[3] === 'report' || parts[3] === 'delete' || parts[3] === 'unsend' || parts[3] === 'edit') {
+        const found = await deps.store.get(id);
+        if (!found) return { status: 404, body: 'That playoff league was not found.' };
+        const messageId = str(body.messageId);
+        const first = (found.league.chat ?? []).find((c) => c.id === messageId);
+        if (!first) return bad('That message is already gone.');
+        const fl = found.league;
+        const sub = parts[3] === 'delete' && !isComm(fl) ? 'unsend' : parts[3];
+        const nowMs = ctx.now().getTime();
+        const newText = str(body.text, 300).trim();
+        const check = (line: ChatLine): Res | null => {
+          if (sub === 'report') return !isComm(fl) && !fl.teams.some((t) => t.ownerId === userId) ? forbidden() : null;
+          if (sub === 'delete') return null;
+          if (line.userId !== userId) return { status: 403, body: 'You can only change your own messages.' };
+          if (sub === 'unsend') return line.unsent ? bad('That message was already unsent.') : (unsendBlock(line.at, nowMs) ? bad(unsendBlock(line.at, nowMs)) : null);
+          const why = editBlock(line.at, nowMs, { media: !!(line.gif || line.photo), unsent: line.unsent });
+          if (why) return bad(why);
+          if (!newText) return bad('Type a message.');
+          if (newText === line.text) return bad('That message did not change.');
+          if (checkText(newText, ['hate'])) return bad('That message has words we don\'t allow here. Keep it friendly.');
+          return null;
+        };
+        const refused = check(first);
+        if (refused) return refused;
+        if (sub !== 'report') {
+          const { id: _i, userId: _u, ...original } = first;
+          const kept = await keepOriginal(ctx.chatHistory, {
+            app: 'playoff', room: id, messageId, userId: first.userId, kind: sub === 'edit' ? 'edited' : sub === 'unsend' ? 'unsent' : 'removed',
+            original: { ...original, ...(sub === 'delete' ? { removedBy: userId } : {}) }, at: now(),
+          });
+          if (kept) return { status: 502, body: kept };
+        }
         let gone = '';
         return mutate(ctx, deps, id, (l) => {
-          const line = (l.chat ?? []).find((c) => c.id === str(body.messageId));
+          const line = (l.chat ?? []).find((c) => c.id === messageId);
           if (!line) return bad('That message is already gone.');
-          if (sub === 'delete' && line.userId !== userId && !isComm(l)) return forbidden();
-          if (sub === 'report') {
-            if (!isComm(l) && !l.teams.some((t) => t.ownerId === userId)) return forbidden();
-            l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
+          const again = check(line);
+          if (again) return again;
+          if (sub === 'edit') {
+            line.text = newText;
+            line.editedAt = now();
+            return;
           }
+          if (sub === 'unsend') {
+            if (line.photo) gone = line.photo.path;
+            delete line.gif;
+            delete line.photo;
+            delete line.editedAt;
+            line.text = UNSENT_TEXT;
+            line.unsent = true;
+            return;
+          }
+          if (sub === 'report') l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
           l.chat = (l.chat ?? []).filter((c) => c.id !== line.id);
           if (sub === 'delete' && line.photo && deps.photos) gone = line.photo.path;
-        }).then(async (res) => { if (res.status === 200 && gone) await deps.photos!.remove([gone]).catch(() => {}); return res; });
+        }).then(async (res) => { if (res.status === 200 && gone && deps.photos) await deps.photos.remove([gone]).catch(() => {}); return res; });
       }
       // chat/gifs: search GIPHY (family-safe). chat/photo: a picture, checked before anyone sees it.
       if (parts[3] === 'gifs') {
