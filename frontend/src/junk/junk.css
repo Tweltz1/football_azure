@@ -997,3 +997,6 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-hold .jk-muted { margin: 0; }
 .jk-hold-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .jk-hold-row .jk-btn { justify-content: center; padding-left: 8px; padding-right: 8px; }
+/* "Get listed" under the hauler list, and the business sign-up sheet (AdvertiseSheet in Plus.js). */
+.jk-hauler-join { justify-self: start; font-size: 14px; }
+.jk-advertise .jk-field input { font-size: 16px; }
