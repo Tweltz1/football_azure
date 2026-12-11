@@ -951,6 +951,58 @@ test('team look: owner or organizer picks a badge color and picture from the bui
   assert.equal(l.teams[0].color, '#e03131');
 });
 
+test('team drawings: checked by the photo filter, saved as the team picture, reportable', async () => {
+  const stored: string[] = [];
+  const removed: string[] = [];
+  const w = world({
+    photos: {
+      check: async (jpeg: Uint8Array) => (jpeg[30] === 0x01 ? 'blocked' : 'ok'),
+      put: async (path: string) => { stored.push(path); return `https://cdn/${path}`; },
+      remove: async (paths: string[]) => { removed.push(...paths); },
+    },
+  });
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] }))!.body as PlayoffLeague;
+  const [a, b] = l.teams;
+  await w.call('pat', 'POST', `playoff/${id}/claim`, { teamId: a.id });
+  await w.call('ann', 'POST', `playoff/${id}/claim`, { teamId: b.id });
+  // Can't pick "drawn" without a drawing, can't draw for someone else's team, blocked drawings never get stored.
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: a.id, badge: 'drawn' }))!.status, 400);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/drawing`, { teamId: b.id, image: fakeJpeg(2) }))!.status, 403);
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/drawing`, { teamId: a.id, image: fakeJpeg(1) }))!.status, 400);
+  assert.equal(stored.length, 0);
+  l = (await w.call('pat', 'POST', `playoff/${id}/drawing`, { teamId: a.id, image: fakeJpeg(2) }))!.body as PlayoffLeague;
+  let t = l.teams.find((x) => x.id === a.id)!;
+  assert.equal(t.badge, 'drawn');
+  assert.equal(t.drawing!.url, `https://cdn/${stored[0]}`);
+  assert.equal((t.drawing as { by?: string }).by, undefined, 'who drew it stays private');
+  // Switching to a built-in picture and back keeps the drawing.
+  await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: a.id, badge: 'taco' });
+  l = (await w.call('pat', 'POST', `playoff/${id}/look`, { teamId: a.id, badge: 'drawn' }))!.body as PlayoffLeague;
+  assert.equal(l.teams.find((x) => x.id === a.id)!.badge, 'drawn');
+  // A new drawing replaces the old file.
+  l = (await w.call('pat', 'POST', `playoff/${id}/drawing`, { teamId: a.id, image: fakeJpeg(3) }))!.body as PlayoffLeague;
+  assert.deepEqual(removed, [stored[0]]);
+  // The owner can't report their own; strangers can't report; a league member can, and it comes off the team.
+  assert.equal((await w.call('pat', 'POST', `playoff/${id}/drawing/report`, { teamId: a.id }))!.status, 400);
+  assert.equal((await w.call('stranger', 'POST', `playoff/${id}/drawing/report`, { teamId: a.id }))!.status, 403);
+  l = (await w.call('ann', 'POST', `playoff/${id}/drawing/report`, { teamId: a.id }))!.body as PlayoffLeague;
+  t = l.teams.find((x) => x.id === a.id)!;
+  assert.equal(t.drawing, undefined);
+  assert.equal(t.badge, undefined);
+  assert.equal((l as unknown as { picReports?: unknown }).picReports, undefined, 'reports are hidden from the page');
+  const saved = w.rows.get(id)!.league;
+  assert.equal(saved.picReports!.length, 1);
+  assert.equal(saved.picReports![0].drawing.path, stored[1]);
+  assert.equal(saved.picReports![0].by, 'ann');
+  // Without photo keys there's no drawing route.
+  const bare = world();
+  await bare.call('boss', 'POST', 'playoff', { name: 'B', season: 2026 });
+  await bare.call('boss', 'POST', `playoff/${id}/join`, {});
+  assert.equal((await bare.call('boss', 'POST', `playoff/${id}/drawing`, { teamId: 'x', image: fakeJpeg(2) }))!.status, 503);
+});
+
 test('draft queue: only you see it; auto-pick takes your top queued player that fits', async () => {
   const w = world();
   await w.call('boss', 'POST', 'playoff', { name: 'Q', season: 2026 });
