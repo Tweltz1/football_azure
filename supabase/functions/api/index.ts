@@ -31,6 +31,7 @@ import {
   createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
 } from './supabaseAdapters.ts';
 import { gameDay } from './gameDay.ts';
+import { type ChatHistory, chatSigner } from '../_shared/chatEdits.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -244,6 +245,17 @@ async function espnJson(url: string): Promise<unknown> {
   return await response.json();
 }
 const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+// Unsend and edit in chats: private 30-day copies of changed messages, and signatures for Hood League draft chat.
+const chatHistory: ChatHistory = {
+  async save(r) {
+    const { error } = await db.from('chat_history').insert({
+      app: r.app, room: r.room, message_id: r.messageId, user_id: r.userId, kind: r.kind, original: r.original, created_at: r.at,
+    });
+    if (error) throw error;
+  },
+};
+const chatSign = chatSigner(SERVICE_ROLE_KEY);
 
 // iPhone app alerts (same Apple key as Curbsy's, each app its own topic). Off without the APNs secrets.
 // Hood League ('league') and Fantasy Playoff Showdown ('playoffs') share league_push_tokens; the app column says which.
@@ -555,6 +567,8 @@ async function handleRequest(req: Request): Promise<Response> {
       deviceId: /^[0-9A-Fa-f-]{36}$/.test(req.headers.get('X-Curbsy-Device') ?? '') ? req.headers.get('X-Curbsy-Device')!.toLowerCase() : null,
       deviceToken: /^[A-Za-z0-9+/=]{20,6000}$/.test(req.headers.get('X-Curbsy-DC') ?? '') ? req.headers.get('X-Curbsy-DC') : null,
       notify: async (userIds, note) => { await notifyLeague(userIds, note); },
+      chatHistory,
+      chatSign,
     };
 
     const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));

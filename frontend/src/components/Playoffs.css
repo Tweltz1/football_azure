@@ -711,6 +711,11 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .playoff-chat-actions { display: flex; gap: 8px; margin-top: 4px; }
 .playoff-chat-actions button { width: auto !important; min-height: 30px; padding: 0 10px; font-size: 0.8rem; }
 .playoff-chat-unhide { font-size: 0.8rem; margin-bottom: 6px; }
+.playoff-chat-actions .playoff-muted { font-size: 0.75rem; align-self: center; }
+.chat-unsent { color: var(--muted); }
+.playoff-chat-list li.is-editing { opacity: 0.55; }
+.chat-editing { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 0.8rem; color: var(--muted); }
+.chat-editing button { width: auto !important; min-height: 0; padding: 0; font-size: 0.8rem; }
 
 /* Board: team badges in the header; organizer taps a pick to change it */
 .playoff-board th .team-avatar { width: 22px; height: 22px; margin: 0 6px 0 0; vertical-align: middle; font-size: 9px; }

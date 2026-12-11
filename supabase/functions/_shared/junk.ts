@@ -18,6 +18,7 @@ import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type P
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
 import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
 import type { DeviceChecker } from './junkDeviceCheck.ts';
+import { editBlock, keepOriginal, UNSENT_TEXT, unsendBlock } from './chatEdits.ts';
 
 export const JUNK_CATEGORIES = [
   'furniture', 'appliances', 'electronics', 'home', 'kids', 'clothing', 'books', 'sports', 'tools', 'garden',
@@ -90,6 +91,10 @@ export interface JunkMessage {
   body: string;
   createdAt: string;
   readAt: string | null;
+  /** Last edit by the sender (within 15 minutes of sending). */
+  editedAt?: string | null;
+  /** Unsent by the sender (within 2 minutes); body is then "Message unsent". */
+  unsentAt?: string | null;
 }
 
 export interface JunkSearch {
@@ -117,6 +122,8 @@ export interface JunkStore extends ClaimStore, PlusStore {
   block(userId: string, blockedId: string, at: string): Promise<void>;
   blocked(userId: string): Promise<string[]>;
   addMessage(m: JunkMessage): Promise<void>;
+  /** Saves a sent message's new body, editedAt and unsentAt (edit and unsend). */
+  updateMessage(m: JunkMessage): Promise<void>;
   /** Every message to or from the user, newest first. */
   messagesFor(userId: string, limit: number): Promise<JunkMessage[]>;
   markRead(userId: string, itemId: string, otherId: string, at: string): Promise<void>;
@@ -238,6 +245,9 @@ export interface JunkDeps extends PlusDeps {
 }
 
 type Body = Record<string, unknown>;
+
+/** Trip messages Curbsy writes for you end like this. */
+const AUTO_MESSAGE = /\(sent by Curbsy\)\s*$/i;
 
 export const MAX_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 2_500_000;
@@ -1317,6 +1327,49 @@ export async function junkRoute(
     return ok(list);
   }
 
+  /** A message as the app shows it. "Sent by Curbsy" messages (trip updates) can't be edited, only unsent. */
+  const messageOut = (m: JunkMessage) => ({
+    id: m.id, body: m.body, mine: m.fromId === me, createdAt: m.createdAt,
+    ...(m.unsentAt ? { unsent: true } : m.editedAt ? { editedAt: m.editedAt } : {}),
+    ...(m.fromId === me && !m.unsentAt && !AUTO_MESSAGE.test(m.body) ? { canEdit: true } : {}),
+    ...(!m.unsentAt && hasContactDetails(m.body) ? { offApp: true } : {}),
+  });
+
+  // Edit (body) or unsend ({ unsend: true }) your own message: chat/<item>/<person>/<message id>.
+  if (section === 'chat' && a && b && parts[4] && method === 'POST') {
+    if (!UUID.test(a) || !UUID.test(b) || !UUID.test(parts[4])) return notFound;
+    const m = (await store.messagesFor(me, 500)).find((x) => x.id === parts[4] && x.itemId === a && (x.toId === b || x.fromId === b));
+    if (!m) return notFound;
+    if (m.fromId !== me) return { status: 403, body: 'You can only change your own messages.' };
+    const unsend = body.unsend === true;
+    const nowMs = now.getTime();
+    const next = unsend ? UNSENT_TEXT : longStr(body.body, 1000);
+    if (unsend) {
+      if (m.unsentAt) return bad('That message was already unsent.');
+      const why = unsendBlock(m.createdAt, nowMs);
+      if (why) return bad(why);
+    } else {
+      const why = editBlock(m.createdAt, nowMs, { unsent: !!m.unsentAt });
+      if (why) return bad(why);
+      if (AUTO_MESSAGE.test(m.body)) return bad('Messages sent by Curbsy can be unsent, not edited.');
+      if (!next) return bad('Type a message.');
+      if (next === m.body) return bad('That message did not change.');
+      if (AUTO_MESSAGE.test(next)) return bad('That message can\'t say it was sent by Curbsy.');
+      const stop = await gate();
+      if (stop) return stop;
+      const rude = checkText(next, CHAT_RULES);
+      if (rude) return bad(rude.reason);
+    }
+    const kept = await keepOriginal(ctx.chatHistory, {
+      app: 'curbsy', room: `${m.itemId}/${[m.fromId, m.toId].sort().join('/')}`, messageId: m.id, userId: me, kind: unsend ? 'unsent' : 'edited',
+      original: { body: m.body, createdAt: m.createdAt, toId: m.toId, ...(m.editedAt ? { editedAt: m.editedAt } : {}) }, at: nowIso,
+    });
+    if (kept) return { status: 502, body: kept };
+    const changed: JunkMessage = unsend ? { ...m, body: next, unsentAt: nowIso, editedAt: null } : { ...m, body: next, editedAt: nowIso };
+    await store.updateMessage(changed);
+    return ok(messageOut(changed));
+  }
+
   if (section === 'chat' && a && b) {
     if (!UUID.test(a) || !UUID.test(b)) return notFound;
     const item = await store.getItem(a);
@@ -1330,7 +1383,7 @@ export async function junkRoute(
       return ok({
         item: item ? itemOut(deps, item, me) : null,
         otherName: msgs.find((m) => m.fromId === other)?.fromName || (item?.ownerId === other ? item.ownerName : 'Neighbor'),
-        messages: msgs.map((m) => ({ id: m.id, body: m.body, mine: m.fromId === me, createdAt: m.createdAt, ...(hasContactDetails(m.body) ? { offApp: true } : {}) })),
+        messages: msgs.map(messageOut),
       });
     }
     if (method === 'POST') {
@@ -1364,7 +1417,7 @@ export async function junkRoute(
       }
       const msg: JunkMessage = { id: ctx.newId(), itemId: a, fromId: me, toId: other, fromName: myName, body: text, createdAt: nowIso, readAt: null };
       await store.addMessage(msg);
-      return ok({ id: msg.id, body: msg.body, mine: true, createdAt: msg.createdAt, ...(hasContactDetails(text) ? { offApp: true } : {}) });
+      return ok(messageOut(msg));
     }
   }
 

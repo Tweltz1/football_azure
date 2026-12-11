@@ -13,6 +13,7 @@ import WhiteboardPad from '../whiteboard/WhiteboardPad';
 import { isAutoReadLeague, isWhiteboardLeague } from '../whiteboard/biddingStyle';
 import { isDraftLive } from '../data/leagueLabels';
 import './DraftRoomEnhanced.css';
+import DraftChatMessages, { applyChatUpdate } from './DraftChatMessages';
 
 const COLLAPSIBLE_CARD_TITLES = [
   'Draft Controls & Overview',
@@ -346,17 +347,14 @@ const DraftRoomCommandPanel = ({ leagueId, user, league, chatMessages, setChatMe
 
       <CollapsiblePanel title="Draft Chat" storageKey="draft-panel-chat" defaultOpen>
         <div className="draft-chat-log" aria-live="polite">
-          {chatMessages.length === 0 ? (
-            <p className="draft-muted">No messages yet. Say something regrettably confident.</p>
-          ) : chatMessages.map((message, index) => (
-            <div className="draft-chat-message" key={`${message.sentAt}-${index}`}>
-              <div className="draft-chat-meta">
-                <strong>{message.teamName || 'Team'}</strong>
-                <span>{formatChatTime(message.sentAt)}</span>
-              </div>
-              <p>{message.message}</p>
-            </div>
-          ))}
+          <DraftChatMessages
+            leagueId={leagueId}
+            userId={user?.userId}
+            messages={chatMessages}
+            empty="No messages yet. Say something regrettably confident."
+            formatTime={formatChatTime}
+            onChange={(update) => setChatMessages((current) => applyChatUpdate(current, update))}
+          />
           <div ref={chatEndRef} />
         </div>
         <form className="draft-chat-form" onSubmit={handleSendChat}>
@@ -536,6 +534,11 @@ const useSharedDraftConnection = ({
           if (message?.leagueId === leagueId) {
             onChatMessage((current) => [...current.slice(-59), message]);
           }
+        });
+
+        // Someone edited or unsent their message.
+        connection.on('draftChatUpdate', (update) => {
+          if (update?.id) onChatMessage((current) => applyChatUpdate(current, update));
         });
 
         connection.on('beerRequestReceived', (requestingTeamName) => {

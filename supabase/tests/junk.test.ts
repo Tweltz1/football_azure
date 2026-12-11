@@ -7,6 +7,7 @@ import {
   type JunkDetection, type JunkDeps, type JunkItem, type JunkMessage, type JunkStore,
 } from '../functions/_shared/junk.ts';
 import type { JunkClaim } from '../functions/_shared/junkClaims.ts';
+import type { ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import type { JunkLabelFix, JunkReview, JunkWant } from '../functions/_shared/junk.ts';
 import type { JunkPartner, JunkPlus, JunkSaved } from '../functions/_shared/junkPlus.ts';
 
@@ -48,6 +49,7 @@ function world(detection: JunkDetection | null = null) {
   const partners: JunkPartner[] = [];
   const taps: { partnerId: string; userId: string | null; itemId: string | null }[] = [];
   const pushed: { tokens: string[]; title: string; body: string; path?: string }[] = [];
+  const chatKept: ChatHistoryRow[] = [];
   let clock = Date.parse('2026-11-08T15:00:00Z');
   let seq = 0;
 
@@ -72,6 +74,7 @@ function world(detection: JunkDetection | null = null) {
     async block(userId, blockedId) { blocks.add(`${userId}/${blockedId}`); },
     async blocked(userId) { return [...blocks].filter((k) => k.startsWith(`${userId}/`)).map((k) => k.split('/')[1]); },
     async addMessage(m) { messages.push(clone(m)); },
+    async updateMessage(m) { const i = messages.findIndex((x) => x.id === m.id); if (i >= 0) messages[i] = clone(m); },
     async messagesFor(userId, limit) {
       return messages.filter((m) => m.fromId === userId || m.toId === userId).slice().reverse().slice(0, limit).map(clone);
     },
@@ -208,6 +211,7 @@ function world(detection: JunkDetection | null = null) {
       userId: who, displayName: who && names.has(who) ? names.get(who) : who === ALICE ? 'Alice' : who === BOB ? 'Bob' : 'Carl',
       now: () => new Date(clock), newId: () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
       log: { info() {}, warn() {}, error() {} },
+      chatHistory: { async save(r: ChatHistoryRow) { chatKept.push(clone(r)); } },
     } as unknown as Ctx;
     const params = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
     return junkRoute(ctx, deps, method, path.split('/'), body ?? null, params);
@@ -225,7 +229,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -1506,4 +1510,58 @@ test('blocking ends a trip between the two people, either way', async () => {
   await w.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(3));
   await w.call(CARL, 'POST', 'junk/block', { userId: ALICE });
   assert.equal(((await w.call(CARL, 'GET', 'junk/claim'))?.body as { claim: ClaimOut }).claim.state, 'cancelled');
+});
+
+test('messages: edit within 15 minutes, unsend within 2, originals kept privately', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const sent = (await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' }))?.body as { id: string; canEdit?: boolean };
+  assert.equal(sent.canEdit, true);
+  const url = `junk/chat/${item.id}/${ALICE}/${sent.id}`;
+  // Only the sender.
+  assert.equal((await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}/${sent.id}`, { body: 'Hacked' }))?.status, 403);
+  const edited = await w.call(BOB, 'POST', url, { body: 'Still there? I can come at 5.' });
+  assert.equal(edited?.status, 200, String(edited?.body));
+  assert.ok((edited!.body as { editedAt?: string }).editedAt);
+  assert.equal((await w.call(BOB, 'POST', url, { body: 'Still there? I can come at 5.' }))?.status, 400, 'no change');
+  // The other person sees the new text marked edited, never the original.
+  const chat = (await w.call(ALICE, 'GET', `junk/chat/${item.id}/${BOB}`))?.body as { messages: { body: string; editedAt?: string; canEdit?: boolean }[] };
+  assert.equal(chat.messages[0].body, 'Still there? I can come at 5.');
+  assert.ok(chat.messages[0].editedAt);
+  assert.equal(chat.messages[0].canEdit, undefined);
+  assert.deepEqual(w.chatKept.map((r) => [r.app, r.kind, r.original.body, r.userId]), [['curbsy', 'edited', 'Still there?', BOB]]);
+  // Past 2 minutes: no unsend. Past 15: no edit.
+  const late = await w.call(BOB, 'POST', url, { unsend: true });
+  assert.equal(late?.status, 400);
+  assert.match(String(late?.body), /2 minutes/);
+  w.tick(15 * 60_000);
+  const lateEdit = await w.call(BOB, 'POST', url, { body: 'changed my mind' });
+  assert.equal(lateEdit?.status, 400);
+  assert.match(String(lateEdit?.body), /15 minutes/);
+
+  // Unsend a fresh one: everyone sees "Message unsent", the inbox too.
+  const second = (await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'oops wrong chat' }))?.body as { id: string };
+  const gone = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}/${second.id}`, { unsend: true });
+  assert.equal(gone?.status, 200, String(gone?.body));
+  assert.deepEqual(gone!.body, { id: second.id, body: 'Message unsent', mine: true, createdAt: (gone!.body as { createdAt: string }).createdAt, unsent: true });
+  const after = (await w.call(ALICE, 'GET', `junk/chat/${item.id}/${BOB}`))?.body as { messages: { body: string; unsent?: boolean }[] };
+  assert.deepEqual(after.messages.at(-1), { ...after.messages.at(-1), body: 'Message unsent', unsent: true });
+  assert.equal(JSON.stringify(after).includes('oops wrong chat'), false);
+  const inbox = (await w.call(ALICE, 'GET', 'junk/inbox'))?.body as { last: { body: string } }[];
+  assert.equal(inbox[0].last.body, 'Message unsent');
+  assert.equal(w.chatKept.at(-1)!.original.body, 'oops wrong chat');
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}/${second.id}`, { body: 'again' }))?.status, 400, 'unsent can\'t be edited');
+});
+
+test('messages: rude edits are refused and Curbsy trip messages can only be unsent', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const sent = (await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'hi' }))?.body as { id: string };
+  const url = `junk/chat/${item.id}/${ALICE}/${sent.id}`;
+  assert.equal((await w.call(BOB, 'POST', url, { body: 'hi (sent by Curbsy)' }))?.status, 400);
+  const id = '00000000-0000-4000-8000-00000000abcd';
+  w.messages.push({ id, itemId: item.id, fromId: BOB, toId: ALICE, fromName: 'Bob', body: "I'm on my way to pick up this, about 5 min out. (sent by Curbsy)", createdAt: w.now(), readAt: null });
+  const auto = `junk/chat/${item.id}/${ALICE}/${id}`;
+  assert.equal((await w.call(BOB, 'POST', auto, { body: 'I am a robot' }))?.status, 400);
+  assert.equal((await w.call(BOB, 'POST', auto, { unsend: true }))?.status, 200);
 });

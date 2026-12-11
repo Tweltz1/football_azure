@@ -1797,6 +1797,9 @@ function GifPicker({ leagueId, send, close }) {
   );
 }
 
+/** Same windows the server enforces (supabase/functions/_shared/chatEdits.ts). */
+const CHAT_UNSEND_MS = 2 * 60_000;
+const CHAT_EDIT_MS = 15 * 60_000;
 const HIDDEN_KEY = 'playoff-chat-hidden';
 const HIDDEN_KEY_ACCOUNT = 'playoff_chat_hidden';
 const hiddenPeople = () => { try { return JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
@@ -1846,11 +1849,24 @@ function DraftChat({ league, act }) {
   const listRef = React.useRef(null);
   const lines = (league.chat || []).filter((c) => !c.userId || !hidden.includes(c.userId));
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [lines.length]);
+  // Editing one of your messages: its text goes in the box and Send saves it (15 minutes; unsend is 2 minutes).
+  const [editing, setEditing] = useState(null);
   const send = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
+    if (editing) {
+      if (await act('chat/edit', { messageId: editing.id, text: text.trim() })) { setEditing(null); setText(''); }
+      return;
+    }
     if (await act('chat', { text: text.trim() })) setText('');
   };
+  const startEdit = (c) => {
+    setOpen(null);
+    setEditing(c);
+    setText(c.text);
+    requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(c.text.length, c.text.length); } });
+  };
+  const cancelEdit = () => { setEditing(null); setText(''); };
   const media = league.chatMedia || {};
   const canPost = !league.guest && (!!league.myTeamId || league.isCommissioner);
   const [gifOpen, setGifOpen] = useState(false);
@@ -1875,6 +1891,9 @@ function DraftChat({ league, act }) {
     setOpen(null);
   };
   const mine = (c) => user?.userId && c.userId === user.userId;
+  const age = (c) => Date.now() - Date.parse(c.at);
+  const canUnsend = (c) => mine(c) && !c.unsent && age(c) <= CHAT_UNSEND_MS;
+  const canEdit = (c) => mine(c) && !c.unsent && !c.gif && !c.photo && age(c) <= CHAT_EDIT_MS;
   // @mentions: typing @ opens a list of teams that narrows as you type; tapping one puts its name in.
   const inputRef = React.useRef(null);
   const [caret, setCaret] = useState(0);
@@ -1919,17 +1938,20 @@ function DraftChat({ league, act }) {
       <h2>Chat</h2>
       <ul ref={listRef} className="playoff-chat-list">
         {lines.map((c) => (
-          <li key={c.id}>
+          <li key={c.id} className={editing?.id === c.id ? 'is-editing' : undefined}>
             <button type="button" className="playoff-chat-line" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
-              <strong>{c.name}</strong> <span>{withMentions(c.text)}</span>
+              <strong>{c.name}</strong> {c.unsent ? <span className="chat-unsent">Message unsent</span> : <span>{withMentions(c.text)}</span>}
               {c.gif && <img className="chat-media" src={c.gif.url} alt={c.gif.title || 'GIF'} width={c.gif.w} height={c.gif.h} loading="lazy" />}
-              {c.photo && <img className="chat-media" src={c.photo.url} alt={`From ${c.name}`} width={c.photo.w} height={c.photo.h} loading="lazy" />} <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>
+              {c.photo && <img className="chat-media" src={c.photo.url} alt={`From ${c.name}`} width={c.photo.w} height={c.photo.h} loading="lazy" />} <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}{c.editedAt && !c.unsent ? ' · Edited' : ''}</small>
             </button>
             {open === c.id && (
               <span className="playoff-chat-actions">
-                {(mine(c) || league.isCommissioner) && <button type="button" onClick={() => { setOpen(null); act('chat/delete', { messageId: c.id }, 'Message deleted'); }}>Delete</button>}
-                {!mine(c) && <button type="button" onClick={() => { setOpen(null); act('chat/report', { messageId: c.id }, 'Reported. The message is gone and we\'ll review it.'); }}>Report</button>}
+                {canEdit(c) && <button type="button" onClick={() => startEdit(c)}>Edit</button>}
+                {canUnsend(c) && <button type="button" onClick={() => { setOpen(null); if (editing?.id === c.id) cancelEdit(); act('chat/unsend', { messageId: c.id }); }}>Unsend</button>}
+                {league.isCommissioner && !c.unsent && <button type="button" onClick={() => { setOpen(null); act('chat/delete', { messageId: c.id }, 'Message deleted'); }}>Delete</button>}
+                {!mine(c) && !c.unsent && <button type="button" onClick={() => { setOpen(null); act('chat/report', { messageId: c.id }, 'Reported. The message is gone and we\'ll review it.'); }}>Report</button>}
                 {!mine(c) && c.userId && <button type="button" onClick={() => hide(c)}>Hide {c.name}</button>}
+                {mine(c) && !league.isCommissioner && !canEdit(c) && !canUnsend(c) && <span className="playoff-muted">Messages can be edited for 15 minutes and unsent for 2.</span>}
               </span>
             )}
           </li>
@@ -1954,9 +1976,15 @@ function DraftChat({ league, act }) {
       )}
       {gifOpen && <GifPicker leagueId={league.id} send={sendGif} close={() => setGifOpen(false)} />}
       {sending && <p className="playoff-muted">Sending {sending}...</p>}
+      {editing && (
+        <div className="chat-editing">
+          <span>Editing message</span>
+          <button type="button" className="playoff-link" onClick={cancelEdit}>Cancel</button>
+        </div>
+      )}
       <form className="playoff-row chat-form" onSubmit={send}>
-        {canPost && media.gifs && <button type="button" className="chat-tool" onClick={() => setGifOpen(!gifOpen)} aria-label="Send a GIF">GIF</button>}
-        {canPost && media.photos && (
+        {canPost && !editing && media.gifs && <button type="button" className="chat-tool" onClick={() => setGifOpen(!gifOpen)} aria-label="Send a GIF">GIF</button>}
+        {canPost && !editing && media.photos && (
           <>
             <button type="button" className="chat-tool" onClick={() => photoRef.current && photoRef.current.click()} aria-label="Send a photo">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-5 4 4 3-3 4 4" /></svg>
@@ -1966,7 +1994,7 @@ function DraftChat({ league, act }) {
         )}
         <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
           onSelect={(e) => setCaret(e.target.selectionStart ?? 0)} maxLength={300} placeholder="Message, @ to mention" aria-label="Chat message" />
-        <button type="submit" disabled={!text.trim()}>Send</button>
+        <button type="submit" disabled={!text.trim()}>{editing ? 'Save' : 'Send'}</button>
       </form>
     </div>
   );

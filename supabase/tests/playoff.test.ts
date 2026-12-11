@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
+import type { ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
@@ -46,6 +47,7 @@ function world(extra: Record<string, unknown> = {}) {
   };
   let stats: Record<number, unknown[]> = {};
   let race: NflRace | null = null;
+  const chatKept: ChatHistoryRow[] = [];
   const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race, demoLeagueId: 'league123', ...extra };
   const call = async (user: string | null, method: string, path: string, body?: unknown) => {
     const ctx = {
@@ -53,10 +55,11 @@ function world(extra: Record<string, unknown> = {}) {
       playerPool: () => clone(POOL),
       fetchJson: async (url: string) => { const w = Number(/\/(\d)\?season_type=post/.exec(url)?.[1]); if (!stats[w]) throw new Error('no'); return stats[w]; },
       log: { info() {}, warn() {}, error() {} },
+      chatHistory: { async save(r: ChatHistoryRow) { chatKept.push(clone(r)); } },
     } as unknown as Ctx;
     return playoffRoute(ctx, deps, method, path.split('/').filter(Boolean), body);
   };
-  return { call, rows, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; }, crashes: (rate: number, rng: () => number) => { failRate = rate; rand = rng; } };
+  return { call, rows, chatKept, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; }, crashes: (rate: number, rng: () => number) => { failRate = rate; rand = rng; } };
 }
 
 test('needs sign-in and ignores other paths', async () => {
@@ -365,6 +368,66 @@ test('pick clock: auto-picks the best player left when time runs out; pause hold
   assert.ok(!l.chat!.some((c) => c.id === line.id));
   assert.equal((l as unknown as { chatReports?: unknown }).chatReports, undefined);
   assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/delete`, { messageId: line.id }))!.status, 400);
+});
+
+test('chat: edit within 15 minutes, unsend within 2, GIFs only unsend, originals kept privately', async () => {
+  const w = world({ gifs: { search: async () => [], byId: async (gid: string) => ({ id: gid, url: `https://gif/${gid}`, w: 10, h: 10, rating: 'g' }) } });
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  type L = PlayoffLeague;
+  const say = async (who: string, text: string) => { w.tick(2000); return ((await w.call(who, 'POST', `playoff/${id}/chat`, { text }))!.body as L).chat!.at(-1)!; };
+  const line = await say('ann', 'Bills in 4');
+  // Only the writer edits; the new text shows as edited; nobody gets the original back.
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/chat/edit`, { messageId: line.id, text: 'hacked' }))!.status, 403);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/edit`, { messageId: line.id, text: 'hacked' }))!.status, 403, 'not even the organizer');
+  let r = await w.call('ann', 'POST', `playoff/${id}/chat/edit`, { messageId: line.id, text: 'Bills in 5' });
+  assert.equal(r!.status, 200, String(r!.body));
+  let l = (await w.call('bob', 'GET', `playoff/${id}`))!.body as L;
+  const shown = l.chat!.find((c) => c.id === line.id)!;
+  assert.equal(shown.text, 'Bills in 5');
+  assert.ok(shown.editedAt);
+  assert.equal(JSON.stringify(l).includes('Bills in 4'), false);
+  assert.deepEqual(w.chatKept.map((k) => [k.app, k.kind, k.userId, k.original.text]), [['playoff', 'edited', 'ann', 'Bills in 4']]);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat/edit`, { messageId: line.id, text: 'you all kys' }))!.status, 400, 'filter applies to edits');
+  // Unsend: 2 minutes. Edit: 15 minutes (from sending, not from the last edit).
+  w.tick(2 * 60_000 + 1000);
+  r = await w.call('ann', 'POST', `playoff/${id}/chat/unsend`, { messageId: line.id });
+  assert.equal(r!.status, 400);
+  assert.match(String(r!.body), /2 minutes/);
+  // Older app versions' Delete on your own message is an unsend, so it can't skip the 2 minutes either.
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat/delete`, { messageId: line.id }))!.status, 400);
+  w.tick(13 * 60_000);
+  r = await w.call('ann', 'POST', `playoff/${id}/chat/edit`, { messageId: line.id, text: 'Bills in 6' });
+  assert.equal(r!.status, 400);
+  assert.match(String(r!.body), /15 minutes/);
+
+  // A GIF can be unsent, not edited. Unsent leaves "Message unsent" for everyone (older apps show that text too).
+  w.tick(2000);
+  l = (await w.call('ann', 'POST', `playoff/${id}/chat`, { gifId: 'g1', text: 'lol' }))!.body as L;
+  const gif = l.chat!.at(-1)!;
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat/edit`, { messageId: gif.id, text: 'nope' }))!.status, 400);
+  r = await w.call('ann', 'POST', `playoff/${id}/chat/unsend`, { messageId: gif.id });
+  assert.equal(r!.status, 200, String(r!.body));
+  l = (await w.call('bob', 'GET', `playoff/${id}`))!.body as L;
+  const gone = l.chat!.find((c) => c.id === gif.id)!;
+  assert.deepEqual([gone.text, gone.unsent, gone.gif], ['Message unsent', true, undefined]);
+  assert.equal(w.chatKept.at(-1)!.kind, 'unsent');
+  assert.equal((w.chatKept.at(-1)!.original.gif as { id: string }).id, 'g1');
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat/unsend`, { messageId: gif.id }))!.status, 400);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/chat/edit`, { messageId: gif.id, text: 'back' }))!.status, 400);
+  // The organizer can still take any message down; the original is kept for review.
+  const rude = await say('bob', 'meh');
+  w.tick(10 * 60_000);
+  r = await w.call('boss', 'POST', `playoff/${id}/chat/delete`, { messageId: rude.id });
+  assert.equal(r!.status, 200);
+  assert.deepEqual([w.chatKept.at(-1)!.kind, w.chatKept.at(-1)!.original.removedBy], ['removed', 'boss']);
+  // No private copy, no change.
+  const bare = world();
+  await bare.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const own = ((await bare.call('boss', 'POST', `playoff/${id}/chat`, { text: 'hi' }))!.body as L).chat!.at(-1)!;
+  const ctxless = await playoffRoute({ userId: 'boss', displayName: 'B', now: () => new Date(Date.parse('2027-01-08T23:00:01Z')), playerPool: () => [], log: console } as unknown as Ctx,
+    { store: { get: async () => ({ league: (await bare.call('boss', 'GET', `playoff/${id}`))!.body as L, version: 1 }) } } as never, 'POST', ['playoff', id, 'chat', 'edit'], { messageId: own.id, text: 'yo' });
+  assert.equal(ctxless!.status, 502);
 });
 
 test('bowl games from ESPN: last games by date, finals fill scores, draft order follows', async () => {
