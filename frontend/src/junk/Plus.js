@@ -231,6 +231,7 @@ const mapsSearch = (what, item) => `https://maps.apple.com/?q=${encodeURICompone
 export function HaulerCard({ item }) {
   const [haulers, setHaulers] = useState(null);
   const [open, setOpen] = useState(false);
+  const [join, setJoin] = useState(false);
   useEffect(() => {
     if (!open || item.lat === undefined) return undefined;
     let live = true;
@@ -266,6 +267,83 @@ export function HaulerCard({ item }) {
           <a className="jk-chip" href={mapsSearch('donation pickup', item)} target="_blank" rel="noopener noreferrer">Find donation pickup</a>
         </div>
       )}
+      <button type="button" className="jk-link jk-hauler-join" onClick={() => setJoin(true)}>Run a hauling business? Get listed here</button>
+      {join && <AdvertiseSheet kind="hauler" onClose={() => setJoin(false)} />}
+    </div>
+  );
+}
+
+// ---- Businesses sign up to be listed ----
+// The form goes to weltzcraft.com, which emails Tyler to approve it. After he approves, the business gets an email
+// with how to pay (on the web, never in the app) and its listing turns on once paid.
+const ADVERTISE_URL = 'https://weltzcraft.com/api/curbsy/advertise';
+const AREAS = [10, 25, 50];
+
+/** "Advertise your business on Curbsy": junk haulers (shown to posters) or a sponsor card in the feed. */
+export function AdvertiseSheet({ kind: startKind = 'hauler', onClose }) {
+  const { spot } = useJunk();
+  const [f, setF] = useState({ kind: startKind, name: '', blurb: '', phone: '', url: '', town: '', miles: 25, contact: '', email: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const ready = f.name.trim() && f.town.trim() && (f.phone.trim() || f.url.trim()) && /\S+@\S+\.\S+/.test(f.email);
+  const send = async (e) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch(ADVERTISE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...f, from: 'app', lat: spot ? spot.lat : undefined, lng: spot ? spot.lng : undefined }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(out.error || 'Couldn\'t send that. Try again in a minute.');
+      setSent(true);
+    } catch (err) {
+      setError(err.message === 'Failed to fetch' || err.message === 'Load failed' ? 'No connection. Try again in a minute.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="jk-sheet-backdrop" role="presentation" onClick={onClose}>
+      <form className="jk-sheet jk-advertise" role="dialog" aria-modal="true" aria-label="Advertise on Curbsy" onClick={(e) => e.stopPropagation()} onSubmit={send}>
+        <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onClose} aria-label="Close"><IconClose /></button>
+        <h2>Advertise on Curbsy</h2>
+        {sent ? (
+          <>
+            <p className="jk-muted">Thanks! We look at every business ourselves, usually within a day. You'll get an email at {f.email} with the next steps.</p>
+            <button type="button" className="jk-btn jk-btn-primary jk-full" onClick={onClose}>Done</button>
+          </>
+        ) : (
+          <>
+            <div className="jk-seg jk-seg-wide" role="group" aria-label="What kind of listing">
+              <button type="button" className={f.kind === 'hauler' ? 'is-on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'hauler' }))}>Junk hauler</button>
+              <button type="button" className={f.kind === 'sponsor' ? 'is-on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'sponsor' }))}>Feed sponsor</button>
+            </div>
+            <p className="jk-muted">
+              {f.kind === 'hauler'
+                ? 'When someone\'s free stuff isn\'t getting picked up, Curbsy shows them local haulers with a Call button.'
+                : 'One card marked Sponsored in the free stuff feed for people near you.'}
+            </p>
+            <label className="jk-field"><span>Business name</span><input value={f.name} onChange={set('name')} maxLength={60} autoComplete="organization" /></label>
+            <label className="jk-field"><span>One line about it<em>optional</em></span><input value={f.blurb} onChange={set('blurb')} maxLength={90} placeholder={f.kind === 'hauler' ? 'Same-day junk removal, fair prices' : 'Fresh coffee on Main St'} /></label>
+            <label className="jk-field"><span>Phone</span><input type="tel" inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={20} autoComplete="tel" /></label>
+            <label className="jk-field"><span>Website<em>optional</em></span><input type="url" inputMode="url" value={f.url} onChange={set('url')} maxLength={200} autoCapitalize="none" placeholder="https://" /></label>
+            <label className="jk-field"><span>Town or ZIP you serve</span><input value={f.town} onChange={set('town')} maxLength={60} autoComplete="postal-code" /></label>
+            <div className="jk-seg jk-seg-wide" role="group" aria-label="How far you go">
+              {AREAS.map((m) => <button key={m} type="button" className={f.miles === m ? 'is-on' : ''} onClick={() => setF((x) => ({ ...x, miles: m }))}>{m} miles</button>)}
+            </div>
+            <label className="jk-field"><span>Your name</span><input value={f.contact} onChange={set('contact')} maxLength={60} autoComplete="name" /></label>
+            <label className="jk-field"><span>Email for next steps</span><input type="email" inputMode="email" value={f.email} onChange={set('email')} maxLength={120} autoCapitalize="none" autoComplete="email" /></label>
+            {error && <p className="jk-error">{error}</p>}
+            <button type="submit" className="jk-btn jk-btn-primary jk-full" disabled={busy || !ready}>{busy ? 'Sending…' : 'Send'}</button>
+          </>
+        )}
+      </form>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { ItemCard } from './Browse';
 import { IconBox, IconClose, IconPlus } from './icons';
 import { ContactSheet, MemberBadges, StandingNotice, starsLabel } from './Safety';
 import { setSharesCrops, sharesCrops } from './learning';
-import { TipSheet } from './Plus';
+import { AdvertiseSheet, TipSheet } from './Plus';
 import { PLUS_PRICE, alertStatus, canBuy, manageSubscription, restore, turnOnAlerts } from './store';
 import { CATEGORIES, timeAgo } from './device';
 import StudioCredit from '../components/StudioCredit';
@@ -308,7 +308,7 @@ export default function Me() {
       )}
       {contact && <ContactSheet onClose={() => setContact(false)} />}
       {appeal && <ContactSheet appeal onClose={() => setAppeal(false)} />}
-      {business && <ContactSheet business onClose={() => setBusiness(false)} />}
+      {business && <AdvertiseSheet kind="sponsor" onClose={() => setBusiness(false)} />}
       {tips && <TipSheet onClose={() => setTips(false)} />}
       {confirm && (
         <div className="jk-sheet-backdrop" role="presentation" onClick={() => setConfirm(false)}>
