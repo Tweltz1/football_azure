@@ -1,7 +1,7 @@
 name: Photo check model files
 
 # Puts the two big files the chat photo filter needs (supabase/functions/photo-check) on this repo's GitHub release
-# photo-check-models-v1: NudeNet 3.4.2's 320n.onnx (from PyPI) and onnxruntime-web 1.20.1's WASM (from npm).
+# photo-check-models-v1: NudeNet 3.4.2's 320n.onnx (from PyPI) and onnxruntime-web 1.18.0's single-thread WASM (from npm; Supabase can't make the shared memory newer versions need).
 # The function downloads them from there on a cold start and checks their SHA-256. Safe to run again.
 on:
   workflow_dispatch:
@@ -21,11 +21,11 @@ jobs:
           set -euo pipefail
           mkdir -p files && cd files
           pip download -q --no-deps nudenet==3.4.2 -d /tmp/nn && unzip -q -j -o /tmp/nn/nudenet-3.4.2-py3-none-any.whl nudenet/320n.onnx -d .
-          (cd /tmp && npm pack -s onnxruntime-web@1.20.1 > /dev/null && tar xzf onnxruntime-web-1.20.1.tgz package/dist/ort-wasm-simd-threaded.wasm)
-          cp /tmp/package/dist/ort-wasm-simd-threaded.wasm .
+          (cd /tmp && npm pack -s onnxruntime-web@1.18.0 > /dev/null && tar xzf onnxruntime-web-1.18.0.tgz package/dist/ort-wasm-simd.wasm)
+          cp /tmp/package/dist/ort-wasm-simd.wasm .
           printf '%s\n' \
             'c15d8273adad2d0a92f014cc69ab2d6c311a06777a55545f2c4eb46f51911f0f  320n.onnx' \
-            '207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea  ort-wasm-simd-threaded.wasm' | sha256sum -c
+            'f533b5f21790563d7556c611c3835ac65848ee326da2689aac54ed7d9cc8c6a4  ort-wasm-simd.wasm' | sha256sum -c
       - name: Release photo-check-models-v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,7 +34,7 @@ jobs:
           tag=photo-check-models-v1
           if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Photo check model files" \
-              --notes "Files for the free chat photo filter (supabase/functions/photo-check): NudeNet 3.4.2 320n.onnx (AGPL-3.0, github.com/notAI-tech/NudeNet) and onnxruntime-web 1.20.1 ort-wasm-simd-threaded.wasm (MIT). Not an app release."
+              --notes "Files for the free chat photo filter (supabase/functions/photo-check): NudeNet 3.4.2 320n.onnx (AGPL-3.0, github.com/notAI-tech/NudeNet) and onnxruntime-web 1.18.0 ort-wasm-simd.wasm (MIT). Not an app release."
           fi
-          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber files/320n.onnx files/ort-wasm-simd-threaded.wasm
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber files/320n.onnx files/ort-wasm-simd.wasm
           gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'

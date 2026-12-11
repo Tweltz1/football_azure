@@ -4,9 +4,9 @@
 // - NSFWJS MobileNetV2 on TensorFlow.js (WASM): porn / hentai scores.
 // The NudeNet model and onnxruntime's WASM file are too big to bundle. They are assets of this repo's GitHub release
 // photo-check-models-v1 (made by .github/workflows/photo-check-models.yml from PyPI nudenet 3.4.2 and npm
-// onnxruntime-web 1.20.1), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
+// onnxruntime-web 1.18.0, the last with a single-thread WASM: Supabase cannot make shared memory), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
 // against the SHA-256 below. Rule: ../_shared/photoVerdict.ts.
-// Only the api function calls this, with the service role key. POST a JPEG -> { verdict, parts, nsfw, ms }.
+// Only the api function calls this, with a service-role / secret key. POST a JPEG -> { verdict, parts, nsfw, ms }.
 // vendor.mjs is built from pinned npm packages by vendor/build.mjs (deploy-supabase.yml runs it before deploying).
 // @ts-types="./vendor.d.ts"
 import { tf, setWasmPaths, loadNsfw, MobileNetV2Model, tfWasmB64 } from './vendor.mjs';
@@ -38,7 +38,7 @@ async function isServiceKey(token: string) {
 const RELEASE = 'https://github.com/Tweltz1/football_azure/releases/download/photo-check-models-v1';
 const SHA256: Record<string, string> = {
   '320n.onnx': 'c15d8273adad2d0a92f014cc69ab2d6c311a06777a55545f2c4eb46f51911f0f',
-  'ort-wasm-simd-threaded.wasm': '207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea',
+  'ort-wasm-simd.wasm': 'f533b5f21790563d7556c611c3835ac65848ee326da2689aac54ed7d9cc8c6a4',
 };
 
 async function stored(name: string) {
@@ -57,7 +57,7 @@ function getModels() {
   models ??= (async () => {
     const t0 = performance.now();
     const step = (what: string) => console.log(`photo-check cold start: ${what} at ${Math.round(performance.now() - t0)} ms`);
-    const files = Promise.all([stored('320n.onnx'), stored('ort-wasm-simd-threaded.wasm')]);
+    const files = Promise.all([stored('320n.onnx'), stored('ort-wasm-simd.wasm')]);
     files.then(() => step('model files downloaded'), () => {});
     // vendor.mjs hides Deno's `process`, so TensorFlow.js finds no platform of its own: give it Deno's.
     if (!tf.env().platform) {

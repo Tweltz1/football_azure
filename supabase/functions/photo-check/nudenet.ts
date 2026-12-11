@@ -1,4 +1,4 @@
-// NudeNet 3.4 detector (320n.onnx, YOLOv8n) on onnxruntime-web (WASM, one thread). It finds exposed body parts;
+// NudeNet 3.4 detector (320n.onnx, YOLOv8n) on onnxruntime-web 1.18 (WASM, one thread). It finds exposed body parts;
 // we only keep the best score per part. The model and the WASM file are loaded by the caller (see index.ts).
 // @ts-types="./vendor.d.ts"
 import { ort } from './vendor.mjs';
@@ -16,7 +16,9 @@ const SIZE = 320;
 export type OrtSession = any;
 export async function nudenetSession(model: Uint8Array, wasm: Uint8Array): Promise<OrtSession> {
   ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmBinary = wasm;
+  // onnxruntime-web 1.18 only takes the WASM file by URL: hand it the downloaded bytes as a blob URL.
+  const url = URL.createObjectURL(new Blob([wasm as Uint8Array<ArrayBuffer>], { type: 'application/wasm' }));
+  ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': url, 'ort-wasm.wasm': url };
   return await ort.InferenceSession.create(model);
 }
 
