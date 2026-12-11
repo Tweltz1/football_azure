@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
   if (bytes.length > 3_000_000) return new Response('Too big.', { status: 413 });
   const size = jpegSize(bytes); // the app sends 1280 px; much bigger photos run past the CPU budget
   if (!size) return new Response('Could not read the photo size.', { status: 400 });
-  if (Math.max(size.w, size.h) > 1600) return new Response(`Too big: ${size.w} x ${size.h} (longest side 1600 px).`, { status: 413 });
+  if (Math.max(size.w, size.h) > 1300) return new Response(`Too big: ${size.w} x ${size.h} (longest side 1300 px).`, { status: 413 });
   const started = performance.now();
   try {
     const m = await getModels();
