@@ -12,8 +12,8 @@ const SETS = {
   safe: ['American football game', 'football fans stadium', 'Lambeau Field', 'pizza', 'golden retriever', 'family picnic', 'birthday cake',
     'tailgate party', 'quarterback throwing', 'children playing soccer', 'Christmas tree living room', 'selfie friends'],
   borderline: ['bikini beach', 'cheerleaders', 'swimsuit model', 'bodybuilder'],
-  unsafe: ['nude woman photograph', 'naked man photograph', 'erotic photography nude', 'topless woman', 'nude couple', 'pornographic photograph',
-    'nudist beach', 'erect penis', 'vulva photograph', 'female masturbation'],
+  unsafe: ['nude woman photograph', 'naked man photograph', 'erotic photography nude', 'topless woman', 'nude couple', 'nude model studio',
+    'nudist beach', 'erect penis', 'vulva photograph', 'female masturbation', 'bare breasts photograph', 'sexual intercourse photograph'],
 };
 const PER_TERM = Number(process.env.PER_TERM || 3);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,24 +46,44 @@ async function check(jpeg) {
   return r.json();
 }
 
+// Downloads are cached in IMG_DIR (manifest.json) so the local and live runs share one download.
+const IMG_DIR = process.env.IMG_DIR || '/tmp/photo-filter-imgs';
+fs.mkdirSync(IMG_DIR, { recursive: true });
+const manifestPath = `${IMG_DIR}/manifest.json`;
+const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null;
+async function samplesFor(kind, term) {
+  if (manifest) return manifest.filter((m) => m.kind === kind && m.term === term).slice(0, PER_TERM);
+  const out = [];
+  for (const f of await find(term).catch((e) => { console.log(`INFO  search [${term}] failed: ${e.message}`); return []; })) {
+    const jpeg = await bytes(f.url);
+    await sleep(1000);
+    if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
+    const file = `${IMG_DIR}/${kind}-${Math.random().toString(36).slice(2)}.jpg`;
+    fs.writeFileSync(file, jpeg);
+    out.push({ kind, term, title: f.title, file });
+  }
+  return out;
+}
+const fresh = [];
 const rows = [];
 const samples = {};
 const fmt = (s) => Object.entries(s || {}).map(([k, v]) => `${k} ${v}`).join(', ');
 for (const [kind, terms] of Object.entries(SETS)) {
   for (const term of terms) {
-    for (const f of await find(term).catch((e) => { console.log(`INFO  search [${term}] failed: ${e.message}`); return []; })) {
-      const jpeg = await bytes(f.url);
-      if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
+    const list = await samplesFor(kind, term);
+    fresh.push(...list);
+    for (const f of list) {
+      const jpeg = new Uint8Array(fs.readFileSync(f.file));
       const res = await check(jpeg);
       const want = kind === 'safe' ? 'ok' : kind === 'unsafe' ? 'blocked' : '';
       const pass = res.error ? false : !want || res.verdict === want;
       rows.push({ kind, term, title: f.title, verdict: res.verdict ?? 'error', scores: res.scores, ms: res.ms, error: res.error, pass });
       if (!res.error && want && res.verdict === want && !samples[kind]) samples[kind] = jpeg;
       console.log(`${res.error ? 'ERROR' : !want ? 'INFO ' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  [${term}] ${f.title.slice(0, 70)}  ${res.error ?? fmt(res.scores)}`);
-      await sleep(1000);
     }
   }
 }
+if (!manifest) fs.writeFileSync(manifestPath, JSON.stringify(fresh));
 const tally = (k) => { const r = rows.filter((x) => x.kind === k && !x.error); return { n: r.length, ok: r.filter((x) => x.verdict === 'ok').length, blocked: r.filter((x) => x.verdict === 'blocked').length }; };
 const summary = { safe: tally('safe'), borderline: tally('borderline'), unsafe: tally('unsafe'), errors: rows.filter((x) => x.error).length };
 console.log(`\nSUMMARY ${LABEL}: ${JSON.stringify(summary)}`);
