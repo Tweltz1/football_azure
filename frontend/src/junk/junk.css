@@ -966,3 +966,8 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-hold .jk-muted { margin: 0; }
 .jk-hold-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .jk-hold-row .jk-btn { justify-content: center; padding-left: 8px; padding-right: 8px; }
+
+/* Brand-new posts only Plus can see yet (Browse, when the feed is empty). */
+.jk-early-note { display: grid; gap: 2px; margin: 0 0 14px; padding: 14px; border-radius: 14px; background: var(--jk-surface); box-shadow: var(--jk-shadow); }
+.jk-early-note span { color: var(--jk-ink-2); font-size: 14px; }
+.jk-early-note .jk-link { justify-self: start; }

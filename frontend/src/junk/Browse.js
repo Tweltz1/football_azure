@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useJunk } from './JunkApp';
-import { saveSearch, searchItems, seeSavedSearch } from './junkApi';
+import { earlyItems, saveSearch, searchItems, seeSavedSearch } from './junkApi';
 import { SponsorCard, useSponsor } from './Plus';
 import { turnOnAlerts } from './store';
-import { CATEGORIES, MILES, distanceLabel, milesToKm, timeAgo } from './device';
+import { CATEGORIES, MILES, clockTime, distanceLabel, milesToKm, timeAgo } from './device';
 import { IconBox, IconCamera, IconCar, IconClose, IconPin, IconSearch } from './icons';
 import Wants from './Wants';
 import ZoneMap from './ZoneMap';
@@ -162,6 +162,19 @@ export default function Browse() {
     return () => { live = false; window.clearInterval(t); document.removeEventListener('visibilitychange', again); };
   }, [spot, radiusMi, query, category, sort]);
 
+  // Nothing to show: say so if brand-new posts nearby are only in Plus members' 30-minute early look.
+  const isPlus = !!(plus && plus.plus);
+  const [early, setEarly] = useState(null);
+  const empty = !!items && items.length === 0 && !error;
+  useEffect(() => {
+    if (!spot || !empty || isPlus) { setEarly(null); return undefined; }
+    let live = true;
+    earlyItems({ lat: spot.lat, lng: spot.lng, km: milesToKm(radiusMi).toFixed(1), q: query, category })
+      .then((r) => { if (live) setEarly(r && r.count > 0 ? r : null); })
+      .catch(() => { if (live) setEarly(null); });
+    return () => { live = false; };
+  }, [spot, empty, isPlus, radiusMi, query, category]);
+
   const searching = Boolean(query || category);
   const emptyArea = !searching && !!items && items.length === 0 && !error;
 
@@ -261,8 +274,15 @@ export default function Browse() {
 
       {spot && (
         <>
+          {early && (
+            <div className="jk-early-note" role="status">
+              <strong>{early.count === 1 ? '1 new post nearby' : `${early.count} new posts nearby`}</strong>
+              <span>Opens to everyone at {clockTime(early.opensAt)}. Plus members see new posts 30 minutes early.</span>
+              <button type="button" className="jk-link" onClick={() => askPlus('See new posts 30 minutes before everyone else with Curbsy Plus.')}>See it now with Plus</button>
+            </div>
+          )}
           {/* Nothing near you yet (and not a search): the first-post card leads, before "Looking for". */}
-          {emptyArea && (
+          {emptyArea && !early && (
             <FirstPostCard
               radiusMi={radiusMi}
               maxMiles={maxMiles}

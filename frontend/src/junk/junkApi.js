@@ -83,6 +83,8 @@ const call = async (method, path, body) => {
 const qs = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
 
 export const searchItems = ({ lat, lng, km, q, category, sort }) => call('GET', `items?${qs({ lat, lng, km, q, category, sort })}`);
+// Brand-new posts nearby a free account can't see yet (Plus early look): { count, opensAt }.
+export const earlyItems = ({ lat, lng, km, q, category }) => call('GET', `items/early?${qs({ lat, lng, km, q, category })}`);
 export const getItem = (id, here) => call('GET', `items/${encodeURIComponent(id)}${here ? `?${qs({ lat: here.lat, lng: here.lng })}` : ''}`);
 export const uploadPhoto = (image, detect) => call('POST', 'photos', { image, detect });
 export const createItem = (fields) => call('POST', 'items', fields);
