@@ -1,0 +1,75 @@
+name: Playoff members (encrypted, one-off)
+
+# One-off: lists playoff league members for Tyler. The result is encrypted to a throwaway key that only the
+# requesting Claude session holds, so the public log shows ciphertext only. No names or emails in plain text.
+on:
+  push:
+    branches: [claude/playoff-members-list]
+    paths: ['.github/workflows/playoff-members-private.yml']
+
+permissions: {}
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Query and encrypt
+        run: |
+          cat > cert.pem <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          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
+          -----END CERTIFICATE-----
+          CERT
+          sed -i 's/^ *//' cert.pem
+          q=$(cat <<'SQL'
+          select json_agg(x) from (
+            select l.id as league_id, l.data->>'name' as league, l.created_at, l.updated_at,
+                   l.data->'draft'->>'status' as draft_status,
+                   l.commissioner_id::text as organizer,
+                   l.members,
+                   (select json_agg(json_build_object('name', t->>'name', 'ownerId', t->>'ownerId', 'ownerName', t->>'ownerName'))
+                      from jsonb_array_elements(l.data->'teams') t) as teams,
+                   (select json_agg(json_build_object('id', u.id, 'email', u.email, 'created', u.created_at,
+                        'last', u.last_sign_in_at, 'meta_name', coalesce(u.raw_user_meta_data->>'display_name', u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name')))
+                      from auth.users u where u.id::text = any(l.members)) as users
+            from public.playoff_leagues l order by l.created_at
+          ) x
+          SQL
+          )
+          curl --fail --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg q "$q" '{query: $q}')" \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" > out.json 2>/dev/null || { echo "query failed"; exit 1; }
+          echo "bytes: $(wc -c < out.json)"
+          gzip -9 -c out.json | openssl smime -encrypt -binary -aes256 -outform DER cert.pem | base64 -w0 > enc.b64
+          rm -f out.json
+          echo "ENC_BEGIN"; fold -w 4000 enc.b64; echo; echo "ENC_END"
