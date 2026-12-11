@@ -55,6 +55,12 @@ export interface JunkItem {
   spot?: string;
   /** "porch": left out for no-contact pickup (the default); "meet": handed over in person. */
   handoff?: JunkHandoff;
+  /** The exact pickup pin (curb, end of the driveway, or a public meeting spot), never rounded. Only the poster and
+   *  whoever may see the spot get it, as directions: the app never writes out a street address. */
+  pinLat?: number | null;
+  pinLng?: number | null;
+  /** "Meet somewhere public": the public place the poster picked (a park, store or library lot). Implies handoff "meet". */
+  placeName?: string;
   /** A multi-item post: the separate things in it (empty for a single item). */
   pieces: JunkPiece[];
   reports: number;
@@ -411,11 +417,16 @@ const itemOut = (
   updatedAt: i.updatedAt,
   ...(km === undefined ? {} : { km: Math.round(km * 10) / 10 }),
   // Only the owner gets the saved spot back (to edit it); everyone else just sees the distance.
-  ...(me !== null && me === i.ownerId ? { lat: i.lat, lng: i.lng } : {}),
+  ...(me !== null && me === i.ownerId ? { lat: i.lat, lng: i.lng, pin: hasPin(i) ? { lat: i.pinLat, lng: i.pinLng } : null } : {}),
   firstCome: !!i.firstCome,
   handoff: i.handoff === 'meet' ? 'meet' : 'porch',
-  // The private spot (and the rounded map point) for the poster, whoever is on the way, and people the poster wrote to.
-  ...((me !== null && me === i.ownerId) || extra.spotOk ? { spot: i.spot ?? '', spotOk: true, lat: i.lat, lng: i.lng } : { spotOk: false, hasSpot: !!i.spot }),
+  publicSpot: !!i.placeName,
+  // The private spot for the poster, whoever is on the way (only while their trip is open), and people the poster
+  // wrote to (only while it's still up). lat/lng is the exact pin when there is one, for the Directions button;
+  // before that nobody gets a point, only the distance.
+  ...((me !== null && me === i.ownerId) || extra.spotOk
+    ? { spot: i.spot ?? '', placeName: i.placeName ?? '', spotOk: true, ...(hasPin(i) ? { lat: i.pinLat, lng: i.pinLng, pinned: true } : { lat: i.lat, lng: i.lng, pinned: false }) }
+    : { spotOk: false, hasSpot: !!i.spot || hasPin(i) }),
   ...(extra.owner ? { owner: extra.owner } : {}),
   // A multi-item post: each thing, whether it's taken, and whether someone is on the way for it.
   pieces: (() => {
@@ -445,6 +456,10 @@ export function bundleTitle(pieces: Pick<JunkPiece, 'title'>[]): string {
   if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
   return `${names[0]}, ${names[1]} and ${names.length - 2} more`.slice(0, 80);
 }
+
+const hasPin = (i: Pick<JunkItem, 'pinLat' | 'pinLng'>) => typeof i.pinLat === 'number' && typeof i.pinLng === 'number';
+/** A pin farther than this from where the poster is now is a mistake (or a made-up spot). */
+const PIN_MAX_KM = 40;
 
 const readSpot = (body: Body): { lat: number; lng: number } | null => {
   const lat = num(body.lat), lng = num(body.lng);
@@ -491,6 +506,32 @@ function readFields(body: Body, userId: string, prev: JunkItem | null): { fields
     fields.lat = fuzz(lat);
     fields.lng = fuzz(lng);
   }
+  // The exact pickup pin. The listing's own (rounded) point follows it, so distances are from the pickup spot,
+  // which for "Meet somewhere public" isn't the poster's home at all.
+  if ('pin' in body) {
+    const pin = body.pin as Body | null;
+    if (pin === null) {
+      fields.pinLat = null;
+      fields.pinLng = null;
+    } else {
+      const lat = num(pin?.lat), lng = num(pin?.lng);
+      if (!isLat(lat) || !isLng(lng)) return { error: 'Drop the pickup pin again.' };
+      const here = isLat(num(body.lat)) && isLng(num(body.lng)) ? { lat: num(body.lat), lng: num(body.lng) } : prev ? { lat: prev.lat, lng: prev.lng } : null;
+      if (here && distanceKm(here.lat, here.lng, lat, lng) > PIN_MAX_KM) return { error: 'The pickup spot is too far from you. Pick one closer by.' };
+      fields.pinLat = Math.round(lat * 1e6) / 1e6;
+      fields.pinLng = Math.round(lng * 1e6) / 1e6;
+      fields.lat = fuzz(lat);
+      fields.lng = fuzz(lng);
+    }
+  }
+  if (!prev || 'placeName' in body) {
+    fields.placeName = str(body.placeName, 80);
+    if (fields.placeName) {
+      fields.handoff = 'meet';
+      if (!hasPin(fields) && !(prev && !('pin' in body) && hasPin(prev))) return { error: 'Pick the public spot on the map.' };
+    }
+  }
+  if (prev && 'handoff' in body && !('placeName' in body) && prev.placeName && fields.handoff === 'porch') fields.placeName = '';
   if (prev && 'status' in body) {
     if (!(JUNK_STATUSES as readonly string[]).includes(body.status as string)) return { error: 'Bad status.' };
     if (prev.status === 'hidden') return { error: 'This listing was hidden after reports.' };
@@ -567,6 +608,8 @@ export async function junkRoute(
   const canSeeSpot = async (item: JunkItem, claims: JunkClaim[]) => {
     if (!me) return false;
     if (me === item.ownerId) return true;
+    // Once it's taken (or pulled), only the poster keeps it.
+    if (item.status === 'gone' || item.status === 'hidden') return false;
     if (claims.some((c) => c.claimerId === me)) return true;
     return (await store.messagesFor(me, 500)).some((m) => m.itemId === item.id && m.fromId === item.ownerId && m.toId === me);
   };
@@ -928,6 +971,7 @@ export async function junkRoute(
       title: f.title!, description: f.description!, category: f.category!, tags: f.tags!, condition: f.condition!,
       pickup: f.pickup!, photos: f.photos!, lat: f.lat!, lng: f.lng!, aiDetected: f.aiDetected!, firstCome: f.firstCome!,
       pieces: f.pieces ?? [], spot: f.spot ?? '', handoff: f.handoff ?? 'porch',
+      pinLat: f.pinLat ?? null, pinLng: f.pinLng ?? null, placeName: f.placeName ?? '',
       status: 'available', reports: 0, searchText: '', createdAt: nowIso, updatedAt: nowIso,
     };
     item.searchText = searchTextOf(item);

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { categoryIcon, categoryLabel, conditionLabel } from './device';
+import { categoryIcon, categoryLabel, conditionLabel, handoffLabel } from './device';
 import PieceThumb from './PieceThumb';
 import { IconBack, IconBox, IconCheck, IconEdit, IconSparkle } from './icons';
 
@@ -56,7 +56,7 @@ export default function PostPreview({ item, saving, error, onEdit, onPost }) {
           {multi && <span className="jk-pill">{item.pieces.length} of {item.pieces.length} left</span>}
           {item.firstCome && <span className="jk-pill jk-pill-fcfs">First come, first served</span>}
           {item.aiDetected && <span className="jk-pill jk-pill-ai"><IconSparkle size={14} /> Auto-detected</span>}
-          <span className="jk-pill">{item.handoff === 'meet' ? 'Meet in person' : 'Porch pickup (no contact)'}</span>
+          <span className="jk-pill">{handoffLabel(item)}</span>
         </div>
         <h1>{item.title}</h1>
         <p className="jk-item-meta">
@@ -94,9 +94,11 @@ export default function PostPreview({ item, saving, error, onEdit, onPost }) {
             <p>{item.pickup}</p>
           </div>
         )}
-        {item.spot.trim()
-          ? <p className="jk-muted jk-spot-note">Your exact spot stays hidden. Neighbors see it only after they tap "I'm on my way" or you message them back.</p>
-          : <p className="jk-muted jk-spot-note">No exact spot added. Neighbors will see how far away it is and can message you.</p>}
+        <p className="jk-muted jk-spot-note">
+          {item.handoff === 'public'
+            ? `Neighbors see how far away it is. Whoever taps "I'm on my way" gets ${item.placeName ? `"${item.placeName}"` : 'the meeting spot'} and directions to it.`
+            : 'Neighbors only see how far away it is. Whoever taps "I\'m on my way" gets directions to your pickup pin, never your address, and loses them after pickup.'}
+        </p>
         <p className="jk-safety">
           {item.handoff === 'meet' ? 'Meet in a public place in daylight, like a store parking lot. ' : ''}
           Bring a friend for big items, tell someone where you're going, and never send money for free stuff.

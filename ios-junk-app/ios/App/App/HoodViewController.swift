@@ -938,7 +938,37 @@ public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "ZoneMap"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The poster's private pickup pin (mode "home") or a public meeting spot (mode "public"), picked on Apple Maps.
+    /// Resolves { lat, lng, name }, or {} when cancelled. JS: frontend/src/junk/PinPicker.js
+    @objc func pick(_ call: CAPPluginCall) {
+        guard let lat = call.getDouble("lat"), let lng = call.getDouble("lng") else {
+            call.reject("lat and lng are required")
+            return
+        }
+        let isPublic = call.getString("mode") == "public"
+        let name = call.getString("name") ?? ""
+        DispatchQueue.main.async {
+            let picker = PinPickerViewController(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), isPublic: isPublic, placeName: name)
+            picker.onFinish = { result in
+                if let r = result {
+                    call.resolve(["lat": r.coordinate.latitude, "lng": r.coordinate.longitude, "name": r.name])
+                } else {
+                    call.resolve([:])
+                }
+            }
+            let nav = UINavigationController(rootViewController: picker)
+            nav.modalPresentationStyle = .pageSheet
+            guard let host = self.bridge?.viewController else {
+                call.reject("No screen to show the map on.")
+                return
+            }
+            host.present(nav, animated: true)
+        }
+    }
+
     // A snapshotter must stay alive until it finishes.
     private var running: [ObjectIdentifier: MKMapSnapshotter] = [:]
 
@@ -1002,5 +1032,253 @@ public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["src": "data:image/jpeg;base64," + data.base64EncodedString()])
             }
         }
+    }
+}
+
+// The map behind ZoneMapPlugin.pick: drag the map under a fixed pin. In public mode, Apple's place search and
+// nearby public places (police stations, libraries, parks, stores) to meet at; moving far from the place you
+// picked un-picks it. No street address is ever written out.
+final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISearchBarDelegate,
+    UITableViewDataSource, UITableViewDelegate, UIAdaptivePresentationControllerDelegate {
+    struct Result {
+        let coordinate: CLLocationCoordinate2D
+        let name: String
+    }
+    var onFinish: ((Result?) -> Void)?
+
+    private let start: CLLocationCoordinate2D
+    private let isPublic: Bool
+    private var placeName: String
+    private var placeCoordinate: CLLocationCoordinate2D?
+    private let map = MKMapView()
+    private let pin = UIImageView()
+    private let searchBar = UISearchBar()
+    private let table = UITableView(frame: .zero, style: .plain)
+    private let nameLabel = UILabel()
+    private let hintLabel = UILabel()
+    private let useButton = UIButton(type: .system)
+    private var suggestions: [MKMapItem] = []
+    private var results: [MKMapItem] = []
+    private var searching = false
+    private var search: MKLocalSearch?
+    private var finished = false
+    private static let green = UIColor(red: 0x15 / 255.0, green: 0x80 / 255.0, blue: 0x3d / 255.0, alpha: 1)
+
+    init(center: CLLocationCoordinate2D, isPublic: Bool, placeName: String) {
+        self.start = center
+        self.isPublic = isPublic
+        self.placeName = placeName
+        self.placeCoordinate = placeName.isEmpty ? nil : center
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    private var shown: [MKMapItem] { searching ? results : suggestions }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        title = isPublic ? "Pick a public spot" : "Pickup pin"
+        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
+        navigationController?.presentationController?.delegate = self
+
+        map.delegate = self
+        map.showsUserLocation = true
+        map.pointOfInterestFilter = isPublic ? .includingAll : .excludingAll
+        let meters: CLLocationDistance = isPublic ? (placeName.isEmpty ? 3000 : 300) : 120
+        map.setRegion(MKCoordinateRegion(center: start, latitudinalMeters: meters, longitudinalMeters: meters), animated: false)
+
+        let kind = UISegmentedControl(items: ["Map", "Satellite"])
+        kind.selectedSegmentIndex = 0
+        kind.addTarget(self, action: #selector(kindChanged(_:)), for: .valueChanged)
+        navigationItem.titleView = isPublic ? nil : kind
+
+        pin.image = UIImage(systemName: "mappin", withConfiguration: UIImage.SymbolConfiguration(pointSize: 40, weight: .semibold))
+        pin.tintColor = .systemRed
+        pin.translatesAutoresizingMaskIntoConstraints = false
+
+        nameLabel.font = .preferredFont(forTextStyle: .headline)
+        nameLabel.numberOfLines = 2
+        hintLabel.font = .preferredFont(forTextStyle: .footnote)
+        hintLabel.textColor = .secondaryLabel
+        hintLabel.numberOfLines = 0
+        hintLabel.text = isPublic
+            ? "Pick somewhere busy and well lit. Only the person on the way gets directions here."
+            : "Drag the map so the pin sits where the item will be, like the curb or the end of the driveway. Only the person on the way gets directions here, never your address."
+
+        var config = UIButton.Configuration.filled()
+        config.title = "Use this spot"
+        config.baseBackgroundColor = Self.green
+        config.cornerStyle = .large
+        config.buttonSize = .large
+        useButton.configuration = config
+        useButton.addTarget(self, action: #selector(useTapped), for: .touchUpInside)
+
+        let panel = UIStackView(arrangedSubviews: [nameLabel, hintLabel, useButton])
+        panel.axis = .vertical
+        panel.spacing = 8
+        panel.isLayoutMarginsRelativeArrangement = true
+        panel.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        if isPublic {
+            searchBar.placeholder = "Search for a store, park or library"
+            searchBar.searchBarStyle = .minimal
+            searchBar.delegate = self
+            table.dataSource = self
+            table.delegate = self
+            table.keyboardDismissMode = .onDrag
+            table.heightAnchor.constraint(equalToConstant: 220).isActive = true
+            table.isHidden = !placeName.isEmpty
+            stack.addArrangedSubview(searchBar)
+            stack.addArrangedSubview(table)
+        }
+        stack.addArrangedSubview(map)
+        stack.addArrangedSubview(panel)
+        view.addSubview(stack)
+        map.addSubview(pin)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            pin.centerXAnchor.constraint(equalTo: map.centerXAnchor),
+            pin.bottomAnchor.constraint(equalTo: map.centerYAnchor),
+        ])
+        updatePanel()
+        if isPublic { loadSuggestions() }
+    }
+
+    private func loadSuggestions() {
+        let request = MKLocalPointsOfInterestRequest(center: start, radius: 8000)
+        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.police, .library, .park, .store, .foodMarket, .fireStation])
+        let s = MKLocalSearch(request: request)
+        s.start { [weak self] response, _ in
+            guard let self = self, let items = response?.mapItems else { return }
+            self.suggestions = self.byDistance(items)
+            if !self.searching { self.table.reloadData() }
+        }
+    }
+
+    private func byDistance(_ items: [MKMapItem]) -> [MKMapItem] {
+        let here = CLLocation(latitude: start.latitude, longitude: start.longitude)
+        return Array(items.filter { ($0.name ?? "").count > 1 }
+            .sorted { a, b in
+                let ca = a.placemark.coordinate, cb = b.placemark.coordinate
+                return here.distance(from: CLLocation(latitude: ca.latitude, longitude: ca.longitude))
+                    < here.distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude))
+            }
+            .prefix(25))
+    }
+
+    private func updatePanel() {
+        if isPublic {
+            nameLabel.text = placeName.isEmpty ? "Pick a place from the list" : placeName
+            nameLabel.textColor = placeName.isEmpty ? .secondaryLabel : .label
+        } else {
+            nameLabel.isHidden = true
+        }
+        useButton.isEnabled = !isPublic || !placeName.isEmpty
+    }
+
+    // MARK: Search
+
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        table.isHidden = false
+    }
+
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+            searching = false
+            table.reloadData()
+        }
+    }
+
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        guard let text = searchBar.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return }
+        searchBar.resignFirstResponder()
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.resultTypes = .pointOfInterest
+        request.region = MKCoordinateRegion(center: start, latitudinalMeters: 30000, longitudinalMeters: 30000)
+        search?.cancel()
+        let s = MKLocalSearch(request: request)
+        search = s
+        s.start { [weak self] response, _ in
+            guard let self = self else { return }
+            self.searching = true
+            self.results = self.byDistance(response?.mapItems ?? [])
+            self.table.isHidden = false
+            self.table.reloadData()
+        }
+    }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { shown.count }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        let item = shown[indexPath.row]
+        cell.textLabel?.text = item.name
+        let c = item.placemark.coordinate
+        let miles = CLLocation(latitude: start.latitude, longitude: start.longitude)
+            .distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1609.344
+        cell.detailTextLabel?.text = [String(format: "%.1f mi", miles), item.placemark.thoroughfare].compactMap { $0 }.joined(separator: " · ")
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        let item = shown[indexPath.row]
+        let c = item.placemark.coordinate
+        placeName = String((item.name ?? "").prefix(80))
+        placeCoordinate = c
+        searchBar.resignFirstResponder()
+        table.isHidden = true
+        map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 250, longitudinalMeters: 250), animated: true)
+        updatePanel()
+    }
+
+    // MARK: Map
+
+    func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+        guard isPublic, let p = placeCoordinate else { return }
+        let moved = CLLocation(latitude: p.latitude, longitude: p.longitude)
+            .distance(from: CLLocation(latitude: mapView.centerCoordinate.latitude, longitude: mapView.centerCoordinate.longitude))
+        if moved > 300 {
+            placeName = ""
+            placeCoordinate = nil
+            updatePanel()
+        }
+    }
+
+    @objc private func kindChanged(_ control: UISegmentedControl) {
+        map.mapType = control.selectedSegmentIndex == 1 ? .hybrid : .standard
+    }
+
+    // MARK: Done
+
+    @objc private func useTapped() {
+        let c = map.centerCoordinate
+        finish(Result(coordinate: c, name: isPublic ? placeName : ""))
+    }
+
+    @objc private func cancelTapped() { finish(nil) }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        if !finished {
+            finished = true
+            onFinish?(nil)
+        }
+    }
+
+    private func finish(_ result: Result?) {
+        guard !finished else { return }
+        finished = true
+        onFinish?(result)
+        dismiss(animated: true)
     }
 }

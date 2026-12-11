@@ -829,6 +829,30 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-spot { border: 1px dashed var(--jk-line); border-radius: 12px; padding: 10px 12px; }
 .jk-spot .jk-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; }
 .jk-spot-note { font-size: 13px; margin: 6px 0; }
+.jk-spot p { margin: 4px 0; }
+.jk-spot .jk-directions { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 10px 0 6px; text-decoration: none; }
+.jk-spot .jk-muted { font-size: 13px; }
+.jk-pin-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--jk-surface-2); }
+.jk-pin-row p { flex: 1; margin: 0; }
+.jk-pin-row .jk-link { white-space: nowrap; }
+.jk-pin-sheet { max-height: 92vh; overflow-y: auto; }
+.jk-pin-sheet h2 { margin-bottom: 4px; }
+.jk-pin-map { position: relative; overflow: hidden; border-radius: 12px; margin: 10px 0; background: var(--jk-surface-2); touch-action: none; cursor: grab; user-select: none; }
+.jk-pin-map:active { cursor: grabbing; }
+.jk-pin-map .jk-zone-tiles img { pointer-events: none; }
+.jk-pin-marker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
+.jk-pin-marker path { fill: var(--jk-accent); stroke: #fff; stroke-width: 2; }
+.jk-pin-marker circle { fill: #fff; }
+.jk-pin-zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: var(--jk-surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
+.jk-pin-zoom button { width: 36px; height: 36px; border: 0; background: none; color: var(--jk-ink); font-size: 20px; }
+.jk-pin-search { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 0 12px; border-radius: 12px; background: var(--jk-surface-2); }
+.jk-pin-search input { flex: 1; min-width: 0; padding: 11px 0; border: 0; background: none; color: inherit; font-size: 16px; outline: none; }
+.jk-pin-suggest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
+.jk-pin-results { list-style: none; margin: 8px 0 0; padding: 0; }
+.jk-pin-results button { display: block; width: 100%; padding: 9px 2px; border: 0; border-bottom: 1px solid var(--jk-line); background: none; color: inherit; text-align: left; }
+.jk-pin-results li:last-child button { border-bottom: 0; }
+.jk-pin-results small { display: block; color: var(--jk-ink-3); font-size: 12px; }
+.jk-pin-name { margin: 0 0 10px; }
 .jk-member { display: flex; gap: 12px; align-items: center; margin: 14px 0 6px; padding: 12px; border-radius: 14px; background: var(--jk-surface-2); }
 .jk-member strong { margin-right: 8px; }
 .jk-member p { margin: 2px 0 0; font-size: 13px; }

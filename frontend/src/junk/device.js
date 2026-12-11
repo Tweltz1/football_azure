@@ -74,6 +74,17 @@ export async function photoToJpeg(file) {
 export const MILES = [1, 5, 10, 25, 50, 100];
 export const milesToKm = (mi) => mi * 1.609344;
 
+/** "Porch pickup (no contact)", "Meet in person" or "Meet at a public spot". */
+export const handoffLabel = (item) => (item.publicSpot || item.handoff === 'public' ? 'Meet at a public spot'
+  : item.handoff === 'meet' ? 'Meet in person' : 'Porch pickup (no contact)');
+
+/** Straight-line distance between two points, in km. */
+export function distanceKm(lat1, lng1, lat2, lng2) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 export function distanceLabel(km) {
   if (typeof km !== 'number') return '';
   const mi = km / 1.609344;
