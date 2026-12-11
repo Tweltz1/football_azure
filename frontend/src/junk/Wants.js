@@ -129,6 +129,8 @@ export default function Requests() {
 }
 
 function AskForm({ spot, onCancel, onAsked }) {
+  const { askTerms } = useJunk();
+  const [needsTerms, setNeedsTerms] = useState(false);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [category, setCategory] = useState('');
@@ -136,7 +138,8 @@ function AskForm({ spot, onCancel, onAsked }) {
   const [error, setError] = useState('');
 
   const submit = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
+    setNeedsTerms(false);
     if (title.trim().length < 2) { setError('Say what you\'re looking for.'); return; }
     setBusy(true);
     setError('');
@@ -144,6 +147,7 @@ function AskForm({ spot, onCancel, onAsked }) {
       onAsked(await askForItem({ title: title.trim(), note: details.trim(), category: category || 'other', lat: spot.lat, lng: spot.lng }));
     } catch (err) {
       setError(err.message);
+      setNeedsTerms(!!err.needsTerms);
     } finally {
       setBusy(false);
     }
@@ -158,6 +162,7 @@ function AskForm({ spot, onCancel, onAsked }) {
         {CATEGORIES.map(([key, label, icon]) => <option key={key} value={key}>{icon} {label}</option>)}
       </select>
       {error && <p className="jk-error">{error}</p>}
+      {needsTerms && <button type="button" className="jk-btn jk-btn-primary" onClick={async () => { if (await askTerms()) submit(); }}>Read the Terms and agree</button>}
       <div className="jk-empty-actions">
         <button type="submit" className="jk-btn jk-btn-primary" disabled={busy}>{busy ? 'Posting…' : 'Ask neighbors'}</button>
         <button type="button" className="jk-link" onClick={onCancel}>Cancel</button>
@@ -185,6 +190,8 @@ const midSentence = (t) => (/^[A-Z][a-z]/.test(t) && !/^[A-Z][a-z]+ [A-Z]/.test(
 /** "I have this": pick something you already posted (starts a chat about it), or post a new one for them. */
 function OfferSheet({ want, onClose }) {
   const navigate = useNavigate();
+  const { askTerms } = useJunk();
+  const [needsTerms, setNeedsTerms] = useState(false);
   const [items, setItems] = useState(null);
   const [picked, setPicked] = useState(null);
   const [extra, setExtra] = useState('');
@@ -204,11 +211,13 @@ function OfferSheet({ want, onClose }) {
     if (!picked) return;
     setBusy(true);
     setError('');
+    setNeedsTerms(false);
     try {
       const res = await offerForWant(want.id, picked.id, extra.trim());
       navigate(`/junk/chat/${res.itemId}/${res.otherId}`);
     } catch (err) {
       setError(err.message);
+      setNeedsTerms(!!err.needsTerms);
       setBusy(false);
     }
   };
@@ -253,6 +262,7 @@ function OfferSheet({ want, onClose }) {
         )}
         {error && <p className="jk-error">{error}</p>}
         <div className="jk-offer-actions">
+          {needsTerms && <button type="button" className="jk-btn jk-btn-primary" onClick={async () => { if (await askTerms()) send(); }}>Read the Terms and agree</button>}
           {picked && <button type="button" className="jk-btn jk-btn-primary" disabled={busy} onClick={send}>{busy ? 'Sending…' : `Offer your ${picked.title}`}</button>}
           <button type="button" className={`jk-btn${picked ? '' : ' jk-btn-primary'}`} onClick={postNew}><IconCamera size={18} /> Post a new one</button>
         </div>

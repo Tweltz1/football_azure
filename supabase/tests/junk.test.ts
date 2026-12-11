@@ -207,9 +207,11 @@ function world(detection: JunkDetection | null = null) {
   let phone: string | null = null;
   const providers = new Map<string, string>();
   const names = new Map<string, string>();
+  let termsReady = false;
   const call = (who: string | null, method: string, path: string, body?: unknown, query: Record<string, unknown> = {}) => {
     clock += 60_000;
     const ctx = {
+      termsReady,
       userCreatedAt: who ? joined.get(who) ?? '2026-01-01T00:00:00Z' : null,
       userProvider: who ? providers.get(who) ?? 'apple' : null,
       deviceId: phone,
@@ -234,7 +236,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -1668,4 +1670,29 @@ test('Terms: agreeing to the older Terms asks once more; Report this person says
   await w.call(ALICE, 'POST', 'junk/contact', { body: 'How do I change my name?' });
   assert.equal(w.feedback.at(-1)!.kind, 'contact');
   assert.equal(w.feedback.at(-1)!.aboutId, null);
+});
+
+test('Terms v2: older App Store builds aren\'t stuck on screens that can\'t show the Terms sheet', async () => {
+  const w = world();
+  w.members.set(BOB, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 1, bannedAt: null });
+  const member = (await w.call(BOB, 'GET', 'junk/member'))?.body as { terms: boolean; termsUpdated?: boolean };
+  assert.equal(member.terms, false);
+  assert.equal(member.termsUpdated, true, 'the app pops up the updated Terms');
+  const want = { title: 'Free dresser', category: 'furniture', ...HOME };
+  // Old build: "Ask neighbors" works on the older agreement; posting still asks (its sheet shows there).
+  assert.equal((await w.call(BOB, 'POST', 'junk/wants', want))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', 'junk/items', { title: 'Lamp', category: 'furniture', ...HOME }))?.status, 428);
+  // New build says it can show the sheet anywhere, so the newest Terms are needed everywhere.
+  w.newApp(true);
+  const res = await w.call(BOB, 'POST', 'junk/wants', want);
+  assert.equal(res?.status, 428);
+  assert.match(String(res?.body), /tap I agree/);
+  assert.equal((await w.call(BOB, 'POST', 'junk/terms', { agree: true }))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', 'junk/wants', want))?.status, 200);
+  assert.equal(((await w.call(BOB, 'GET', 'junk/member'))?.body as { termsUpdated?: boolean }).termsUpdated, undefined);
+  // Never agreed: asked everywhere, old build or new.
+  w.newApp(false);
+  assert.equal((await w.call(CARL, 'POST', 'junk/terms', { agree: true }))?.status, 200);
+  w.members.delete(CARL);
+  assert.equal((await w.call(CARL, 'POST', 'junk/wants', want))?.status, 428);
 });

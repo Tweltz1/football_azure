@@ -796,7 +796,13 @@ export async function junkRoute(
       return false;
     }
   };
-  /** Posting and messaging need the Terms agreed to (App Store guideline 1.2), and no ban. */
+  /**
+   * Posting and messaging need the Terms agreed to (App Store guideline 1.2), and no ban.
+   * strict: the newest Terms are needed even from older App Store builds. Only new listings and chat messages are
+   * strict, because those are the two spots where every build shows the Terms sheet on a 428. Everywhere else an
+   * older build just prints the message with no way to agree, so there agreeing to any version is enough unless the
+   * app says it can show the sheet itself (X-Curbsy-Terms: 2).
+   */
   let crowdedDevice = false;
   /** Conversations you started in the last day (a few a day for brand-new accounts, so bots can't message everyone). */
   const startedToday = async (mine: JunkMessage[]) => {
@@ -807,13 +813,14 @@ export async function junkRoute(
     for (const m of firsts.values()) if (m.fromId === me && m.createdAt >= since) n += 1;
     return n;
   };
-  const gate = async (): Promise<Res | null> => {
+  const gate = async (strict = false): Promise<Res | null> => {
     const m = await store.member(me);
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
     crowdedDevice = !!phone && phone.accounts > ACCOUNTS_PER_DEVICE;
     const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
     if (m?.bannedAt || phone?.banned || dcBanned) return { status: 403, body: 'Your account can\'t post or send messages on Curbsy after repeated or serious rule breaks. If that\'s a mistake, tap Appeal in the Me tab.' };
-    if (!m || !agreedNow(m)) return { status: 428, body: 'Please agree to the Curbsy Terms first.' };
+    const agreed = strict || ctx.termsReady ? agreedNow(m) : !!m?.termsAt;
+    if (!m || !agreed) return { status: 428, body: 'Please agree to the Curbsy Terms first. Tap the + button at the bottom to read them and tap I agree, then try again.' };
     if (ctx.userCreatedAt && (m.joinedAt !== ctx.userCreatedAt || (m.provider ?? null) !== (ctx.userProvider ?? null))) {
       await store.touchMember(me, ctx.userCreatedAt, ctx.userProvider ?? null);
     }
@@ -843,7 +850,7 @@ export async function junkRoute(
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
     const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
     return ok({
-      terms: agreedNow(m), banned: !!m?.bannedAt || !!phone?.banned || dcBanned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
+      terms: agreedNow(m), ...(m?.termsAt && !agreedNow(m) ? { termsUpdated: true } : {}), banned: !!m?.bannedAt || !!phone?.banned || dcBanned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
       ...(m?.banReason ? { reason: m.banReason } : {}),
       // What neighbors see about you (Me tab).
       card: await ownerCard(me),
@@ -1071,7 +1078,7 @@ export async function junkRoute(
   }
 
   if (section === 'items' && !a && method === 'POST') {
-    const stop = await gate();
+    const stop = await gate(true);
     if (stop) return stop;
     if (await store.countItemsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_ITEMS_PER_DAY : ITEMS_PER_DAY)) {
       return { status: 429, body: 'You\'ve posted a lot today. Try again tomorrow.' };
@@ -1509,7 +1516,7 @@ export async function junkRoute(
       }
       const text = longStr(body.body, 1000);
       if (!text) return bad('Type a message.');
-      const stop = await gate();
+      const stop = await gate(true);
       if (stop) return stop;
       const rude = checkText(text, CHAT_RULES);
       if (rude) return bad(rude.reason);

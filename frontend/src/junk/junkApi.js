@@ -54,8 +54,13 @@ const deviceCheckToken = () => {
   return dcPromise;
 };
 
-const call = async (method, path, body) => {
-  const headers = {};
+// The Terms sheet, shown by the app shell from any screen when the server answers 428 (the Terms are new or
+// changed). It resolves true once they tap I agree, then the call is sent again.
+let termsPrompt = null;
+export const setTermsPrompt = (fn) => { termsPrompt = fn; };
+
+const call = async (method, path, body, retried = false) => {
+  const headers = { 'X-Curbsy-Terms': '2' };
   const t = await token();
   if (t) headers.Authorization = `Bearer ${t}`;
   const device = await deviceId();
@@ -72,6 +77,12 @@ const call = async (method, path, body) => {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (error) { data = text; }
+  if (res.status === 428 && path !== 'terms' && !retried && termsPrompt) {
+    if (await termsPrompt()) return call(method, path, body, true);
+    const err = new Error('Agree to the Curbsy Terms to do that.');
+    err.needsTerms = true;
+    throw err;
+  }
   if (!res.ok) {
     const err = new Error(typeof data === 'string' && data ? data : `Something went wrong (${res.status}).`);
     err.status = res.status;

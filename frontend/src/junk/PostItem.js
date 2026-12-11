@@ -79,7 +79,7 @@ export default function PostItem() {
 
   useEffect(() => {
     if (!me || editing) return;
-    getMember().then((m) => { if (m && !m.terms) setAskTerms(true); }).catch(() => {});
+    getMember().then((m) => { if (m && !m.terms) setAskTerms(m.termsUpdated ? 'updated' : true); }).catch(() => {});
   }, [me, editing]);
 
   useEffect(() => {
@@ -321,6 +321,7 @@ export default function PostItem() {
 
   const terms = askTerms && (
     <TermsSheet
+      updated={askTerms === 'updated'}
       onDone={() => {
         setAskTerms(false);
         const retry = retryAfterTerms.current;
