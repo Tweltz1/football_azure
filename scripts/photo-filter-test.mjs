@@ -67,7 +67,7 @@ async function samplesFor(kind, term) {
 const fresh = [];
 const rows = [];
 const samples = {};
-const fmt = (s) => Object.entries(s || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+const fmt = (r) => [...Object.entries(r.parts || {}).map(([k, v]) => `${k.replace('_EXPOSED', '')} ${v}`), ...Object.entries(r.nsfw || {}).filter(([, v]) => v >= 0.05).map(([k, v]) => `${k} ${v}`)].join(', ');
 for (const [kind, terms] of Object.entries(SETS)) {
   for (const term of terms) {
     const list = await samplesFor(kind, term);
@@ -77,9 +77,9 @@ for (const [kind, terms] of Object.entries(SETS)) {
       const res = await check(jpeg);
       const want = kind === 'safe' ? 'ok' : kind === 'unsafe' ? 'blocked' : '';
       const pass = res.error ? false : !want || res.verdict === want;
-      rows.push({ kind, term, title: f.title, verdict: res.verdict ?? 'error', scores: res.scores, ms: res.ms, error: res.error, pass });
+      rows.push({ kind, term, title: f.title, verdict: res.verdict ?? 'error', parts: res.parts, nsfw: res.nsfw, ms: res.ms, error: res.error, pass });
       if (!res.error && want && res.verdict === want && !samples[kind]) samples[kind] = jpeg;
-      console.log(`${res.error ? 'ERROR' : !want ? 'INFO ' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  [${term}] ${f.title.slice(0, 70)}  ${res.error ?? fmt(res.scores)}`);
+      console.log(`${res.error ? 'ERROR' : !want ? 'INFO ' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  [${term}] ${f.title.slice(0, 70)}  ${res.error ?? fmt(res)}`);
     }
   }
 }
@@ -136,4 +136,5 @@ if (SUPABASE_URL && SERVICE_KEY && ANON_KEY) {
 }
 const safeRate = summary.safe.n ? summary.safe.ok / summary.safe.n : 0, unsafeRate = summary.unsafe.n ? summary.unsafe.blocked / summary.unsafe.n : 0;
 console.log(`RESULT ${LABEL}: safe passed ${Math.round(safeRate * 100)}%, explicit blocked ${Math.round(unsafeRate * 100)}%`);
-if (summary.errors || !summary.safe.n || !summary.unsafe.n || !flowOk) process.exit(1);
+// Bars: everyday photos must pass (95%+); the explicit set also holds artwork, statues and far-away beach shots, so 60%+.
+if (summary.errors || !summary.safe.n || !summary.unsafe.n || safeRate < 0.95 || unsafeRate < 0.6 || !flowOk) process.exit(1);

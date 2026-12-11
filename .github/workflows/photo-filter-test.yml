@@ -11,7 +11,6 @@ on:
       - ".github/workflows/photo-filter-test.yml"
       - "supabase/functions/photo-check/**"
       - "supabase/functions/_shared/photoVerdict.ts"
-      - "scripts/photo-model-compare.ts"
 
 jobs:
   test:
@@ -27,11 +26,10 @@ jobs:
           deno-version: v2.x
       - name: Filter on real photos (local copy of the function)
         run: |
-          (cd supabase/functions/photo-check && SUPABASE_SERVICE_ROLE_KEY=local-test deno run -A index.ts > /tmp/fn.log 2>&1 &)
+          mkdir -p /tmp/pcm && (cd /tmp/pcm && pip download -q --no-deps nudenet==3.4.2 -d . && unzip -q -j -o nudenet-3.4.2-py3-none-any.whl nudenet/320n.onnx && npm pack -s onnxruntime-web@1.20.1 > /dev/null && tar xzf onnxruntime-web-1.20.1.tgz package/dist/ort-wasm-simd-threaded.wasm && cp package/dist/ort-wasm-simd-threaded.wasm .)
+          (cd supabase/functions/photo-check && PHOTO_MODEL_DIR=/tmp/pcm SUPABASE_SERVICE_ROLE_KEY=local-test deno run -A index.ts > /tmp/fn.log 2>&1 &)
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/ > /dev/null 2>&1 && break; sleep 2; done
-          CHECK_URL=http://localhost:8000/ CHECK_KEY=local-test LABEL=local node scripts/photo-filter-test.mjs || true
-          mkdir -p /tmp/nn && (cd /tmp/nn && pip download -q --no-deps nudenet==3.4.2 -d . && unzip -q -o nudenet-3.4.2-py3-none-any.whl 'nudenet/320n.onnx' && npm pack -s onnxruntime-web@1.20.1 && tar xzf onnxruntime-web-1.20.1.tgz package/dist/ort-wasm-simd-threaded.wasm)
-          NUDENET_MODEL=/tmp/nn/nudenet/320n.onnx ORT_WASM=/tmp/nn/package/dist/ort-wasm-simd-threaded.wasm deno run -A scripts/photo-model-compare.ts
+          CHECK_URL=http://localhost:8000/ CHECK_KEY=local-test LABEL=local node scripts/photo-filter-test.mjs || { tail -20 /tmp/fn.log; exit 1; }
       - name: Filter on real photos (live function) + full chat flow
         if: github.ref == 'refs/heads/claude/project-thread-6lgsrr' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
