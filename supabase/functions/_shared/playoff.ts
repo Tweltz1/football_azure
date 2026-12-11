@@ -913,7 +913,7 @@ export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
 /** Chat photo limits. The check is our own free filter (photo-check function); the monthly cap keeps it inside Supabase's free plan. */
 export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 5000 };
 /** Longest side the photo check takes (the app sends 1280 px). */
-export const PHOTO_MAX_SIDE = 1600;
+export const PHOTO_MAX_SIDE = 1300;
 export { jpegSize };
 /** GIPHY ratings allowed in chat (G and PG). */
 export const GIF_RATINGS = ['g', 'pg'];
