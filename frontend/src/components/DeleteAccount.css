@@ -19,6 +19,7 @@
 .delete-account-box p { margin: 8px 0; font-size: 0.92rem; line-height: 1.45; }
 .delete-account-error { color: #d9534f; }
 .delete-account-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.delete-account-app,
 .delete-account-confirm,
 .delete-account-cancel {
   border-radius: 999px;
@@ -29,5 +30,7 @@
   padding: 8px 16px;
 }
 .delete-account-confirm { background: #d9534f; border: 0; color: #fff; }
-.delete-account-confirm:disabled { opacity: 0.6; cursor: default; }
+.delete-account-app { background: transparent; border: 1px solid #d9534f; color: #d9534f; }
+.delete-account-confirm:disabled,
+.delete-account-app:disabled { opacity: 0.6; cursor: default; }
 .delete-account-cancel { background: transparent; border: 1px solid currentColor; color: inherit; }

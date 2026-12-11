@@ -612,6 +612,37 @@ async function leaveLeague(ctx: Ctx, leagueId: string): Promise<Res> {
   return done(result, 'You left the league.');
 }
 
+/**
+ * "Delete my Hood League data" (and the first step of deleting the whole account). The shared sign-in stays.
+ * Before a draft starts the person's team goes, like Leave. After it starts the team stays so the league still adds up,
+ * but the person is no longer a member, so the commissioner can hand the team to someone else. A league they run passes
+ * to the co-host or the next member; a league nobody else is in is deleted. Returns how many leagues were changed.
+ */
+export async function forgetLeagueUser(ctx: Ctx, userId: string): Promise<number> {
+  let changed = 0;
+  for (const stored of await ctx.leagues.listForMember(userId)) {
+    let alone = false;
+    const result = await updateLeague(ctx, stored.league.id, (league) => {
+      const others = league.members.filter((id) => id !== userId);
+      if (league.adminId === userId) {
+        const next = league.cohostId && others.includes(league.cohostId) ? league.cohostId : others[0];
+        if (!next) { alone = true; return { status: 204, body: null }; }
+        league.adminId = next;
+        if (league.cohostId === next) league.cohostId = null;
+      }
+      const status = str(league.status).toLowerCase();
+      if (!status || status === 'created' || status === 'lobby') league.teams = league.teams.filter((t) => t.ownerId !== userId);
+      league.members = others;
+      league.readyMembers = (league.readyMembers ?? []).filter((id) => id !== userId);
+      if (league.cohostId === userId) league.cohostId = null;
+      return null;
+    });
+    if (alone) await ctx.leagues.delete(stored.league.id);
+    if (alone || (result !== 'conflict' && !isRes(result))) changed++;
+  }
+  return changed;
+}
+
 // ---- Auction draft --------------------------------------------------------------
 
 /** Whiteboard styles: the clock has ended, every board is revealed, and the commissioner awards the player. */

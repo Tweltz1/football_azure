@@ -179,8 +179,7 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       const paths = [...new Set([...(uploads ?? []).map((r) => r.path), ...(items ?? []).flatMap((r) => r.photos ?? [])])];
       must(await db.from('junk_items').delete().eq('owner_id', userId));
       must(await db.from('junk_messages').delete().or(`from_id.eq.${userId},to_id.eq.${userId}`));
-      // Private copies of their edited/unsent chat messages (every app; account deletion covers them all).
-      must(await db.from('chat_history').delete().eq('user_id', userId));
+      // Private copies of their edited/unsent chat messages are shared by every app, so "Delete everything" clears them.
       must(await db.from('junk_reports').delete().eq('reporter_id', userId));
       must(await db.from('junk_blocks').delete().or(`user_id.eq.${userId},blocked_id.eq.${userId}`));
       must(await db.from('junk_uploads').delete().eq('user_id', userId));

@@ -7,7 +7,7 @@ import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
-import { bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -49,17 +49,17 @@ function world(extra: Record<string, unknown> = {}) {
   let race: NflRace | null = null;
   const chatKept: ChatHistoryRow[] = [];
   const deps = { store, newShortId: () => 'league123', newJoinCode: () => 'ABC234', nflRace: async () => race, demoLeagueId: 'league123', ...extra };
-  const call = async (user: string | null, method: string, path: string, body?: unknown) => {
-    const ctx = {
+  const ctxFor = (user: string | null) => ({
       userId: user, displayName: user ? `Name ${user}` : null, now: () => new Date(clock),
       playerPool: () => clone(POOL),
       fetchJson: async (url: string) => { const w = Number(/\/(\d)\?season_type=post/.exec(url)?.[1]); if (!stats[w]) throw new Error('no'); return stats[w]; },
       log: { info() {}, warn() {}, error() {} },
       chatHistory: { async save(r: ChatHistoryRow) { chatKept.push(clone(r)); } },
-    } as unknown as Ctx;
-    return playoffRoute(ctx, deps, method, path.split('/').filter(Boolean), body);
-  };
-  return { call, rows, chatKept, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; }, crashes: (rate: number, rng: () => number) => { failRate = rate; rand = rng; } };
+    } as unknown as Ctx);
+  const call = async (user: string | null, method: string, path: string, body?: unknown) =>
+    playoffRoute(ctxFor(user), deps, method, path.split('/').filter(Boolean), body);
+  const forget = (user: string) => forgetPlayoffUser(ctxFor(user), deps, user);
+  return { call, forget, rows, chatKept, setStats: (s: typeof stats) => { stats = s; }, tick: (ms: number) => { clock += ms; }, setRace: (r: NflRace | null) => { race = r; }, crashes: (rate: number, rng: () => number) => { failRate = rate; rand = rng; } };
 }
 
 test('needs sign-in and ignores other paths', async () => {
@@ -1156,6 +1156,35 @@ test('members leave a league; the organizer removes a team; after the draft star
   l = (await w.call('boss', 'POST', `playoff/${id}/leave`, { teamId: a.myTeamId }))!.body as PlayoffLeague;
   assert.equal(l.teams.length, 3, 'after the start the team stays');
   assert.equal(l.teams.find((t) => t.id === a.myTeamId)!.ownerId, null);
+});
+
+test('"Delete my Showdown data": teams leave, the organizer role passes on, a league nobody else is in is deleted', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'L', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  const b = (await w.call('boss', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  await w.call('pat', 'POST', `playoff/${id}/join`, {});
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  assert.equal(await w.forget('boss'), 1);
+  let l = w.rows.get(id)!.league;
+  assert.equal(l.commissionerId, 'ann', 'the next team owner runs the league');
+  assert.equal(l.teams.length, 3, 'after the start the team stays');
+  assert.equal(l.teams.find((t) => t.id === b.myTeamId)!.ownerId, null);
+  assert.ok(!w.rows.get(id)!.members.includes('boss'));
+  assert.equal((await w.call('boss', 'GET', 'playoff'))!.status, 200);
+  assert.equal(await w.forget('boss'), 0, 'running it twice is harmless');
+
+  // A league only they are in is deleted.
+  const w2 = world();
+  await w2.call('solo', 'POST', 'playoff', { name: 'Mine', season: 2026 });
+  await w2.call('solo', 'POST', 'playoff/league123/join', {});
+  assert.equal(await w2.forget('solo'), 1);
+  assert.equal(w2.rows.size, 0);
+  l = w.rows.get(id)!.league;
+  await w.forget('pat');
+  assert.equal(w.rows.get(id)!.league.commissionerId, 'ann', 'a member leaving keeps the organizer');
 });
 
 test('draft room opens 30 minutes early; the draft starts itself at the set time', async () => {

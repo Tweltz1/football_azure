@@ -1277,6 +1277,46 @@ function dropOwner(l: PlayoffLeague, team: FantasyTeam) {
   team.ownerId = null; team.ownerName = null;
 }
 
+/** Before the draft a team that loses its person is deleted (its bowl game goes back in the pool); after, it stays without an owner. */
+function leaveTeam(l: PlayoffLeague, team: FantasyTeam) {
+  if (l.draft.status === 'setup') {
+    l.teams = l.teams.filter((t) => t.id !== team.id);
+    l.draft.order = l.draft.order.filter((tid) => tid !== team.id);
+    l.bowlOffers = (l.bowlOffers ?? []).filter((o) => o.fromTeam !== team.id && o.toTeam !== team.id);
+    if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
+    return;
+  }
+  dropOwner(l, team);
+}
+
+/**
+ * "Delete my Fantasy Playoff Showdown data" (and the first step of deleting the whole account). The shared sign-in stays.
+ * The person's teams leave like the Leave button does, they stop watching leagues, and a league they organize passes to
+ * another team owner. A league nobody else is in is deleted. Returns how many leagues were changed or deleted.
+ */
+export async function forgetPlayoffUser(ctx: Ctx, deps: PlayoffDeps, userId: string): Promise<number> {
+  let changed = 0;
+  for (const { id } of await deps.store.listFor(userId)) {
+    let alone = false;
+    const res = await mutate({ ...ctx, userId }, deps, id, (l) => {
+      l.viewers = (l.viewers ?? []).filter((v) => v !== userId);
+      for (const team of l.teams.filter((t) => t.ownerId === userId)) {
+        if (l.liveCards?.[userId]) { const cards = { ...l.liveCards }; delete cards[userId]; l.liveCards = cards; }
+        leaveTeam(l, team);
+      }
+      if (l.commissionerId === userId) {
+        const next = l.teams.find((t) => t.ownerId && t.ownerId !== userId);
+        if (!next) { alone = true; return { status: 204, body: null }; }
+        l.commissionerId = next.ownerId!;
+        l.commissionerName = next.ownerName || next.name;
+      }
+    });
+    if (alone) await deps.store.remove(id);
+    if (alone || res.status < 300) changed++;
+  }
+  return changed;
+}
+
 const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ctx.playerPool();
 
 export function newJoinCode() {
@@ -1785,14 +1825,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (team.ownerId !== userId && !isComm(l)) return forbidden();
         const gone = team.ownerId;
         if (gone && l.liveCards?.[gone]) { const cards = { ...l.liveCards }; delete cards[gone]; l.liveCards = cards; }
-        if (l.draft.status === 'setup') {
-          l.teams = l.teams.filter((t) => t.id !== team.id);
-          l.draft.order = l.draft.order.filter((tid) => tid !== team.id);
-          l.bowlOffers = (l.bowlOffers ?? []).filter((o) => o.fromTeam !== team.id && o.toTeam !== team.id);
-          if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
-          return;
-        }
-        dropOwner(l, team);
+        leaveTeam(l, team);
       });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {

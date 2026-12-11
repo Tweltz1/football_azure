@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SignInPrompt, useJunk } from './JunkApp';
-import { deleteAccount, deleteSavedSearch, getMember, junkSignOut as signOut, myContactMessages, myItems, savedSearches, setCurbsyName, sendPhoneCode, checkPhoneCode } from './junkApi';
+import { deleteAccount, deleteAppData, deleteSavedSearch, getMember, junkSignOut as signOut, myContactMessages, myItems, savedSearches, setCurbsyName, sendPhoneCode, checkPhoneCode } from './junkApi';
+import { APP_DATA_NOTE, otherAppNames } from '../sharedApps';
 import { ItemCard } from './Browse';
 import { IconBox, IconClose, IconPlus } from './icons';
 import { ContactSheet, MemberBadges, StandingNotice, starsLabel } from './Safety';
@@ -181,10 +182,12 @@ export default function Me() {
     myContactMessages().then((list) => setNotes(Array.isArray(list) ? list : [])).catch(() => {});
   }, [me]);
 
-  const removeAccount = async () => {
-    setDeleting(true);
+  // everything: every app's data and the shared sign-in. Otherwise only Curbsy's data; the sign-in stays for the other apps.
+  const removeAccount = async (everything) => {
+    setDeleting(everything ? 'all' : 'app');
     try {
-      await deleteAccount();
+      if (everything) await deleteAccount();
+      else await deleteAppData('curbsy');
       await signOut();
     } catch (err) {
       setError(err.message);
@@ -289,7 +292,7 @@ export default function Me() {
         <button type="button" className="jk-row-btn" onClick={() => setBusiness(true)}>Advertise your business on Curbsy</button>
         <a className="jk-row-btn" href="https://weltzcraft.com/curbsy/terms">Terms of Use</a>
         <a className="jk-row-btn" href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>
-        <button type="button" className="jk-row-btn jk-danger-text" onClick={() => setConfirm(true)}>Delete my account</button>
+        <button type="button" className="jk-row-btn jk-danger-text" onClick={() => setConfirm(true)}>Delete account</button>
       </div>
       <StudioCredit />
 
@@ -315,9 +318,10 @@ export default function Me() {
           <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Delete account" onClick={(e) => e.stopPropagation()}>
             <h2>Delete your account?</h2>
             <p className="jk-muted">
-              Your listings, photos and messages are deleted, and so is your sign-in. This also removes the account from
-              Hood League and Weltzcraft Games, since they share it. This can't be undone.
+              Curbsy shares one sign-in with {otherAppNames('curbsy')}. You can delete only your Curbsy data and keep
+              using the others. {APP_DATA_NOTE.curbsy}
             </p>
+            <p className="jk-muted">Delete everything removes your sign-in and your data in every app. Either way, this can't be undone.</p>
             {plus && plus.plus && (
               <p className="jk-muted">
                 <strong>Deleting your account doesn't cancel Curbsy Plus.</strong> Apple bills it, so cancel it first in
@@ -325,8 +329,11 @@ export default function Me() {
                 <button type="button" className="jk-link" onClick={() => manageSubscription()}>Manage subscription</button>
               </p>
             )}
-            <button type="button" className="jk-btn jk-btn-danger jk-full" disabled={deleting} onClick={removeAccount}>
-              {deleting ? 'Deleting…' : 'Delete everything'}
+            <button type="button" className="jk-btn jk-btn-danger-outline jk-full" disabled={!!deleting} onClick={() => removeAccount(false)}>
+              {deleting === 'app' ? 'Deleting…' : 'Delete my Curbsy data'}
+            </button>
+            <button type="button" className="jk-btn jk-btn-danger jk-full" disabled={!!deleting} onClick={() => removeAccount(true)}>
+              {deleting === 'all' ? 'Deleting…' : 'Delete everything'}
             </button>
             <button type="button" className="jk-btn jk-full" onClick={() => setConfirm(false)}>Cancel</button>
           </div>

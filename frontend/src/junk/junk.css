@@ -121,6 +121,7 @@
 .jk-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
 .jk-btn-primary { --b: var(--jk-accent); background: var(--b); --bc: var(--jk-accent); border-color: var(--bc); color: var(--jk-accent-ink); }
 .jk-btn-danger { --b: var(--jk-danger); background: var(--b); --bc: var(--jk-danger); border-color: var(--bc); color: #fff; }
+.jk-btn-danger-outline { background: transparent; border-color: var(--jk-danger); color: var(--jk-danger); }
 .jk-btn-icon { width: 48px; padding: 0; flex: none; }
 .jk-full { width: 100%; }
 .jk-grow { flex: 1; }

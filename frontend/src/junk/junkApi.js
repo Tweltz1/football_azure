@@ -70,7 +70,7 @@ const call = async (method, path, body, retried = false) => {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(`${API_BASE}/junk/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${API_BASE}/${path.startsWith('/') ? path.slice(1) : `junk/${path}`}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (error) {
     throw new Error('No connection. Check your internet and try again.');
   }
@@ -111,7 +111,10 @@ export const editMessage = (itemId, otherId, id, body) => call('POST', msgPath(i
 export const unsendMessage = (itemId, otherId, id) => call('POST', msgPath(itemId, otherId, id), { unsend: true });
 export const MESSAGE_UNSEND_MS = 2 * 60_000;
 export const MESSAGE_EDIT_MS = 15 * 60_000;
-export const deleteAccount = () => call('DELETE', 'account');
+// The sign-in is shared by Hood League, Weltzcraft Games, Curbsy, Fantasy Playoff Showdown and Stork View.
+// deleteAppData clears one app's data and keeps the sign-in; deleteAccount clears every app's data and the sign-in.
+export const deleteAccount = () => call('DELETE', '/me/account');
+export const deleteAppData = (app) => call('DELETE', `/me/apps/${encodeURIComponent(app)}`);
 // "I'm on my way" claims (see trip.js).
 // pieces: on a multi-item post, the ids of the things you're coming for (leave out to take all that's left).
 // holdMin: "Hold it for me" minutes before heading over (leave out for leaving now).

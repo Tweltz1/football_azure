@@ -110,6 +110,7 @@ html.pa-html button, html.pa-html input { font-family: inherit; }
 html.pa-html:has(.pa-welcome), html.pa-html:has(.pa-welcome) body { background: #0e1630; }
 .pa-btn-gold { background: linear-gradient(180deg, var(--pa-gold-2), var(--pa-gold)); color: var(--pa-gold-ink); }
 .pa-btn-danger { background: var(--pa-red); color: #fff; }
+.pa-btn-danger-outline { background: transparent; color: var(--pa-red); border: 1px solid var(--pa-red); }
 .pa-btn-plain { background: var(--pa-card-strong); color: var(--pa-text); border: 1px solid var(--pa-line); }
 .pa-text-btn { background: none; border: none; box-shadow: none; color: var(--pa-gold); font-weight: 600; font-size: 0.98rem; padding: 8px 4px; min-height: 40px; }
 .pa-welcome .pa-text-btn { color: rgba(235, 240, 255, 0.85) !important; }
@@ -243,6 +244,7 @@ html.pa-html:not(.playoff-light) .pa-segment button.is-on { background: #636366;
 .pa-delete { display: grid; gap: 8px; align-items: start; }
 .pa-delete p { margin: 0; color: var(--pa-muted); font-size: 0.88rem; line-height: 1.4; }
 .pa-delete-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pa-delete-wide { grid-column: 1 / -1; }
 .pa-footer { text-align: center; color: var(--pa-muted); font-size: 0.76rem; margin: 4px 0 0; }
 
 /* ---- The league page inside the app ------------------------------------------- */
