@@ -7,11 +7,9 @@
 // onnxruntime-web 1.20.1), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
 // against the SHA-256 below. Rule: ../_shared/photoVerdict.ts.
 // Only the api function calls this, with the service role key. POST a JPEG -> { verdict, parts, nsfw, ms }.
-import * as tf from 'npm:@tensorflow/tfjs@4.22.0';
-import { setWasmPaths } from 'npm:@tensorflow/tfjs-backend-wasm@4.22.0';
-import { load, type NSFWJS } from 'npm:nsfwjs@4.3.0/core';
-import { MobileNetV2Model } from 'npm:nsfwjs@4.3.0/models/mobilenet_v2';
-import wasmB64 from './wasmSimd.ts';
+// vendor.mjs is built from pinned npm packages by vendor/build.mjs (deploy-supabase.yml runs it before deploying).
+// @ts-types="./vendor.d.ts"
+import { tf, setWasmPaths, loadNsfw, MobileNetV2Model, tfWasmB64 } from './vendor.mjs';
 import { decodeJpeg } from './pixels.ts';
 import { nudenetDetect, nudenetSession } from './nudenet.ts';
 import { photoVerdict, type NsfwScores } from '../_shared/photoVerdict.ts';
@@ -33,17 +31,26 @@ async function stored(name: string) {
   if (hash !== SHA256[name]) throw new Error(`model file ${name}: wrong checksum`);
   return bytes;
 }
-type Models = { nsfw: NSFWJS; nude: Awaited<ReturnType<typeof nudenetSession>> };
+// deno-lint-ignore no-explicit-any
+type Models = { nsfw: any; nude: Awaited<ReturnType<typeof nudenetSession>> };
 let models: Promise<Models> | null = null;
 function getModels() {
   models ??= (async () => {
     const files = Promise.all([stored('320n.onnx'), stored('ort-wasm-simd-threaded.wasm')]);
+    // vendor.mjs hides Deno's `process`, so TensorFlow.js finds no platform of its own: give it Deno's.
+    if (!tf.env().platform) {
+      tf.setPlatform('deno', {
+        fetch: (u: string, init?: RequestInit) => fetch(u, init), now: () => performance.now(),
+        encode: (t: string) => new TextEncoder().encode(t), decode: (b: Uint8Array, enc: string) => new TextDecoder(enc).decode(b),
+        isTypedArray: (a: unknown) => ArrayBuffer.isView(a) && !(a instanceof DataView), setTimeoutCustom: (f: () => void, d: number) => setTimeout(f, d),
+      });
+    }
     tf.env().set('WASM_HAS_MULTITHREAD_SUPPORT', false);
-    const url = `data:application/wasm;base64,${wasmB64}`;
+    const url = `data:application/wasm;base64,${tfWasmB64}`;
     setWasmPaths({ 'tfjs-backend-wasm.wasm': url, 'tfjs-backend-wasm-simd.wasm': url, 'tfjs-backend-wasm-threaded-simd.wasm': url }, true);
     await tf.setBackend('wasm');
     await tf.ready();
-    const nsfw = await load('MobileNetV2', { modelDefinitions: [MobileNetV2Model] });
+    const nsfw = await loadNsfw('MobileNetV2', { modelDefinitions: [MobileNetV2Model] });
     const [onnx, ortWasm] = await files;
     return { nsfw, nude: await nudenetSession(onnx, ortWasm) };
   })().catch((e) => { models = null; throw e; });
@@ -64,7 +71,7 @@ Deno.serve(async (req) => {
     const pixels = tf.tensor3d(img.data, [img.height, img.width, 3], 'int32');
     const preds = await m.nsfw.classify(pixels, 5).finally(() => pixels.dispose());
     const nsfw: NsfwScores = {};
-    for (const p of preds) nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
+    for (const p of preds as { className: keyof NsfwScores; probability: number }[]) nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
     const keep = Object.fromEntries(Object.entries(parts).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05));
     return Response.json({ verdict: photoVerdict(parts, nsfw), parts: keep, nsfw, ms: Math.round(performance.now() - started) });
   } catch (e) {
