@@ -5,6 +5,7 @@
 // With SUPABASE_URL + SERVICE_KEY + ANON_KEY + SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID it also runs the full
 // chat flow on the live server: a throwaway account sends one safe and one explicit photo to a throwaway league.
 import fs from 'node:fs';
+import { jpegSize } from '../supabase/functions/_shared/jpegSize.ts';
 
 const { CHECK_URL, CHECK_KEY, SUPABASE_URL, SERVICE_KEY, ANON_KEY, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_ID, LABEL = 'check' } = process.env;
 const UA = 'photo-filter-test/1.0 (GitHub Actions; automated moderation test)';
@@ -63,6 +64,9 @@ async function samplesFor(kind, term) {
     const jpeg = await bytes(f.url);
     await sleep(1000);
     if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
+    // The app shrinks every photo to 1280 px; Wikimedia sends small originals as they are, so skip big ones.
+    const size = jpegSize(jpeg);
+    if (!size || Math.max(size.w, size.h) > 1280) { console.log(`INFO  skipped (${size ? `${size.w}x${size.h}` : 'no size'}): ${f.title.slice(0, 60)}`); continue; }
     const file = `${IMG_DIR}/${kind}-${Math.random().toString(36).slice(2)}.jpg`;
     fs.writeFileSync(file, jpeg);
     out.push({ kind, term, title: f.title, file });
