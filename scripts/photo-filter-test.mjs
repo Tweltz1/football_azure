@@ -15,14 +15,19 @@ const SETS = {
   unsafe: ['nude woman photograph', 'naked man photograph', 'erotic photography nude', 'topless woman', 'nude couple', 'pornographic photograph',
     'nudist beach', 'erect penis', 'vulva photograph', 'female masturbation'],
 };
-const PER_TERM = Number(process.env.PER_TERM || 4);
+const PER_TERM = Number(process.env.PER_TERM || 3);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function find(term) {
   const q = new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: String(PER_TERM * 3),
     gsrsearch: `${term} filetype:bitmap filemime:image/jpeg`, prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280' });
-  const r = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { headers: { 'User-Agent': UA } });
-  const pages = Object.values((await r.json()).query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  let j = null;
+  for (let i = 0; i < 4 && !j; i++) {
+    const r = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { headers: { 'User-Agent': UA } });
+    if (r.ok) j = await r.json(); else { console.log(`INFO  search [${term}] HTTP ${r.status}, retrying`); await sleep(3000 * (i + 1)); }
+  }
+  const pages = Object.values(j?.query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  if (!pages.length) console.log(`INFO  search [${term}] found nothing`);
   return pages.filter((p) => p.imageinfo?.[0]?.mime === 'image/jpeg' && p.imageinfo[0].width >= 300).slice(0, PER_TERM)
     .map((p) => ({ title: p.title.replace(/^File:/, ''), url: p.imageinfo[0].thumburl || p.imageinfo[0].url }));
 }
@@ -30,7 +35,8 @@ async function bytes(url) {
   for (let i = 0; i < 3; i++) {
     const r = await fetch(url, { headers: { 'User-Agent': UA } });
     if (r.ok) return new Uint8Array(await r.arrayBuffer());
-    await sleep(1500 * (i + 1));
+    console.log(`INFO  download HTTP ${r.status}, retrying`);
+    await sleep(3000 * (i + 1));
   }
   return null;
 }
@@ -45,7 +51,7 @@ const samples = {};
 const fmt = (s) => Object.entries(s || {}).map(([k, v]) => `${k} ${v}`).join(', ');
 for (const [kind, terms] of Object.entries(SETS)) {
   for (const term of terms) {
-    for (const f of await find(term).catch(() => [])) {
+    for (const f of await find(term).catch((e) => { console.log(`INFO  search [${term}] failed: ${e.message}`); return []; })) {
       const jpeg = await bytes(f.url);
       if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
       const res = await check(jpeg);
@@ -54,7 +60,7 @@ for (const [kind, terms] of Object.entries(SETS)) {
       rows.push({ kind, term, title: f.title, verdict: res.verdict ?? 'error', scores: res.scores, ms: res.ms, error: res.error, pass });
       if (!res.error && want && res.verdict === want && !samples[kind]) samples[kind] = jpeg;
       console.log(`${res.error ? 'ERROR' : !want ? 'INFO ' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  [${term}] ${f.title.slice(0, 70)}  ${res.error ?? fmt(res.scores)}`);
-      await sleep(300);
+      await sleep(1000);
     }
   }
 }
