@@ -341,7 +341,7 @@
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
   padding: 6px 8px calc(var(--jk-safe-bottom) + 6px);
   background: var(--jk-surface);
@@ -958,14 +958,6 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-answering { margin: 0 16px 8px; }
 
 /* "Looking for" posts */
-.jk-wants { margin: 4px 16px 12px; padding: 12px; border-radius: 14px; background: var(--jk-surface-2); border: 1px solid var(--jk-line); }
-.jk-wants-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.jk-wants-head h2 { font-size: 16px; font-weight: 800; margin: 0; }
-.jk-wants-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.jk-wants-list li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--jk-surface, #fff); }
-.jk-wants-list .jk-want-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
-.jk-wants-list .jk-want-text small { display: block; color: var(--jk-muted, #6b6b6b); }
-.jk-wants-list .jk-btn { flex: none; padding: 8px 12px; font-size: 14px; }
 .jk-want-form { display: grid; gap: 8px; margin-top: 10px; }
 .jk-want-form input, .jk-want-form select { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--jk-line); background: var(--jk-surface, #fff); color: inherit; }
 
@@ -1000,3 +992,32 @@ body.jk-body::before { background: #f5f3ee; }
 /* "Get listed" under the hauler list, and the business sign-up sheet (AdvertiseSheet in Plus.js). */
 .jk-hauler-join { justify-self: start; font-size: 14px; }
 .jk-advertise .jk-field input { font-size: 16px; }
+
+/* Requests tab ("Looking for") */
+.jk-req-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jk-req-head .jk-btn { padding: 9px 14px; font-size: 15px; }
+.jk-req-form { margin: 0 0 18px; padding: 14px; border-radius: 16px; background: var(--jk-surface); box-shadow: var(--jk-shadow); display: grid; gap: 10px; }
+.jk-req-form p { margin: 0; line-height: 1.4; }
+.jk-req-note { margin: 0 0 14px; }
+.jk-req-section { margin-bottom: 22px; }
+.jk-req-section .jk-list-head span { font-size: 14px; }
+.jk-req-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.jk-req-list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--jk-surface); box-shadow: var(--jk-shadow); }
+.jk-req-list .jk-want-text { flex: 1; min-width: 0; font-size: 16px; line-height: 1.35; }
+.jk-req-list .jk-want-text b { display: block; }
+.jk-req-list .jk-want-text small { display: block; margin-top: 2px; font-size: 13px; color: var(--jk-ink-3); }
+.jk-req-detail { display: block; font-size: 14px; color: var(--jk-ink-2, inherit); }
+.jk-req-list .jk-btn { flex: none; padding: 8px 12px; font-size: 14px; }
+.jk-req-hint { margin: -4px 0 10px; font-size: 14px; }
+.jk-req-skel { height: 64px; }
+.jk-req-teaser { display: flex; align-items: center; gap: 10px; margin: 4px 16px 14px; padding: 12px 14px; border-radius: 14px; background: var(--jk-surface); box-shadow: var(--jk-shadow); color: inherit; font-size: 15px; }
+.jk-req-teaser span { flex: 1; }
+.jk-req-teaser b { color: var(--jk-accent); font-weight: 700; }
+.jk-offer-list { display: grid; gap: 8px; margin: 14px 0; }
+.jk-offer { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 14px; border: 2px solid transparent; background: var(--jk-surface-2); color: inherit; font: inherit; text-align: left; min-height: 64px; }
+.jk-offer.is-on { border-color: var(--jk-accent); }
+.jk-offer img, .jk-offer-nophoto { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--jk-line); }
+.jk-offer-title { font-weight: 650; }
+.jk-offer-note { width: 100%; font: inherit; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--jk-line); background: var(--jk-surface); color: inherit; margin-bottom: 12px; }
+.jk-offer-actions { display: grid; gap: 8px; }
+.jk-offer-actions .jk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

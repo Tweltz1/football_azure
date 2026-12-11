@@ -169,6 +169,8 @@ export interface JunkStore extends ClaimStore, PlusStore {
   wantsNear(lat: number, lng: number, km: number, limit: number): Promise<(JunkWant & { km: number })[]>;
   closeWant(id: string, at: string): Promise<void>;
   countWantsSince(ownerId: string, since: string): Promise<number>;
+  /** Your open wants from the last `since` on, newest first. */
+  openWantsOf(ownerId: string, since: string): Promise<JunkWant[]>;
   /** Phone check (junkPhone.ts): codes texted since a time, by this account or to this number (hash). */
   countPhoneSendsSince(q: { userId?: string; phoneHash?: string }, since: string): Promise<number>;
   logPhoneSend(userId: string, phoneHash: string, at: string): Promise<void>;
@@ -298,6 +300,10 @@ const PHONE_SENDS_ALL_PER_DAY = 40;
 // "Looking for" posts: how far they reach and how many a person can post a day.
 const WANT_KM = 16;
 const WANTS_PER_DAY = 5;
+/** Open "Looking for" requests at once: 2 free, 5 with Plus. Requests close on their own after WANT_DAYS. */
+export const FREE_OPEN_WANTS = 2;
+export const PLUS_OPEN_WANTS = 5;
+export const WANT_DAYS = 30;
 const ok = (body?: unknown): Res => ({ status: 200, body });
 const bad = (message: string): Res => ({ status: 400, body: message });
 const needSignIn: Res = { status: 401, body: 'Sign in first.' };
@@ -319,6 +325,9 @@ const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * 86_
  * The name others see: the first name from the sign-in, never an email address (Apple sign-in often gives no
  * name, and the privacy policy promises others only see a first name or a name the person picked).
  */
+/** "Dresser" reads as "dresser" mid-sentence; names and all-caps words ("IKEA desk", "TV") stay as typed. */
+export const midSentence = (title: string) => (/^[A-Z][a-z]/.test(title) && !/^[A-Z][a-z]+ [A-Z]/.test(title) ? title[0].toLowerCase() + title.slice(1) : title);
+
 export function publicName(raw: unknown): string {
   const s = str(raw, 80);
   if (!s || s.includes('@')) return '';
@@ -795,6 +804,15 @@ export async function junkRoute(
    * app says it can show the sheet itself (X-Curbsy-Terms: 2).
    */
   let crowdedDevice = false;
+  /** Conversations you started in the last day (a few a day for brand-new accounts, so bots can't message everyone). */
+  const startedToday = async (mine: JunkMessage[]) => {
+    const since = daysAgo(now, 1);
+    const firsts = new Map<string, JunkMessage>();
+    for (const m of mine) firsts.set(`${m.itemId}/${m.fromId === me ? m.toId : m.fromId}`, m); // oldest wins (list is newest first)
+    let n = 0;
+    for (const m of firsts.values()) if (m.fromId === me && m.createdAt >= since) n += 1;
+    return n;
+  };
   const gate = async (strict = false): Promise<Res | null> => {
     const m = await store.member(me);
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
@@ -924,6 +942,12 @@ export async function junkRoute(
     const stop = await gate();
     if (stop) return stop;
     if (await store.countWantsSince(me, daysAgo(now, 1)) >= WANTS_PER_DAY) return { status: 429, body: 'You\'ve asked for a lot today. Try again tomorrow.' };
+    const openLimit = (await plusUntil(store, me, now)) ? PLUS_OPEN_WANTS : FREE_OPEN_WANTS;
+    if ((await store.openWantsOf(me, daysAgo(now, WANT_DAYS))).length >= openLimit) {
+      return { status: 409, body: openLimit === PLUS_OPEN_WANTS
+        ? `You have ${PLUS_OPEN_WANTS} open requests. Close one to ask for something else.`
+        : `You have ${FREE_OPEN_WANTS} open requests. Close one, or get Curbsy Plus for up to ${PLUS_OPEN_WANTS}.` };
+    }
     const title = str(body.title, 60);
     const note = longStr(body.note, 300);
     const spot = readSpot(body);
@@ -935,6 +959,47 @@ export async function junkRoute(
     const want: JunkWant = { id: ctx.newId(), ownerId: me, ownerName: myName, title, note, category, lat: fuzz(spot.lat), lng: fuzz(spot.lng), status: 'open', createdAt: nowIso };
     await store.addWant(want);
     return ok({ id: want.id, title, note, category, ownerName: myName, mine: true, km: 0, createdAt: nowIso });
+  }
+  // Your own open requests, and how many you can have open.
+  if (section === 'wants' && a === 'mine' && !b && method === 'GET') {
+    const plus = !!(await plusUntil(store, me, now));
+    const list = await store.openWantsOf(me, daysAgo(now, WANT_DAYS));
+    return ok({
+      limit: plus ? PLUS_OPEN_WANTS : FREE_OPEN_WANTS, plus, plusLimit: PLUS_OPEN_WANTS,
+      wants: list.map((w) => ({ id: w.id, title: w.title, note: w.note, category: w.category, ownerName: w.ownerName, mine: true, km: 0, createdAt: w.createdAt })),
+    });
+  }
+  // "I have this": offer one of your listings to someone's request. It starts a chat about that listing.
+  if (section === 'wants' && a && b === 'offer' && method === 'POST') {
+    if (!UUID.test(a)) return notFound;
+    const want = await store.getWant(a);
+    if (!want || want.status !== 'open' || want.createdAt < daysAgo(now, WANT_DAYS)) return { status: 404, body: 'That request was closed.' };
+    if (want.ownerId === me) return bad('That\'s your own request.');
+    if ((await store.blocked(want.ownerId)).includes(me) || (await store.blocked(me)).includes(want.ownerId)) {
+      return { status: 403, body: 'You can\'t message this person.' };
+    }
+    const itemId = typeof body.itemId === 'string' && UUID.test(body.itemId) ? body.itemId : '';
+    const item = itemId ? await store.getItem(itemId) : null;
+    if (!item || item.ownerId !== me) return bad('Pick one of your listings.');
+    if (item.status !== 'available') return bad('That one isn\'t up for grabs right now.');
+    const extra = longStr(body.note, 300);
+    const stop = await gate();
+    if (stop) return stop;
+    if (extra) {
+      const rude = checkText(extra, CHAT_RULES);
+      if (rude) return bad(rude.reason);
+    }
+    const mine = await store.messagesFor(me, 500);
+    if (mine.some((m) => m.itemId === item.id && (m.toId === want.ownerId || m.fromId === want.ownerId))) {
+      return { status: 409, body: 'You already have a chat with them about this one. Check Messages.' };
+    }
+    if (await startedToday(mine) >= (await newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
+      return { status: 429, body: 'That\'s a lot of new conversations today. Try again tomorrow.' };
+    }
+    const text = `I saw you're looking for ${midSentence(want.title)}. I have this ${midSentence(item.title)} if you want it.${extra ? ` ${extra}` : ''}`;
+    const msg: JunkMessage = { id: ctx.newId(), itemId: item.id, fromId: me, toId: want.ownerId, fromName: myName, body: text, createdAt: nowIso, readAt: null };
+    await store.addMessage(msg);
+    return ok({ itemId: item.id, otherId: want.ownerId });
   }
   if (section === 'wants' && a && b === 'close' && method === 'POST') {
     if (!UUID.test(a)) return notFound;
@@ -1432,7 +1497,9 @@ export async function junkRoute(
       if (msgs.some((m) => m.toId === me && !m.readAt)) await store.markRead(me, a, other, nowIso);
       return ok({
         item: item ? itemOut(deps, item, me) : null,
-        otherName: msgs.find((m) => m.fromId === other)?.fromName || (item?.ownerId === other ? item.ownerName : 'Neighbor'),
+        otherName: msgs.find((m) => m.fromId === other)?.fromName || (item?.ownerId === other ? item.ownerName : '')
+          // You offered something for their request and they haven't answered yet: the name on their request.
+          || (await store.member(other))?.name || (await store.openWantsOf(other, daysAgo(now, WANT_DAYS)))[0]?.ownerName || 'Neighbor',
         messages: msgs.map(messageOut),
       });
     }
@@ -1456,12 +1523,7 @@ export async function junkRoute(
       // Starting a new conversation: a few a day for brand-new accounts, so bots can't message everyone.
       const mine = await store.messagesFor(me, 500);
       if (!mine.some((m) => m.itemId === a && (m.fromId === other || m.toId === other))) {
-        const started = new Set<string>();
-        const since = daysAgo(now, 1);
-        const firsts = new Map<string, JunkMessage>();
-        for (const m of mine) firsts.set(`${m.itemId}/${m.fromId === me ? m.toId : m.fromId}`, m); // oldest wins (list is newest first)
-        for (const [k, m] of firsts) if (m.fromId === me && m.createdAt >= since) started.add(k);
-        if (started.size >= (await newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
+        if (await startedToday(mine) >= (await newAccount() ? NEW_CHATS_PER_DAY : CHATS_PER_DAY)) {
           return { status: 429, body: 'That\'s a lot of new conversations today. Try again tomorrow.' };
         }
       }

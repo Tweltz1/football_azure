@@ -149,6 +149,7 @@ function world(detection: JunkDetection | null = null) {
     async getWant(id) { return wants.find((w) => w.id === id) ?? null; },
     async wantsNear(lat, lng, km, limit) { return wants.filter((w) => w.status === 'open').map((w) => ({ ...w, km: distanceKm(lat, lng, w.lat, w.lng) })).filter((w) => w.km <= km).slice(0, limit); },
     async closeWant(id) { const w = wants.find((x) => x.id === id); if (w) w.status = 'closed'; },
+    async openWantsOf(ownerId, since) { return wants.filter((w) => w.ownerId === ownerId && w.status === 'open' && w.createdAt >= since).reverse(); },
     async countWantsSince(ownerId, since) { return wants.filter((w) => w.ownerId === ownerId && w.createdAt >= since).length; },
     async addLabelFix(f) { labelFixes.push(clone(f)); },
     async countLabelFixesSince(userId, since) { return labelFixes.filter((f) => f.userId === userId && f.createdAt >= since).length; },
@@ -1147,6 +1148,63 @@ test('"Looking for" posts: ask, neighbors see it, posting one tells the asker, a
   assert.equal((await w.call(ALICE, 'POST', `junk/wants/${want.id}/close`, {}))?.status, 404, 'only the asker can close it');
   assert.equal((await w.call(BOB, 'POST', `junk/wants/${want.id}/close`, {}))?.status, 200);
   assert.equal(((await w.call(null, 'GET', 'junk/wants', undefined, NORTH))?.body as unknown[]).length, 0);
+});
+
+test('"Looking for": 2 open requests free, 5 with Plus; closing one frees a spot', async () => {
+  const w = world();
+  const ask = (who: string, title: string) => w.call(who, 'POST', 'junk/wants', { title, ...HOME });
+  assert.equal((await ask(BOB, 'Crib'))?.status, 200);
+  assert.equal((await ask(BOB, 'Boxes'))?.status, 200);
+  const third = await ask(BOB, 'Lamp');
+  assert.equal(third?.status, 409);
+  assert.match(String(third?.body), /Curbsy Plus/);
+  const mine = (await w.call(BOB, 'GET', 'junk/wants/mine'))?.body as { limit: number; plus: boolean; wants: { id: string; title: string }[] };
+  assert.equal(mine.limit, 2);
+  assert.equal(mine.plus, false);
+  assert.deepEqual(mine.wants.map((x) => x.title), ['Boxes', 'Crib']);
+  assert.equal((await w.call(BOB, 'POST', `junk/wants/${mine.wants[0].id}/close`, {}))?.status, 200);
+  assert.equal((await ask(BOB, 'Lamp'))?.status, 200, 'closing one frees a spot');
+  // Requests older than 30 days closed on their own and don't count.
+  w.tick(31 * 86_400_000);
+  assert.equal(((await w.call(BOB, 'GET', 'junk/wants/mine'))?.body as { wants: unknown[] }).wants.length, 0);
+  assert.equal((await w.call(null, 'GET', 'junk/wants/mine'))?.status, 401);
+
+  const p = world();
+  await p.call(BOB, 'POST', 'junk/purchases', { transactions: [plusFor(BOB)] });
+  assert.equal(((await p.call(BOB, 'GET', 'junk/wants/mine'))?.body as { limit: number }).limit, 5);
+  for (const t of ['Desk', 'Chair', 'Rug', 'Bike', 'Sled']) assert.equal((await p.call(BOB, 'POST', 'junk/wants', { title: t, ...HOME }))?.status, 200, t);
+  p.tick(86_400_000 + 1000);
+  const sixth = await p.call(BOB, 'POST', 'junk/wants', { title: 'Tent', ...HOME });
+  assert.equal(sixth?.status, 409, 'Plus tops out at 5 open');
+  assert.doesNotMatch(String(sixth?.body), /get Curbsy Plus/);
+});
+
+test('"I have this": offer one of your listings to a request, which starts a chat the asker can answer', async () => {
+  const w = world();
+  const want = (await w.call(BOB, 'POST', 'junk/wants', { title: 'Dresser', ...HOME }))?.body as { id: string };
+  const dresser = await w.post(ALICE, { title: 'Oak dresser' });
+  const carls = await w.post(CARL, { title: 'Lamp' });
+  const offer = (who: string, itemId: string, note?: string) => w.call(who, 'POST', `junk/wants/${want.id}/offer`, { itemId, ...(note ? { note } : {}) });
+  assert.equal((await offer(ALICE, carls.id))?.status, 400, 'only your own listing');
+  assert.equal((await offer(BOB, dresser.id))?.status, 400, 'not your own request');
+  const res = await offer(ALICE, dresser.id, 'Pick up any evening.');
+  assert.equal(res?.status, 200, String(res?.body));
+  assert.deepEqual(res?.body, { itemId: dresser.id, otherId: BOB });
+  const msg = w.messages.find((m) => m.itemId === dresser.id && m.toId === BOB);
+  assert.ok(msg);
+  assert.match(msg!.body, /looking for dresser\. I have this oak dresser if you want it\. Pick up any evening\./);
+  assert.equal((await offer(ALICE, dresser.id))?.status, 409, 'once per listing');
+  assert.equal(((await w.call(ALICE, 'GET', `junk/chat/${dresser.id}/${BOB}`))?.body as { otherName: string }).otherName, 'Bob', 'the chat shows who asked');
+  // The asker can answer in that chat, and then the poster can reply.
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${dresser.id}/${ALICE}`, { body: 'Yes please!' }))?.status, 200);
+  assert.equal((await w.call(ALICE, 'POST', `junk/chat/${dresser.id}/${BOB}`, { body: 'Great' }))?.status, 200);
+  // Blocked people can't offer, and closed requests can't take offers.
+  const lamp2 = await w.post(CARL, { title: 'Dresser too' });
+  await w.call(BOB, 'POST', 'junk/block', { userId: CARL });
+  assert.equal((await offer(CARL, lamp2.id))?.status, 403);
+  await w.call(BOB, 'POST', `junk/wants/${want.id}/close`, {});
+  const other = await w.post(ALICE, { title: 'Second dresser' });
+  assert.equal((await offer(ALICE, other.id))?.status, 404);
 });
 
 test('contact messages come back with their replies', async () => {

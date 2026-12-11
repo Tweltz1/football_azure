@@ -355,7 +355,7 @@ export default function PostItem() {
   return (
     <main className="jk-page jk-post">
       <div className="jk-topbar">
-        <BackButton to={editing ? `/junk/item/${id}` : '/junk'} />
+        <BackButton to={editing ? `/junk/item/${id}` : answering ? '/junk/requests' : '/junk'} />
         <h1>{editing ? 'Edit listing' : 'Give something away'}</h1>
       </div>
       {answering && <p className="jk-notice jk-answering" role="status">{answering.who} is looking for <b>{answering.title}</b>. Post yours and we'll message them.</p>}

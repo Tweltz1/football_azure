@@ -8,12 +8,13 @@ import { onAlertOpen, onStoreUpdates, refreshAlerts, syncPurchases } from './sto
 import { PlusSheet } from './Plus';
 import { LovingPrompt } from './loving';
 import { refreshTripToken, startTrip, stopTrip } from './trip';
-import { IconBack, IconCar, IconChat, IconClose, IconGrid, IconPlus, IconUser } from './icons';
+import { IconBack, IconCar, IconChat, IconClose, IconGrid, IconMegaphone, IconPlus, IconUser } from './icons';
 import Browse from './Browse';
 import ItemPage from './ItemPage';
 import PostItem from './PostItem';
 import { Chat, Inbox } from './Messages';
 import Me from './Me';
+import Requests from './Wants';
 import './junk.css';
 
 // The Junk App: free stuff people near you are giving away. Lives at /junk on the website and is what
@@ -82,6 +83,7 @@ function TabBar({ unread }) {
   return (
     <nav className="jk-tabbar" aria-label="Curbsy">
       <NavLink to="/junk" end className={tab}><IconGrid /><span>Browse</span></NavLink>
+      <NavLink to="/junk/requests" className={tab}><IconMegaphone /><span>Requests</span></NavLink>
       <NavLink to="/junk/post" className="jk-tab jk-tab-post" aria-label="Post an item"><span className="jk-tab-post-dot"><IconPlus size={26} /></span></NavLink>
       <NavLink to="/junk/inbox" className={tab}>
         <span className="jk-tab-icon"><IconChat />{unread > 0 && <b className="jk-badge">{unread > 9 ? '9+' : unread}</b>}</span>
@@ -309,6 +311,7 @@ function Shell() {
           <Route path="/junk/inbox" element={<Inbox />} />
           <Route path="/junk/chat/:itemId/:otherId" element={<Chat />} />
           <Route path="/junk/me" element={<Me />} />
+          <Route path="/junk/requests" element={<Requests />} />
           <Route path="*" element={<Browse />} />
         </Routes>
         <TripBanner trip={showTrip} onDismiss={() => setDismissedTrip(trip.claim.id)} />
