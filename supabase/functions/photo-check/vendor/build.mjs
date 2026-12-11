@@ -12,8 +12,9 @@ await build({
   entryPoints: [path.join(here, 'entry.mjs')],
   outfile: path.join(here, '..', 'vendor.mjs'),
   bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'eof',
-  // ort.bundle.min.mjs has the WASM glue code inside (the plain build loads it from a file next to itself).
-  alias: { ORT_BUNDLE: path.join(nm, 'onnxruntime-web/dist/ort.bundle.min.mjs'),
+  // onnxruntime-web 1.18 is the last with a single-thread WASM (Supabase can't make shared memory) and keeps the
+  // WASM glue code inside this file.
+  alias: { ORT_BUNDLE: path.join(nm, 'onnxruntime-web/dist/esm/ort.wasm.min.js'),
     ...Object.fromEntries(['fs', 'path', 'crypto', 'worker_threads', 'perf_hooks', 'os', 'util', 'url'].flatMap((m) => [[m, shim], [`node:${m}`, shim]])) },
   plugins: [{ name: 'tf-wasm', setup(b) {
     b.onResolve({ filter: /^TF_WASM_B64$/ }, () => ({ path: 'tf-wasm', namespace: 'tf-wasm' }));
