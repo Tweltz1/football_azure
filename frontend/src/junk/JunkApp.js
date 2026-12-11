@@ -1,9 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { signIn, useAuth } from '../AuthContext';
 import { clockTime, distanceLabel, lastSpot, locate } from './device';
-import { getPlus, inbox as fetchInbox, myClaim, pendingReviews } from './junkApi';
-import { RateSheet } from './Safety';
+import { getMember, getPlus, inbox as fetchInbox, myClaim, pendingReviews, setTermsPrompt } from './junkApi';
+import { RateSheet, TermsSheet } from './Safety';
 import { onAlertOpen, onStoreUpdates, refreshAlerts, syncPurchases } from './store';
 import { PlusSheet } from './Plus';
 import { LovingPrompt } from './loving';
@@ -152,6 +152,29 @@ function Shell() {
   const navigate = useNavigate();
   const [legal, setLegal] = useState(null); // Terms or Privacy page open in the panel
   const closeLegal = useCallback(() => setLegal(null), []);
+  // The Terms sheet from any screen: when the server says the Terms need agreeing to (new, or changed since they
+  // last agreed), and once on opening Curbsy after the Terms change.
+  const [terms, setTerms] = useState(null); // { updated } while the sheet is open
+  const termsWaiters = useRef([]);
+  const askTerms = useCallback((updated = false) => new Promise((resolve) => {
+    termsWaiters.current.push(resolve);
+    setTerms((t) => t || { updated });
+  }), []);
+  const closeTerms = (agreed) => {
+    const waiters = termsWaiters.current;
+    termsWaiters.current = [];
+    setTerms(null);
+    waiters.forEach((resolve) => resolve(agreed));
+  };
+  useEffect(() => {
+    setTermsPrompt(() => askTerms(false));
+    return () => setTermsPrompt(null);
+  }, [askTerms]);
+  const meId = me ? me.userId : null;
+  useEffect(() => {
+    if (!meId) return;
+    getMember().then((m) => { if (m && m.termsUpdated) askTerms(true); }).catch(() => {});
+  }, [meId, askTerms]);
 
   // Any Terms or Privacy link in the app (sign-in, Me, the Terms check, Curbsy Plus…) opens the panel.
   useEffect(() => {
@@ -270,8 +293,8 @@ function Shell() {
     me, authLoading: loading, spot, spotError, locating, refreshSpot, radiusMi, setRadiusMi,
     askSignIn: (reason) => setSignInReason(reason || ''), refreshUnread, trip, setTrip, refreshTrip,
     plus, setPlus, refreshPlus, askPlus: (reason) => setPlusReason(reason || ''),
-    maxMiles: (plus && plus.maxMiles) || 25,
-  }), [me, loading, spot, spotError, locating, refreshSpot, radiusMi, refreshUnread, trip, refreshTrip, plus, refreshPlus]);
+    maxMiles: (plus && plus.maxMiles) || 25, askTerms,
+  }), [askTerms, me, loading, spot, spotError, locating, refreshSpot, radiusMi, refreshUnread, trip, refreshTrip, plus, refreshPlus]);
 
   const showTrip = trip && trip.claim && dismissedTrip !== trip.claim.id ? trip : null;
 
@@ -292,9 +315,10 @@ function Shell() {
         <TabBar unread={unread} />
         {signInReason !== null && !me && <SignInSheet reason={signInReason} onClose={() => setSignInReason(null)} />}
         {plusReason !== null && <PlusSheet reason={plusReason} onClose={() => setPlusReason(null)} />}
+        {terms && <TermsSheet updated={terms.updated} onDone={() => closeTerms(true)} onCancel={() => closeTerms(false)} />}
         {legal && <LegalPanel src={legal} onClose={closeLegal} />}
-        <LovingPrompt blocked={signInReason !== null || plusReason !== null || !!legal || toRate.length > 0} />
-        {me && toRate.length > 0 && !signInReason && plusReason === null && !legal && (
+        <LovingPrompt blocked={signInReason !== null || plusReason !== null || !!legal || !!terms || toRate.length > 0} />
+        {me && toRate.length > 0 && !signInReason && plusReason === null && !legal && !terms && (
           <RatePrompt pickup={toRate[0]} onDone={(id) => setToRate((list) => list.filter((p) => p.claimId !== id))} />
         )}
       </div>

@@ -9,7 +9,8 @@ import { CATEGORIES, distanceLabel, timeAgo } from './device';
  * gets a message about the new listing. Shown at the top of Browse (only the rough distance, never the spot).
  */
 export default function Wants() {
-  const { spot, me, askSignIn } = useJunk();
+  const { spot, me, askSignIn, askTerms } = useJunk();
+  const [needsTerms, setNeedsTerms] = useState(false);
   const navigate = useNavigate();
   const [wants, setWants] = useState([]);
   const [asking, setAsking] = useState(false);
@@ -28,7 +29,8 @@ export default function Wants() {
   if (!spot) return null;
 
   const ask = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
+    setNeedsTerms(false);
     if (!me) { askSignIn('Sign in to ask your neighbors for something.'); return; }
     if (title.trim().length < 2) { setNote('Say what you\'re looking for.'); return; }
     setBusy(true);
@@ -42,9 +44,14 @@ export default function Wants() {
       setNote('Posted. Neighbors who have one can post it for you, and you\'ll get a message.');
     } catch (err) {
       setNote(err.message);
+      setNeedsTerms(!!err.needsTerms);
     } finally {
       setBusy(false);
     }
+  };
+
+  const agreeThenAsk = async () => {
+    if (await askTerms()) ask();
   };
 
   const haveOne = (w) => {
@@ -82,6 +89,7 @@ export default function Wants() {
         </form>
       )}
       {note && <p className="jk-muted" role="status">{note}</p>}
+      {needsTerms && <button type="button" className="jk-btn jk-btn-primary" onClick={agreeThenAsk}>Read the Terms and agree</button>}
       {wants.length > 0 && (
         <ul className="jk-wants-list">
           {wants.slice(0, 6).map((w) => (
