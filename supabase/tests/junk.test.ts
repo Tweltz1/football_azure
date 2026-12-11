@@ -1434,7 +1434,7 @@ test('hold it for me: nothing is judged during the hold, then 5 minutes to get g
   assert.equal((await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(1)))?.status, 200);
 });
 
-test('need more time: holds can be added up to an hour in all, and "Leaving now" ends one', async () => {
+test('need more time: holds can be added up to 30 minutes in all, and "Leaving now" ends one', async () => {
   const w = world();
   const item = await w.post(ALICE);
   await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
@@ -1445,11 +1445,11 @@ test('need more time: holds can be added up to an hour in all, and "Leaving now"
   let c = (r?.body as { claim: HoldOut }).claim;
   assert.equal(c.held, true);
   assert.match(w.messages.at(-1)!.body, /more time/);
-  // And more, stacked on the hold, but never past an hour after the claim.
+  // And more, stacked on the hold, but never past 30 minutes after the claim (longer needs the poster's OK).
   r = await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 60 });
   c = (r?.body as { claim: HoldOut }).claim;
   const claimedAt = Date.parse(w.claims[0].createdAt);
-  assert.equal(Date.parse(c.heldUntil!) - claimedAt, 60 * MIN);
+  assert.equal(Date.parse(c.heldUntil!) - claimedAt, 30 * MIN);
   assert.equal(c.canHold, false);
   assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 15 }))?.status, 400, 'that is the longest');
   assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: -3 }))?.status, 400);
@@ -1470,6 +1470,75 @@ test('need more time: holds can be added up to an hour in all, and "Leaving now"
   w.tick(3 * MIN);
   await w.call(BOB, 'POST', 'junk/claim/ping', north(0.1));
   assert.equal(((await w.call(BOB, 'POST', 'junk/claim/done'))?.body as { claim: ClaimOut }).claim.state, 'picked_up');
+});
+
+test('ask for more time: the poster says yes (hold runs longer) or no (usual rules)', async () => {
+  type AskOut = HoldOut & { askMin: number; canAsk?: boolean };
+  const w = world();
+  const item = await w.post(ALICE);
+  // Old apps asking to hold an hour get 30 minutes.
+  let r = await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, { ...north(3), holdMin: 60 });
+  let c = (r?.body as { claim: AskOut }).claim;
+  assert.equal(Date.parse(c.heldUntil!) - Date.parse(w.claims[0].createdAt), 30 * MIN);
+  assert.equal(c.canAsk, true);
+  assert.equal(c.askMin, 0);
+  // Odd amounts aren't asked; 2 hours is.
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/ask', { min: 1000 }))?.status, 400);
+  r = await w.call(BOB, 'POST', 'junk/claim/ask', { min: 120 });
+  assert.equal(r?.status, 200);
+  c = (r?.body as { claim: AskOut }).claim;
+  assert.equal(c.askMin, 120);
+  assert.equal(c.canAsk, false, 'one request at a time');
+  assert.match(w.messages.at(-1)!.body, /about 2 hours longer/);
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/ask', { min: 60 }))?.status, 400);
+  // The poster sees the request; others don't.
+  const owner = (await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { claim: AskOut };
+  assert.equal(owner.claim.askMin, 120);
+  const other = (await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: AskOut };
+  assert.equal(other.claim.askMin, undefined);
+  // Only the poster answers.
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/more-time`, { yes: true }))?.status, 403);
+  // Yes: held 2 hours past the end of the 30-minute hold, and nothing is judged until then.
+  w.tick(10 * MIN);
+  const ans = (await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { claimId: w.claims[0].id, yes: true }))?.body as { claim: AskOut };
+  assert.equal(ans.claim.askMin, 0);
+  assert.equal(Date.parse(ans.claim.heldUntil!) - Date.parse(w.claims[0].createdAt), 150 * MIN);
+  assert.match(w.messages.at(-1)!.body, /hold it about 2 hours longer/);
+  assert.equal(w.messages.at(-1)!.toId, BOB);
+  assert.equal((await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { yes: true }))?.status, 409, 'already answered');
+  w.tick(130 * MIN);
+  let mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: AskOut };
+  assert.equal(mine.claim.state, 'active');
+  assert.equal(mine.claim.held, true);
+  // He can ask once more (up to 4 hours extra in all), then no more.
+  r = await w.call(BOB, 'POST', 'junk/claim/ask', { min: 240 });
+  assert.equal((r?.body as { claim: AskOut }).claim.askMin, 120, 'capped at what is left');
+  await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { yes: true });
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/ask', { min: 60 }))?.status, 400, 'that is the most extra time');
+  mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: AskOut };
+  assert.equal(Date.parse(mine.claim.heldUntil!) - Date.parse(w.claims[0].createdAt), 270 * MIN);
+
+  // No: the claim carries on under the usual rules and the hold ends on time.
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  await w2.call(BOB, 'POST', `junk/items/${item2.id}/claim`, { ...north(3), askMin: 60 });
+  assert.match(w2.messages.at(-1)!.body, /I can't make it right away. Could you hold it for me about 1 hour longer\?/);
+  assert.equal(w2.claims[0].askMin, 60);
+  assert.ok(w2.claims[0].holdUntil, 'held 30 minutes while the poster decides');
+  await w2.call(ALICE, 'POST', `junk/items/${item2.id}/more-time`, { yes: false });
+  assert.match(w2.messages.at(-1)!.body, /can't hold it that long/);
+  assert.equal(w2.claims[0].askMin, null);
+  w2.tick(37 * MIN);
+  mine = (await w2.call(BOB, 'GET', 'junk/claim'))?.body as { claim: AskOut };
+  assert.equal(mine.claim.state, 'released');
+
+  // On the way already: nothing to ask for.
+  const w3 = world();
+  const item3 = await w3.post(ALICE);
+  await w3.call(BOB, 'POST', `junk/items/${item3.id}/claim`, north(3));
+  w3.tick(MIN);
+  await w3.call(BOB, 'POST', 'junk/claim/ping', north(2.5));
+  assert.equal((await w3.call(BOB, 'POST', 'junk/claim/ask', { min: 60 }))?.status, 400);
 });
 
 test('holds: arriving early during a hold is fine, cancel and re-claim gets no fresh hold', async () => {

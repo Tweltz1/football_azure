@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { shareListing } from './share';
 import { useJunk } from './JunkApp';
 import {
-  blockUser, cancelClaim, claimItem, deleteItem, finishClaim, getItem, holdClaim, releaseClaim, reportItem, updateItem,
+  answerMoreTime, askMoreTime, blockUser, cancelClaim, claimItem, deleteItem, finishClaim, getItem, holdClaim, releaseClaim, reportItem, updateItem,
 } from './junkApi';
 import { categoryIcon, categoryLabel, clockTime, conditionLabel, distanceLabel, handoffLabel, locate, timeAgo } from './device';
 import PieceThumb from './PieceThumb';
@@ -14,11 +14,14 @@ import { HaulerCard } from './Plus';
 const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away' };
 /** Close enough to the item to tap "Got it" (the server agrees at 0.6 km). */
 const NEAR_KM = 0.6;
-/** "Hold it for me" choices, in minutes (the server allows up to an hour after the claim in all). */
-const HOLDS = [[15, '15 min'], [30, '30 min'], [60, '1 hour']];
+/** "Hold it for me" choices, in minutes (on your own, up to 30 minutes after the claim in all). */
+const HOLDS = [[15, '15 min'], [30, '30 min']];
+/** Longer than that: "Ask for more time", which the poster says yes or no to. */
+const ASKS = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours']];
+const hoursLabel = (min) => (min < 60 ? `${min} min` : min === 60 ? '1 hour' : `${Math.round(min / 30) / 2} hours`);
 
 /** What's going on with an "I'm on my way" claim, for whoever is looking. */
-function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
+function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow, onAnswer }) {
   if (!claim) return null;
   if (claim.mine && !claim.open) {
     if (claim.state === 'picked_up' || claim.state === 'cancelled') return null;
@@ -41,9 +44,10 @@ function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
             <strong>Held for you until {clockTime(claim.heldUntil)}</strong>
             <span>Head over by then. {item ? item.ownerName : 'The poster'} knows you're coming a bit later.</span>
             <small>After that you have 5 minutes to get going, or it goes back up for grabs.</small>
+            {claim.askMin > 0 && <small>You asked to hold it about {hoursLabel(claim.askMin)} longer. Waiting for {item ? item.ownerName : 'the poster'} to answer.</small>}
             <div className="jk-trip-actions">
               <button type="button" className="jk-link-btn" disabled={busy} onClick={onLeaveNow}>Leaving now</button>
-              {claim.canHold && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
+              {(claim.canHold || claim.canAsk) && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
             </div>
           </>
         ) : (
@@ -54,7 +58,7 @@ function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
               ? <small>Start heading over by {clockTime(claim.startBy)}, or it goes back up for grabs. Keep location on for Curbsy.</small>
               : <small>Keep location on for Curbsy. If you stop heading here, the claim is released so someone else can grab it.</small>}
             <div className="jk-trip-actions">
-              {claim.startBy && claim.canHold && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
+              {claim.startBy && (claim.canHold || claim.canAsk) && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
               {item && <button type="button" className="jk-link jk-share-trip" onClick={() => shareTrip(item, claim)}>Share my trip with a friend</button>}
             </div>
           </>
@@ -72,6 +76,15 @@ function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
             ? <><strong>{claim.claimerName} is coming a bit later</strong><span>Heading over around {clockTime(claim.heldUntil)}. If they don't, it goes back up for grabs.</span></>
             : <><strong>{claim.claimerName} is on the way</strong><span>About {claim.etaMin} min · {TREND[claim.trend] || 'on the way'}</span></>}
         <TrustLine card={claim.card} />
+        {claim.askMin > 0 && (
+          <div className="jk-trip-ask">
+            <span>{claim.claimerName} asked you to hold it about {hoursLabel(claim.askMin)} longer.</span>
+            <div className="jk-trip-actions">
+              <button type="button" className="jk-btn jk-btn-primary" disabled={busy} onClick={() => onAnswer(claim.id, true)}>Hold it</button>
+              <button type="button" className="jk-btn" disabled={busy} onClick={() => onAnswer(claim.id, false)}>Say no</button>
+            </div>
+          </div>
+        )}
         <button type="button" className="jk-link-btn" disabled={busy} onClick={onRelease}>Cancel their claim</button>
       </div>
     );
@@ -204,18 +217,20 @@ export default function ItemPage() {
   // The first time, safety tips come before the trip starts.
   const [tipsFor, setTipsFor] = useState(null);
   const [appealing, setAppealing] = useState(false);
-  const startClaim = async (which, holdMin) => {
-    if (!tipsSeen()) { setMenu(null); setTipsFor({ which, holdMin }); return; }
+  const startClaim = async (which, holdMin, askMin) => {
+    if (!tipsSeen()) { setMenu(null); setTipsFor({ which, holdMin, askMin }); return; }
     setMenu(null);
     setBusy(true);
     setNotice('');
     try {
       const here = await locate();
-      const res = await claimItem(item.id, here, which, holdMin);
+      const res = await claimItem(item.id, here, which, holdMin, askMin);
       setItem({ ...item, claim: res.claim });
       setTrip({ claim: res.claim, item });
       setPick(new Set());
-      setNotice(res.claim && res.claim.held
+      setNotice(res.claim && res.claim.askMin
+        ? `Held for you until ${clockTime(res.claim.heldUntil)}. We asked ${item.ownerName} if they can hold it longer.`
+        : res.claim && res.claim.held
         ? `Held for you until ${clockTime(res.claim.heldUntil)}. We asked ${item.ownerName} to hold it.`
         : 'Claimed! We let the poster know you\'re coming. Drive safe.');
       reload();
@@ -234,6 +249,35 @@ export default function ItemPage() {
       const res = await holdClaim(holdMin);
       setTrip({ claim: res.claim, item });
       setNotice(res.claim.held ? `Held for you until ${clockTime(res.claim.heldUntil)}. We let ${item.ownerName} know.` : 'Drive safe!');
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // "Ask for more time": the poster says yes or no.
+  const askTime = async (min) => {
+    setMenu(null);
+    setBusy(true);
+    try {
+      const res = await askMoreTime(min);
+      setTrip({ claim: res.claim, item });
+      setNotice(`We asked ${item.ownerName} to hold it about ${hoursLabel(min)} longer. We'll let you know what they say.`);
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The poster's answer to that.
+  const answerAsk = async (claimId, yes) => {
+    setBusy(true);
+    try {
+      const next = await answerMoreTime(item.id, claimId, yes);
+      setItem((prev) => ({ ...prev, ...next }));
+      setNotice(yes ? 'Done. We let them know you\'ll hold it.' : 'Okay. We let them know.');
     } catch (err) {
       setNotice(err.message);
     } finally {
@@ -452,7 +496,7 @@ export default function ItemPage() {
 
         {item.mine && shared
           ? <ClaimersCard claimers={item.claimers} pieces={pieces} busy={busy} onRelease={release} />
-          : <TripCard claim={claim} busy={busy} onRelease={release} item={item} onMoreTime={() => setMenu('hold')} onLeaveNow={() => changeHold(0)} />}
+          : <TripCard claim={claim} busy={busy} onRelease={release} item={item} onMoreTime={() => setMenu('hold')} onLeaveNow={() => changeHold(0)} onAnswer={answerAsk} />}
         {!item.mine && shared && othersOnTheWay > 0 && !(claimOpen && claim.mine) && (
           <p className="jk-muted jk-fcfs-note">
             {othersOnTheWay === 1 ? '1 person is' : `${othersOnTheWay} people are`} heading over{item.firstCome ? '. First come, first served, so it may go before you get there.' : ' for some of this.'}
@@ -543,7 +587,7 @@ export default function ItemPage() {
       {tipsFor && (
         <SafetyTipsSheet
           handoff={item.handoff}
-          onDone={() => { const { which, holdMin } = tipsFor; setTipsFor(null); startClaim(which, holdMin); }}
+          onDone={() => { const { which, holdMin, askMin } = tipsFor; setTipsFor(null); startClaim(which, holdMin, askMin); }}
           onCancel={() => setTipsFor(null)}
         />
       )}
@@ -592,6 +636,16 @@ export default function ItemPage() {
                   <button type="button" key={m} className="jk-btn" disabled={busy || (multiItem && !freePieces.length)} onClick={() => startClaim(multiItem && pick.size ? [...pick] : undefined, m)}>{label}</button>
                 ))}
               </div>
+              {!shared && (
+                <>
+                  <p className="jk-muted">Need longer? We'll hold it 30 minutes and ask {item.ownerName} to hold it</p>
+                  <div className="jk-hold-row">
+                    {ASKS.map(([m, label]) => (
+                      <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => startClaim(undefined, 0, m)}>+{label}</button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
             <button type="button" className="jk-btn jk-full" onClick={() => setMenu(null)}>Not yet</button>
           </div>
@@ -601,12 +655,26 @@ export default function ItemPage() {
         <div className="jk-sheet-backdrop" role="presentation" onClick={() => setMenu(null)}>
           <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Need more time?" onClick={(e) => e.stopPropagation()}>
             <h2>Need more time?</h2>
-            <p className="jk-muted">We'll keep holding it and let {item.ownerName} know. You can hold it for up to an hour after you claimed it.</p>
-            <div className="jk-hold-row">
-              {HOLDS.map(([m, label]) => (
-                <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => changeHold(m)}>+{label}</button>
-              ))}
-            </div>
+            {claim.canHold && (
+              <>
+                <p className="jk-muted">We'll keep holding it and let {item.ownerName} know. You can hold it for up to 30 minutes after you claimed it.</p>
+                <div className="jk-hold-row">
+                  {HOLDS.map(([m, label]) => (
+                    <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => changeHold(m)}>+{label}</button>
+                  ))}
+                </div>
+              </>
+            )}
+            {claim.canAsk ? (
+              <>
+                <p className="jk-muted">{claim.canHold ? 'Need longer than that? ' : ''}Ask {item.ownerName} to hold it longer. If they say no, your claim carries on as it is.</p>
+                <div className="jk-hold-row">
+                  {ASKS.map(([m, label]) => (
+                    <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => askTime(m)}>+{label}</button>
+                  ))}
+                </div>
+              </>
+            ) : claim.askMin > 0 && <p className="jk-muted">You asked {item.ownerName} to hold it about {hoursLabel(claim.askMin)} longer. Waiting for an answer.</p>}
             <button type="button" className="jk-btn jk-full" onClick={() => setMenu(null)}>Never mind</button>
           </div>
         </div>

@@ -993,6 +993,10 @@ body.jk-body::before { background: #f5f3ee; }
 /* ---------- "Hold it for me" / "Need more time?" ---------- */
 .jk-trip-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
 .jk-trip-actions:empty { display: none; }
+.jk-trip-ask { display: grid; gap: 8px; margin: 8px 0 4px; }
+.jk-trip-ask span { color: var(--jk-ink); font-weight: 600; }
+.jk-trip-ask .jk-trip-actions { gap: 8px; }
+.jk-trip-ask .jk-btn { flex: 1; justify-content: center; }
 .jk-hold { display: grid; gap: 8px; margin-top: 4px; }
 .jk-hold .jk-muted { margin: 0; }
 .jk-hold-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

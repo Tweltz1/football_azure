@@ -104,9 +104,14 @@ export const deleteAccount = () => call('DELETE', 'account');
 // "I'm on my way" claims (see trip.js).
 // pieces: on a multi-item post, the ids of the things you're coming for (leave out to take all that's left).
 // holdMin: "Hold it for me" minutes before heading over (leave out for leaving now).
-export const claimItem = (id, here, pieces, holdMin) => call('POST', `items/${encodeURIComponent(id)}/claim`, {
-  lat: here.lat, lng: here.lng, ...(pieces ? { pieces } : {}), ...(holdMin ? { holdMin } : {}),
+// askMin: "Longer? Ask the poster": held 30 minutes, and the poster is asked to hold it this much longer.
+export const claimItem = (id, here, pieces, holdMin, askMin) => call('POST', `items/${encodeURIComponent(id)}/claim`, {
+  lat: here.lat, lng: here.lng, ...(pieces ? { pieces } : {}), ...(holdMin ? { holdMin } : {}), ...(askMin ? { askMin } : {}),
 });
+// "Ask for more time": ask the poster to hold it this many more minutes (they say yes or no).
+export const askMoreTime = (min) => call('POST', 'claim/ask', { min });
+// The poster's answer to that.
+export const answerMoreTime = (id, claimId, yes) => call('POST', `items/${encodeURIComponent(id)}/more-time`, { claimId, yes });
 // "Need more time?" (minutes more) or "Leaving now" (0) on my open claim.
 export const holdClaim = (holdMin) => call('POST', 'claim/hold', { holdMin });
 // claimId: one person's trip; leave out to release everyone's.

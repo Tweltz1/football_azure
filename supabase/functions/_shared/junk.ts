@@ -11,7 +11,7 @@
 
 import type { Ctx, Res } from './handlers.ts';
 import {
-  CLAIMS_PER_DAY, HOLD_MAX_MIN, MAX_CLAIM_KM, OPEN_CLAIM, RECLAIM_COOLDOWN_MIN, claimOut, etaMinutes, holdClaim, judgeClaim, newClaim, pingClaim, roughEta,
+  ASK_CHOICES, CLAIMS_PER_DAY, HOLD_MAX_MIN, MAX_CLAIM_KM, answerAsk, askMoreTime, OPEN_CLAIM, RECLAIM_COOLDOWN_MIN, claimOut, etaMinutes, holdClaim, judgeClaim, newClaim, pingClaim, roughEta,
   type ClaimStore, type JunkClaim,
 } from './junkClaims.ts';
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
@@ -275,6 +275,9 @@ export const LABEL_FIXES_PER_DAY = 150;
 export const MAX_CROP_CHARS = 80_000;
 /** Accounts younger than this get tighter daily limits (bots and throwaway accounts are usually brand new). */
 export const NEW_ACCOUNT_HOURS = 48;
+/** "1 hour", "2 hours", "1.5 hours", "45 min": for "Ask for more time" messages. */
+export const hoursLabel = (min: number) =>
+  min < 60 ? `${min} min` : min === 60 ? '1 hour' : `${Math.round(min / 30) / 2} hours`;
 export const NEW_ITEMS_PER_DAY = 3;
 export const NEW_CLAIMS_PER_DAY = 3;
 export const NEW_CHATS_PER_DAY = 5;
@@ -1132,7 +1135,10 @@ export async function junkRoute(
     }
     // "Hold it for me": minutes before heading over (0 or missing = leaving now).
     const holdAsk = Math.round(num(body.holdMin));
-    const holdMin = Number.isFinite(holdAsk) && holdAsk > 0 ? Math.min(holdAsk, HOLD_MAX_MIN) : 0;
+    // "Longer? Ask the poster": held as long as we can on our own, and the poster is asked for the rest.
+    const askFor = Math.round(num(body.askMin));
+    const asking = ASK_CHOICES.includes(askFor) && !(item.firstCome || bundle) ? askFor : 0;
+    const holdMin = asking ? HOLD_MAX_MIN : Number.isFinite(holdAsk) && holdAsk > 0 ? Math.min(holdAsk, HOLD_MAX_MIN) : 0;
     // Cancelling and claiming again doesn't start a fresh hold.
     if (holdMin && last && lastRecent && last.holdUntil) {
       return bad('You held this one a moment ago. Head over now, or give others a chance.');
@@ -1141,10 +1147,11 @@ export async function junkRoute(
     if (await store.countClaimsSince(me, daysAgo(now, 1)) >= (fresh ? NEW_CLAIMS_PER_DAY : CLAIMS_PER_DAY)) {
       return { status: 429, body: 'That\'s a lot of trips today. Try again tomorrow.' };
     }
-    const claim = newClaim({
+    const fresh0 = newClaim({
       id: ctx.newId(), itemId: item.id, ownerId: item.ownerId, claimerId: me, claimerName: myName, km, now, shared: !!item.firstCome || bundle, pieceIds,
       holdMin,
     });
+    const claim = asking ? askMoreTime(fresh0, asking, now) ?? fresh0 : fresh0;
     if (!await store.insertClaim(claim)) return { status: 409, body: 'Someone else just claimed it.' };
     // Let the poster know in the item's chat.
     await store.addMessage({
@@ -1156,6 +1163,8 @@ export async function junkRoute(
         const leaveIn = claim.holdUntil ? Math.round((Date.parse(claim.holdUntil) - now.getTime()) / 60_000) : 0;
         return claim.status === 'arrived'
           ? `I'm here to pick up ${what}! (sent by Curbsy)`
+          : claim.askMin
+            ? `I'd like ${what}! I can't make it right away. Could you hold it for me about ${hoursLabel(claim.askMin)} longer? You can say yes or no on the listing. (sent by Curbsy)`
           : leaveIn > 0
             ? `I'd like ${what}! Can you hold it for me? I'll head over in about ${leaveIn} min. (sent by Curbsy)`
             : `I'm on my way to pick up ${what}, about ${roughEta(etaMinutes(km))} min out. (sent by Curbsy)`;
@@ -1175,6 +1184,30 @@ export async function junkRoute(
     for (const c of claims) {
       if (!which || c.id === which) await endClaim(c, 'owner_released', 'The poster released your claim.');
     }
+    return ok(itemOut(deps, item, me, undefined, await liveClaimsOn(item.id), { now }));
+  }
+
+  // The poster's answer to "Ask for more time": { claimId, yes }.
+  if (section === 'items' && a && b === 'more-time' && method === 'POST') {
+    if (!UUID.test(a)) return notFound;
+    const item = await store.getItem(a);
+    if (!item) return notFound;
+    if (item.ownerId !== me) return { status: 403, body: 'Only the person who posted it can answer that.' };
+    const which = str(body.claimId, 64);
+    const c = (await liveClaimsOn(item.id)).find((x) => (!which || x.id === which) && x.askMin);
+    if (!c) return { status: 409, body: 'That request isn\'t open anymore.' };
+    const yes = body.yes === true;
+    const next = answerAsk(c, yes, now);
+    await store.updateClaim(next);
+    const granted = yes && (next.extraMin ?? 0) > (c.extraMin ?? 0);
+    await store.addMessage({
+      id: ctx.newId(), itemId: item.id, fromId: me, toId: c.claimerId, fromName: myName, createdAt: nowIso, readAt: null,
+      body: granted
+        ? `Sure, I'll hold it about ${hoursLabel(c.askMin!)} longer for you. (sent by Curbsy)`
+        : yes
+          ? 'Sounds good, see you soon. (sent by Curbsy)'
+          : 'Sorry, I can\'t hold it that long. Come by sooner if you can. (sent by Curbsy)',
+    }).catch((error) => ctx.log.warn('junk: claim message failed', error));
     return ok(itemOut(deps, item, me, undefined, await liveClaimsOn(item.id), { now }));
   }
 
@@ -1234,6 +1267,28 @@ export async function junkRoute(
           body: `I need a little more time. I'll head over in about ${leaveIn} min. (sent by Curbsy)`,
         }).catch((error) => ctx.log.warn('junk: claim message failed', error));
       }
+      return ok({ claim: claimOut(next, me, now) });
+    }
+    // "Ask for more time": longer than they can hold on their own; the poster says yes or no on the listing.
+    if (a === 'ask') {
+      const live = open ? await liveClaim(open) : null;
+      if (!live) return { status: 409, body: 'Your claim already ended.' };
+      const min = Math.round(num(body.min));
+      if (!ASK_CHOICES.includes(min)) return bad('How much longer?');
+      if (live.askMin) return bad('You already asked. We\'ll let you know what they say.');
+      const next = askMoreTime(live, min, now);
+      if (!next) {
+        if (live.status === 'arrived') return bad('You\'re already there.');
+        if (live.shared) return bad('This one is first come, first served, so it can\'t be held longer.');
+        return bad((live.extraMin ?? 0) > 0
+          ? 'That\'s as much extra time as you can ask for. Head over when you can, or cancel so someone else can have it.'
+          : 'You\'re already on your way. If plans changed, cancel so someone else can have it.');
+      }
+      await store.updateClaim(next);
+      await store.addMessage({
+        id: ctx.newId(), itemId: live.itemId, fromId: me, toId: live.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
+        body: `Could you hold it for me about ${hoursLabel(next.askMin!)} longer? You can say yes or no on the listing. (sent by Curbsy)`,
+      }).catch((error) => ctx.log.warn('junk: claim message failed', error));
       return ok({ claim: claimOut(next, me, now) });
     }
     if (a === 'cancel') {

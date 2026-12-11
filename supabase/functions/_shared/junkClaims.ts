@@ -42,6 +42,11 @@ export interface JunkClaim {
   deadlineAt: string;
   /** "Hold it for me": nothing is judged until then, and the trip starts from here. Null for "leaving now". */
   holdUntil?: string | null;
+  /** Extra hold minutes the poster agreed to, on top of HOLD_MAX_MIN. */
+  extraMin?: number;
+  /** "Ask for more time": minutes the claimer asked the poster for, waiting for a yes or no. */
+  askMin?: number | null;
+  askedAt?: string | null;
   arrivedAt: string | null;
   endedAt: string | null;
 }
@@ -68,8 +73,12 @@ export const STALL_MIN = 12;
 export const START_MIN = 5;
 /** A minute more than we say, so a position that's on its way from the phone isn't beaten by the clock. */
 const START_SLACK_MIN = 1;
-/** Longest anyone can hold an item before heading over (all holds on one claim together). */
-export const HOLD_MAX_MIN = 60;
+/** Longest anyone can hold an item on their own before heading over (all holds on one claim together). */
+export const HOLD_MAX_MIN = 30;
+/** Longer than that needs the poster's OK: what the claimer can ask for ("Ask for more time"), in minutes. */
+export const ASK_CHOICES = [60, 120, 240];
+/** All the extra time a poster can agree to on one claim. */
+export const EXTRA_MAX_MIN = 240;
 /** No judging of direction in the first few minutes (backing out of the driveway, finding the car). */
 export const GRACE_MIN = 5;
 /** After arriving, this long to load up and tap "Got it" before the item goes back up. */
@@ -140,7 +149,7 @@ export const onHold = (c: JunkClaim, now: Date) => c.status === 'active' && !!c.
  * if that's later. 0 ends a hold ("Leaving now"). Never past `maxMin` after the claim. Returns null when it
  * can't: already there, already on the way, or the hold is as long as it can be.
  */
-export function holdClaim(c: JunkClaim, holdMin: number, now: Date, maxMin = HOLD_MAX_MIN): JunkClaim | null {
+export function holdClaim(c: JunkClaim, holdMin: number, now: Date, maxMin = holdCapMin(c)): JunkClaim | null {
   if (c.status !== 'active') return null;
   const t = now.getTime();
   const held = onHold(c, now);
@@ -154,6 +163,34 @@ export function holdClaim(c: JunkClaim, holdMin: number, now: Date, maxMin = HOL
   const until = Math.min(from + holdMin * MIN, cap);
   if (until <= from + MIN) return null;
   return { ...c, holdUntil: new Date(until).toISOString(), deadlineAt: new Date(until + tripMinutes(c.lastKm) * MIN).toISOString() };
+}
+
+/** How long after the claim it can be held in all: HOLD_MAX_MIN plus whatever the poster agreed to. */
+export const holdCapMin = (c: JunkClaim) => HOLD_MAX_MIN + (c.extraMin ?? 0);
+
+/** Not on the way yet (still home, or on hold): the only time more time makes sense. */
+const notGoingYet = (c: JunkClaim, now: Date) => c.status === 'active' && (onHold(c, now) || !movedYet(c));
+
+/** Whether the claimer can ask the poster for `min` more minutes now. */
+export const canAsk = (c: JunkClaim, now: Date) =>
+  notGoingYet(c, now) && !c.askMin && (c.extraMin ?? 0) < EXTRA_MAX_MIN;
+
+/** Saves an "Ask for more time" request (the poster says yes or no). Null when it can't be asked. */
+export function askMoreTime(c: JunkClaim, min: number, now: Date): JunkClaim | null {
+  if (!ASK_CHOICES.includes(min) || !canAsk(c, now)) return null;
+  return { ...c, askMin: Math.min(min, EXTRA_MAX_MIN - (c.extraMin ?? 0)), askedAt: now.toISOString() };
+}
+
+/**
+ * The poster's answer to "Ask for more time". Yes: the hold runs that much longer (from the end of the current hold,
+ * or from now). If they've set off in the meantime there's nothing to hold, so the ask is just cleared.
+ */
+export function answerAsk(c: JunkClaim, yes: boolean, now: Date): JunkClaim {
+  const asked = c.askMin ?? 0;
+  const cleared: JunkClaim = { ...c, askMin: null, askedAt: null };
+  if (!yes || !asked || !notGoingYet(c, now)) return cleared;
+  const granted: JunkClaim = { ...cleared, extraMin: (c.extraMin ?? 0) + asked };
+  return holdClaim(granted, asked, now) ?? granted;
 }
 
 /** Records a new position (distance to the item) on an open claim, then judges it. */
@@ -182,7 +219,7 @@ export function newClaim(f: { id: string; itemId: string; ownerId: string; claim
     status: arrived ? 'arrived' : 'active', reason: '',
     startKm: f.km, bestKm: f.km, bestAt: nowIso, lastKm: f.km, lastPingAt: nowIso,
     createdAt: nowIso, deadlineAt: new Date(f.now.getTime() + tripMinutes(f.km) * MIN).toISOString(),
-    holdUntil: null, arrivedAt: arrived ? nowIso : null, endedAt: null,
+    holdUntil: null, extraMin: 0, askMin: null, askedAt: null, arrivedAt: arrived ? nowIso : null, endedAt: null,
   };
   if (arrived || !f.holdMin || f.holdMin <= 0) return claim;
   return holdClaim(claim, f.holdMin, f.now, f.maxHoldMin ?? HOLD_MAX_MIN) ?? claim;
@@ -208,6 +245,8 @@ export function claimOut(c: JunkClaim, me: string | null, now?: Date) {
     pieceIds: c.pieceIds ?? [],
     held,
   };
+  // A pending "Ask for more time" (only while it still makes sense).
+  const asking = open && c.askMin && notGoingYet(c, now ?? new Date()) ? c.askMin : 0;
   if (me === c.claimerId) {
     // Until they get going: the time to start heading over by, or it's released.
     const startBy = open && c.status === 'active' && !held && !movedYet(c)
@@ -217,7 +256,9 @@ export function claimOut(c: JunkClaim, me: string | null, now?: Date) {
       trend: trend(c), deadlineAt: c.deadlineAt, lastPingAt: c.lastPingAt, arrivedAt: c.arrivedAt,
       heldUntil: held ? c.holdUntil : null, startBy,
       // Whether "Need more time?" can still add some.
-      canHold: open && c.status === 'active' && (held || !movedYet(c)) && Date.parse(c.createdAt) + HOLD_MAX_MIN * MIN - Math.max(t, held ? Date.parse(c.holdUntil!) : t) > MIN,
+      canHold: open && c.status === 'active' && (held || !movedYet(c)) && Date.parse(c.createdAt) + holdCapMin(c) * MIN - Math.max(t, held ? Date.parse(c.holdUntil!) : t) > MIN,
+      // "Ask for more time": longer than they can hold on their own, if the poster says yes.
+      askMin: asking, canAsk: open && canAsk(c, now ?? new Date()),
     };
   }
   if (me === c.ownerId) {
@@ -225,6 +266,7 @@ export function claimOut(c: JunkClaim, me: string | null, now?: Date) {
     return {
       ...base, mine: false, forMyItem: true, claimerId: c.claimerId, claimerName: c.claimerName, reason: c.reason,
       trend: trend(c), arrivedAt: c.arrivedAt, heldUntil: held ? c.holdUntil : null,
+      askMin: asking,
     };
   }
   // Everyone else just learns the item is spoken for.
