@@ -8,13 +8,16 @@ export type NsfwScores = Partial<Record<'Drawing' | 'Hentai' | 'Neutral' | 'Porn
 export type PartScores = Record<string, number>;
 const PARTS = ['FEMALE_BREAST_EXPOSED', 'FEMALE_GENITALIA_EXPOSED', 'MALE_GENITALIA_EXPOSED', 'ANUS_EXPOSED', 'BUTTOCKS_EXPOSED'];
 const GENITALS = ['FEMALE_GENITALIA_EXPOSED', 'MALE_GENITALIA_EXPOSED', 'ANUS_EXPOSED'];
-export const PHOTO_BLOCK = { anyPart: 0.65, genitals: 0.4, twoParts: 0.4, porn: 0.5, hentai: 0.5 };
+export const PHOTO_BLOCK = { anyPart: 0.65, genitals: 0.4, twoParts: 0.4, porn: 0.5, hentai: 0.5, leaning: 0.25, leaningTotal: 0.6 };
 
 export function photoVerdict(parts: PartScores, nsfw: NsfwScores): 'ok' | 'blocked' {
   const scores = PARTS.map((p) => parts[p] ?? 0);
   if (scores.some((s) => s >= PHOTO_BLOCK.anyPart)) return 'blocked';
   if (GENITALS.some((p) => (parts[p] ?? 0) >= PHOTO_BLOCK.genitals)) return 'blocked';
   if (scores.filter((s) => s >= PHOTO_BLOCK.twoParts).length >= 2) return 'blocked';
-  if ((nsfw.Porn ?? 0) >= PHOTO_BLOCK.porn || (nsfw.Hentai ?? 0) >= PHOTO_BLOCK.hentai) return 'blocked';
+  const porn = nsfw.Porn ?? 0, hentai = nsfw.Hentai ?? 0;
+  if (porn >= PHOTO_BLOCK.porn || hentai >= PHOTO_BLOCK.hentai) return 'blocked';
+  // Leans explicit: some porn/hentai and mostly "sexy" overall (a plain swimsuit photo has porn + hentai near 0).
+  if (porn + hentai >= PHOTO_BLOCK.leaning && porn + hentai + (nsfw.Sexy ?? 0) >= PHOTO_BLOCK.leaningTotal) return 'blocked';
   return 'ok';
 }

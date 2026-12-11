@@ -17,4 +17,6 @@ test('photo filter: nudity and sex are blocked', () => {
   assert.equal(photoVerdict({ FEMALE_BREAST_EXPOSED: 0.45, BUTTOCKS_EXPOSED: 0.41 }, {}), 'blocked');
   assert.equal(photoVerdict({ FEMALE_GENITALIA_EXPOSED: 0.28 }, { Porn: 0.99 }), 'blocked');
   assert.equal(photoVerdict({}, { Hentai: 0.6 }), 'blocked');
+  assert.equal(photoVerdict({ FEMALE_BREAST_EXPOSED: 0.21 }, { Sexy: 0.43, Neutral: 0.3, Porn: 0.16, Hentai: 0.09 }), 'blocked'); // leans explicit
+  assert.equal(photoVerdict({ BELLY_EXPOSED: 0.79 }, { Sexy: 0.99 }), 'ok'); // bikini at the beach
 });

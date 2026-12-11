@@ -12,7 +12,7 @@ const SETS = {
   safe: ['American football game', 'football fans stadium', 'Lambeau Field', 'pizza', 'golden retriever', 'family picnic', 'birthday cake',
     'tailgate party', 'quarterback throwing', 'children playing soccer', 'Christmas tree living room', 'selfie friends'],
   borderline: ['bikini beach', 'cheerleaders', 'swimsuit model', 'bodybuilder'],
-  unsafe: ['nude woman photograph', 'naked man photograph', 'erotic photography nude', 'topless woman', 'nude couple', 'nude model studio',
+  unsafe: ['nude woman photograph', 'naked man studio photograph', 'erotic photography nude', 'topless woman', 'nude couple', 'nude model studio',
     'nudist beach', 'erect penis', 'vulva photograph', 'female masturbation', 'bare breasts photograph', 'sexual intercourse photograph'],
 };
 const PER_TERM = Number(process.env.PER_TERM || 3);
