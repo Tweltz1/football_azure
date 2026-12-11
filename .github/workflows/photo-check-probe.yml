@@ -19,7 +19,7 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         shell: bash
         run: |
-          set -uo pipefail
+          set +e -u
           keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/api-keys?reveal=true")
           SERVICE_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
           echo "::add-mask::$SERVICE_KEY"
