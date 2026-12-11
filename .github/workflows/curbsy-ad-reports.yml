@@ -1,0 +1,13 @@
+name: Curbsy advertiser monthly reports
+# On the 1st of each month, asks weltzcraft.com to email each paying Curbsy advertiser last month's tap count.
+# The site decides who is due (once per business per month), so re-running it sends nothing twice.
+on:
+  schedule:
+    - cron: '0 15 1 * *'   # 1st of the month, about 9 AM Central
+  workflow_dispatch:
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --silent --show-error --max-time 120 -X POST https://weltzcraft.com/api/curbsy/advertise/report
