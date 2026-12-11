@@ -14,7 +14,7 @@ import {
   CLAIMS_PER_DAY, HOLD_MAX_MIN, MAX_CLAIM_KM, OPEN_CLAIM, RECLAIM_COOLDOWN_MIN, claimOut, etaMinutes, holdClaim, judgeClaim, newClaim, pingClaim, roughEta,
   type ClaimStore, type JunkClaim,
 } from './junkClaims.ts';
-import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
+import { EARLY_MINUTES, alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
 import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
 import type { DeviceChecker } from './junkDeviceCheck.ts';
@@ -633,6 +633,26 @@ export async function junkRoute(
   };
 
   // ---- Browse (no sign-in needed) ----
+  // Free accounts: brand-new listings nearby they can't see yet (Plus early look), so an empty feed can say so.
+  // Counts and the time the first one opens only, nothing about the listings themselves.
+  if (section === 'items' && a === 'early' && !b && method === 'GET') {
+    const lat = num(params?.get('lat')), lng = num(params?.get('lng'));
+    if (!isLat(lat) || !isLng(lng)) return bad('Location needed.');
+    if (await plusUntil(store, me, now)) return ok({ count: 0, opensAt: null });
+    const km = Math.min(MAX_KM, maxKmFor(false), Math.max(0.5, num(params?.get('km')) || 16));
+    const rows = await store.search({
+      lat, lng, km, limit: 100,
+      words: searchWords(params?.get('q')),
+      category: asCategory(params?.get('category')),
+      sort: 'new',
+      since: new Date(now.getTime() - EARLY_MINUTES * 60_000).toISOString(),
+    });
+    const hidden = new Set(me ? await store.blocked(me) : []);
+    const early = rows.filter((r) => !hidden.has(r.ownerId) && r.ownerId !== me && isEarly(r.createdAt, now));
+    const first = early.reduce((min, r) => (r.createdAt < min ? r.createdAt : min), early[0]?.createdAt ?? '');
+    return ok({ count: early.length, opensAt: first ? new Date(Date.parse(first) + EARLY_MINUTES * 60_000).toISOString() : null });
+  }
+
   if (section === 'items' && !a && method === 'GET') {
     const lat = num(params?.get('lat')), lng = num(params?.get('lng'));
     if (!isLat(lat) || !isLng(lng)) return bad('Location needed.');

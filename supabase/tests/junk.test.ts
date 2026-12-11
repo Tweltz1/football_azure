@@ -1437,3 +1437,19 @@ test('blocking ends a trip between the two people, either way', async () => {
   await w.call(CARL, 'POST', 'junk/block', { userId: ALICE });
   assert.equal(((await w.call(CARL, 'GET', 'junk/claim'))?.body as { claim: ClaimOut }).claim.state, 'cancelled');
 });
+
+test('free accounts learn how many brand-new posts nearby are in the Plus early look, and when they open', async () => {
+  const w = world();
+  await w.post(ALICE, { fresh: true, category: 'home', title: 'Rug' });
+  const feed = (await w.call(BOB, 'GET', 'junk/items', undefined, { ...HOME, km: 10 }))?.body as unknown[];
+  assert.equal(feed.length, 0, 'hidden from free accounts at first');
+  const early = (await w.call(BOB, 'GET', 'junk/items/early', undefined, { ...HOME, km: 10 }))?.body as { count: number; opensAt: string };
+  assert.equal(early.count, 1);
+  assert.ok(Date.parse(early.opensAt) > Date.parse(w.now()));
+  assert.equal(((await w.call(BOB, 'GET', 'junk/items/early', undefined, { ...HOME, km: 10, category: 'electronics' }))?.body as { count: number }).count, 0, 'same filters as the feed');
+  assert.equal(((await w.call(ALICE, 'GET', 'junk/items/early', undefined, { ...HOME, km: 10 }))?.body as { count: number }).count, 0, 'your own always show');
+  assert.equal((await w.call(BOB, 'GET', 'junk/items/early', undefined, {}))?.status, 400);
+  w.tick(31 * MIN);
+  assert.equal(((await w.call(BOB, 'GET', 'junk/items/early', undefined, { ...HOME, km: 10 }))?.body as { count: number }).count, 0);
+  assert.equal(((await w.call(BOB, 'GET', 'junk/items', undefined, { ...HOME, km: 10 }))?.body as unknown[]).length, 1);
+});
