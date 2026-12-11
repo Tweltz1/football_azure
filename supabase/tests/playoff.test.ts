@@ -7,6 +7,7 @@ import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
 import { bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const POOL = [
@@ -936,7 +937,7 @@ test('chat GIFs and photos: family-safe GIFs only, photos checked first, buttons
       byId: async (id: string) => (id === 'g1' ? { id, url: 'https://media.giphy.com/g1.gif', w: 200, h: 150, rating: 'pg' } : id === 'r1' ? { id, url: 'x', w: 1, h: 1, rating: 'r' } : null),
     },
     photos: {
-      check: async (jpeg: Uint8Array) => (jpeg[2] === 0x01 ? 'blocked' : 'ok'),
+      check: async (jpeg: Uint8Array) => (jpeg[30] === 0x01 ? 'blocked' : 'ok'),
       put: async (path: string) => { stored.push(path); return `https://cdn/${path}`; },
       remove: async (paths: string[]) => { removed.push(...paths); },
     },
@@ -950,10 +951,11 @@ test('chat GIFs and photos: family-safe GIFs only, photos checked first, buttons
   assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat`, { gifId: 'r1' }))!.status, 400);
   let l = (await w.call('boss', 'POST', `playoff/${id}/chat`, { gifId: 'g1' }))!.body as PlayoffLeague;
   assert.equal(l.chat!.at(-1)!.gif!.id, 'g1');
-  const jpeg = (third: number) => btoa(String.fromCharCode(0xff, 0xd8, third, ...new Array(200).fill(0)));
+  const jpeg = (tag: number) => fakeJpeg(tag);
   assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(1), w: 10, h: 10 }))!.status, 400);
   assert.equal(stored.length, 0);
   assert.equal((await w.call('stranger', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(2), w: 10, h: 10 }))!.status, 403);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: fakeJpeg(2, 3000), w: 3000, h: 3000 }))!.status, 400); // bigger than the app sends
   w.tick(2000);
   l = (await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg(2), w: 10, h: 10 }))!.body as PlayoffLeague;
   const line = l.chat!.at(-1)!;
@@ -989,7 +991,7 @@ test('chat photo spend guard: per person and per league each day, a monthly ceil
   await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
   const id = 'league123';
   await w.call('boss', 'POST', `playoff/${id}/join`, {});
-  const jpeg = btoa(String.fromCharCode(0xff, 0xd8, 2, ...new Array(200).fill(0)));
+  const jpeg = fakeJpeg(2);
   const send = async () => { w.tick(2000); return (await w.call('boss', 'POST', `playoff/${id}/chat/photo`, { image: jpeg, w: 10, h: 10 }))!; };
   for (let i = 0; i < PHOTO_LIMITS.personPerDay; i++) assert.equal((await send()).status, 200);
   const r = await send();
