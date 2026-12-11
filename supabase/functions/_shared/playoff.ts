@@ -8,6 +8,7 @@
 // Anyone signed in who has the league's link can view it (and it then shows in their list).
 
 import type { Ctx, Res } from './handlers.ts';
+import { jpegSize } from './jpegSize.ts';
 import type { Player } from './models.ts';
 import { hideEmail, hideEmailOrNull } from './privacy.ts';
 
@@ -911,6 +912,9 @@ export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
 
 /** Chat photo limits. The check is our own free filter (photo-check function); the monthly cap keeps it inside Supabase's free plan. */
 export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 5000 };
+/** Longest side the photo check takes (the app sends 1280 px). */
+export const PHOTO_MAX_SIDE = 1600;
+export { jpegSize };
 /** GIPHY ratings allowed in chat (G and PG). */
 export const GIF_RATINGS = ['g', 'pg'];
 
@@ -1925,6 +1929,10 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad('That photo could not be read.'); }
         if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad('Send a JPEG photo.');
         if (jpeg.length > 3_000_000) return bad('That photo is too big.');
+        // The app shrinks photos to 1280 px; bigger ones would take the free photo check past its CPU budget.
+        const size = jpegSize(jpeg);
+        if (!size) return bad('That photo could not be read.');
+        if (Math.max(size.w, size.h) > PHOTO_MAX_SIDE) return bad('That photo is too big.');
         if (deps.photos.used) {
           const u = await deps.photos.used(userId, id, ctx.now().getTime()).catch(() => null);
           if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };

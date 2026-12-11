@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function find(term) {
   const q = new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: String(PER_TERM * 3),
-    gsrsearch: `${term} filetype:bitmap filemime:image/jpeg`, prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280' });
+    gsrsearch: `${term} filetype:bitmap filemime:image/jpeg`, prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280', iiurlheight: '1280' }); // fit 1280 x 1280, like the app
   let j = null;
   for (let i = 0; i < 4 && !j; i++) {
     const r = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { headers: { 'User-Agent': UA } });

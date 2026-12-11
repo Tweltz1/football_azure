@@ -13,6 +13,7 @@ import { tf, setWasmPaths, loadNsfw, MobileNetV2Model, tfWasmB64 } from './vendo
 import { decodeJpeg } from './pixels.ts';
 import { nudenetDetect, nudenetSession } from './nudenet.ts';
 import { photoVerdict, type NsfwScores } from '../_shared/photoVerdict.ts';
+import { jpegSize } from '../_shared/jpegSize.ts';
 
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const SB_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
@@ -90,6 +91,8 @@ Deno.serve(async (req) => {
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.length < 100 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return new Response('Send a JPEG.', { status: 400 });
   if (bytes.length > 3_000_000) return new Response('Too big.', { status: 413 });
+  const size = jpegSize(bytes); // the app sends 1280 px; much bigger photos run past the CPU budget
+  if (!size || Math.max(size.w, size.h) > 1600) return new Response('Too big or unreadable (longest side 1600 px).', { status: 413 });
   const started = performance.now();
   try {
     const m = await getModels();
