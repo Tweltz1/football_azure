@@ -28,12 +28,13 @@ export default function PlayoffWelcome() {
   usePlayoffTheme();
   const [email, setEmail] = useState(false);
   const [league, setLeague] = useState(null);
-  const code = (/^\/playoffs\/join\/([a-z0-9-]+)/i.exec(window.location.pathname) || [])[1];
+  // Join link (join/CODE), or a team invite link (join/CODE/TOKEN) that also names the team saved for you.
+  const [, code, invite] = /^\/playoffs\/join\/([a-z0-9-]+)(?:\/([a-z0-9]+))?/i.exec(window.location.pathname) || [];
 
   useEffect(() => {
     if (!code) return;
-    axios.get(`${API_BASE_URL}/playoff/code/${encodeURIComponent(code)}`).then((r) => setLeague(r.data)).catch(() => {});
-  }, [code]);
+    axios.get(`${API_BASE_URL}/playoff/code/${encodeURIComponent(code)}${invite ? `/${encodeURIComponent(invite)}` : ''}`).then((r) => setLeague(r.data)).catch(() => {});
+  }, [code, invite]);
 
   const go = (provider) => { haptic('light'); signIn(provider); };
   const demo = () => { haptic('light'); window.location.assign(`/playoffs/${DEMO_LEAGUE}`); };
@@ -49,7 +50,16 @@ export default function PlayoffWelcome() {
         <header className="pa-welcome-head">
           <h1>{APP_NAME}</h1>
           {league ? (
-            <p className="pa-welcome-tag"><strong>{league.commissionerName}</strong> invited you to <strong>{league.name}</strong>. Sign in to grab your team.</p>
+            league.invite?.team ? (
+              <>
+                <p className="pa-welcome-tag"><strong>{league.commissionerName}</strong> saved you a spot in <strong>{league.name}</strong> as <strong>{league.invite.team}</strong>. Sign in to join.</p>
+                {!inApp() && !inPlayoffApp() && /iPhone|iPad|iPod/.test(navigator.userAgent || '') && (
+                  <p className="pa-welcome-tag">Have the Showdown app? <a href={`showdown://playoffs/join/${code}/${invite}`}>Open this in the app</a></p>
+                )}
+              </>
+            ) : (
+              <p className="pa-welcome-tag"><strong>{league.commissionerName}</strong> invited you to <strong>{league.name}</strong>. Sign in to grab your team.</p>
+            )
           ) : (
             <p className="pa-welcome-tag">Draft NFL playoff players with your group, then follow every game together.</p>
           )}

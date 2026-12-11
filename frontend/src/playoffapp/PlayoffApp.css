@@ -591,6 +591,8 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .playoff-setup-list .pa-row.is-danger strong { color: #e5484d; }
 .playoff-setup-back { display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; margin: 0 0 -4px -4px; font-size: 1rem; font-weight: 600; text-decoration: none; }
 .playoff-name-row { grid-template-columns: 1fr minmax(0, 0.9fr) auto !important; }
+/* Owner, then its links (Share invite link, Remove team) each on their own line so nothing squeezes. */
+.playoff-name-row .playoff-owner { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .playoff-score-row { grid-template-columns: 1fr 76px 76px !important; }
 .playoff-score-team { display: grid; min-width: 0; }
 .playoff-score-team strong, .playoff-score-team small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -172,6 +172,15 @@ final class PushRouter: NSObject, UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 
+    /// showdown://playoffs/join/CODE/TOKEN (a team invite link) opens /playoffs/join/CODE/TOKEN, the same way an alert tap does.
+    func openLink(_ url: URL) {
+        guard url.scheme?.lowercased() == "showdown", let host = url.host, host.lowercased() == "playoffs" else { return }
+        let rest = url.path.split(separator: "/").map(String.init)
+        guard rest.allSatisfy({ $0.range(of: "^[A-Za-z0-9-]{1,40}$", options: .regularExpression) != nil }) else { return }
+        let path = "/playoffs" + (rest.isEmpty ? "" : "/" + rest.joined(separator: "/"))
+        if let open = onOpen { open(path) } else { pendingPath = path }
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         if let path = response.notification.request.content.userInfo["path"] as? String, path.hasPrefix("/"), !path.hasPrefix("//") {
