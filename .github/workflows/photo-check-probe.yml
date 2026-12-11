@@ -17,6 +17,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        shell: bash
         run: |
           set -uo pipefail
           keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/api-keys?reveal=true")
@@ -25,8 +26,8 @@ jobs:
           echo "key types: $(echo "$keys" | jq -r '[.[] | .name + ":" + (.type // "legacy")] | join(", ")')"
           URL="https://$SUPABASE_PROJECT_ID.supabase.co"
           f=backseat-view/App/Assets.xcassets/ExampleCrib.imageset/examplecrib.jpg
-          curl -sS -m 30 -w " (health: HTTP %{http_code} in %{time_total}s)\n" "$URL/functions/v1/photo-check"
-          for i in 1 2 3; do rm -f /tmp/one.json; curl -sS -m 100 -o /tmp/one.json -w "check $i: HTTP %{http_code} in %{time_total}s " -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check"; head -c 300 /tmp/one.json 2>/dev/null; echo; done
+          curl -sS -m 30 -w " (health: HTTP %{http_code} in %{time_total}s)\n" "$URL/functions/v1/photo-check" || true
+          for i in 1 2 3; do rm -f /tmp/one.json; curl -sS -m 100 -o /tmp/one.json -w "check $i: HTTP %{http_code} in %{time_total}s " -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 300 /tmp/one.json 2>/dev/null; echo; done
           sleep 20
           start=$(date -u -d '-15 min' +%Y-%m-%dT%H:%M:%SZ); end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           for q in "select datetime(timestamp) as t, event_message from function_logs order by timestamp desc limit 80" \
