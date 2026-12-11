@@ -905,8 +905,8 @@ export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
   });
 }
 
-/** Chat photo spend guard. Google Cloud Vision SafeSearch is free for the first 1,000 checks a month. */
-export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 900 };
+/** Chat photo limits. The check is our own free filter (photo-check function); the monthly cap keeps it inside Supabase's free plan. */
+export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 5000 };
 /** GIPHY ratings allowed in chat (G and PG). */
 export const GIF_RATINGS = ['g', 'pg'];
 

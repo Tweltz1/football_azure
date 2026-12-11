@@ -1,0 +1,50 @@
+name: Chat photo filter test
+
+# Runs the free chat photo filter (supabase/functions/photo-check, NSFWJS) on real Wikimedia Commons photos:
+# first a local copy of the function, then the live one, then the full chat flow on the live server with a
+# throwaway account and league (deleted at the end). Run it by hand, or it runs when the filter changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/photo-filter-test.mjs"
+      - ".github/workflows/photo-filter-test.yml"
+      - "supabase/functions/photo-check/**"
+      - "supabase/functions/_shared/photoVerdict.ts"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Filter on real photos (local copy of the function)
+        run: |
+          (cd supabase/functions/photo-check && SUPABASE_SERVICE_ROLE_KEY=local-test deno run -A index.ts > /tmp/fn.log 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/ > /dev/null 2>&1 && break; sleep 2; done
+          CHECK_URL=http://localhost:8000/ CHECK_KEY=local-test LABEL=local node scripts/photo-filter-test.mjs
+      - name: Filter on real photos (live function) + full chat flow
+        if: github.ref == 'refs/heads/claude/project-thread-6lgsrr' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/api-keys?reveal=true")
+          SERVICE_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
+          ANON_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key')
+          echo "::add-mask::$SERVICE_KEY"; echo "::add-mask::$ANON_KEY"
+          URL="https://$SUPABASE_PROJECT_ID.supabase.co"
+          CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_TERM=2 \
+            SUPABASE_URL="$URL" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/photo-filter-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-filter-test
+          path: out/
