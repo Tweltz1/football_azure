@@ -119,6 +119,9 @@ export interface JunkStore extends ClaimStore, PlusStore {
   byOwner(ownerId: string): Promise<JunkItem[]>;
   countItemsSince(ownerId: string, since: string): Promise<number>;
   addReport(r: { id: string; itemId: string; reporterId: string; reason: string; createdAt: string }): Promise<boolean>;
+  /** Everyone who reported this listing. */
+  reportersOf(itemId: string): Promise<string[]>;
+  countReportsSince(reporterId: string, since: string): Promise<number>;
   block(userId: string, blockedId: string, at: string): Promise<void>;
   blocked(userId: string): Promise<string[]>;
   addMessage(m: JunkMessage): Promise<void>;
@@ -135,7 +138,7 @@ export interface JunkStore extends ClaimStore, PlusStore {
   deleteUserData(userId: string): Promise<string[]>;
   /** When the person agreed to the Terms and whether they're banned (null: never seen). */
   member(userId: string): Promise<JunkMember | null>;
-  acceptTerms(userId: string, at: string): Promise<void>;
+  acceptTerms(userId: string, at: string, version: number): Promise<void>;
   /** The name the person picked to show on Curbsy ('' goes back to their sign-in first name). */
   setName(userId: string, name: string): Promise<void>;
   /** Saves when the account was made and how they sign in, for the member card others see. */
@@ -152,7 +155,7 @@ export interface JunkStore extends ClaimStore, PlusStore {
   reviewsAbout(subjectId: string): Promise<{ reviewerId: string; stars: number }[]>;
   /** The phones (X-Curbsy-Device ids) this account has used. */
   devicesOf(userId: string): Promise<string[]>;
-  addFeedback(f: { id: string; userId: string; userName: string; body: string; createdAt: string; kind?: 'contact' | 'appeal'; itemId?: string | null }): Promise<void>;
+  addFeedback(f: { id: string; userId: string; userName: string; body: string; createdAt: string; kind?: 'contact' | 'appeal' | 'person'; itemId?: string | null; aboutId?: string | null }): Promise<void>;
   countFeedbackSince(userId: string, since: string): Promise<number>;
   /** Learning loop: a fix to the name or category the phone guessed (see addLabelFix in the handler). */
   addLabelFix(f: JunkLabelFix): Promise<void>;
@@ -204,6 +207,8 @@ export interface JunkLabelFix {
 
 export interface JunkMember {
   termsAt: string | null; bannedAt: string | null; joinedAt?: string | null; provider?: string | null;
+  /** Which Terms they agreed to (TERMS_VERSION when they tapped I agree; 1 before versions were kept). */
+  termsVersion?: number;
   /** Confirmed rule breaks (the daily review's hide_item). The second one bans the account. */
   strikes?: number; banReason?: string;
   /** The name they picked to show on Curbsy (empty: their sign-in first name). */
@@ -252,10 +257,17 @@ const AUTO_MESSAGE = /\(sent by Curbsy\)\s*$/i;
 export const MAX_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 2_500_000;
 export const UPLOADS_PER_DAY = 60;
+/** Photo uploads a day for new accounts (3 listings of up to 6 photos, plus a few retakes). */
+export const NEW_UPLOADS_PER_DAY = 24;
+/** Bump when the Terms change in a way people must agree to again (the app shows the rules sheet once more).
+ *  2: pickups are at your own risk, Curbsy doesn't check people or items (2026-12-11). */
+export const TERMS_VERSION = 2;
 export const ITEMS_PER_DAY = 25;
 export const MAX_KM = 160;
 export const FRESH_DAYS = 45;
 export const HIDE_AFTER_REPORTS = 3;
+/** Reports one account can make in a day that count toward hiding listings (all are still saved for review). */
+export const REPORTS_PER_DAY = 10;
 export const MAX_PIECES = 12;
 export const FEEDBACK_PER_DAY = 5;
 /** Learning loop: name fixes a person can send a day, and the largest item picture kept (base64 JPEG). */
@@ -299,6 +311,8 @@ const isLat = (n: number) => Number.isFinite(n) && n >= -90 && n <= 90;
 const isLng = (n: number) => Number.isFinite(n) && n >= -180 && n <= 180;
 /** About 110 m: close enough to judge the drive, not enough to find someone's door. */
 const fuzz = (n: number) => Math.round(n * 1000) / 1000;
+/** Agreed to the current Terms (an older agreement asks again once). */
+const agreedNow = (m: JunkMember | null) => !!m?.termsAt && (m.termsVersion ?? 1) >= TERMS_VERSION;
 const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
 
 /**
@@ -781,11 +795,28 @@ export async function junkRoute(
     crowdedDevice = !!phone && phone.accounts > ACCOUNTS_PER_DEVICE;
     const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
     if (m?.bannedAt || phone?.banned || dcBanned) return { status: 403, body: 'Your account can\'t post or send messages on Curbsy after repeated or serious rule breaks. If that\'s a mistake, tap Appeal in the Me tab.' };
-    if (!m?.termsAt) return { status: 428, body: 'Please agree to the Curbsy Terms first.' };
+    if (!m || !agreedNow(m)) return { status: 428, body: 'Please agree to the Curbsy Terms first.' };
     if (ctx.userCreatedAt && (m.joinedAt !== ctx.userCreatedAt || (m.provider ?? null) !== (ctx.userProvider ?? null))) {
       await store.touchMember(me, ctx.userCreatedAt, ctx.userProvider ?? null);
     }
     return null;
+  };
+
+  /** Whether this report counts toward hiding a listing: an account in good standing, on a real Curbsy phone (the app
+   *  sends its keychain id; Apple vouches for it when DeviceCheck is set up) that isn't crowded with accounts, and that
+   *  no earlier reporter of this listing has used. */
+  const trustedReporter = async (item: JunkItem) => {
+    if (myMember?.bannedAt || !ctx.deviceId) return false;
+    const phone = await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30));
+    if (phone.banned || phone.accounts > ACCOUNTS_PER_DEVICE) return false;
+    if (await appleBanned(false) || unprovenDevice) return false;
+    const mine = new Set(await store.devicesOf(me));
+    for (const other of await store.reportersOf(item.id)) {
+      if (other === me) continue;
+      if (other === item.ownerId) continue;
+      for (const d of await store.devicesOf(other)) if (mine.has(d)) return false;
+    }
+    return true;
   };
 
   if (section === 'member' && !a && method === 'GET') {
@@ -794,7 +825,7 @@ export async function junkRoute(
     const phone = ctx.deviceId ? await store.seeDevice(me, ctx.deviceId, nowIso, daysAgo(now, 30)) : null;
     const dcBanned = await appleBanned(!!m?.bannedAt || !!phone?.banned);
     return ok({
-      terms: !!m?.termsAt, banned: !!m?.bannedAt || !!phone?.banned || dcBanned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
+      terms: agreedNow(m), banned: !!m?.bannedAt || !!phone?.banned || dcBanned, strikes: m?.strikes ?? 0, name: myName, customName: !!m?.name,
       ...(m?.banReason ? { reason: m.banReason } : {}),
       // What neighbors see about you (Me tab).
       card: await ownerCard(me),
@@ -857,7 +888,7 @@ export async function junkRoute(
   }
   if (section === 'terms' && !a && method === 'POST') {
     if (body.agree !== true) return bad('Agree to the Terms to continue.');
-    await store.acceptTerms(me, nowIso);
+    await store.acceptTerms(me, nowIso, TERMS_VERSION);
     return ok({ terms: true });
   }
   // "Contact Curbsy": questions and complaints for the person running the app (listed by the daily review).
@@ -867,8 +898,14 @@ export async function junkRoute(
     if (await store.countFeedbackSince(me, daysAgo(now, 1)) >= FEEDBACK_PER_DAY) {
       return { status: 429, body: 'Thanks, we have your messages. Try again tomorrow if there\'s more.' };
     }
-    await store.addFeedback({ id: ctx.newId(), userId: me, userName: contactName, body: text, createdAt: nowIso });
-    ctx.log.warn(`junk: contact message from ${me}`);
+    // "Report this person" in a chat: who it's about and which conversation, so the daily review can read it.
+    const aboutId = typeof body.aboutId === 'string' && UUID.test(body.aboutId) && body.aboutId !== me ? body.aboutId.toLowerCase() : null;
+    const aboutItem = aboutId && typeof body.itemId === 'string' && UUID.test(body.itemId) ? body.itemId.toLowerCase() : null;
+    await store.addFeedback({
+      id: ctx.newId(), userId: me, userName: contactName, body: text, createdAt: nowIso,
+      ...(aboutId ? { kind: 'person' as const, aboutId, itemId: aboutItem } : {}),
+    });
+    ctx.log.warn(`junk: contact message from ${me}${aboutId ? ` reporting ${aboutId}` : ''}`);
     return ok({ sent: true });
   }
   // Replies from Curbsy to "Contact Curbsy" messages and appeals (written by the daily review), shown in the Me tab.
@@ -947,11 +984,12 @@ export async function junkRoute(
     const jpeg = decodeJpeg(body.image);
     if (!jpeg) return bad('Send the photo as a JPEG.');
     if (jpeg.length > MAX_PHOTO_BYTES) return bad('That photo is too big.');
-    if (await store.countUploadsSince(me, daysAgo(now, 1)) >= UPLOADS_PER_DAY) {
+    if (await store.countUploadsSince(me, daysAgo(now, 1)) >= (await newAccount() ? NEW_UPLOADS_PER_DAY : UPLOADS_PER_DAY)) {
       return { status: 429, body: 'That\'s a lot of photos today. Try again tomorrow.' };
     }
     const path = `${me}/${ctx.newId().toLowerCase()}.jpg`;
     let detected: JunkDetection | null = null;
+    // Gemini naming is off for Curbsy (Tyler chose free on-phone naming, 2026-11-09); deps.detector is null in the api.
     if (body.detect === true && deps.detector) {
       try {
         detected = await deps.detector.detect(String(body.image).slice('data:image/jpeg;base64,'.length));
@@ -1267,15 +1305,20 @@ export async function junkRoute(
   }
 
   if (section === 'items' && a && b === 'report' && method === 'POST') {
+    if (!UUID.test(a)) return notFound;
     const item = await store.getItem(a);
     if (!item) return notFound;
     if (item.ownerId === me) return bad('That\'s your own listing.');
     const reason = str(body.reason, 300) || 'No reason given';
+    const reportedToday = await store.countReportsSince(me, daysAgo(now, 1));
     const fresh = await store.addReport({ id: ctx.newId(), itemId: item.id, reporterId: me, reason, createdAt: nowIso });
     if (fresh) {
-      const reports = item.reports + 1;
-      await store.putItem({ ...item, reports, status: reports >= HIDE_AFTER_REPORTS ? 'hidden' : item.status });
-      ctx.log.warn(`junk: item ${item.id} reported (${reports}): ${reason}`);
+      // Every report is saved for the daily review, but only reports from different real phones count toward hiding
+      // a listing automatically, so one person with a few throwaway accounts can't take a neighbor's listing down.
+      const counts = reportedToday < REPORTS_PER_DAY && await trustedReporter(item);
+      const reports = item.reports + (counts ? 1 : 0);
+      if (counts) await store.putItem({ ...item, reports, status: reports >= HIDE_AFTER_REPORTS ? 'hidden' : item.status });
+      ctx.log.warn(`junk: item ${item.id} reported (${reports}${counts ? '' : ', not counted'}): ${reason}`);
     }
     return ok({ reported: true });
   }

@@ -105,6 +105,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       if (error) throw error;
       return true;
     },
+    async reportersOf(itemId) {
+      const data = must(await db.from('junk_reports').select('reporter_id').eq('item_id', itemId).limit(100)) as { reporter_id: string }[] | null;
+      return (data ?? []).map((r) => r.reporter_id);
+    },
+    async countReportsSince(reporterId, since) {
+      const { count, error } = await db.from('junk_reports').select('id', { count: 'exact', head: true }).eq('reporter_id', reporterId).gte('created_at', since);
+      if (error) throw error;
+      return count ?? 0;
+    },
     async block(userId, blockedId, at) {
       must(await db.from('junk_blocks').upsert({ user_id: userId, blocked_id: blockedId, created_at: at }));
     },
@@ -195,10 +204,10 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       return paths;
     },
     async member(userId) {
-      const r = must(await db.from('junk_members').select('terms_at, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at').eq('user_id', userId).maybeSingle()) as
-        { terms_at: string | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null } | null;
+      const r = must(await db.from('junk_members').select('terms_at, terms_version, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at').eq('user_id', userId).maybeSingle()) as
+        { terms_at: string | null; terms_version: number | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null } | null;
       return r ? {
-        termsAt: r.terms_at, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '',
+        termsAt: r.terms_at, termsVersion: r.terms_version ?? 1, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '',
         phoneHash: r.phone_hash, phoneTail: r.phone_tail ?? '', phoneAt: r.phone_at,
       } : null;
     },
@@ -262,13 +271,14 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     async setName(userId, name) {
       must(await db.from('junk_members').upsert({ user_id: userId, name }, { onConflict: 'user_id' }));
     },
-    async acceptTerms(userId, at) {
-      // Keeps any ban: only terms_at is written on a conflict.
-      must(await db.from('junk_members').upsert({ user_id: userId, terms_at: at }, { onConflict: 'user_id' }));
+    async acceptTerms(userId, at, version) {
+      // Keeps any ban: only terms_at and terms_version are written on a conflict.
+      must(await db.from('junk_members').upsert({ user_id: userId, terms_at: at, terms_version: version }, { onConflict: 'user_id' }));
     },
     async addFeedback(f) {
       must(await db.from('junk_feedback').insert({
         id: f.id, user_id: f.userId, user_name: f.userName, body: f.body, created_at: f.createdAt, kind: f.kind ?? 'contact', item_id: f.itemId ?? null,
+        ...(f.aboutId ? { about_id: f.aboutId } : {}),
       }));
     },
     async myFeedback(userId) {

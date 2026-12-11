@@ -71,6 +71,7 @@ export function TermsSheet({ onDone, onCancel }) {
           <li>Only free stuff. No weapons, drugs, alcohol, tobacco, medicine, adult items, recalled or hazardous goods, or animals.</li>
           <li>No hateful, sexual, violent or abusive posts or messages. There's zero tolerance.</li>
           <li>Report anything that breaks the rules. Reported listings are reviewed within 24 hours, and people who break the rules are removed.</li>
+          <li>Pickups are at your own risk. Curbsy only connects neighbors. It doesn't check people or items, and isn't part of any pickup, so meet safely and check things before you take them.</li>
         </ul>
         <div className="jk-learn-ask">
           <strong>Help Curbsy learn what things are?</strong>
@@ -85,7 +86,7 @@ export function TermsSheet({ onDone, onCancel }) {
         <button type="button" className="jk-btn jk-full jk-terms-only" disabled={busy} onClick={() => agree(false)}>
           I agree, without sharing pictures
         </button>
-        <p className="jk-legal">Read the full <a href="https://weltzcraft.com/curbsy/terms">Terms of Use</a> and <a href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>.</p>
+        <p className="jk-legal">Tapping I agree means you agree to the <a href="https://weltzcraft.com/curbsy/terms">Terms of Use</a> and <a href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>, including the limits on Curbsy's liability for pickups.</p>
       </div>
     </div>
   );
@@ -93,7 +94,8 @@ export function TermsSheet({ onDone, onCancel }) {
 
 /** "Contact Curbsy": questions, complaints and problem reports go to the person running the app. */
 /** appeal: true for "Appeal" (a ban, a strike, or with itemId a hidden listing). */
-export function ContactSheet({ onClose, appeal = false, itemId = null, business = false }) {
+/** about: { userId, itemId, name } for "Report this person" in a chat. */
+export function ContactSheet({ onClose, appeal = false, itemId = null, business = false, about = null }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -105,7 +107,7 @@ export function ContactSheet({ onClose, appeal = false, itemId = null, business 
     setError('');
     try {
       if (appeal) await appealCurbsy(text.trim(), itemId);
-      else await contactCurbsy(business ? `[Advertise or partner] ${text.trim()}` : text.trim());
+      else await contactCurbsy(business ? `[Advertise or partner] ${text.trim()}` : text.trim(), about);
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -117,7 +119,7 @@ export function ContactSheet({ onClose, appeal = false, itemId = null, business 
     <div className="jk-sheet-backdrop" role="presentation" onClick={onClose}>
       <form className="jk-sheet" role="dialog" aria-modal="true" aria-label="Contact Curbsy" onClick={(e) => e.stopPropagation()} onSubmit={send}>
         <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onClose} aria-label="Close"><IconClose /></button>
-        <h2>{appeal ? 'Appeal' : business ? 'Advertise on Curbsy' : 'Contact Curbsy'}</h2>
+        <h2>{appeal ? 'Appeal' : business ? 'Advertise on Curbsy' : about ? `Report ${about.name || 'this person'}` : 'Contact Curbsy'}</h2>
         {sent ? (
           <>
             <p className="jk-muted">
@@ -131,6 +133,7 @@ export function ContactSheet({ onClose, appeal = false, itemId = null, business 
               {appeal
                 ? 'Think this was a mistake? Tell us what happened. A person reads every appeal.'
                 : business ? 'Run a junk hauling, moving, thrift or donation business? Tell us your business name, area, and the best way to reach you.'
+                : about ? 'What did they do? A person at Curbsy reads this with your conversation within 24 hours. If you feel unsafe, block them too, and call 911 in an emergency.'
                 : 'Report a person or a problem, or ask a question. To report a listing, you can also use the flag on its page.'}
             </p>
             <textarea className="jk-input jk-contact-text" value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={2000} placeholder={appeal ? 'What happened?' : 'What\'s going on?'} aria-label="Message" />

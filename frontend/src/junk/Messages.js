@@ -258,7 +258,7 @@ export function Chat() {
           </div>
         </div>
       )}
-      {contact && <ContactSheet onClose={() => setContact(false)} />}
+      {contact && <ContactSheet onClose={() => setContact(false)} about={{ userId: otherId, itemId, name: chat ? chat.otherName : '' }} />}
       {askTerms && (
         <TermsSheet
           onDone={() => {

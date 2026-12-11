@@ -24,6 +24,7 @@ function world(detection: JunkDetection | null = null) {
   const items = new Map<string, JunkItem>();
   const messages: JunkMessage[] = [];
   const reports = new Set<string>();
+  const reportLog: { reporterId: string; at: string }[] = [];
   const blocks = new Set<string>();
   const uploads: { userId: string; path: string; at: string }[] = [];
   const stored = new Set<string>();
@@ -31,10 +32,10 @@ function world(detection: JunkDetection | null = null) {
   const claims: JunkClaim[] = [];
   const reviews: JunkReview[] = [];
   // Everyone in these tests agreed to the Terms already, unless a test says otherwise.
-  const members = new Map<string, { termsAt: string | null; bannedAt: string | null; joinedAt?: string | null; provider?: string | null }>(
-    [ALICE, BOB, CARL].map((id) => [id, { termsAt: '2026-11-01T00:00:00Z', bannedAt: null }]),
+  const members = new Map<string, { termsAt: string | null; termsVersion?: number; bannedAt: string | null; joinedAt?: string | null; provider?: string | null }>(
+    [ALICE, BOB, CARL].map((id) => [id, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null }]),
   );
-  const feedback: { userId: string; body: string; createdAt: string; kind?: string; itemId?: string | null }[] = [];
+  const feedback: { userId: string; body: string; createdAt: string; kind?: string; itemId?: string | null; aboutId?: string | null }[] = [];
   const wants: JunkWant[] = [];
   const labelFixes: JunkLabelFix[] = [];
   const devices = new Map<string, { banned: boolean; at: string }>();
@@ -70,7 +71,9 @@ function world(detection: JunkDetection | null = null) {
     },
     async byOwner(ownerId) { return [...items.values()].filter((i) => i.ownerId === ownerId).map(clone); },
     async countItemsSince(ownerId, since) { return [...items.values()].filter((i) => i.ownerId === ownerId && i.createdAt >= since).length; },
-    async addReport(r) { const k = `${r.itemId}/${r.reporterId}`; if (reports.has(k)) return false; reports.add(k); return true; },
+    async addReport(r) { const k = `${r.itemId}/${r.reporterId}`; if (reports.has(k)) return false; reports.add(k); reportLog.push({ reporterId: r.reporterId, at: r.createdAt }); return true; },
+    async reportersOf(itemId) { return [...reports].filter((k) => k.startsWith(`${itemId}/`)).map((k) => k.split('/')[1]); },
+    async countReportsSince(reporterId, since) { return reportLog.filter((r) => r.reporterId === reporterId && r.at >= since).length; },
     async block(userId, blockedId) { blocks.add(`${userId}/${blockedId}`); },
     async blocked(userId) { return [...blocks].filter((k) => k.startsWith(`${userId}/`)).map((k) => k.split('/')[1]); },
     async addMessage(m) { messages.push(clone(m)); },
@@ -108,8 +111,9 @@ function world(detection: JunkDetection | null = null) {
       for (let k = labelFixes.length - 1; k >= 0; k--) if (labelFixes[k].userId === userId) labelFixes.splice(k, 1);
       return paths;
     },
-    async member(userId) { const m = members.get(userId); return m ? clone(m) : null; },
-    async acceptTerms(userId, at) { members.set(userId, { bannedAt: null, ...members.get(userId), termsAt: at }); },
+    // Members set up in a test agreed to the current Terms unless the test says otherwise.
+    async member(userId) { const m = members.get(userId); return m ? { termsVersion: 2, ...clone(m) } : null; },
+    async acceptTerms(userId, at, version) { members.set(userId, { bannedAt: null, ...members.get(userId), termsAt: at, termsVersion: version }); },
     async setName(userId, name) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), name } as never); },
     async seeDevice(userId, deviceId, at, since) {
       devices.set(`${deviceId}/${userId}`, { banned: devices.get(`${deviceId}/${userId}`)?.banned ?? false, at });
@@ -138,7 +142,7 @@ function world(detection: JunkDetection | null = null) {
     },
     async setPhone(userId, phoneHash, phoneTail, phoneAt) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), phoneHash, phoneTail, phoneAt } as never); },
     async touchMember(userId, joinedAt, provider) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), joinedAt, provider } as never); },
-    async addFeedback(f) { feedback.push({ userId: f.userId, body: f.body, createdAt: f.createdAt, kind: f.kind ?? 'contact', itemId: f.itemId ?? null }); },
+    async addFeedback(f) { feedback.push({ userId: f.userId, body: f.body, createdAt: f.createdAt, kind: f.kind ?? 'contact', itemId: f.itemId ?? null, aboutId: f.aboutId ?? null }); },
     async countFeedbackSince(userId, since) { return feedback.filter((f) => f.userId === userId && f.createdAt >= since).length; },
     async myFeedback(userId) { return feedback.filter((f) => f.userId === userId).map((f, i) => ({ id: String(i), body: f.body, kind: f.kind ?? 'contact', createdAt: f.createdAt, reply: null, repliedAt: null })); },
     async addWant(w) { wants.push(w); },
@@ -316,14 +320,36 @@ test('only the owner can edit, mark taken, or delete; deleting removes photos', 
 test('three reports hide a listing', async () => {
   const w = world();
   const item = await w.post(ALICE);
+  w.usePhone('b0b0b0b0-0000-4000-8000-000000000001');
   await w.call(BOB, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' });
   await w.call(BOB, 'POST', `junk/items/${item.id}/report`, { reason: 'spam again' });
   assert.equal(w.items.get(item.id)!.status, 'available', 'one person counts once');
+  w.usePhone('ca7ca7ca-0000-4000-8000-000000000002');
   await w.call(CARL, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' });
   const dave = '44444444-4444-4444-8444-444444444444';
+  w.usePhone('da7eda7e-0000-4000-8000-000000000003');
   await w.call(dave, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' });
   assert.equal(w.items.get(item.id)!.status, 'hidden');
   assert.equal((await w.call(BOB, 'GET', `junk/items/${item.id}`))?.status, 404);
+});
+
+test('throwaway accounts on one phone, or with no Curbsy phone, cannot report a listing down', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const fakes = ['55555555-5555-4555-8555-555555555551', '55555555-5555-4555-8555-555555555552', '55555555-5555-4555-8555-555555555553'];
+  // A script calling the API with no phone id: saved for review, never counted.
+  w.usePhone(null);
+  for (const f of fakes) assert.equal((await w.call(f, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' }))?.status, 200);
+  assert.equal(w.items.get(item.id)!.status, 'available');
+  assert.equal(w.items.get(item.id)!.reports, 0);
+  // Three accounts taking turns on one phone: only the first counts.
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  w2.usePhone('f00df00d-0000-4000-8000-000000000009');
+  for (const f of fakes) await w2.call(f, 'POST', `junk/items/${item2.id}/report`, { reason: 'spam' });
+  assert.equal(w2.items.get(item2.id)!.status, 'available');
+  assert.equal(w2.items.get(item2.id)!.reports, 1);
+  assert.equal((await w2.call(BOB, 'POST', 'junk/items/not-an-id/report', { reason: 'spam' }))?.status, 404);
 });
 
 test('messages: ask the owner, owner answers, inbox counts unread, blocking hides', async () => {
@@ -1564,4 +1590,24 @@ test('messages: rude edits are refused and Curbsy trip messages can only be unse
   const auto = `junk/chat/${item.id}/${ALICE}/${id}`;
   assert.equal((await w.call(BOB, 'POST', auto, { body: 'I am a robot' }))?.status, 400);
   assert.equal((await w.call(BOB, 'POST', auto, { unsend: true }))?.status, 200);
+});
+
+test('Terms: agreeing to the older Terms asks once more; Report this person says who and which chat', async () => {
+  const w = world();
+  w.members.set(BOB, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 1, bannedAt: null });
+  assert.equal((await w.call(BOB, 'GET', 'junk/member'))?.body && ((await w.call(BOB, 'GET', 'junk/member'))!.body as { terms: boolean }).terms, false);
+  const item = await w.post(ALICE);
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' }))?.status, 428);
+  assert.equal((await w.call(BOB, 'POST', 'junk/terms', { agree: true }))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' }))?.status, 200);
+
+  assert.equal((await w.call(ALICE, 'POST', 'junk/contact', { body: 'He asked me for a gift card', aboutId: BOB, itemId: item.id }))?.status, 200);
+  const f = w.feedback.at(-1)!;
+  assert.equal(f.kind, 'person');
+  assert.equal(f.aboutId, BOB);
+  assert.equal(f.itemId, item.id);
+  // A plain Contact message stays a contact message.
+  await w.call(ALICE, 'POST', 'junk/contact', { body: 'How do I change my name?' });
+  assert.equal(w.feedback.at(-1)!.kind, 'contact');
+  assert.equal(w.feedback.at(-1)!.aboutId, null);
 });
