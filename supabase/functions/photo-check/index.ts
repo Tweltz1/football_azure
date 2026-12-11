@@ -15,6 +15,26 @@ import { nudenetDetect, nudenetSession } from './nudenet.ts';
 import { photoVerdict, type NsfwScores } from '../_shared/photoVerdict.ts';
 
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const SB_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
+// Callers must hold a service-role / secret key. The key in this function's env doesn't always match the one the
+// caller has (the project has both legacy and new API keys), so an unknown token is checked once against Supabase
+// Auth's admin API, which only those keys can open. Hashes of accepted tokens are kept for this worker's life.
+const accepted = new Set<string>();
+const sha256 = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as Uint8Array<ArrayBuffer>))].map((x) => x.toString(16).padStart(2, '0')).join('');
+async function isServiceKey(token: string) {
+  if (!token) return false;
+  if (KEY && token === KEY) return true;
+  const h = await sha256(new TextEncoder().encode(token));
+  if (accepted.has(h)) return true;
+  if (!SB_URL) return false;
+  const headers: Record<string, string> = { apikey: token };
+  if (token.startsWith('eyJ')) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${SB_URL}/auth/v1/admin/users?page=1&per_page=1`, { headers, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  await res?.body?.cancel();
+  if (!res?.ok) return false;
+  accepted.add(h);
+  return true;
+}
 const RELEASE = 'https://github.com/Tweltz1/football_azure/releases/download/photo-check-models-v1';
 const SHA256: Record<string, string> = {
   '320n.onnx': 'c15d8273adad2d0a92f014cc69ab2d6c311a06777a55545f2c4eb46f51911f0f',
@@ -27,8 +47,7 @@ async function stored(name: string) {
   const res = await fetch(`${RELEASE}/${name}`, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`model file ${name}: HTTP ${res.status}`);
   const bytes = new Uint8Array(await res.arrayBuffer());
-  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  if (hash !== SHA256[name]) throw new Error(`model file ${name}: wrong checksum`);
+  if ((await sha256(bytes)) !== SHA256[name]) throw new Error(`model file ${name}: wrong checksum`);
   return bytes;
 }
 // deno-lint-ignore no-explicit-any
@@ -66,7 +85,8 @@ function getModels() {
 
 Deno.serve(async (req) => {
   if (req.method === 'GET') return Response.json({ ok: true });
-  if (!KEY || req.headers.get('Authorization') !== `Bearer ${KEY}`) return new Response('Not allowed.', { status: 401 });
+  if (!(await isServiceKey((req.headers.get('Authorization') ?? '').replace(/^Bearer /, '')))) return new Response('Not allowed.', { status: 401 });
+  console.log(`photo-check: request, models ${models ? 'started' : 'not loaded yet'}`);
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.length < 100 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return new Response('Send a JPEG.', { status: 400 });
   if (bytes.length > 3_000_000) return new Response('Too big.', { status: 413 });
