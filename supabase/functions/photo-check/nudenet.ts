@@ -1,6 +1,7 @@
 // NudeNet 3.4 detector (320n.onnx, YOLOv8n) on onnxruntime-web (WASM, one thread). It finds exposed body parts;
 // we only keep the best score per part. The model and the WASM file are loaded by the caller (see index.ts).
-import * as ort from 'npm:onnxruntime-web@1.20.1/wasm';
+// @ts-types="./vendor.d.ts"
+import { ort } from './vendor.mjs';
 import type { PhotoPixels } from './pixels.ts';
 
 export const NUDENET_LABELS = [
@@ -11,7 +12,9 @@ export const NUDENET_LABELS = [
 ] as const;
 const SIZE = 320;
 
-export async function nudenetSession(model: Uint8Array, wasm: Uint8Array) {
+// deno-lint-ignore no-explicit-any
+export type OrtSession = any;
+export async function nudenetSession(model: Uint8Array, wasm: Uint8Array): Promise<OrtSession> {
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmBinary = wasm;
   return await ort.InferenceSession.create(model);
@@ -54,7 +57,7 @@ export function nudenetScores(data: Float32Array, anchors: number) {
   return best;
 }
 
-export async function nudenetDetect(session: ort.InferenceSession, img: PhotoPixels) {
+export async function nudenetDetect(session: OrtSession, img: PhotoPixels) {
   const input = new ort.Tensor('float32', nudenetInput(img), [1, 3, SIZE, SIZE]);
   const out = await session.run({ [session.inputNames[0]]: input });
   const o = out[session.outputNames[0]];

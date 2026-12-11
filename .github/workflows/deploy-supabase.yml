@@ -78,9 +78,18 @@ jobs:
           rm -f "$f"
           # The old Google Cloud Vision photo check is gone (Tyler 2026-12-11: free filter instead of linking billing).
           supabase secrets unset --project-ref "$SUPABASE_PROJECT_ID" GOOGLE_VISION_API_KEY > /dev/null 2>&1 || true
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: "22"
+      # The chat photo filter's npm libraries are bundled into one small vendor.mjs first (deploying them as npm:
+      # imports makes a 77 MB function; Supabase's limit is 20 MB).
       - name: Deploy photo check function
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase functions deploy photo-check --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+        run: |
+          set -euo pipefail
+          (cd supabase/functions/photo-check/vendor && npm ci --no-audit --no-fund > /dev/null && node build.mjs)
+          supabase functions deploy photo-check --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
       - name: Deploy API function
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy api --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt

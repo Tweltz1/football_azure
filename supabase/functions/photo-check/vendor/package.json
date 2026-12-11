@@ -1,0 +1,14 @@
+{
+  "name": "photo-check-vendor",
+  "private": true,
+  "description": "Builds vendor.mjs for the photo-check edge function (npm run build). Supabase can't deploy these npm packages directly: whole packages are bundled (77 MB) and the limit is 20 MB.",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "4.22.0",
+    "esbuild": "0.24.0",
+    "jpeg-js": "0.4.4",
+    "nsfwjs": "4.3.0",
+    "onnxruntime-web": "1.20.1"
+  }
+}

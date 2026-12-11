@@ -1,4 +1,5 @@
-import jpeg from 'npm:jpeg-js@0.4.4';
+// @ts-types="./vendor.d.ts"
+import { jpeg } from './vendor.mjs';
 export type PhotoPixels = { width: number; height: number; data: Uint8Array };
 /** JPEG bytes to RGB pixels (no alpha). */
 export function decodeJpeg(bytes: Uint8Array): PhotoPixels {
