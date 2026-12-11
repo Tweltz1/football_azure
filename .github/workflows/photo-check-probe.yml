@@ -33,7 +33,7 @@ jobs:
           for q in "select datetime(timestamp) as t, event_message from function_logs order by timestamp desc limit 80" \
                    "select datetime(timestamp) as t, event_message from function_edge_logs order by timestamp desc limit 30"; do
             echo "== $q"
-            curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/analytics/endpoints/logs.all" \
+            curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/analytics/endpoints/logs" \
               --data-urlencode "sql=$q" --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" > /tmp/logs.json
             jq -r '.result[]? | "\(.t) \(.event_message[0:400])"' /tmp/logs.json | grep -v "playoff/tick" | head -80 || head -c 1500 /tmp/logs.json
             jq -r '.error? // empty' /tmp/logs.json | head -c 500
