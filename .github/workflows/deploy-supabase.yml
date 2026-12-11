@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run API tests
-        run: node --test supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts
+        run: node --test supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts supabase/tests/photoVerdict.test.ts
 
   deploy:
     name: Deploy database and API
@@ -62,22 +62,25 @@ jobs:
       - name: Apply database changes
         if: steps.secrets.outputs.ready == 'true'
         run: supabase db push --password "$SUPABASE_DB_PASSWORD"
-      # Fantasy Playoff Showdown chat: GIFs (GIPHY) and the photo check (Google Cloud Vision). Copied into the
-      # function's secrets when set in GitHub; the buttons stay hidden until then.
+      # Fantasy Playoff Showdown chat: GIFs (GIPHY). Copied into the function's secrets when set in GitHub; the GIF
+      # button stays hidden until then. Photos are checked by our own free filter (photo-check function), no key.
       - name: Chat media keys
         if: steps.secrets.outputs.ready == 'true'
         env:
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
-          GOOGLE_VISION_API_KEY: ${{ secrets.GOOGLE_VISION_API_KEY }}
           PHOTO_CAP: ${{ vars.PLAYOFF_PHOTO_CHECKS_PER_MONTH }}
         run: |
           set -euo pipefail
           f="$RUNNER_TEMP/media.env"; : > "$f"
           [ -n "${GIPHY_API_KEY:-}" ] && echo "GIPHY_API_KEY=$GIPHY_API_KEY" >> "$f" && echo "GIF key: set"
-          [ -n "${GOOGLE_VISION_API_KEY:-}" ] && echo "GOOGLE_VISION_API_KEY=$GOOGLE_VISION_API_KEY" >> "$f" && echo "Photo check key: set"
           [ -n "${PHOTO_CAP:-}" ] && echo "PLAYOFF_PHOTO_CHECKS_PER_MONTH=$PHOTO_CAP" >> "$f" && echo "Photo checks per month: $PHOTO_CAP"
           if [ -s "$f" ]; then supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$f" > /dev/null; else echo "No chat media keys yet."; fi
           rm -f "$f"
+          # The old Google Cloud Vision photo check is gone (Tyler 2026-12-11: free filter instead of linking billing).
+          supabase secrets unset --project-ref "$SUPABASE_PROJECT_ID" GOOGLE_VISION_API_KEY > /dev/null 2>&1 || true
+      - name: Deploy photo check function
+        if: steps.secrets.outputs.ready == 'true'
+        run: supabase functions deploy photo-check --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
       - name: Deploy API function
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy api --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt

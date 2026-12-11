@@ -45,10 +45,10 @@ const snapshots = createSnapshotStore(db);
 const games = createGameStore(db);
 const askLog = createAskLogStore(db);
 const cardGames = createCardGameStore(db);
-// Chat GIFs (GIPHY, G and PG only) and photos (Google Cloud Vision SafeSearch, then the public playoff-chat bucket).
-// Each turns on once its key is set (GitHub secrets GIPHY_API_KEY / GOOGLE_VISION_API_KEY, copied by deploy-supabase.yml).
+// Chat GIFs (GIPHY, G and PG only; on once the GIPHY_API_KEY GitHub secret is set, copied by deploy-supabase.yml) and
+// photos (checked by our own free filter, the photo-check function running the open-source NSFWJS model, then
+// stored in the public playoff-chat bucket).
 const GIPHY_KEY = Deno.env.get('GIPHY_API_KEY');
-const VISION_KEY = Deno.env.get('GOOGLE_VISION_API_KEY');
 type GiphyItem = { id: string; title?: string; rating?: string; images?: Record<string, { url?: string; width?: string; height?: string }> };
 const giphyGif = (g: GiphyItem) => {
   const img = g.images?.fixed_width ?? g.images?.downsized ?? g.images?.original;
@@ -73,20 +73,15 @@ const playoffGifs = GIPHY_KEY ? {
   },
 } : undefined;
 const CHAT_BUCKET = 'playoff-chat';
-const playoffPhotos = VISION_KEY ? {
+const playoffPhotos = {
   check: async (jpeg: Uint8Array) => {
-    let bin = '';
-    for (let i = 0; i < jpeg.length; i += 0x8000) bin += String.fromCharCode(...jpeg.subarray(i, i + 0x8000));
-    const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${VISION_KEY}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12_000),
-      body: JSON.stringify({ requests: [{ image: { content: btoa(bin) }, features: [{ type: 'SAFE_SEARCH_DETECTION' }] }] }),
+    const res = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/photo-check`, {
+      method: 'POST', headers: { Authorization: `Bearer ${SERVICE_ROLE_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) throw new Error(`Vision ${res.status}`);
-    const a = (await res.json()).responses?.[0]?.safeSearchAnnotation as Record<string, string> | undefined;
-    if (!a) throw new Error('Vision gave no answer');
-    // Family app: block anything likely adult, violent or racy.
-    const bad = (v?: string) => v === 'LIKELY' || v === 'VERY_LIKELY';
-    return bad(a.adult) || bad(a.violence) || bad(a.racy) ? 'blocked' as const : 'ok' as const;
+    if (!res.ok) throw new Error(`photo-check ${res.status}`);
+    const r = await res.json() as { verdict?: string };
+    if (r.verdict !== 'ok' && r.verdict !== 'blocked') throw new Error('photo-check gave no answer');
+    return r.verdict;
   },
   put: async (path: string, jpeg: Uint8Array) => {
     const { error } = await db.storage.from(CHAT_BUCKET).upload(path, jpeg, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
@@ -114,7 +109,7 @@ const playoffPhotos = VISION_KEY ? {
   },
   // Raise with the GitHub variable PLAYOFF_PHOTO_CHECKS_PER_MONTH (copied by deploy-supabase.yml).
   perMonth: Number(Deno.env.get('PLAYOFF_PHOTO_CHECKS_PER_MONTH')) || undefined,
-} : undefined;
+};
 const playoff = {
   // Draft room check-ins (table playoff_lobby): one row per team, the time it last checked in.
   lobby: {

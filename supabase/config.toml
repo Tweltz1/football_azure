@@ -4,3 +4,7 @@ project_id = "hood-league"
 [functions.api]
 # The CSV download link and health check have no sign-in token; the function checks tokens itself.
 verify_jwt = false
+
+[functions.photo-check]
+# Only the api function calls it, with the service role key; the function checks that key itself.
+verify_jwt = false
