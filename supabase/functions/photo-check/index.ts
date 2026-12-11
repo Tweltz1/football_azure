@@ -93,14 +93,19 @@ Deno.serve(async (req) => {
   const started = performance.now();
   try {
     const m = await getModels();
+    const t1 = performance.now();
     const img = decodeJpeg(bytes);
+    const t2 = performance.now();
     const parts = await nudenetDetect(m.nude, img);
+    const t3 = performance.now();
     const pixels = tf.tensor3d(img.data, [img.height, img.width, 3], 'int32');
     const preds = await m.nsfw.classify(pixels, 5).finally(() => pixels.dispose());
     const nsfw: NsfwScores = {};
     for (const p of preds as { className: keyof NsfwScores; probability: number }[]) nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
     const keep = Object.fromEntries(Object.entries(parts).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05));
-    return Response.json({ verdict: photoVerdict(parts, nsfw), parts: keep, nsfw, ms: Math.round(performance.now() - started) });
+    const t4 = performance.now();
+    const steps = { load: Math.round(t1 - started), decode: Math.round(t2 - t1), nudenet: Math.round(t3 - t2), nsfwjs: Math.round(t4 - t3) };
+    return Response.json({ verdict: photoVerdict(parts, nsfw), parts: keep, nsfw, ms: Math.round(t4 - started), steps });
   } catch (e) {
     console.error('photo check failed', e);
     // Only service-key callers get here, so the reason can go back with the error.
