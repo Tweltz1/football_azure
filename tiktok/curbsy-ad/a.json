@@ -1,0 +1,26 @@
+{
+ "segments": [
+  {"kind":"clip","clip":"curbsy-a1-no-dresser.mp4","start":0.3,"dur":3.5},
+  {"kind":"screen","screen":"screens/search.png","dur":3.0,"tap":{"at":2.3,"x":310,"y":1160}},
+  {"kind":"screen","screen":"screens/item.png","dur":2.9},
+  {"kind":"screen","screen":"screens/claimsheet.png","dur":3.2,"tap":{"at":2.4,"x":585,"y":1665}},
+  {"kind":"screen","screen":"screens/chat.png","dur":2.6},
+  {"kind":"clip","clip":"curbsy-a2-curb-pickup.mp4","start":0.3,"dur":3.3},
+  {"kind":"clip","clip":"curbsy-a3-load-car.mp4","start":1.0,"dur":3.4},
+  {"kind":"clip","clip":"curbsy-a4-happy-home.mp4","start":0.0,"dur":5.0},
+  {"kind":"end","dur":2.6}
+ ],
+ "captions": [
+  {"t":0,"dur":3.5,"text":"I needed a dresser. Budget: $0"},
+  {"t":3.5,"dur":3.0,"text":"Opened Curbsy and searched “dresser”","y":270},
+  {"t":6.5,"dur":2.9,"text":"Solid oak, half a mile away. Free","y":270},
+  {"t":9.4,"dur":3.2,"text":"Tapped “I'm on my way” so it's held for me","y":270},
+  {"t":12.6,"dur":2.6,"text":"Linda told me right where it was","y":270},
+  {"t":15.2,"dur":3.4,"text":"10 minutes later, it was in my car"},
+  {"t":21.9,"dur":5.0,"text":"Now it's in my room. Free"}
+ ],
+ "vo": [
+  {"line":"a1","t":0.15},{"line":"a2","t":3.6},{"line":"a3","t":6.6},{"line":"a4","t":9.5},
+  {"line":"a5","t":12.7},{"line":"a6","t":15.4},{"line":"a7","t":22.4},{"line":"a8","t":27.1}
+ ]
+}

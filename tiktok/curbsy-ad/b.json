@@ -1,0 +1,27 @@
+{
+ "segments": [
+  {"kind":"clip","clip":"curbsy-b1-cluttered-garage.mp4","start":0.0,"dur":4.0},
+  {"kind":"clip","clip":"curbsy-b2-snap-photo.mp4","start":0.3,"dur":3.0},
+  {"kind":"screen","screen":"screens/post.png","dur":3.3,"tap":{"at":2.7,"x":585,"y":1865}},
+  {"kind":"screen","screen":"screens/hauler.png","dur":2.4},
+  {"kind":"screen","screen":"screens/ownerinbox.png","dur":2.4},
+  {"kind":"clip","clip":"curbsy-b3-neighbor-pickup.mp4","start":0.0,"dur":3.6},
+  {"kind":"screen","screen":"screens/hauler.png","dur":3.2,"tap":{"at":2.5,"x":315,"y":1725}},
+  {"kind":"clip","clip":"curbsy-b4-clean-garage.mp4","start":0.5,"dur":4.6},
+  {"kind":"end","dur":2.6}
+ ],
+ "captions": [
+  {"t":0,"dur":4.0,"text":"My garage was a disaster and I didn't want to haul it to the dump"},
+  {"t":4.0,"dur":3.0,"text":"Put it all by the curb and took one photo"},
+  {"t":7.0,"dur":3.3,"text":"Curbsy found all 3 things and listed each one","y":270},
+  {"t":10.3,"dur":2.4,"text":"Neighbors were on the way in minutes","y":270},
+  {"t":12.7,"dur":2.4,"text":"Everyone messaged me right in the app","y":270},
+  {"t":15.1,"dur":3.6,"text":"The rocking chair went to a couple down the street"},
+  {"t":18.7,"dur":3.2,"text":"Anything left? Find a junk hauler right from your post","y":270},
+  {"t":21.9,"dur":4.6,"text":"Clean garage. No trip to the dump"}
+ ],
+ "vo": [
+  {"line":"b1","t":0.1},{"line":"b2","t":4.1},{"line":"b3","t":7.1},{"line":"b4","t":10.4},{"line":"b4b","t":12.8},
+  {"line":"b5","t":15.2},{"line":"b6","t":18.8},{"line":"b7","t":22.2},{"line":"b8","t":26.6}
+ ]
+}
