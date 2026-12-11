@@ -291,7 +291,7 @@ html.playoff-light .playoff-login-sub, html.playoff-light .playoff-login-steps {
 html.playoff-light .playoff-login-kicker { color: #a86400; }
 html.playoff-light .playoff-google { border-color: #d5d9e0 !important; }
 html.playoff-light input, html.playoff-light select, html.playoff-light textarea { background: #fff; color: var(--text); border-color: var(--hairline-strong); }
-html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple):not(.hero-pill) { color: var(--text); }
+html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple):not(.hero-pill):not(.pa-back) { color: var(--text); }
 html.playoff-light .playoff-step-mark { color: #fff; }
 .playoff-theme { min-height: 36px; height: 36px; width: 36px !important; flex: 0 0 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; font-size: 1rem; }
 .playoff-loading { min-height: 100vh; }
