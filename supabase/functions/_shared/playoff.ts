@@ -92,6 +92,9 @@ export interface FantasyTeam {
   badge?: string;
   /** Walk-up GIF (GIPHY, G/PG): plays for the league while this team is on the clock. */
   walkup?: ChatGif;
+  /** Invite link token for a team the organizer added for someone (hood-league.com/playoffs/join/CODE/TOKEN).
+   *  Only works while the team is unclaimed, and is used up when someone joins with it. Organizer only. */
+  invite?: string;
 }
 /** Colors and built-in pictures a team can pick for its badge (no uploads, so nothing to moderate). */
 export const TEAM_COLORS = ['#5b3fe0', '#0f8a57', '#d9480f', '#1971c2', '#c2255c', '#2b8a3e', '#e67700', '#7048e8', '#0c8599', '#a61e4d', '#5c940d', '#364fc7', '#e03131', '#212529', '#f08c00', '#862e9c'];
@@ -773,7 +776,8 @@ export function view(l: PlayoffLeague, userId: string) {
     ...l,
     // Names other people see never carry an email address (older leagues may have saved one).
     commissionerName: hideEmail(l.commissionerName ?? ''),
-    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName) })),
+    // Invite links are the organizer's to hand out; nobody else gets them (they'd let a stranger take the spot).
+    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName), invite: l.commissionerId === userId && !t.ownerId ? t.invite : undefined, reserved: !t.ownerId && !!t.invite || undefined })),
     viewers: undefined,
     chatReports: undefined,
     chatAlertAt: undefined,
@@ -1267,6 +1271,8 @@ const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ct
 export function newJoinCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
+const SAVED_FOR_LINK = 'That team is saved for someone with an invite link. Ask the organizer for the link, or join as a new team.';
+export const cleanInvite = (raw: string) => (/^[a-z0-9]{8,24}$/.test(raw) ? raw : '');
 export const cleanCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 
 function shortId() {
@@ -1405,7 +1411,11 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const found = await deps.store.findByCode(code);
     if (!found) return { status: 404, body: 'No playoff league has that code. Check it with your organizer.' };
     const l = found.league;
-    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: hideEmailOrNull(l.commissionerName), teams: l.teams.length });
+    // A team invite link (join/CODE/TOKEN) also says which team was saved for you, or that it's taken.
+    const token = cleanInvite(parts[3] ?? '');
+    const saved = token ? l.teams.find((t) => t.invite === token) : undefined;
+    const invite = token ? (saved ? { teamId: saved.id, team: hideEmail(saved.name) } : { gone: true }) : undefined;
+    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: hideEmailOrNull(l.commissionerName), teams: l.teams.length, ...(invite ? { invite } : {}) });
   }
   // Public (no sign-in needed): nothing private in it.
   // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
@@ -1615,18 +1625,44 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!team) return bad('Pick a team.');
         if (team.ownerId && team.ownerId !== userId) return bad('Someone already claimed that team.');
         if (l.teams.some((t) => t.ownerId === userId && t.id !== team.id)) return bad('You already have a team in this league.');
-        team.ownerId = userId; team.ownerName = me;
+        if (team.invite && !team.ownerId) return bad(SAVED_FOR_LINK);
+        team.ownerId = userId; team.ownerName = me; delete team.invite;
+      });
+    case 'invite':
+      // Organizer: a link for one unclaimed team, so the person it's for lands right on it. Same link every time
+      // until it's used; reset: true makes a new one (the old one stops working).
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        const team = l.teams.find((t) => t.id === str(body.teamId));
+        if (!team) return bad('Save the team first, then share its link.');
+        if (team.ownerId) return bad(`${team.name} is already claimed.`);
+        if (!team.invite || body.reset === true) team.invite = shortId();
       });
     case 'join':
       // Join from the link or code: adds a new team for you (or takes the unclaimed team you pick).
       return mutate(ctx, deps, id, (l) => {
+        if ('invite' in body) {
+          // A team invite link: takes that one team, even after the draft started (its picks come with it).
+          // It never moves a team someone already claimed, and it's used up once someone joins with it.
+          const token = cleanInvite(str(body.invite));
+          const team = token ? l.teams.find((t) => t.invite === token) : undefined;
+          const mine = l.teams.find((t) => t.ownerId === userId);
+          if (mine && team && mine.id === team.id) return;
+          if (!team) return bad(mine ? 'You already have a team in this league.' : 'That invite link was already used or replaced. Ask the organizer for a new one.');
+          if (team.ownerId) return bad('Someone already claimed that team. Ask the organizer for a new link.');
+          if (mine) return bad(`You already have a team in this league (${mine.name}).`);
+          team.ownerId = userId; team.ownerName = me;
+          delete team.invite;
+          return;
+        }
         if (l.teams.some((t) => t.ownerId === userId)) return;
         if (l.draft.status !== 'setup') return bad('The draft already started. Ask the organizer to add you.');
         const pickId = str(body.teamId);
         if (pickId) {
           const team = l.teams.find((t) => t.id === pickId);
           if (!team || team.ownerId) return bad('That team is taken. Pick another or join as a new team.');
-          team.ownerId = userId; team.ownerName = me;
+          if (team.invite) return bad(SAVED_FOR_LINK);
+          team.ownerId = userId; team.ownerName = me; delete team.invite;
           return;
         }
         if (l.teams.length >= MAX_TEAMS) return bad('This league is full.');
