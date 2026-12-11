@@ -148,6 +148,9 @@ export const myContactMessages = () => call('GET', 'contact');
 // "Looking for" posts near a spot; ask for something; close your own.
 export const nearbyWants = (here) => call('GET', `wants?${qs({ lat: here.lat, lng: here.lng })}`);
 export const askForItem = (fields) => call('POST', 'wants', fields);
+export const myWants = () => call('GET', 'wants/mine');
+// "I have this": offer one of your listings to a request; answers { itemId, otherId } for the chat it starts.
+export const offerForWant = (id, itemId, note) => call('POST', `wants/${encodeURIComponent(id)}/offer`, note ? { itemId, note } : { itemId });
 export const closeWant = (id) => call('POST', `wants/${encodeURIComponent(id)}/close`, {});
 
 // Curbsy Plus, tips, saved searches and partners (supabase/functions/_shared/junkPlus.ts).

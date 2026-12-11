@@ -309,6 +309,11 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     async closeWant(id, at) {
       must(await db.from('junk_wants').update({ status: 'closed', closed_at: at }).eq('id', id));
     },
+    async openWantsOf(ownerId, since) {
+      const rows = must(await db.from('junk_wants').select('*').eq('owner_id', ownerId).eq('status', 'open').gte('created_at', since)
+        .order('created_at', { ascending: false }).limit(20)) as WantDb[] | null;
+      return (rows ?? []).map(wantRow);
+    },
     async countWantsSince(ownerId, since) {
       const { count, error } = await db.from('junk_wants').select('id', { count: 'exact', head: true }).eq('owner_id', ownerId).gte('created_at', since);
       if (error) throw error;

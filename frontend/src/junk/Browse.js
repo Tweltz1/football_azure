@@ -6,7 +6,7 @@ import { SponsorCard, useSponsor } from './Plus';
 import { turnOnAlerts } from './store';
 import { CATEGORIES, MILES, distanceLabel, milesToKm, timeAgo } from './device';
 import { IconBox, IconCamera, IconCar, IconClose, IconPin, IconSearch } from './icons';
-import Wants from './Wants';
+import { RequestsTeaser } from './Wants';
 import ZoneMap from './ZoneMap';
 
 export function ItemCard({ item }) {
@@ -261,7 +261,7 @@ export default function Browse() {
 
       {spot && (
         <>
-          {/* Nothing near you yet (and not a search): the first-post card leads, before "Looking for". */}
+          {/* Nothing near you yet (and not a search): the first-post card leads, before the requests row. */}
           {emptyArea && (
             <FirstPostCard
               radiusMi={radiusMi}
@@ -270,7 +270,7 @@ export default function Browse() {
               onPlus100={() => pickRadius(100)}
             />
           )}
-          {!searching && <Wants />}
+          {!searching && <RequestsTeaser />}
           {!emptyArea && <div className="jk-list-head">
             <h2>{searching ? `${items ? items.length : '…'} ${items && items.length === 1 ? 'match' : 'matches'}` : 'Up for grabs'}</h2>
             <div className="jk-seg" role="group" aria-label="Sort">
