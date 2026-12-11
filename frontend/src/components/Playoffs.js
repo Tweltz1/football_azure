@@ -28,6 +28,7 @@ import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, Liv
 import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
 import { TEAM_PICS, TeamPic } from './teamPics';
+import TeamDrawPad from './TeamDrawPad';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
@@ -1063,7 +1064,7 @@ function LeagueStandings({ league, act }) {
                   <td className="num">{row.alive}/{league.settings.slots.length}</td>
                 </tr>
                 {openId === row.teamId && (
-                  <tr className="playoff-expand"><td colSpan={ROUNDS.length + 5}><RosterTable league={league} teamId={row.teamId} /></td></tr>
+                  <tr className="playoff-expand"><td colSpan={ROUNDS.length + 5}><RosterTable league={league} teamId={row.teamId} /><ReportPicture league={league} team={league.teams.find((t) => t.id === row.teamId)} act={act} /></td></tr>
                 )}
               </React.Fragment>
             ))}
@@ -1229,7 +1230,8 @@ export function TeamAvatar({ id, name, size = 32, look: given }) {
   const color = teamColor(id || name, look);
   return (
     <span className="team-avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.38, background: color, '--team-color': color }}>
-      {look?.badge && TEAM_PICS[look.badge] ? <TeamPic name={look.badge} size={Math.round(size * 0.86)} />
+      {look?.badge === 'drawn' && look.drawing?.url ? <img className="team-avatar-drawing" src={look.drawing.url} alt="" draggable="false" />
+        : look?.badge && TEAM_PICS[look.badge] ? <TeamPic name={look.badge} size={Math.round(size * 0.86)} />
         : look?.badge && TEAM_BADGES[look.badge] ? <BadgeIcon name={look.badge} size={Math.round(size * 0.58)} /> : initials}
     </span>
   );
@@ -2049,9 +2051,25 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
 
 // ---- My team ---------------------------------------------------------------------
 
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="#fff">
+      <path d="M15.6 3.6a2 2 0 0 1 2.8 0l2 2a2 2 0 0 1 0 2.8L9 19.8 3.5 21 4.7 15.5z" />
+    </svg>
+  );
+}
+
+/** "Report picture" on another team's drawing: it comes off the team for everyone and is kept for review. */
+function ReportPicture({ league, team, act }) {
+  if (!team?.drawing || team.badge !== 'drawn' || team.id === league.myTeamId || (!league.myTeamId && !league.isCommissioner)) return null;
+  return <button type="button" className="playoff-link report-picture" onClick={() => act('drawing/report', { teamId: team.id }, 'Reported. The picture is gone and we\'ll review it.')}>Report picture</button>;
+}
+
 // Edit team, all in one place: name, badge color and picture. Shows everywhere the team does.
 function EditTeam({ league, team, act }) {
   const [open, setOpen] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const canDraw = !!league.chatMedia?.photos;
   const [name, setName] = useState(team.name);
   useEffect(() => { setName(team.name); }, [team.name]);
   const color = teamColor(team.id, team);
@@ -2088,12 +2106,25 @@ function EditTeam({ league, team, act }) {
           </div>
           <h3 className="team-look-title">Picture</h3>
           <div className="team-look-badges" role="radiogroup" aria-label="Team picture">
+            {canDraw && (
+              <button type="button" className="team-look-draw" onClick={() => setDrawing(true)}>
+                {disc(<PencilIcon />)}<small>{team.drawing ? 'Draw new' : 'Draw'}</small>
+              </button>
+            )}
+            {team.drawing && choice('drawn', 'Drawing', disc(<img className="team-avatar-drawing" src={team.drawing.url} alt="" draggable="false" />))}
             {choice('', 'Initials', <TeamAvatar id={team.id} name={team.name} size={44} look={{ color }} />)}
             {Object.entries(TEAM_PICS).map(([key, p]) => choice(key, p.label, disc(<TeamPic name={key} size={38} />)))}
             {Object.entries(TEAM_BADGES).map(([key, b]) => choice(key, b.label, disc(<BadgeIcon name={key} size={25} />)))}
           </div>
           <WalkupPicker league={league} team={team} act={act} />
         </>
+      )}
+      {drawing && (
+        <TeamDrawPad
+          base={color}
+          close={() => setDrawing(false)}
+          save={(image) => act('drawing', { teamId: team.id, image }, 'Team picture saved.')}
+        />
       )}
     </section>
   );
@@ -2265,6 +2296,7 @@ function TeamList({ league, act }) {
               <strong>{t.name}{t.id === league.myTeamId && <span className="team-list-you">You</span>}</strong>
               <small>{t.ownerName || 'Not claimed yet'}{t.bowl ? ` · ${t.bowl}` : ''}</small>
             </span>
+            <ReportPicture league={league} team={t} act={act} />
             {t.id === league.myTeamId && <RenameTeam league={league} team={t} act={act} />}
           </li>
         ))}
@@ -2296,7 +2328,7 @@ function Rosters({ league, act }) {
                 <h3>{row?.place}. {team.name}{teamId === league.myTeamId && <RenameTeam league={league} team={team} act={act} />}</h3>
                 <strong>{row?.total ?? 0} pts</strong>
               </div>
-              <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive</p>
+              <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive <ReportPicture league={league} team={team} act={act} /></p>
               <RosterTable league={league} teamId={teamId} editing={editing} act={act} />
             </section>
           );

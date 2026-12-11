@@ -291,7 +291,7 @@ html.playoff-light .playoff-login-sub, html.playoff-light .playoff-login-steps {
 html.playoff-light .playoff-login-kicker { color: #a86400; }
 html.playoff-light .playoff-google { border-color: #d5d9e0 !important; }
 html.playoff-light input, html.playoff-light select, html.playoff-light textarea { background: #fff; color: var(--text); border-color: var(--hairline-strong); }
-html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple):not(.hero-pill):not(.pa-back) { color: var(--text); }
+html.playoff-light button:not(.playoff-primary):not(.playoff-link):not(.playoff-google):not(.playoff-apple):not(.hero-pill):not(.pa-back):not(.draw-pad-text) { color: var(--text); }
 html.playoff-light .playoff-step-mark { color: #fff; }
 .playoff-theme { min-height: 36px; height: 36px; width: 36px !important; flex: 0 0 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; font-size: 1rem; }
 .playoff-loading { min-height: 100vh; }
@@ -900,3 +900,35 @@ html.playoff-light .playoff-toasts .playoff-notice { background: #e3f6ea; color:
 .pick-bowls-list li small { font-size: 0.8rem; }
 .pick-bowls-quick { font-size: 0.9rem; color: var(--muted); margin: 6px 0; }
 .pick-bowls-quick .playoff-link { padding: 0; min-height: 0; }
+
+/* Draw your own team picture */
+.team-avatar { overflow: hidden; }
+.team-avatar-drawing { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; -webkit-user-drag: none; }
+.team-look-draw { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: none; border-radius: 12px; background: none; color: inherit; cursor: pointer; font: inherit; }
+.team-look-draw small { font-size: 12px; opacity: 0.75; }
+.report-picture { font-size: 0.85rem; display: inline-block; flex: 0 0 auto; }
+.team-list .report-picture { margin-left: auto; }
+.playoff-expand .report-picture { display: block; margin: 8px 0 2px auto; }
+.draw-pad { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; background: #111116; color: #f3f5fb;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); overscroll-behavior: contain; }
+html.playoff-light .draw-pad { background: #f2f3f8; color: #111827; }
+.draw-pad-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 8px; }
+.draw-pad-top h2 { margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.draw-pad-text { background: none; border: none; box-shadow: none; color: inherit; font: inherit; font-size: 1rem; min-height: 44px; padding: 0 12px; cursor: pointer; justify-self: start; }
+.draw-pad-save { justify-self: end; font-weight: 700; color: var(--pa-yellow-text, var(--accent-text)); }
+.draw-pad-text:disabled { opacity: 0.4; cursor: default; }
+.draw-pad-stage { flex: 1; min-height: 0; display: grid; place-items: center; margin: 4px 16px; }
+.draw-pad-canvas { border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.35); }
+.draw-pad-tools { padding: 12px 16px 16px; display: grid; gap: 14px; max-width: 480px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.draw-pad-inks { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.draw-pad-inks button { aspect-ratio: 1; width: 100%; min-height: 0; padding: 0; border: none; border-radius: 50%; background: var(--ink) !important; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.45); }
+.draw-pad-inks button.active { box-shadow: 0 0 0 2px #111116, 0 0 0 4px currentColor; }
+html.playoff-light .draw-pad-inks button.active { box-shadow: 0 0 0 2px #f2f3f8, 0 0 0 4px currentColor; }
+.draw-pad-row { display: flex; align-items: center; gap: 8px; }
+.draw-pad-sizes { display: flex; gap: 4px; margin-right: auto; }
+.draw-pad-sizes button { width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border: none; border-radius: 50%; background: none; cursor: pointer; }
+.draw-pad-sizes button.active { background: rgba(127, 127, 127, 0.22); }
+.draw-pad-sizes span { display: block; border-radius: 50%; box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.5); }
+.draw-pad-tool { min-height: 44px; padding: 0 14px; border: none; border-radius: 22px; background: rgba(127, 127, 127, 0.18); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.draw-pad-tool:disabled { opacity: 0.4; cursor: default; }
+.draw-pad-note { margin: 0; font-size: 0.8rem; opacity: 0.6; text-align: center; }

@@ -71,6 +71,9 @@ export interface Pick { n: number; round: number; teamId: string; player: Picked
   fixedFrom?: string }
 export interface ChatGif { id: string; url: string; w: number; h: number; title?: string }
 export interface ChatPhoto { path: string; url: string; w: number; h: number }
+export interface TeamDrawing { path: string; url: string; at: string; by: string }
+/** Badge value for a team's own drawing (team.drawing). */
+export const DRAWN_BADGE = 'drawn';
 export interface ChatLine {
   id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto;
   /** Last edit (the writer, within 15 minutes). */
@@ -96,8 +99,10 @@ export interface FantasyTeam {
   prediction: { winner: string; winnerScore: number; loserScore: number } | null;
   /** The team's badge color (one of TEAM_COLORS); unset = a color picked from the team id. */
   color?: string;
-  /** The team's badge picture (one of TEAM_BADGES); unset = the team's initials. */
+  /** The team's badge picture (one of TEAM_BADGES, or 'drawn' for its own drawing); unset = the team's initials. */
   badge?: string;
+  /** A picture the owner drew in the app (checked by the photo filter, stored in the playoff-chat bucket). */
+  drawing?: TeamDrawing;
   /** Walk-up GIF (GIPHY, G/PG): plays for the league while this team is on the clock. */
   walkup?: ChatGif;
   /** Invite link token for a team the organizer added for someone (hood-league.com/playoffs/join/CODE/TOKEN).
@@ -173,6 +178,8 @@ export interface PlayoffLeague {
   chatAlertAt?: Record<string, string>;
   /** Chat messages someone reported (taken out of the chat, kept here for review). */
   chatReports?: { line: ChatLine; by: string; at: string }[];
+  /** Team drawings someone reported (taken off the team, kept here for review). */
+  picReports?: { teamId: string; teamName: string; drawing: TeamDrawing; by: string; at: string }[];
   eliminated: string[];
   /** Fantasy points by player id and round, from Sleeper's playoff stats. */
   points: Record<string, Partial<Record<Round, number>>>;
@@ -785,9 +792,10 @@ export function view(l: PlayoffLeague, userId: string) {
     // Names other people see never carry an email address (older leagues may have saved one).
     commissionerName: hideEmail(l.commissionerName ?? ''),
     // Invite links are the organizer's to hand out; nobody else gets them (they'd let a stranger take the spot).
-    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName), invite: l.commissionerId === userId && !t.ownerId ? t.invite : undefined, reserved: !t.ownerId && !!t.invite || undefined })),
+    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName), invite: l.commissionerId === userId && !t.ownerId ? t.invite : undefined, drawing: t.drawing ? { url: t.drawing.url, at: t.drawing.at } : undefined, reserved: !t.ownerId && !!t.invite || undefined })),
     viewers: undefined,
     chatReports: undefined,
+    picReports: undefined,
     chatAlertAt: undefined,
     queues: undefined,
     liveCards: undefined,
@@ -924,6 +932,33 @@ export const PHOTO_MAX_SIDE = 1300;
 export { jpegSize };
 /** GIPHY ratings allowed in chat (G and PG). */
 export const GIF_RATINGS = ['g', 'pg'];
+
+/** A JPEG from the app, through the spend guard and the free photo filter. Chat photos and team drawings share the limits. */
+async function checkedJpeg(ctx: Ctx, photos: NonNullable<PlayoffDeps['photos']>, userId: string, leagueId: string, image: unknown, what: 'photo' | 'picture'): Promise<{ jpeg: Uint8Array } | Res> {
+  const raw = str(image, 4_500_000).replace(/^data:image\/jpeg;base64,/, '');
+  let jpeg: Uint8Array;
+  try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad(`That ${what} could not be read.`); }
+  if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad(`Send a JPEG ${what}.`);
+  if (jpeg.length > 3_000_000) return bad(`That ${what} is too big.`);
+  // The app shrinks photos to 1280 px; bigger ones would take the free photo check past its CPU budget.
+  const size = jpegSize(jpeg);
+  if (!size) return bad(`That ${what} could not be read.`);
+  if (Math.max(size.w, size.h) > PHOTO_MAX_SIDE) return bad(`That ${what} is too big.`);
+  if (photos.used) {
+    const u = await photos.used(userId, leagueId, ctx.now().getTime()).catch(() => null);
+    if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+    if (u.month >= (photos.perMonth ?? PHOTO_LIMITS.perMonth)) return { status: 429, body: 'Photos and drawings are taking a break until the 1st of next month. GIFs and messages still work.' };
+    if (u.person >= PHOTO_LIMITS.personPerDay) return { status: 429, body: `That's ${PHOTO_LIMITS.personPerDay} photos and drawings today. Try again tomorrow.` };
+    if (u.league >= PHOTO_LIMITS.leaguePerDay) return { status: 429, body: 'This league has sent a lot of photos today. Try again tomorrow, GIFs still work.' };
+  }
+  if (photos.log && !(await photos.log(userId, leagueId).then(() => true, () => false))) {
+    return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+  }
+  const verdict = await photos.check(jpeg).catch(() => null);
+  if (verdict === null) return { status: 502, body: `The ${what} check is not answering. Try again in a minute.` };
+  if (verdict === 'blocked') return bad(`That ${what} can't be used here. Keep it friendly.`);
+  return { jpeg };
+}
 
 /** The demo league on hood-league.com/playoffs (frontend PlayoffWelcome.js DEMO_LEAGUE). */
 const DEMO_LEAGUE_ID = 'rcd9bwnzbd28';
@@ -1274,6 +1309,8 @@ function dropOwner(l: PlayoffLeague, team: FantasyTeam) {
   if (team.ownerId && l.liveCards?.[team.ownerId]) { const cards = { ...l.liveCards }; delete cards[team.ownerId]; l.liveCards = cards; }
   if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
   delete team.walkup;
+  // Their drawing goes too (the file stays until the league is cleaned up; nobody sees it).
+  if (team.drawing) { delete team.drawing; if (team.badge === DRAWN_BADGE) delete team.badge; }
   team.ownerId = null; team.ownerName = null;
 }
 
@@ -1707,10 +1744,52 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         }
         if ('badge' in body) {
           const b = str(body.badge);
-          if (b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
+          if (b === DRAWN_BADGE ? !team.drawing : b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
           if (b) team.badge = b; else delete team.badge;
         }
       });
+    case 'drawing': {
+      // drawing: the team's owner (or the organizer) saves a picture drawn in the app as the team picture. It goes through
+      // the same free photo filter and limits as chat photos, since nobody else checks it.
+      // drawing/report: anyone in the league reports a team's drawing; it comes off the team and is kept for review.
+      if (!deps.photos) return { status: 503, body: 'Drawings are not set up yet.' };
+      const photos = deps.photos;
+      const teamId = str(body.teamId);
+      if (parts[3] === 'report') {
+        return mutate(ctx, deps, id, (l) => {
+          const team = l.teams.find((t) => t.id === teamId);
+          if (!team?.drawing) return bad('That picture is already gone.');
+          if (!isComm(l) && !l.teams.some((t) => t.ownerId === userId)) return forbidden('Only teams in this league can report a picture.');
+          if (team.ownerId === userId) return bad('Pick another picture instead.');
+          l.picReports = [...(l.picReports ?? []), { teamId: team.id, teamName: team.name, drawing: team.drawing, by: userId, at: now() }].slice(-100);
+          delete team.drawing;
+          if (team.badge === DRAWN_BADGE) delete team.badge;
+        });
+      }
+      const found = await deps.store.get(id);
+      if (!found) return { status: 404, body: 'That playoff league was not found.' };
+      const team = found.league.teams.find((t) => t.id === teamId);
+      if (!team) return bad('Pick a team.');
+      if (team.ownerId !== userId && !isComm(found.league)) return forbidden();
+      const got = await checkedJpeg(ctx, photos, userId, id, body.image, 'picture');
+      if ('status' in got) return got;
+      const path = `${id}/team-${shortId()}${shortId()}.jpg`;
+      const url = await photos.put(path, got.jpeg).catch(() => null);
+      if (!url) return { status: 502, body: 'The picture did not upload. Try again.' };
+      let old = '';
+      const res = await mutate(ctx, deps, id, (l) => {
+        const t = l.teams.find((x) => x.id === teamId);
+        if (!t) return bad('Pick a team.');
+        if (t.ownerId !== userId && !isComm(l)) return forbidden();
+        old = t.drawing?.path ?? '';
+        t.drawing = { path, url, at: now(), by: userId };
+        t.badge = DRAWN_BADGE;
+      });
+      // The picture it replaced (or this one, if the save didn't happen) leaves storage.
+      const drop = res.status === 200 ? old : path;
+      if (drop) await photos.remove([drop]).catch(() => {});
+      return res;
+    }
     case 'react': {
       // 🔥 😂 🗑️ on a pick, one per person per pick (same one again takes it back). League teams and the organizer only.
       if (!deps.reactions) return { status: 503, body: 'Reactions are not set up yet.' };
@@ -1976,28 +2055,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!found) return { status: 404, body: 'That playoff league was not found.' };
         const fl = found.league;
         if (!fl.teams.some((t) => t.ownerId === userId) && !isComm(fl)) return forbidden('Only teams in this league can send photos.');
-        const raw = str(body.image, 4_500_000).replace(/^data:image\/jpeg;base64,/, '');
-        let jpeg: Uint8Array;
-        try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad('That photo could not be read.'); }
-        if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad('Send a JPEG photo.');
-        if (jpeg.length > 3_000_000) return bad('That photo is too big.');
-        // The app shrinks photos to 1280 px; bigger ones would take the free photo check past its CPU budget.
-        const size = jpegSize(jpeg);
-        if (!size) return bad('That photo could not be read.');
-        if (Math.max(size.w, size.h) > PHOTO_MAX_SIDE) return bad('That photo is too big.');
-        if (deps.photos.used) {
-          const u = await deps.photos.used(userId, id, ctx.now().getTime()).catch(() => null);
-          if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
-          if (u.month >= (deps.photos.perMonth ?? PHOTO_LIMITS.perMonth)) return { status: 429, body: 'Photos are taking a break until the 1st of next month. GIFs and messages still work.' };
-          if (u.person >= PHOTO_LIMITS.personPerDay) return { status: 429, body: `That's ${PHOTO_LIMITS.personPerDay} photos today. Try again tomorrow, GIFs still work.` };
-          if (u.league >= PHOTO_LIMITS.leaguePerDay) return { status: 429, body: 'This league has sent a lot of photos today. Try again tomorrow, GIFs still work.' };
-        }
-        if (deps.photos.log && !(await deps.photos.log(userId, id).then(() => true, () => false))) {
-          return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
-        }
-        const verdict = await deps.photos.check(jpeg).catch(() => null);
-        if (verdict === null) return { status: 502, body: 'The photo check is not answering. Try again in a minute.' };
-        if (verdict === 'blocked') return bad("That photo can't be posted here. Keep it friendly.");
+        const got = await checkedJpeg(ctx, deps.photos, userId, id, body.image, 'photo');
+        if ('status' in got) return got;
+        const jpeg = got.jpeg;
         const path = `${id}/${shortId()}${shortId()}.jpg`;
         const url = await deps.photos.put(path, jpeg).catch(() => null);
         if (!url) return { status: 502, body: 'The photo did not upload. Try again.' };
