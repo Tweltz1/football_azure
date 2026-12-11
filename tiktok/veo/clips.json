@@ -1,13 +1,55 @@
 {
-  "max_dollars": 0.35,
+  "max_dollars": 5.0,
   "model": "gemini-omni-1.2-flash",
   "resolution": "720p",
   "clips": [
     {
-      "id": "test-curbsy-curb",
-      "seconds": 4,
-      "prompt": "Vertical handheld smartphone video, natural daylight, realistic. A friendly woman in her late 20s in a hoodie walks down a quiet suburban sidewalk, spots a wooden chair with a hand-written FREE sign at the curb, smiles, and lifts her phone to snap a photo of it. Casual TikTok style, slight camera shake, autumn leaves, ambient street sound.",
-      "negative": "text overlays, captions, logos, watermarks, distorted hands"
+      "id": "curbsy-a1-no-dresser",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. Inside a small, nearly empty apartment bedroom with a mattress on a simple frame. a man in his mid-20s with short dark brown hair, light stubble, wearing a faded green crewneck sweatshirt and jeans stands looking down at a messy pile of folded and unfolded clothes on the carpet, sighs, rubs the back of his neck, then picks up his phone and starts typing on it.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-a2-curb-pickup",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. Late morning on a quiet Midwest residential street with bare trees. At the end of a driveway sits a solid oak three-drawer dresser with round brass knobs and a handwritten cardboard sign taped on top that says FREE. a man in his mid-20s with short dark brown hair, light stubble, wearing a faded green crewneck sweatshirt and jeans walks up from the sidewalk smiling, and a friendly gray-haired woman in her 60s in a cardigan comes down the driveway and waves hello to him.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-a3-load-car",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. A suburban driveway, overcast daylight. a man in his mid-20s with short dark brown hair, light stubble, wearing a faded green crewneck sweatshirt and jeans and a friend in a navy beanie carefully lift a solid oak three-drawer dresser with round brass knobs  and slide it into the open back of a silver hatchback SUV, then high-five.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-a4-happy-home",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. The same small apartment bedroom, now with a solid oak three-drawer dresser with brass knobs against the wall. a man in his mid-20s with short dark brown hair, light stubble, wearing a faded green crewneck sweatshirt and jeans drops a stack of folded t-shirts into the open top drawer, pushes it closed, steps back and grins at the camera, giving a small satisfied nod.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-b1-cluttered-garage",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. A cluttered two-car garage packed with stuff: an old wooden rocking chair, a kids bike, a floor lamp, a stack of cardboard boxes, a small bookshelf. a woman in her mid-30s with shoulder-length auburn hair in a loose ponytail, wearing a gray zip-up hoodie and leggings stands in the middle with hands on her hips, looks around overwhelmed, then laughs and shakes her head.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-b2-snap-photo",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. Bright overcast day at the end of a suburban driveway. An old wooden rocking chair, a kids bike, a floor lamp and a small bookshelf are lined up neatly on the grass by the curb. a woman in her mid-30s with shoulder-length auburn hair in a loose ponytail, wearing a gray zip-up hoodie and leggings holds up her iPhone and takes a photo of them, seen from slightly behind her shoulder.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-b3-neighbor-pickup",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. At the curb of a suburban house, a young couple in their late 20s happily pick up an old wooden rocking chair and carry it toward their small pickup truck. a woman in her mid-30s with shoulder-length auburn hair in a loose ponytail, wearing a gray zip-up hoodie and leggings waves to them from her driveway with a coffee mug in her hand.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
+    },
+    {
+      "id": "curbsy-b4-clean-garage",
+      "seconds": 6,
+      "prompt": "Shot on an iPhone, vertical 9:16, handheld with slight natural shake, real everyday location, natural window or overcast daylight, ordinary people, no cinematic color grade, no slow motion, looks like a real TikTok filmed by a friend. Ambient room or street sound only, no music, no talking. The same two-car garage, now clean and mostly empty with swept concrete floor. a woman in her mid-30s with shoulder-length auburn hair in a loose ponytail, wearing a gray zip-up hoodie and leggings leans the push broom against the wall, looks around at the empty space, smiles and takes a sip from her coffee mug.",
+      "negative": "text, captions, subtitles, logos, watermarks, on-screen phone UI, extra fingers, warped hands, morphing objects, cinematic lighting, slow motion"
     }
   ]
 }

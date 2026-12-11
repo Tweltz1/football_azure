@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - claude/project-thread-yawy57
+      - claude/project-thread-5gjcbn
     paths:
       - 'tiktok/veo/**'
       - '.github/workflows/tiktok-veo.yml'
