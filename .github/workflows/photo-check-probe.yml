@@ -30,11 +30,10 @@ jobs:
           for i in 1 2 3; do rm -f /tmp/one.json; curl -sS -m 100 -o /tmp/one.json -w "check $i: HTTP %{http_code} in %{time_total}s " -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 300 /tmp/one.json 2>/dev/null; echo; done
           sleep 60
           start=$(date -u -d '-15 min' +%Y-%m-%dT%H:%M:%SZ); end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          for q in "select toString(timestamp) as t, event_message from logs where source_name = 'function_logs' order by timestamp desc limit 80" \
-                   "select toString(timestamp) as t, event_message from logs where source_name = 'function_edge_logs' order by timestamp desc limit 30"; do
+          for q in "select * from logs order by timestamp desc limit 2"; do
             echo "== $q"
             curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/analytics/endpoints/logs" \
               --data-urlencode "sql=$q" --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" > /tmp/logs.json
-            jq -r '.result[]? | "\(.t) \(.event_message[0:400])"' /tmp/logs.json | grep -v "playoff/tick" | head -80 || head -c 1500 /tmp/logs.json
+            head -c 3000 /tmp/logs.json; echo
             jq -r '.error? // empty' /tmp/logs.json | head -c 500
           done

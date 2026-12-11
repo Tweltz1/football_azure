@@ -103,6 +103,7 @@ Deno.serve(async (req) => {
     return Response.json({ verdict: photoVerdict(parts, nsfw), parts: keep, nsfw, ms: Math.round(performance.now() - started) });
   } catch (e) {
     console.error('photo check failed', e);
-    return new Response('The photo check failed.', { status: 500 });
+    // Only service-key callers get here, so the reason can go back with the error.
+    return new Response(`The photo check failed: ${String((e as Error)?.message ?? e).slice(0, 300)}`, { status: 500 });
   }
 });
