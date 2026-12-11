@@ -736,7 +736,7 @@ test('the pickup address stays private until someone is coming, and addresses ca
   const w = world();
   let res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Lamp', pickup: 'At 1234 Maple St, side door', photos: [], ...HOME });
   assert.equal(res?.status, 400);
-  assert.match(String(res?.body), /Exact spot/);
+  assert.match(String(res?.body), /pickup pin/);
   res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Lamp', description: 'Text me 612-555-1234', photos: [], ...HOME });
   assert.equal(res?.status, 400);
 
@@ -764,6 +764,76 @@ test('the pickup address stays private until someone is coming, and addresses ca
   res = await w.call(CARL, 'POST', `junk/items/${item.id}/claim`, NORTH);
   assert.equal(res?.status, 200, String(res?.body));
   assert.equal((await look(CARL)).spot, '1234 Maple St, side door');
+});
+
+test('the pickup pin is only directions for whoever is on the way, and goes away after pickup', async () => {
+  const w = world();
+  const CURB = { lat: 44.977812, lng: -93.265047 };
+  const item = await w.post(ALICE, { pin: CURB, spot: 'Left of the driveway' });
+  const look = async (who: string | null) => (await w.call(who, 'GET', `junk/items/${item.id}`))?.body as Record<string, unknown>;
+  const raw = (o: unknown) => JSON.stringify(o);
+  // The poster sees their own exact pin.
+  assert.deepEqual((await look(ALICE)).pin, CURB);
+  // Before a claim: only the distance, no point at all, in the list or on the listing.
+  const before = await look(BOB);
+  assert.equal(before.lat, undefined);
+  assert.equal(before.pin, undefined);
+  assert.equal(before.hasSpot, true);
+  assert.equal(typeof (await w.call(BOB, 'GET', `junk/items/${item.id}`, undefined, NORTH))?.body, 'object');
+  const list = await w.call(null, 'GET', 'junk/items', undefined, { ...HOME, km: 5 });
+  assert.equal(raw(list).includes('44.977812'), false);
+  assert.equal(raw(list).includes('"lat"'), false);
+  assert.equal(raw(await look(BOB)).includes('44.977812'), false);
+  // On the way: the exact pin, for directions.
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(2)))?.status, 200);
+  const going = await look(BOB);
+  assert.equal(going.lat, CURB.lat);
+  assert.equal(going.lng, CURB.lng);
+  assert.equal(going.pinned, true);
+  assert.equal(going.spot, 'Left of the driveway');
+  // Cancel: gone again.
+  await w.call(BOB, 'POST', 'junk/claim/cancel');
+  assert.equal((await look(BOB)).lat, undefined);
+  // Carl claims and picks it up: hidden again afterwards, even for someone the poster wrote to.
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' });
+  await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}`, { body: 'Yes' });
+  assert.equal((await look(BOB)).lat, CURB.lat);
+  await w.call(CARL, 'POST', `junk/items/${item.id}/claim`, north(1));
+  w.tick(2 * MIN);
+  await w.call(CARL, 'POST', 'junk/claim/ping', north(0.1));
+  assert.equal(((await w.call(CARL, 'POST', 'junk/claim/done'))?.body as { claim: ClaimOut }).claim.state, 'picked_up');
+  for (const who of [BOB, CARL]) {
+    const after = await look(who);
+    assert.equal(after.lat, undefined, who);
+    assert.equal(after.spot, undefined, who);
+  }
+  assert.deepEqual((await look(ALICE)).pin, CURB);
+});
+
+test('meet somewhere public: the place and its pin, never the poster\'s home', async () => {
+  const w = world();
+  const PARK = { lat: 44.99, lng: -93.27 };
+  let res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Bike', photos: [], ...HOME, placeName: 'Loring Park lot' });
+  assert.equal(res?.status, 400);
+  assert.match(String(res?.body), /public spot/);
+  res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Bike', photos: [], ...HOME, pin: { lat: 46.5, lng: -93.27 } });
+  assert.equal(res?.status, 400, 'too far away');
+  const item = await w.post(ALICE, { pin: PARK, placeName: 'Loring Park lot', handoff: 'porch' });
+  const stored = w.items.get(item.id)!;
+  assert.equal(stored.handoff, 'meet');
+  // Distances are from the park, not home.
+  assert.equal(stored.lat, 44.99);
+  const look = async (who: string) => (await w.call(who, 'GET', `junk/items/${item.id}`))?.body as Record<string, unknown>;
+  const bob = await look(BOB);
+  assert.equal(bob.publicSpot, true);
+  assert.equal(bob.placeName, undefined);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(2));
+  const going = await look(BOB);
+  assert.equal(going.placeName, 'Loring Park lot');
+  assert.equal(going.lat, PARK.lat);
+  // Switching back to porch pickup drops the public place.
+  await w.call(ALICE, 'POST', `junk/items/${item.id}`, { handoff: 'porch' });
+  assert.equal(w.items.get(item.id)!.placeName, '');
 });
 
 test('brand-new accounts get tighter limits, and listings show a member card', async () => {

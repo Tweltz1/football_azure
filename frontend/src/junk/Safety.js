@@ -161,7 +161,7 @@ export function SafetyTipsSheet({ handoff, onDone, onCancel }) {
         <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onCancel} aria-label="Close"><IconClose /></button>
         <h2>Before you head over</h2>
         <ul className="jk-rules">
-          {handoff === 'meet'
+          {handoff === 'meet' || handoff === 'public'
             ? <li>This one is handed over in person. Meet somewhere public in daylight, like a store parking lot.</li>
             : <li>This is a porch or curb pickup. Grab it from where it's left, and don't go inside anyone's home.</li>}
           <li>Tell a friend where you're going. "Share my trip" sends them the spot and your arrival time.</li>
@@ -175,20 +175,46 @@ export function SafetyTipsSheet({ handoff, onDone, onCancel }) {
   );
 }
 
-/** The private pickup spot, or where it will show up. */
+/** Turn-by-turn directions to a point in Apple Maps. No street address is written out in Curbsy itself. */
+export const directionsUrl = (lat, lng) => `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`;
+
+/** The private pickup spot (directions only, never a written address), or when it will show up. */
 export function SpotCard({ item }) {
-  if (item.spotOk && (item.spot || typeof item.lat === 'number')) {
-    const map = typeof item.lat === 'number' ? `https://maps.apple.com/?ll=${item.lat},${item.lng}&q=${encodeURIComponent(item.title)}` : null;
+  if (item.spotOk && (item.spot || item.placeName || typeof item.lat === 'number')) {
+    const pinned = typeof item.lat === 'number';
+    if (item.mine) {
+      return (
+        <div className="jk-pickup jk-spot">
+          <span className="jk-fact-label">{item.placeName ? 'Public meeting spot' : 'Pickup spot'} (private)</span>
+          {item.placeName && <p>{item.placeName}</p>}
+          {item.spot && <p>{item.spot}</p>}
+          <p className="jk-muted">
+            {item.pin || item.placeName ? 'Only someone on the way gets directions to your pin, and only until pickup.'
+              : 'Only someone on the way gets directions, and only until pickup. Edit the post to drop a pickup pin.'}
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="jk-pickup jk-spot">
-        <span className="jk-fact-label">Exact spot {item.mine ? '(private)' : '(shared with you)'}</span>
-        {item.spot ? <p>{item.spot}</p> : <p className="jk-muted">No exact spot added.</p>}
-        {map && !item.mine && <a className="jk-link" href={map} target="_blank" rel="noreferrer"><IconPin size={16} /> Open in Maps</a>}
+        <span className="jk-fact-label">{item.placeName ? 'Meet here' : 'Pickup spot'}</span>
+        {item.placeName && <p><strong>{item.placeName}</strong></p>}
+        {item.spot && <p>{item.spot}</p>}
+        {pinned && (
+          <a className="jk-btn jk-btn-primary jk-full jk-directions" href={directionsUrl(item.lat, item.lng)} target="_blank" rel="noreferrer">
+            <IconPin size={18} /> Directions
+          </a>
+        )}
+        <p className="jk-muted">{item.pinned === false && pinned ? 'Gets you within about a block. ' : ''}Shared with you while you're on the way. It goes away after pickup.</p>
       </div>
     );
   }
-  if (item.hasSpot) {
-    return <p className="jk-muted jk-spot-note">The exact spot is shared once you tap "I'm on my way" or the poster messages you back.</p>;
+  if (item.hasSpot || item.publicSpot) {
+    return (
+      <p className="jk-muted jk-spot-note">
+        {item.publicSpot ? 'The meeting spot and directions' : 'Directions to the pickup spot'} show up once you tap "I'm on my way". Until then you only see how far away it is.
+      </p>
+    );
   }
   return null;
 }
@@ -289,7 +315,8 @@ export function RateSheet({ pickup, onDone }) {
 export async function shareTrip(item, claim) {
   const map = typeof item.lat === 'number' ? ` https://maps.apple.com/?ll=${item.lat},${item.lng}` : '';
   const eta = claim && claim.etaMin ? `, about ${claim.etaMin} min away` : '';
-  const text = `I'm picking up "${item.title}" through Curbsy${eta}.${item.spot ? ` Spot: ${item.spot}.` : ''}${map}`;
+  const where = [item.placeName, item.spot].filter(Boolean).join(', ');
+  const text = `I'm picking up "${item.title}" through Curbsy${eta}.${where ? ` Spot: ${where}.` : ''}${map}`;
   try {
     if (navigator.share) { await navigator.share({ text }); return; }
   } catch (error) {

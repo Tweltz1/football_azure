@@ -5,7 +5,7 @@ import { useJunk } from './JunkApp';
 import {
   blockUser, cancelClaim, claimItem, deleteItem, finishClaim, getItem, holdClaim, releaseClaim, reportItem, updateItem,
 } from './junkApi';
-import { categoryIcon, categoryLabel, clockTime, conditionLabel, distanceLabel, locate, timeAgo } from './device';
+import { categoryIcon, categoryLabel, clockTime, conditionLabel, distanceLabel, handoffLabel, locate, timeAgo } from './device';
 import PieceThumb from './PieceThumb';
 import { ContactSheet, MemberCard, SafetyTipsSheet, SpotCard, TrustLine, shareTrip, tipsSeen } from './Safety';
 import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, IconShare, IconSparkle, IconTrash } from './icons';
@@ -413,7 +413,7 @@ export default function ItemPage() {
           {item.firstCome && <span className="jk-pill jk-pill-fcfs">First come, first served</span>}
           {shared && othersOnTheWay > 0 && <span className="jk-pill jk-pill-warn">{othersOnTheWay} on the way</span>}
           {item.aiDetected && <span className="jk-pill jk-pill-ai"><IconSparkle size={14} /> Auto-detected</span>}
-          <span className="jk-pill">{item.handoff === 'meet' ? 'Meet in person' : 'Porch pickup (no contact)'}</span>
+          <span className="jk-pill">{handoffLabel(item)}</span>
         </div>
         {item.mine && item.status === 'hidden' && (
           <div className="jk-standing" role="status">
@@ -471,7 +471,7 @@ export default function ItemPage() {
         {!item.mine && item.owner && <MemberCard name={item.ownerName} owner={item.owner} />}
         {item.tags.length > 0 && <p className="jk-taglist">{item.tags.map((t) => <span key={t}>#{t}</span>)}</p>}
         <p className="jk-safety">
-          {item.handoff === 'meet' ? 'Meet in a public place in daylight, like a store parking lot. ' : ''}
+          {item.handoff === 'meet' && !item.publicSpot ? 'Meet in a public place in daylight, like a store parking lot. ' : ''}
           Bring a friend for big items, tell someone where you're going, and never send money for free stuff.
         </p>
         {notice && (
