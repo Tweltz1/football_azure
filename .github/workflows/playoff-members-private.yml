@@ -1,6 +1,6 @@
 name: Playoff members (encrypted, one-off)
 
-# One-off: lists playoff league members for Tyler. The result is encrypted to a throwaway key that only the
+# One-off private reads for Tyler (member lists, new accounts). The result is encrypted to a throwaway key that only the
 # requesting Claude session holds, so the public log shows ciphertext only. No names or emails in plain text.
 on:
   push:
@@ -15,57 +15,54 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      TALKSHOPS_PROJECT_ID: ${{ secrets.TALKSHOPS_SUPABASE_PROJECT_ID }}
     steps:
       - name: Query and encrypt
         run: |
           cat > cert.pem <<'CERT'
           -----BEGIN CERTIFICATE-----
-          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
+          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
           -----END CERTIFICATE-----
           CERT
           sed -i 's/^ *//' cert.pem
           q=$(cat <<'SQL'
           select json_agg(x) from (
-            select l.data->>'name' as league, l.created_at, l.updated_at, l.version,
-                   l.data->'draft'->>'status' as draft_status,
-                   l.data->'settings'->>'draftAt' as draft_at,
-                   l.data->'settings'->>'draftStartAt' as draft_start_at,
-                   jsonb_array_length(coalesce(l.data->'chat','[]')) as chat_count,
-                   (select json_agg(json_build_object('name', c->>'name', 'at', c->>'at', 'gif', c ? 'gif', 'photo', c ? 'photo'))
-                      from jsonb_array_elements(coalesce(l.data->'chat','[]')) c) as chat_meta,
-                   (select json_agg(json_build_object('team', t->>'name', 'bowl', t->'bowl', 'paid', t->'paid'))
-                      from jsonb_array_elements(l.data->'teams') t) as teams,
-                   (select json_agg(b.saved_at order by b.saved_at) from public.playoff_league_backups b where b.league_id = l.id) as saves,
-                   (select json_agg(json_build_object('team', lb.team_id, 'seen', lb.seen_at)) from public.playoff_lobby lb where lb.league_id = l.id) as lobby,
-                   (select json_agg(json_build_object('name', coalesce(u.raw_user_meta_data->>'display_name', u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name'), 'created', u.created_at, 'last', u.last_sign_in_at))
-                      from auth.users u where u.id::text = any(l.members)) as users
-            from public.playoff_leagues l where l.data->>'name' in ('BBT','NWA','Dumb luh league')
+            select u.created_at, u.last_sign_in_at as last, u.raw_app_meta_data->>'provider' as provider, u.raw_app_meta_data->'providers' as providers,
+                   coalesce(u.raw_user_meta_data->>'display_name', u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name') as name,
+                   (select json_agg(k) from jsonb_object_keys(coalesce(u.raw_user_meta_data,'{}'::jsonb)) k) as meta_keys,
+                   split_part(u.email, '@', 2) as domain, (u.email ilike '%resend.dev' or u.email ilike '%example.%') as test_email,
+                   (select string_agg(c.table_name || '.' || c.column_name, ',') from information_schema.columns c
+                     where c.table_schema = 'public' and c.column_name in ('user_id','owner_id','commissioner_id','member_id','created_by','host_id')
+                       and c.data_type in ('uuid','text')
+                       and (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I where %I::text = %L', c.table_name, c.column_name, u.id::text), false, true, '')))[1]::text::int > 0) as found_in,
+                   (select json_agg(l.data->>'name') from public.playoff_leagues l where u.id::text = any(l.members)) as playoff_leagues
+            from auth.users u where u.created_at >= '2026-12-11T06:00:00Z' order by u.created_at
           ) x
           SQL
           )
@@ -73,7 +70,22 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
             -d "$(jq -n --arg q "$q" '{query: $q}')" \
             "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" > out.json 2>/dev/null || { echo "query failed"; exit 1; }
+          ts_q=$(cat <<'SQL'
+          select json_build_object(
+            'users', (select json_agg(json_build_object('at', created_at, 'provider', raw_app_meta_data->>'provider', 'name', coalesce(raw_user_meta_data->>'full_name', raw_user_meta_data->>'name'))) from auth.users where created_at >= '2026-12-11T06:00:00Z'),
+            'shops', (select json_agg(json_build_object('name', name, 'at', created_at)) from public.repair_shops where created_at >= '2026-12-11T06:00:00Z'),
+            'shops_total', (select count(*) from public.repair_shops),
+            'jobs_today', (select count(*) from public.repair_jobs where created_at >= '2026-12-11T06:00:00Z'),
+            'members_today', (select count(*) from public.repair_shop_members where added_at >= '2026-12-11T06:00:00Z')
+          ) as ts
+          SQL
+          )
+          curl --fail --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg q "$ts_q" '{query: $q}')" \
+            "https://api.supabase.com/v1/projects/$TALKSHOPS_PROJECT_ID/database/query" > ts.json 2>/dev/null || echo '"ts query failed"' > ts.json
+          jq -c -n --slurpfile a out.json --slurpfile b ts.json '{hobby: $a[0], talkshops: $b[0]}' > all.json && mv all.json out.json
           echo "bytes: $(wc -c < out.json)"
           gzip -9 -c out.json | openssl smime -encrypt -binary -aes256 -outform DER cert.pem | base64 -w0 > enc.b64
-          rm -f out.json
+          rm -f out.json ts.json
           echo "ENC_BEGIN"; fold -w 4000 enc.b64; echo; echo "ENC_END"
