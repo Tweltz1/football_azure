@@ -41,6 +41,10 @@ async function bytes(url) {
   return null;
 }
 async function check(jpeg) {
+  const first = await check1(jpeg);
+  return first.error?.startsWith('HTTP 5') ? { ...(await check1(jpeg)), retried: true } : first; // the api retries once too
+}
+async function check1(jpeg) {
   const r = await fetch(CHECK_URL, { method: 'POST', headers: { Authorization: `Bearer ${CHECK_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(90_000) })
     .catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
   if (!r.ok) return { error: `HTTP ${r.status} ${(await r.text()).slice(0, 80)}` };
