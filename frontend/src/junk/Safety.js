@@ -45,7 +45,7 @@ export async function checkPhoto(jpegDataUrl) {
  * One-time "I agree" before posting or messaging. It also asks, as a separate choice with two equal buttons,
  * whether item pictures may be shared to teach item recognition (the Me tab switch changes it later).
  */
-export function TermsSheet({ onDone, onCancel }) {
+export function TermsSheet({ onDone, onCancel, updated = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const agree = async (share) => {
@@ -64,8 +64,10 @@ export function TermsSheet({ onDone, onCancel }) {
     <div className="jk-sheet-backdrop" role="presentation" onClick={onCancel}>
       <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Curbsy rules" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onCancel} aria-label="Close"><IconClose /></button>
-        <h2>Curbsy rules</h2>
-        <p className="jk-muted">Listings are public, so before you post or message, please agree to keep it safe:</p>
+        <h2>{updated ? 'We updated the Curbsy rules' : 'Curbsy rules'}</h2>
+        <p className="jk-muted">{updated
+          ? 'The rules now say pickups are at your own risk. Please read them and tap I agree to keep posting, asking and messaging:'
+          : 'Listings are public, so before you post or message, please agree to keep it safe:'}</p>
         <ul className="jk-rules">
           <li>You're 18 or older. Curbsy is for adults only, since pickups mean meeting people you don't know.</li>
           <li>Only free stuff. No weapons, drugs, alcohol, tobacco, medicine, adult items, recalled or hazardous goods, or animals.</li>

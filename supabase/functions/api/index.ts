@@ -286,7 +286,7 @@ const notifyLeague = (userIds: string[], note: { title: string; body: string; pa
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device, x-curbsy-dc',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device, x-curbsy-dc, x-curbsy-terms',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
 };
 
@@ -568,6 +568,7 @@ async function handleRequest(req: Request): Promise<Response> {
       userProvider: user?.provider ?? null,
       deviceId: /^[0-9A-Fa-f-]{36}$/.test(req.headers.get('X-Curbsy-Device') ?? '') ? req.headers.get('X-Curbsy-Device')!.toLowerCase() : null,
       deviceToken: /^[A-Za-z0-9+/=]{20,6000}$/.test(req.headers.get('X-Curbsy-DC') ?? '') ? req.headers.get('X-Curbsy-DC') : null,
+      termsReady: req.headers.get('X-Curbsy-Terms') === '2',
       notify: async (userIds, note) => { await notifyLeague(userIds, note); },
       chatHistory,
       chatSign,

@@ -61,6 +61,8 @@ export interface Ctx {
   deviceId?: string | null;
   /** Apple DeviceCheck token from the Curbsy iPhone app (X-Curbsy-DC header). */
   deviceToken?: string | null;
+  /** The Curbsy app can show the Terms sheet from any screen (X-Curbsy-Terms: 2). Older App Store builds can't. */
+  termsReady?: boolean;
   /** Hood League iPhone alerts to these members (no-op without the app or Apple's keys). */
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
   /** Private copies of chat messages before an edit or unsend (chatEdits.ts); missing on the offline device copy. */
