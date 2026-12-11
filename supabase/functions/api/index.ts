@@ -75,9 +75,12 @@ const playoffGifs = GIPHY_KEY ? {
 const CHAT_BUCKET = 'playoff-chat';
 const playoffPhotos = {
   check: async (jpeg: Uint8Array) => {
-    const res = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/photo-check`, {
+    // One retry: a fresh worker can run out of its CPU budget while it loads the models (HTTP 546).
+    const ask = () => fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/photo-check`, {
       method: 'POST', headers: { Authorization: `Bearer ${SERVICE_ROLE_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(20_000),
     });
+    let res = await ask();
+    if (res.status >= 500) { await res.body?.cancel(); res = await ask(); }
     if (!res.ok) throw new Error(`photo-check ${res.status}`);
     const r = await res.json() as { verdict?: string };
     if (r.verdict !== 'ok' && r.verdict !== 'blocked') throw new Error('photo-check gave no answer');
