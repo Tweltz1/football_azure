@@ -65,6 +65,7 @@ function PlayoffPhoneApp() {
           <Route path="/playoffs" element={<PlayoffAppHome />} />
           <Route path="/playoffs/account" element={<PlayoffAccount />} />
           <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
+          <Route path="/playoffs/join/:code/:invite" element={<PlayoffJoinCode />} />
           <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
           <Route path="*" element={<PlayoffAppHome />} />
         </Routes>
@@ -89,6 +90,7 @@ function PlayoffWebApp() {
           <Route path="/playoffs" element={<PlayoffAppHome />} />
           <Route path="/playoffs/account" element={<PlayoffAccount />} />
           <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
+          <Route path="/playoffs/join/:code/:invite" element={<PlayoffJoinCode />} />
           <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
           <Route path="*" element={<PlayoffAppHome />} />
         </Routes>
@@ -100,16 +102,21 @@ function PlayoffWebApp() {
 // ---- League list ---------------------------------------------------------------
 
 // ---- Join link: hood-league.com/playoffs/join/CODE ----------------------------
+// A team invite link adds the team's token: hood-league.com/playoffs/join/CODE/TOKEN (the league opens on that team).
 
 export function PlayoffJoinCode() {
-  const { code } = useParams();
+  const { code, invite } = useParams();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   useEffect(() => {
-    axios.get(api(`/code/${encodeURIComponent(code)}`))
-      .then((r) => navigate(`/playoffs/${r.data.id}?join=1`, { replace: true }))
+    axios.get(api(`/code/${encodeURIComponent(code)}${invite ? `/${encodeURIComponent(invite)}` : ''}`))
+      .then((r) => {
+        const saved = r.data.invite;
+        const extra = !saved ? '' : saved.teamId ? `&invite=${encodeURIComponent(invite)}&team=${encodeURIComponent(saved.teamId)}` : '&invite=used';
+        navigate(`/playoffs/${r.data.id}?join=1${extra}`, { replace: true });
+      })
       .catch((e) => { setError(errText(e)); haptic('error'); });
-  }, [code, navigate]);
+  }, [code, invite, navigate]);
   return (
     <div className="page-shell playoff-page">
       {error ? <p className="playoff-error">{error} <Link to="/playoffs">Try another code</Link></p> : <p className="playoff-muted">Finding the league...</p>}
@@ -241,7 +248,7 @@ export function PlayoffLeaguePage() {
       setError('');
       haptic(action === 'pick' ? 'success' : 'light');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
-      return true;
+      return r.data || true;
     } catch (e) {
       actErrorAt.current = Date.now();
       setError(errText(e));
@@ -756,7 +763,8 @@ function Overview({ league, act, teamName, go }) {
 
   return (
     <>
-      {needsJoin && <ClaimTeam league={league} act={act} />}
+      {!league.myTeamId && <InviteJoin league={league} act={act} />}
+      {needsJoin && !invited(league) && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
       {status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} mineOnly />}
       {status === 'setup' && <DraftClock league={league} go={go} />}
@@ -893,11 +901,82 @@ function InviteButtons({ league }) {
   return <button type="button" className="playoff-primary" onClick={share}>{copied ? 'Link copied' : 'Share invite link'}</button>;
 }
 
+// ---- Team invite links --------------------------------------------------------
+// The organizer adds a team for someone and shares that team's own link. Whoever opens it joins as that team
+// (even after the draft started: its picks come with it) and can rename it. The server only hands a link out for
+// an unclaimed team, uses it up on join, and never moves a team someone already claimed.
+
+const inviteParams = () => new URLSearchParams(window.location.search);
+/** The league page was opened from a team invite link that still points at an open team. */
+const invited = (league) => {
+  const q = inviteParams();
+  const team = league.teams.find((t) => t.id === q.get('team'));
+  return !!(q.get('invite') && team && !team.ownerId);
+};
+const teamInviteLink = (league, token) => `${siteOrigin()}/playoffs/join/${league.joinCode}/${token}`;
+const onIphoneWeb = () => !inApp() && !inPlayoffApp() && /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+
+function InviteJoin({ league, act }) {
+  const navigate = useNavigate();
+  const q = inviteParams();
+  const token = q.get('invite');
+  if (!token) return null;
+  const team = league.teams.find((t) => t.id === q.get('team'));
+  const clear = () => navigate(window.location.pathname, { replace: true });
+  if (token === 'used' || !team || team.ownerId) {
+    return (
+      <section className="playoff-card">
+        <h2>That invite link was already used</h2>
+        <p className="playoff-muted">Someone joined with it, or the organizer made a new one. Ask {league.commissionerName || 'the organizer'} for a fresh link{league.draft.status === 'setup' ? ', or join as a new team below' : ''}.</p>
+      </section>
+    );
+  }
+  const join = async () => { if (await act('join', { invite: token }, `You're in as ${team.name}`)) clear(); };
+  return (
+    <section className="playoff-card playoff-claim">
+      <h2>Join as {team.name}</h2>
+      <p className="playoff-muted">{league.commissionerName || 'The organizer'} saved this team for you in {league.name}. You can rename it and pick its look once you're in.</p>
+      <button type="button" className="playoff-primary" onClick={join}>Join as {team.name}</button>
+      {onIphoneWeb() && league.joinCode && (
+        <p className="playoff-muted">Have the Showdown app? <a href={`showdown://playoffs/join/${league.joinCode}/${token}`}>Open this in the app</a></p>
+      )}
+    </section>
+  );
+}
+
+/** Organizer, Setup > Teams: share the link for one unclaimed team (made the first time it's asked for). */
+function TeamInviteLink({ league, team, act }) {
+  const [state, setState] = useState(''); // '' | 'ready' (tap again to share) | 'copied'
+  const saved = league.teams.find((t) => t.id === team.id);
+  const token = saved?.invite;
+  const share = async (tok) => {
+    const link = teamInviteLink(league, tok);
+    const text = `Your spot in ${league.name} is saved as ${saved?.name || team.name}. Tap to join:`;
+    try {
+      if (navigator.share) { await navigator.share({ title: league.name, text, url: link }); setState(''); return; }
+      await navigator.clipboard.writeText(`${text} ${link}`);
+      setState('copied'); setTimeout(() => setState(''), 2000);
+    } catch (e) {
+      // The share sheet needs a fresh tap after the link was just made; closing the sheet is fine.
+      if (e?.name === 'NotAllowedError') setState('ready');
+    }
+  };
+  const go = async () => {
+    haptic('light');
+    if (token) { share(token); return; }
+    const fresh = await act('invite', { teamId: team.id });
+    const tok = fresh?.teams?.find((t) => t.id === team.id)?.invite;
+    if (tok) share(tok);
+  };
+  return <button type="button" className="playoff-link" onClick={go}>{state === 'copied' ? 'Link copied' : state === 'ready' ? 'Tap to share' : 'Share invite link'}</button>;
+}
+
 function ClaimTeam({ league, act }) {
   const { user } = useAuth() || {};
   const [teamId, setTeamId] = useState('');
   const [name, setName] = useState(() => (user?.userDetails || '').split('@')[0].slice(0, 60));
-  const open = league.teams.filter((t) => !t.ownerId);
+  // Teams the organizer saved for someone with an invite link only open from that link.
+  const open = league.teams.filter((t) => !t.ownerId && !t.reserved);
   const canJoin = league.draft.status === 'setup';
   return (
     <section className="playoff-card playoff-claim">
@@ -3004,13 +3083,14 @@ function Setup({ league, act, teamName, section, setSection }) {
         <>
       <section className="playoff-card">
         <h2>Teams</h2>
-        <p className="playoff-muted">People who join with the code show up here on their own. You can also add a team for someone and they pick it when they join.</p>
+        <p className="playoff-muted">People who join with the code show up here on their own. You can also add a team for someone, save it, and share that team's invite link so they join right into it.</p>
         <div className="playoff-team-rows">
           {teams.map((t, i) => (
             <div key={t.id || `new-${i}`} className="playoff-team-row playoff-name-row">
               <input value={t.name} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Team / person" aria-label="Team name" />
               <span className="playoff-muted playoff-owner">
                 {t.ownerName || 'Unclaimed'}
+                {t.id && !t.ownerId && <TeamInviteLink league={league} team={t} act={act} />}
                 {t.id && (!started || t.ownerId) && <button type="button" className="playoff-link" onClick={() => {
                   const msg = started
                     ? `Remove ${t.ownerName || 'the owner'} from ${t.name}? The team and its picks stay so the board and scores still work; you can pick for it or let someone else take it over.`

@@ -105,9 +105,11 @@ export default function PlayoffAppHome() {
     if (!text) return;
     const byLink = /\/playoffs\/([a-z0-9]{6,40})\/?(?:[?#].*)?$/i.exec(text);
     if (byLink && byLink[1].toLowerCase() !== 'join') { navigate(`/playoffs/${byLink[1].toLowerCase()}?join=1`); return; }
-    const clean = ((/\/join\/([a-z0-9-]+)/i.exec(text) || [null, text])[1]).replace(/[^a-z0-9]/gi, '');
+    // A team invite link keeps its team token: .../join/CODE/TOKEN.
+    const [, linkCode, invite] = /\/join\/([a-z0-9-]+)(?:\/([a-z0-9]+))?/i.exec(text) || [null, text];
+    const clean = linkCode.replace(/[^a-z0-9]/gi, '');
     haptic('medium');
-    navigate(`/playoffs/join/${encodeURIComponent(clean)}`);
+    navigate(`/playoffs/join/${encodeURIComponent(clean)}${invite ? `/${invite}` : ''}`);
   };
   const create = async (event) => {
     event.preventDefault();

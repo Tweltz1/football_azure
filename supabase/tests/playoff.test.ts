@@ -276,6 +276,50 @@ test('join by code: finds the league, adds a team for you, or takes a listed one
   assert.equal((await w.call('zed', 'POST', `playoff/${id}/join`, {}))!.status, 400);
 });
 
+test('team invite links: organizer only, one team, used up, never takes a claimed team', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  const id = 'league123';
+  type V = PlayoffLeague & { myTeamId: string; teams: (PlayoffLeague['teams'][number] & { reserved?: boolean })[] };
+  let l = (await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'Spot 1' }, { name: 'Spot 2' }] }))!.body as V;
+  const [s1, s2] = l.teams;
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/invite`, { teamId: s1.id }))!.status, 403);
+  l = (await w.call('boss', 'POST', `playoff/${id}/invite`, { teamId: s1.id }))!.body as V;
+  const token = l.teams.find((t) => t.id === s1.id)!.invite!;
+  assert.match(token, /^[a-z0-9]{12}$/);
+  // Same link when asked again; members never see it, they just see the team is saved.
+  assert.equal(((await w.call('boss', 'POST', `playoff/${id}/invite`, { teamId: s1.id }))!.body as V).teams.find((t) => t.id === s1.id)!.invite, token);
+  const seen = (await w.call('ann', 'GET', `playoff/${id}`))!.body as V;
+  assert.equal(seen.teams.find((t) => t.id === s1.id)!.invite, undefined);
+  assert.equal(seen.teams.find((t) => t.id === s1.id)!.reserved, true);
+  // The join page learns which team (works signed out).
+  assert.deepEqual(((await w.call(null, 'GET', `playoff/code/ABC234/${token}`))!.body as { invite: unknown }).invite, { teamId: s1.id, team: 'Spot 1' });
+  // A saved team can't be grabbed from the list without the link.
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/claim`, { teamId: s1.id }))!.status, 400);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/join`, { teamId: s1.id }))!.status, 400);
+  // Works after the draft started (the organizer filled every slot ahead of time).
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  const joined = (await w.call('ann', 'POST', `playoff/${id}/join`, { invite: token }))!.body as V;
+  assert.equal(joined.myTeamId, s1.id);
+  assert.equal(joined.teams.find((t) => t.id === s1.id)!.ownerId, 'ann');
+  // Used up: the same link can't move the team to someone else, and the page says it's gone.
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/join`, { invite: token }))!.status, 400);
+  assert.deepEqual(((await w.call(null, 'GET', `playoff/code/ABC234/${token}`))!.body as { invite: unknown }).invite, { gone: true });
+  assert.equal((await w.call('boss', 'GET', `playoff/${id}`))!.body && ((await w.call('boss', 'GET', `playoff/${id}`))!.body as V).teams.find((t) => t.id === s1.id)!.ownerId, 'ann');
+  // No link for a claimed team; a reset link replaces the old one; one team per person.
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/invite`, { teamId: s1.id }))!.status, 400);
+  const old = ((await w.call('boss', 'POST', `playoff/${id}/invite`, { teamId: s2.id }))!.body as V).teams.find((t) => t.id === s2.id)!.invite!;
+  const fresh = ((await w.call('boss', 'POST', `playoff/${id}/invite`, { teamId: s2.id, reset: true }))!.body as V).teams.find((t) => t.id === s2.id)!.invite!;
+  assert.notEqual(old, fresh);
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/join`, { invite: old }))!.status, 400);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/join`, { invite: fresh }))!.status, 400);
+  assert.equal((await w.call('bob', 'POST', `playoff/${id}/join`, { invite: 'bad token!' }))!.status, 400);
+  assert.equal(((await w.call('bob', 'POST', `playoff/${id}/join`, { invite: fresh }))!.body as V).myTeamId, s2.id);
+  // The new owner renames it.
+  assert.equal(((await w.call('bob', 'POST', `playoff/${id}/rename`, { teamId: s2.id, name: 'Bob Squad' }))!.body as V).teams.find((t) => t.id === s2.id)!.name, 'Bob Squad');
+});
+
 test('pick clock: auto-picks the best player left when time runs out; pause holds it; chat', async () => {
   const w = world();
   await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
