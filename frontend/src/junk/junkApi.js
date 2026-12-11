@@ -138,7 +138,8 @@ export const setCurbsyName = (name) => call('POST', 'name', { name });
 // Phone check: text a code to a US/Canada number, then confirm it (earns ✓ Verified). Off until texting is set up.
 export const sendPhoneCode = (phone) => call('POST', 'phone/start', { phone });
 export const checkPhoneCode = (phone, code) => call('POST', 'phone/check', { phone, code });
-export const contactCurbsy = (body) => call('POST', 'contact', { body });
+/** `about`: { userId, itemId } for "Report this person" in a chat, so Curbsy knows who and which conversation. */
+export const contactCurbsy = (body, about) => call('POST', 'contact', about ? { body, aboutId: about.userId, itemId: about.itemId } : { body });
 // Appeal a ban, a strike, or (with itemId) a listing hidden after reports.
 export const appealCurbsy = (body, itemId) => call('POST', 'appeal', itemId ? { body, itemId } : { body });
 export const sendLabelFix = (fix) => call('POST', 'labels', fix);

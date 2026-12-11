@@ -12,7 +12,7 @@ import { cardsRoute } from '../_shared/cards.ts';
 import { playoffRoute } from '../_shared/playoff.ts';
 import { getPlayoffPlayers } from '../_shared/playoffPlayers.ts';
 import { makeNflRace } from '../_shared/nflRace.ts';
-import { geminiJunkDetector, junkRoute, type JunkDeps } from '../_shared/junk.ts';
+import { junkRoute, type JunkDeps } from '../_shared/junk.ts';
 import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
@@ -196,7 +196,9 @@ const shop: ShopDeps = {
 const junk: JunkDeps = {
   store: createJunkStore(db),
   photos: createJunkPhotos(db, SUPABASE_URL),
-  detector: GEMINI_KEY ? geminiJunkDetector(GEMINI_KEY, fetch) : null,
+  // Off: Curbsy names items on the phone (Tyler, 2026-11-09). Left on, anyone could spend the shared Gemini key's free
+  // quota (which the other apps need) by calling the photo upload with detect: true.
+  detector: null,
   // Curbsy Plus and tips: App Store purchases are checked against Apple's signature, no API key needed.
   verifyPurchase: (jws) => verifyAppleJws(jws),
   // Saved-search alerts go straight to Apple's notification service (secrets set in Supabase; off without them).
