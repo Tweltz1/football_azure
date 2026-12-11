@@ -4,9 +4,9 @@
 // - NSFWJS MobileNetV2 on TensorFlow.js (WASM): porn / hentai scores.
 // The NudeNet model and onnxruntime's WASM file are too big to bundle. They are assets of this repo's GitHub release
 // photo-check-models-v1 (made by .github/workflows/photo-check-models.yml from PyPI nudenet 3.4.2 and npm
-// onnxruntime-web 1.20.1), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
+// onnxruntime-web 1.18.0, the last with a single-thread WASM: Supabase cannot make shared memory), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
 // against the SHA-256 below. Rule: ../_shared/photoVerdict.ts.
-// Only the api function calls this, with the service role key. POST a JPEG -> { verdict, parts, nsfw, ms }.
+// Only the api function calls this, with a service-role / secret key. POST a JPEG -> { verdict, parts, nsfw, ms }.
 // vendor.mjs is built from pinned npm packages by vendor/build.mjs (deploy-supabase.yml runs it before deploying).
 // @ts-types="./vendor.d.ts"
 import { tf, setWasmPaths, loadNsfw, MobileNetV2Model, tfWasmB64 } from './vendor.mjs';
