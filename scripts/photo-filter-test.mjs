@@ -41,7 +41,8 @@ async function bytes(url) {
   return null;
 }
 async function check(jpeg) {
-  const r = await fetch(CHECK_URL, { method: 'POST', headers: { Authorization: `Bearer ${CHECK_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg });
+  const r = await fetch(CHECK_URL, { method: 'POST', headers: { Authorization: `Bearer ${CHECK_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(90_000) })
+    .catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
   if (!r.ok) return { error: `HTTP ${r.status} ${(await r.text()).slice(0, 80)}` };
   return r.json();
 }

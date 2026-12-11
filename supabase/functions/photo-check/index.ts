@@ -36,7 +36,10 @@ type Models = { nsfw: any; nude: Awaited<ReturnType<typeof nudenetSession>> };
 let models: Promise<Models> | null = null;
 function getModels() {
   models ??= (async () => {
+    const t0 = performance.now();
+    const step = (what: string) => console.log(`photo-check cold start: ${what} at ${Math.round(performance.now() - t0)} ms`);
     const files = Promise.all([stored('320n.onnx'), stored('ort-wasm-simd-threaded.wasm')]);
+    files.then(() => step('model files downloaded'), () => {});
     // vendor.mjs hides Deno's `process`, so TensorFlow.js finds no platform of its own: give it Deno's.
     if (!tf.env().platform) {
       tf.setPlatform('deno', {
@@ -50,9 +53,13 @@ function getModels() {
     setWasmPaths({ 'tfjs-backend-wasm.wasm': url, 'tfjs-backend-wasm-simd.wasm': url, 'tfjs-backend-wasm-threaded-simd.wasm': url }, true);
     await tf.setBackend('wasm');
     await tf.ready();
+    step('tfjs ready');
     const nsfw = await loadNsfw('MobileNetV2', { modelDefinitions: [MobileNetV2Model] });
+    step('nsfwjs loaded');
     const [onnx, ortWasm] = await files;
-    return { nsfw, nude: await nudenetSession(onnx, ortWasm) };
+    const nude = await nudenetSession(onnx, ortWasm);
+    step('nudenet loaded');
+    return { nsfw, nude };
   })().catch((e) => { models = null; throw e; });
   return models;
 }
