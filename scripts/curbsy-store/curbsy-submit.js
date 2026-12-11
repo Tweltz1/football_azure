@@ -1,10 +1,10 @@
-// Curbsy 1.0.2: makes sure the App Store version exists, fills "What's New", attaches the newest processed build
-// (139 or later) and sends it to App Review. Tyler said yes on 2026-12-11. Prints only states, never keys.
+// Curbsy 1.0.3: makes sure the App Store version exists, fills "What's New", attaches the newest processed build
+// (140 or later) and sends it to App Review. Tyler said yes on 2026-12-11. Prints only states, never keys.
 const { api, step } = require('./asc');
 
 const BUNDLE = 'com.hoodleague.junk';
-const VERSION = '1.0.2';
-const BUILD = 139;
+const VERSION = '1.0.3';
+const BUILD = 140;
 const WHATS_NEW = 'Safer reporting: reports now count only from real neighbors, and "Report this person" in a chat tells us who and what was said, so we can act faster. Updated community rules, plus fixes and improvements.';
 const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'];
 const BUSY = ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_APP_STORE'];
