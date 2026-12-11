@@ -303,7 +303,7 @@ export function PlayoffLeaguePage() {
   return (
     <TeamLooks.Provider value={looks}>
     <div className="playoff-page playoff-league">
-      <AppNavBar title={current === 'home' ? '' : league.name} />
+      <AppNavBar title={current === 'home' ? '' : league.name} onHome={current === 'home' ? null : () => go('home')} />
       <PullRefresh onRefresh={load} />
       <OnClockBuzz league={league} />
       {/* The full league card is on Home; other tabs show the name in the bar at the top so the page starts right away. */}
@@ -416,11 +416,14 @@ function AlertsAsk({ league }) {
   );
 }
 
-// Fantasy Playoff Showdown app: iPhone-style bar with Back to Leagues.
-function AppNavBar({ title = '' }) {
+// iPhone-style bar. On Home (or with no league yet) the back link goes to Leagues; on any other tab it says
+// Home and goes to the league's Home tab (onHome).
+function AppNavBar({ title = '', onHome = null }) {
   return (
     <nav className="pa-navbar is-sticky">
-      <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>
+      {onHome
+        ? <button type="button" className="pa-back" onClick={() => { haptic('select'); onHome(); }}><ChevronLeft size={22} />Home</button>
+        : <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>}
       {title && <span className="pa-navbar-title">{title}</span>}
     </nav>
   );
