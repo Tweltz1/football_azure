@@ -45,7 +45,8 @@ jobs:
           URL="https://$SUPABASE_PROJECT_ID.supabase.co"
           # One photo first, with the time it takes (a cold start downloads the NudeNet model).
           f=$(ls /tmp/photo-filter-imgs/safe-*.jpg | head -1)
-          for i in 1 2; do curl -sS -m 120 -o /tmp/one.json -w "live check $i: HTTP %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 400 /tmp/one.json; echo; done
+          curl -sS -m 30 -w " (health: HTTP %{http_code} in %{time_total}s)\n" "$URL/functions/v1/photo-check" || true
+          for i in 1 2; do rm -f /tmp/one.json; curl -sS -m 120 -o /tmp/one.json -w "live check $i: HTTP %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 400 /tmp/one.json 2>/dev/null || true; echo; done
           CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_TERM=2 \
             SUPABASE_URL="$URL" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/photo-filter-test.mjs
       - name: Photo check function logs (last 30 min)
@@ -55,10 +56,11 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: |
           start=$(date -u -d '-30 min' +%Y-%m-%dT%H:%M:%SZ); end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          q="select timestamp, event_message from function_logs cross join unnest(metadata) as m where m.function_id is not null order by timestamp desc limit 40"
+          q="select datetime(timestamp) as t, event_message from function_logs order by timestamp desc limit 60"
           curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/analytics/endpoints/logs.all" \
             --data-urlencode "sql=$q" --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" \
-            | jq -r '.result[]? | "\(.timestamp) \(.event_message[0:300])"' | grep -iv "playoff/tick" | head -40 || true
+            > /tmp/logs.json || true
+          jq -r '.result[]? | "\(.t) \(.event_message[0:300])"' /tmp/logs.json | head -60 || head -c 1000 /tmp/logs.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
