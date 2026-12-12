@@ -47,7 +47,7 @@ const W = 1080;
 const PAD = 64;
 
 /** Draws the recap picture and resolves with a PNG blob. lines = [{ left, right, highlight }]. */
-export function drawRecapImage({ kicker, title, subtitle, lines, footer = 'hood-league.com' }) {
+export function drawRecapImage({ kicker, title, subtitle, lines, footer = 'hood-league.com', brand = 'Hood League' }) {
   const rowH = 78;
   const H = Math.max(1080, 360 + lines.length * rowH + 160);
   const canvas = document.createElement('canvas');
@@ -95,7 +95,7 @@ export function drawRecapImage({ kicker, title, subtitle, lines, footer = 'hood-
 
   g.fillStyle = '#7c8499';
   g.font = '600 30px system-ui, -apple-system, Segoe UI, sans-serif';
-  g.fillText(`Drafted on Hood League · ${footer}`, PAD, H - 64);
+  g.fillText(`Drafted on ${brand} · ${footer}`, PAD, H - 64);
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }
