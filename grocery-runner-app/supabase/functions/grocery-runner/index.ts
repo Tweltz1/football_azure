@@ -29,6 +29,7 @@ import { coverage, officialStoresNear } from './nearby.ts';
 import { listDeals, storeInfo } from './partners.ts';
 import { forApp } from './votes.ts';
 import { walmartReady, walmartStores } from './walmart.ts';
+import { clientIp, HOUR, MINUTE, take, tooMany } from './rateLimit.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -62,9 +63,24 @@ function withCors(req: Request, res: Response): Response {
 
 async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  // A shopper's app makes a handful of calls per list; these only stop scripts.
+  const ip = clientIp(req);
+  const wait = take('all:' + ip, 300, MINUTE);
+  if (wait) return tooMany(wait, cors);
   try {
     if (req.method === 'POST') {
       const body = await req.json();
+      const action = typeof body?.action === 'string' ? body.action : '';
+      // Aisle and department votes: a real shopper checks off maybe 100 items a trip.
+      if (action === 'vote' || action === 'department-vote') {
+        const w = take('vote:' + ip, 300, HOUR);
+        if (w) return tooMany(w, cors, 'Thanks, we have plenty of your answers for now.');
+      }
+      // Kroger and Instacart have their own daily quotas we share with every shopper.
+      if (action === 'kroger-stock' || action === 'instacart') {
+        const w = take('partner:' + ip, 30, MINUTE);
+        if (w) return tooMany(w, cors);
+      }
       if (body.action === 'aisles') return json(forApp(await sharedAisles(body.store, body.items), body.depts));
       if (body.action === 'vote') return json(await voteAisle(body));
       if (body.action === 'store-aisles') return json(await storeAisles(body.store));
@@ -80,6 +96,12 @@ async function handleRequest(req: Request): Promise<Response> {
 
     const q = new URL(req.url).searchParams;
     const zip = q.get('zip');
+    // Store searches are a few per session; product look-ups are one per list item, all at once.
+    const getAction = q.get('action') ?? '';
+    if (getAction === 'kroger-products' || /^(kroger|walmart)-stores$/.test(getAction)) {
+      const w = getAction === 'kroger-products' ? take('products:' + ip, 200, MINUTE) : take('stores:' + ip, 30, MINUTE);
+      if (w) return tooMany(w, cors);
+    }
     switch (q.get('action')) {
       case 'status':
         return json({ kroger: krogerReady(), walmart: walmartReady(), instacart: instacartReady(), shared: true, partners: true });
