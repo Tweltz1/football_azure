@@ -32,6 +32,7 @@ import {
   createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
 } from './supabaseAdapters.ts';
 import { gameDay } from './gameDay.ts';
+import { checkApi, checkIp, clientIp, Limiter, tooMany } from './rateLimit.ts';
 import { type ChatHistory, chatSigner } from '../_shared/chatEdits.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -360,6 +361,20 @@ async function rateHit(key: string): Promise<void> {
   if (Math.random() < 0.02) await db.from('api_rate_hits').delete().lt('at', new Date(Date.now() - 2 * 86_400_000).toISOString());
 }
 const PLAYOFF_CODE_MISSES_PER_HOUR = 30;
+// Same idea for a signed-in person (key is a hash of the kind, the day and the user id).
+async function userRateKey(kind: string, userId: string): Promise<string> {
+  const day = new Date().toISOString().slice(0, 10);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}:${day}:${userId}`));
+  return kind + ':' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+// Wrong Hood League passwords (join by league name), per person and per network.
+const LEAGUE_PASSWORD_MISSES_PER_HOUR = 10;
+// New leagues (Hood League + playoff) per person per day.
+const NEW_LEAGUES_PER_DAY = 15;
+// Unanswered chat-bar questions saved per network per day.
+const ASK_MISSES_PER_DAY = 40;
+// Request counts kept in memory (rateLimit.ts): floods, write bursts, chat spam, report spam.
+const limiter = new Limiter();
 
 // Stork View sign-in backup: the sleep log and settings, so a new phone gets them back (App/Account.swift).
 // Signed in with Apple or Google on the shared hobby accounts.
@@ -464,6 +479,10 @@ function withCors(req: Request, res: Response): Response {
 async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
+  const ip = clientIp(req);
+  const flood = checkIp(limiter, ip);
+  if (flood) return tooMany(flood, corsHeaders);
+
   const url = new URL(req.url);
   // Requests arrive as /api/<route> (the function name, then the route the app asked for).
   const path = url.pathname.replace(/^\/(functions\/v1\/)?api\/?/, '');
@@ -566,7 +585,9 @@ async function handleRequest(req: Request): Promise<Response> {
   // details are kept, only the question.
   if (path === 'ask/miss' && req.method === 'POST') {
     const question = String((body as Record<string, unknown> | null)?.question ?? '').trim().slice(0, 300);
-    if (question) {
+    const missKey = question ? await rateKey('ask-miss', req) : '';
+    if (question && await rateHits(missKey, 86_400) < ASK_MISSES_PER_DAY) {
+      await rateHit(missKey).catch(() => {});
       const { error } = await db.from('ask_misses').insert({ question });
       if (error) log.warn('Could not save a missed chat question.', error);
     }
@@ -602,6 +623,8 @@ async function handleRequest(req: Request): Promise<Response> {
 
   try {
     const user = await getSignedInUser(req);
+    const busy = checkApi(limiter, ip, user?.id ?? null, req.method, path);
+    if (busy) return tooMany(busy, corsHeaders);
     const ctx: Ctx = {
       leagues,
       profiles,
@@ -637,6 +660,23 @@ async function handleRequest(req: Request): Promise<Response> {
     if (codeLookup && await rateHits(codeKey, 3600) >= PLAYOFF_CODE_MISSES_PER_HOUR) {
       return new Response('Too many league codes tried. Wait an hour and try again.', { status: 429, headers: corsHeaders });
     }
+    // Joining a Hood League by name + password: wrong passwords are limited per person and per network.
+    const lowerPath = path.toLowerCase();
+    const passwordJoin = req.method === 'POST' && lowerPath === 'joinleague' && !!ctx.userId
+      && !String((body as Record<string, unknown> | null)?.leagueId ?? '').trim();
+    const pwKeys = passwordJoin ? [await rateKey('league-pw', req), await userRateKey('league-pw', ctx.userId!)] : [];
+    for (const k of pwKeys) {
+      if (await rateHits(k, 3600) >= LEAGUE_PASSWORD_MISSES_PER_HOUR) {
+        return new Response('Too many wrong league passwords. Wait an hour and try again.', { status: 429, headers: corsHeaders });
+      }
+    }
+    // New leagues per person per day (Hood League, offline draft copies, playoff leagues).
+    const creating = req.method === 'POST' && !!ctx.userId
+      && (lowerPath === 'createleague' || lowerPath === 'offline-create' || (parts.length === 1 && parts[0] === 'playoff'));
+    const createKey = creating ? await userRateKey('new-league', ctx.userId!) : '';
+    if (creating && await rateHits(createKey, 86_400) >= NEW_LEAGUES_PER_DAY) {
+      return new Response("That's a lot of new leagues for one day. Try again tomorrow.", { status: 429, headers: corsHeaders });
+    }
     // Older app builds delete the whole account at junk/account (Curbsy, Hood League, Weltzcraft Games, Showdown)
     // and stork/account (Stork View); both now clear every app's data first, like me/account.
     const oldDelete = req.method === 'DELETE' && parts.length === 2 && (parts[0] === 'junk' || parts[0] === 'stork') && parts[1] === 'account';
@@ -650,6 +690,8 @@ async function handleRequest(req: Request): Promise<Response> {
       ?? (await askRoute(ctx, dnd.narrator, req.method, parts, body, askLog))
       ?? await handle(ctx, req.method, path, url.searchParams, body);
     if (codeLookup && result.status === 404) await rateHit(codeKey).catch(() => {});
+    if (passwordJoin && result.status === 401) for (const k of pwKeys) await rateHit(k).catch(() => {});
+    if (creating && result.status < 300) await rateHit(createKey).catch(() => {});
     const headers: Record<string, string> = { ...corsHeaders, ...(result.headers ?? {}) };
 
     if (result.body === undefined || result.body === null) {
