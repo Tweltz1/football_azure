@@ -1576,7 +1576,7 @@ async function liveCheckout(request, env) {
     'phone_number_collection[enabled]': 'true',
     client_reference_id: row.id,
     'metadata[shop]': 'weltzcraft-live', 'metadata[order]': row.id, 'metadata[domain]': domain, 'metadata[preview]': slug,
-    'custom_text[submit][message]': 'Your name, email, phone and billing address become the official owner details for ' + domain + '. Nothing goes live until Weltzcraft checks your site, usually within 1 business day.',
+    'custom_text[submit][message]': 'Your name, email, phone and billing address become the official owner details for ' + domain + '. Nothing goes live until Weltzcraft checks your site, usually within 1 business day. ' + (care ? 'The $' + (LIVE_CARE_CENTS / 100) + ' a month care plan' : 'The domain') + ' renews automatically on this card until you cancel (Billing in your customer portal, or email sales@weltzcraft.com).',
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'usd',
     'line_items[0][price_data][unit_amount]': String(LIVE_DEPOSIT_CENTS),
@@ -1631,7 +1631,11 @@ async function liveWebhook(env, s, base) {
   await emailBuyer(env, customer.email, 'We got it! Your website is on its way', ['Hi ' + firstName(customer.name) + ',', '',
     'Thanks for choosing Weltzcraft Studios. We\'re checking over your site now, usually within 1 business day.', '',
     'Once it\'s approved, ' + row.domain + ' is registered in your name and your site goes live there. You may get an email asking you to confirm your email address for the domain. Please click it, or the domain can be paused.', '',
-    'Want to change anything before launch? Just reply to this email.', '', 'Weltzcraft Studios'].join('\n'));
+    'Want to change anything before launch? Just reply to this email.', '',
+    // Auto-renewal laws (e.g. California) want the renewal terms and how to cancel in the confirmation.
+    row.care ? 'Your care plan is $' + (LIVE_CARE_CENTS / 100) + ' a month and renews automatically on the same card each month until you cancel. It covers hosting and your domain renewal.'
+      : 'Your domain renews automatically once a year on the same card at $' + ((row.domain_cents || 0) / 100).toFixed(2) + ' until you cancel.',
+    'Cancel any time with Billing in your customer portal (' + base + '/portal) or by emailing sales@weltzcraft.com. Terms: ' + base + '/terms', '', 'Weltzcraft Studios'].join('\n'));
   return json(200, { ok: true });
 }
 
@@ -1757,7 +1761,7 @@ async function customerSite(request, env, url, ctx) {
   // Booking / contact forms on live sites (the "more custom" builder adds siteApi).
   if (url.pathname.startsWith('/api/site/') && typeof siteApi === 'function') return siteApi(request, env, url); // eslint-disable-line no-undef
   if (url.pathname === '/img/x') return photoProxy(request, url, ctx, env).catch(() => new Response('Not found', { status: 404 }));
-  if (/^\/(sample\.js|features\.js|favicon\.svg|img\/sample\/[a-z0-9.-]+)$/.test(url.pathname)) return env.ASSETS.fetch(request);
+  if (/^\/(sample\.js|features\.js|favicon\.svg|fonts\/[a-z0-9.-]+|img\/sample\/[a-z0-9.-]+)$/.test(url.pathname)) return env.ASSETS.fetch(request);
   if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'Content-Type': 'text/plain' } });
   // The home page, or one of the site's own extra pages (sample.js shows the home page for an address it doesn't know).
   if (url.pathname !== '/' && !PAGE_PATH.test(url.pathname.replace(/^\/+|\/+$/g, ''))) return Response.redirect(url.origin + '/', 302);
@@ -2325,7 +2329,7 @@ async function curbsyAdPay(url, env) {
     'line_items[0][price_data][recurring][interval]': 'month',
     'line_items[0][price_data][product_data][name]': 'Curbsy ' + CURBSY_AD_KIND_NAME[row.kind] + ': ' + row.name,
     'line_items[0][price_data][product_data][description]': 'Within ' + Math.round(row.km / 1.609) + ' miles of ' + row.town + '. Renews monthly; cancel any time.',
-    'custom_text[submit][message]': 'Your listing turns on as soon as this goes through. Cancel any time from your Curbsy listing page.',
+    'custom_text[submit][message]': 'Your listing turns on as soon as this goes through. It renews automatically every month at ' + adDollars(cents) + ' on this card until you cancel. Cancel any time from your Curbsy listing page.',
   });
   return Response.redirect(s.url, 303);
 }
@@ -2341,6 +2345,7 @@ async function curbsyAdWebhook(env, event, s, base) {
     await adUpdate(env, id, { status: 'active', active: true, stripe_customer: s.customer || null, stripe_subscription: s.subscription || null, paid_at: new Date().toISOString() });
     await emailBuyer(env, row.email, row.name + ' is live on Curbsy', ['Hi ' + firstName(row.contact) + ',', '',
       'You\'re all set: ' + row.name + ' is now showing in Curbsy around ' + row.town + '.', '',
+      'Your plan is ' + adDollars(row.price_cents || CURBSY_AD_CENTS[row.kind]) + ' a month and renews automatically on the same card each month until you cancel. If you cancel, it stays up until the end of the month you paid for.', '',
       'See how many people tapped it, or change or cancel your plan, here:', await adMeLink(env, base, id), '',
       'We\'ll also email you the count at the start of each month.', '', 'Curbsy by Weltzcraft Studios'].join('\n'));
     await emailSales(env, 'Curbsy ad paid: ' + row.name, row.name + ' (' + CURBSY_AD_KIND_NAME[row.kind] + ', ' + row.town + ') paid ' + adDollars(s.amount_total || 0) + ' and is live in Curbsy.\nStripe: https://dashboard.stripe.com/subscriptions/' + s.subscription);
