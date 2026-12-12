@@ -10,28 +10,27 @@ const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'M
 const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submit-only.txt', 'utf8')).trim().split(/\s*,\s*|\n/).filter(Boolean);
 
 const PLAN = [
-  // 2026-12-11 (Tyler "Once all updates are done push updates for all apps"): next versions of the 5 live apps.
-  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.2', min: 136, replaceWhatsNew: true,
+  // 2026-12-12 round (Tyler 2026-12-11 23:50Z "Yes do the new update"): swap: true pulls a version that is waiting
+  // with an older build, attaches the newest build and resubmits (restarts Apple's queue; Tyler OK'd that).
+  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.3', min: 150, replaceWhatsNew: true, swap: true,
     whatsNew: [
       'New in this update:',
-      '- See your search area as a map when you pick a distance in Browse.',
-      "- After you tap I'm on my way, you have 5 minutes to head out. Need longer? Tap Hold it for me to hold the item for up to an hour, and Leaving now when you go.",
-      '- More privacy for posters: pickup spots show as a general area, and directions only appear once someone is on the way. You can also choose to meet somewhere public.',
-      '- The app now lets you know when a new version is ready.',
-      '- Smoother pickups and small fixes.',
+      '- Requests: ask neighbors for something you need, and if you have it, tap I have this to start a chat.',
+      "- Hold it for up to 30 minutes on your own, and ask the poster if you need longer.",
+      '- Unsend a message within 2 minutes, or edit it within 15.',
+      '- Local businesses can sign up in the app to advertise.',
+      '- Delete just your Curbsy data and stay signed in to our other apps, or delete everything.',
+      '- Curbsy Plus: try your first month for $2.99.',
+      '- Updated terms, clearer reporting, and small fixes.',
     ].join('\n') },
-  { key: 'stride', name: 'Shop Stride', app: 6832729509, version: '1.1.1', min: 183, replaceWhatsNew: true,
-    whatsNew: 'Google sign-in now shows weltzcraft.com, the app lets you know when a new version is ready, plus security improvements and small fixes.' },
-  { key: 'totetrack', name: 'ToteTrack', app: 6832276011, version: '1.0.2', min: 108, replaceWhatsNew: true,
-    whatsNew: 'Google sign-in now shows weltzcraft.com, the app lets you know when a new version is ready, plus security improvements and small fixes.' },
-  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.2', min: 151, replaceWhatsNew: true,
-    whatsNew: 'See which account you are signed in with, a smoother Google sign-in, and the app now lets you know when a new version is ready. Plus small fixes.' },
-  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.3', min: 69, replaceWhatsNew: true,
+  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.3', min: 154, replaceWhatsNew: true, swap: true,
+    whatsNew: 'You can now delete just your Stork View data and stay signed in to our other apps, or delete everything. Plus small fixes.' },
+  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.4', min: 76, replaceWhatsNew: true, swap: true,
     whatsNew: [
-      'Invite friends to a specific team: organizers can add placeholder teams, each with its own invite link',
-      'A back link on every tab takes you to Home, and from Home back to your leagues',
-      'League pages no longer scroll sideways on smaller phones',
-      'The app now lets you know when a new version is ready',
+      'Draw your own team picture',
+      'Unsend a chat message within 2 minutes, or edit it within 15',
+      'Delete just your Showdown data and stay signed in to our other apps, or delete everything',
+      'If a league organizer deletes their account, the league stays and another team becomes organizer',
     ].join('\n') },
 ];
 
@@ -67,9 +66,22 @@ async function submitOne(p) {
   console.log(`  newest processed build: ${newest.attributes.version} (${newest.attributes.uploadedDate})`);
   if (['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'READY_FOR_SALE', 'PROCESSING_FOR_APP_STORE'].includes(st)) {
     const att = (await api(`/v1/appStoreVersions/${v.id}/build`)).data;
-    return `already ${st} with build ${att ? att.attributes.version : '-'}; left alone`;
-  }
-  if (!EDITABLE.includes(st)) throw new Error(`version is ${st}, not editable`);
+    const attNum = att ? Number(att.attributes.version) : 0;
+    if (!(p.swap && st === 'WAITING_FOR_REVIEW' && attNum < Number(newest.attributes.version)))
+      return `already ${st} with build ${att ? att.attributes.version : '-'}; left alone`;
+    // Pull it back: cancel the waiting submission, wait until the version is editable.
+    const subs = (await api(`/v1/reviewSubmissions?filter[app]=${p.app}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW&limit=5`)).data;
+    for (const s of subs) await api(`/v1/reviewSubmissions/${s.id}`, { method: 'PATCH', body: { data: { type: 'reviewSubmissions', id: s.id, attributes: { canceled: true } } } });
+    console.log(`  pulled back ${p.version} (had build ${attNum}, ${subs.length} submission(s) canceled)`);
+    let now = st;
+    for (let i = 0; i < 24 && !EDITABLE.includes(now); i++) { await sleep(5000); now = (await api(`/v1/appStoreVersions/${v.id}`)).data.attributes.appStoreState; }
+    console.log(`  version now ${now}`);
+    if (!EDITABLE.includes(now)) throw new Error(`version still ${now} after cancel`);
+    for (let i = 0; i < 24; i++) {
+      const open = (await api(`/v1/reviewSubmissions?filter[app]=${p.app}&filter[platform]=IOS&filter[state]=CANCELING&limit=5`)).data;
+      if (!open.length) break; await sleep(5000);
+    }
+  } else if (!EDITABLE.includes(st)) throw new Error(`version is ${st}, not editable`);
   if (newest.attributes.usesNonExemptEncryption !== false)
     await api(`/v1/builds/${newest.id}`, { method: 'PATCH', body: { data: { type: 'builds', id: newest.id, attributes: { usesNonExemptEncryption: false } } } });
   await api(`/v1/appStoreVersions/${v.id}/relationships/build`, { method: 'PATCH', body: one('builds', newest.id) });
