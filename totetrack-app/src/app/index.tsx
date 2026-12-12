@@ -66,18 +66,20 @@ export default function Home() {
       );
     }
     const q = query.trim().toLowerCase();
+    const words = q.split(/\s+/);
     const filtered: Row[] = !q
       ? sorted.map((tote) => ({ tote, matches: [] }))
       : sorted
       .map((tote) => {
+        const context = [tote.name, tote.location, tote.notes].join(" ").toLowerCase();
+        const missing = words.filter((word) => !context.includes(word));
         const matches = tote.items
-          .filter((i) => i.name.toLowerCase().includes(q))
-          .map((i) => i.name);
-        const hit =
-          matches.length > 0 ||
-          tote.name.toLowerCase().includes(q) ||
-          tote.location.toLowerCase().includes(q) ||
-          tote.notes.toLowerCase().includes(q);
+          .filter((item) => {
+            const name = item.name.toLowerCase();
+            return name.includes(q) || (missing.length > 0 && missing.every((word) => name.includes(word)));
+          })
+          .map((item) => item.name);
+        const hit = matches.length > 0 || missing.length === 0;
         return hit ? { tote, matches } : null;
       })
       .filter((r): r is Row => r !== null);
@@ -198,7 +200,8 @@ export default function Home() {
                   <TextInput
                     value={query}
                     onChangeText={setQuery}
-                    placeholder="Find an item… (e.g. tent, ornaments)"
+                    placeholder="Search items, totes, rooms or notes"
+                    accessibilityLabel="Search items, totes, rooms or notes"
                     placeholderTextColor={t.textMuted}
                     style={[styles.searchInput, { color: t.text }]}
                     clearButtonMode="while-editing"
