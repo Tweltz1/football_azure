@@ -2429,6 +2429,12 @@ async function curbsyAdReport(request, env) {
 const TRACKED = {
   '/curbsy/tiktok': { link: 'curbsy-tiktok', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
   '/curbsy/get': { link: 'curbsy-get', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/flyer': { link: 'curbsy-flyer', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/fb': { link: 'curbsy-fb', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/nextdoor': { link: 'curbsy-nextdoor', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/craigslist': { link: 'curbsy-craigslist', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/reddit': { link: 'curbsy-reddit', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/news': { link: 'curbsy-news', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
 };
 const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|go-http|headless|monitor|scan/i;
 function tapInfo(request) {
@@ -2458,7 +2464,7 @@ async function tapsPage(env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return new Response('Not set up', { status: 503 });
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const [tr, mr] = await Promise.all([
-    sb(env, 'link_taps?select=link,at,device,in_app,bot,visitor&link=like.curbsy-*&at=gte.' + since + '&order=at.desc&limit=20000'),
+    sb(env, 'link_taps?select=link,at,device,in_app,bot,visitor,source&link=like.curbsy-*&at=gte.' + since + '&order=at.desc&limit=20000'),
     sb(env, 'junk_members?select=joined_at&joined_at=gte.' + since + '&limit=20000'),
   ]);
   const taps = tr.ok ? await tr.json() : [];
@@ -2478,13 +2484,23 @@ async function tapsPage(env) {
   const order = Object.keys(rows).sort((a, b) => Date.parse(b + ' 2026') - Date.parse(a + ' 2026'));
   const uniq = new Set(people.map((x) => x.at.slice(0, 10) + x.visitor)).size;
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Which link (and, for flyers, which spot via ?from=) the taps came through.
+  const by = {};
+  for (const x of people) {
+    const k = x.link.replace(/^curbsy-/, '') + (x.source ? ' (' + x.source + ')' : '');
+    const b = by[k] || (by[k] = { people: new Set(), taps: 0 });
+    b.taps++; b.people.add(x.at.slice(0, 10) + x.visitor);
+  }
+  const byRows = Object.keys(by).sort((a, b) => by[b].people.size - by[a].people.size);
+  const byTable = byRows.length ? '<h2 style="font-size:18px;margin:28px 0 0">By link</h2><div class="sc"><table><tr><th>Link</th><th>People</th><th>Taps</th></tr>' +
+    byRows.map((k) => '<tr><td>' + esc(k) + '</td><td>' + by[k].people.size + '</td><td>' + by[k].taps + '</td></tr>').join('') + '</table></div>' : '';
   const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Curbsy link taps</title>' +
     '<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px 60px}h1{font-size:24px;margin:0 0 4px}.big{font-size:34px;font-weight:800;margin:14px 0 0}.mut{opacity:.7;font-size:14px}.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14.5px;margin-top:18px}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid rgba(128,128,128,.3);white-space:nowrap}th:first-child,td:first-child{text-align:left}</style>' +
-    '<h1>Curbsy link taps</h1><p class="mut">weltzcraft.com/curbsy/tiktok, last 30 days. Times are Central.</p>' +
+    '<h1>Curbsy link taps</h1><p class="mut">All weltzcraft.com/curbsy/ short links (tiktok, flyer, fb, nextdoor, craigslist, reddit, news), last 30 days. Times are Central.</p>' +
     '<p class="big">' + uniq + ' ' + (uniq === 1 ? 'person' : 'people') + ' tapped</p><p>' + people.length + ' taps in all, ' + joins.length + ' new Curbsy ' + (joins.length === 1 ? 'account' : 'accounts') + ' (from anywhere).</p>' +
     '<div class="sc"><table><tr><th>Day</th><th>People</th><th>Taps</th><th>iPhone</th><th>Other</th><th>From TikTok app</th><th>New Curbsy accounts</th></tr>' +
     (order.length ? order.map((d) => { const r = rows[d]; return '<tr><td>' + esc(d) + '</td><td>' + r.people.size + '</td><td>' + r.taps + '</td><td>' + r.iphone + '</td><td>' + r.other + '</td><td>' + r.tiktok + '</td><td>' + r.joined + '</td></tr>'; }).join('') : '<tr><td colspan="7">No taps yet.</td></tr>') +
-    '</table></div><p class="mut">"People" counts one person once a day (no names, no IP addresses kept). Link previews and bots are left out. iPhone taps go straight to the App Store; Apple doesn\'t say who installed, so compare with new accounts.</p></html>';
+    '</table></div>' + byTable + '<p class="mut">"People" counts one person once a day (no names, no IP addresses kept). Link previews and bots are left out. iPhone taps go straight to the App Store; Apple doesn\'t say who installed, so compare with new accounts.</p></html>';
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 
