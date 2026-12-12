@@ -2,9 +2,9 @@
   "about": "Written by .github/workflows/app-store-versions.yml; do not edit by hand.",
   "apps": {
     "curbsy": {
-      "store": "1.0.2",
+      "store": "1.0.3",
       "storeMinOs": "15.0",
-      "released": "2026-12-11T22:44:24Z"
+      "released": "2026-12-12T19:03:43Z"
     },
     "totetrack": {
       "store": "1.0.2",
@@ -17,14 +17,14 @@
       "released": "2026-12-11T22:43:25Z"
     },
     "storkview": {
-      "store": "1.1.2",
+      "store": "1.1.3",
       "storeMinOs": "18.0",
-      "released": "2026-12-11T23:01:16Z"
+      "released": "2026-12-12T19:32:24Z"
     },
     "playoffs": {
-      "store": "1.0.3",
+      "store": "1.0.4",
       "storeMinOs": "15.0",
-      "released": "2026-12-11T22:44:57Z"
+      "released": "2026-12-12T18:56:57Z"
     },
     "hoodleague": {
       "store": null,
