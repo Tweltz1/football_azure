@@ -932,3 +932,30 @@ html.playoff-light .draw-pad-inks button.active { box-shadow: 0 0 0 2px #f2f3f8,
 .draw-pad-tool { min-height: 44px; padding: 0 14px; border: none; border-radius: 22px; background: rgba(127, 127, 127, 0.18); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .draw-pad-tool:disabled { opacity: 0.4; cursor: default; }
 .draw-pad-note { margin: 0; font-size: 0.8rem; opacity: 0.6; text-align: center; }
+
+/* Keep draft navigation visible as queue and chat counts grow. */
+@media (max-width: 640px) {
+  .playoff-segment-mobile[aria-label="Draft room"] {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .playoff-segment-mobile[aria-label="Draft room"] > button {
+    flex: 1 1 5rem;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .playoff-draft-grid, .playoff-draft-grid .playoff-head > *,
+  .playoff-draft-grid .playoff-filters > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .playoff-draft-grid .playoff-pname, .playoff-clock-text h2 {
+    overflow-wrap: anywhere;
+  }
+  .playoff-draft-grid .playoff-board-wrap { overscroll-behavior-x: contain; }
+}

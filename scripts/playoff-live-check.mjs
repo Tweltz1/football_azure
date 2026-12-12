@@ -110,9 +110,28 @@ try {
     check(`live site (${name}) opens the league signed in`, text.includes('QA live check') && text.includes('QA Team A'), text.slice(0, 80).replace(/\n/g, ' '));
     await page.screenshot({ path: `out/live-${name}-home.png` });
     const draftTab = page.locator('nav.playoff-tabbar button', { hasText: 'Draft' });
-    if (await draftTab.count()) { await draftTab.first().click(); await sleep(1500); await page.screenshot({ path: `out/live-${name}-draft.png` }); }
+    const room = page.locator('.playoff-draft-grid');
+    if (await draftTab.count()) await draftTab.first().click();
+    const opened = await room.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false);
+    check(`live site (${name}) draft room actually opened`, opened, opened ? 'visible' : 'draft grid missing');
+    if (opened) {
+      await page.screenshot({ path: `out/live-${name}-draft.png` });
+      // Report selectors and widths only. Never log player or account text.
+      const offenders = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        return Array.from(document.querySelectorAll('body *')).filter(el => {
+          const rect = el.getBoundingClientRect();
+          if (rect.right <= width + 1 || !rect.width) return false;
+          for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            if (getComputedStyle(p).overflowX !== 'visible') return false;
+          }
+          return true;
+        }).slice(0, 8).map(el => [el.tagName, ...el.classList, Math.ceil(el.getBoundingClientRect().right)]);
+      });
+      if (offenders.length) console.log('Draft overflow candidates', offenders);
+    }
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-    check(`live site (${name}) Draft tab has no sideways scroll`, sw <= w + 1, `${sw}px wide`);
+    check(`live site (${name}) Draft tab has no sideways scroll`, opened && sw <= w + 1, `${sw}px wide`);
     check(`live site (${name}) no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
     await ctx.close();
   }
