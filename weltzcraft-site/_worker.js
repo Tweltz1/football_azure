@@ -2483,9 +2483,52 @@ async function tapsPage(env) {
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 
+// ---- Request limits ---------------------------------------------------------------------------------------
+// A first, cheap layer in front of every API route: counts per network address kept in this worker's memory
+// (each running copy counts on its own, so these are "about this many"). Daily limits that must hold exactly
+// (previews, AI, briefs, promo codes, sign-ups) are kept in Supabase further down. Webhooks are never limited:
+// Stripe and Printful sign them, and a retry storm from them must not be dropped.
+const RL_RULES = [
+  // [test, name, max, window ms]
+  [(p) => /^\/(api\/live\/checkout|api\/merch\/checkout|curbsy\/advertise\/pay)\/?$/.test(p), 'checkout', 10, 60_000],
+  [(p) => /^\/(api\/live\/checkout|api\/merch\/checkout|curbsy\/advertise\/pay)\/?$/.test(p), 'checkout-h', 40, 3_600_000],
+  [(p) => p === '/api/live/domains', 'domains', 20, 60_000],
+  [(p) => p.startsWith('/api/portal/') || p === '/portal/done', 'portal', 60, 60_000],
+  [(p) => p.startsWith('/api/hit'), 'hit', 60, 60_000],
+  [(p) => p === '/img/x', 'img', 120, 60_000],
+  [(p) => p.startsWith('/api/') || p.startsWith('/live/') || p.startsWith('/curbsy/advertise/'), 'api', 120, 60_000],
+];
+const RL_EXEMPT = new Set(['/api/merch/stripe-webhook', '/api/merch/printful-webhook', '/api/preview/followups', '/api/curbsy/advertise/report']);
+const rlBuckets = new Map();
+function rateLimited(request, url) {
+  const p = url.pathname;
+  if (RL_EXEMPT.has(p) || request.method === 'OPTIONS') return null;
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const now = Date.now();
+  for (const [test, name, max, windowMs] of RL_RULES) {
+    if (!test(p)) continue;
+    const key = name + ':' + ip;
+    let b = rlBuckets.get(key);
+    if (!b || now - b.start >= windowMs) { rlBuckets.delete(key); b = { start: now, count: 0 }; rlBuckets.set(key, b); }
+    b.count++;
+    if (rlBuckets.size > 20000) for (const k of rlBuckets.keys()) { rlBuckets.delete(k); if (rlBuckets.size < 15000) break; }
+    if (b.count > max) {
+      const wait = Math.max(1, Math.ceil((b.start + windowMs - now) / 1000));
+      // The click counter just drops extra hits quietly.
+      if (name === 'hit') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      return new Response(JSON.stringify({ error: 'Too many requests. Wait a minute and try again.' }), {
+        status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(wait), 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' },
+      });
+    }
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const limited = rateLimited(request, url);
+    if (limited) return limited;
     // A customer's own domain (made live from a preview) gets only their site.
     if (!OUR_HOSTS.test(url.hostname)) {
       try { return await customerSite(request, env, url, ctx); } catch (e) { return new Response('Something went wrong. Try again in a minute.', { status: 500 }); }
