@@ -38,10 +38,10 @@ jobs:
             q "$REF" "select j.jobname, left(regexp_replace(d.return_message,'[0-9a-f-]{20,}','<id>','g'),80) msg, count(*) n from cron.job_run_details d join cron.job j using (jobid) where d.start_time > now()-interval '24 hours' and d.status<>'succeeded' group by 1,2 order by 3 desc limit 15" | jq -c '.[]?' || true
             echo "-- net.http responses last 24h by status (pg_net)"
             q "$REF" "select status_code, count(*) n from net._http_response where created > now()-interval '24 hours' group by 1 order by 1" | jq -c '.[]?' 2>/dev/null || true
-            echo "-- edge function calls by function and status, last 24h"
-            logs "$REF" "select regexp_extract(r.pathname, '/functions/v1/([^/]+)') fn, resp.status_code code, count(*) n from function_edge_logs cross join unnest(metadata) m cross join unnest(m.request) r cross join unnest(m.response) resp group by fn, code order by fn, code" | jq -c '.result[]?, .error?' || true
+            echo "-- edge function calls by status, last 24h"
+            logs "$REF" "select response.status_code as code, count(*) as n from function_edge_logs cross join unnest(metadata) as metadata cross join unnest(metadata.response) as response group by code order by code" | jq -c '.result // .' | cut -c1-400 || true
             echo "-- edge function 5xx by path (top 15)"
-            logs "$REF" "select r.pathname path, resp.status_code code, count(*) n from function_edge_logs cross join unnest(metadata) m cross join unnest(m.request) r cross join unnest(m.response) resp where resp.status_code >= 500 group by path, code order by n desc limit 15" | jq -c '.result[]?, .error?' || true
-            echo "-- postgres ERROR count last 24h (top messages, ids stripped)"
-            logs "$REF" "select left(regexp_replace(event_message, '[0-9a-f-]{20,}|[0-9]{3,}', '#', 'g'), 90) msg, count(*) n from postgres_logs cross join unnest(metadata) m cross join unnest(m.parsed) p where p.error_severity in ('ERROR','FATAL','PANIC') group by msg order by n desc limit 15" | jq -c '.result[]?, .error?' || true
+            logs "$REF" "select request.pathname as path, response.status_code as code, count(*) as n from function_edge_logs cross join unnest(metadata) as metadata cross join unnest(metadata.request) as request cross join unnest(metadata.response) as response where response.status_code >= 500 group by path, code order by n desc limit 15" | jq -c '.result // .' | cut -c1-1500 || true
+            echo "-- postgres errors last 24h"
+            logs "$REF" "select parsed.error_severity as sev, count(*) as n from postgres_logs cross join unnest(metadata) as metadata cross join unnest(metadata.parsed) as parsed group by sev" | jq -c '.result // .' | cut -c1-400 || true
           done
