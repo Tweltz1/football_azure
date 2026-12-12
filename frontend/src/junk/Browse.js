@@ -124,6 +124,7 @@ export default function Browse() {
   const sponsor = useSponsor();
   // Past 25 miles is Curbsy Plus; a member whose Plus ended drops back to 25.
   const radiusMi = Math.min(wantMi, maxMiles);
+  const [largePhotos, setLargePhotos] = useState(false);
   const [sort, setSort] = useState('near');
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
@@ -288,8 +289,8 @@ export default function Browse() {
           {!emptyArea && <div className="jk-list-head">
             <h2>{searching ? `${items ? items.length : '…'} ${items && items.length === 1 ? 'match' : 'matches'}` : 'Up for grabs'}</h2>
             <div className="jk-seg" role="group" aria-label="Sort">
-              <button type="button" className={sort === 'near' ? 'is-on' : ''} onClick={() => setSort('near')}>Closest</button>
-              <button type="button" className={sort === 'new' ? 'is-on' : ''} onClick={() => setSort('new')}>Newest</button>
+              <button type="button" className={sort === 'near' ? 'is-on' : ''} aria-pressed={sort === 'near'} onClick={() => setSort('near')}>Closest</button>
+              <button type="button" className={sort === 'new' ? 'is-on' : ''} aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button>
             </div>
           </div>}
           {searching && (
@@ -304,7 +305,11 @@ export default function Browse() {
             <div className="jk-grid">{SKELETONS.map((i) => <div key={i} className="jk-card jk-skeleton" />)}</div>
           )}
           {items && items.length > 0 && (
-            <div className="jk-grid">
+            <>
+            <button type="button" className="jk-link" style={{ minHeight: 44 }} onClick={() => setLargePhotos(!largePhotos)}>
+              {largePhotos ? 'Show compact grid' : 'Show larger photos'}
+            </button>
+            <div className="jk-grid" style={largePhotos ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
               {items.map((item, i) => (
                 <React.Fragment key={item.id}>
                   <ItemCard item={item} />
@@ -312,6 +317,7 @@ export default function Browse() {
                 </React.Fragment>
               ))}
             </div>
+            </>
           )}
           {searching && items && items.length === 0 && !error && (
             <div className="jk-empty">

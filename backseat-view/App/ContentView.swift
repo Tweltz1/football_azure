@@ -902,6 +902,10 @@ struct ListenScreen: View {
                     if station.connected && station.cameraTooDark && station.picture != nil {
                         Text("It's dark in the baby's room, so the picture is hard to see.").font(.footnote).foregroundStyle(.orange)
                     }
+                    if station.connected && station.cameraBattery >= 0 && station.cameraBattery <= 1 {
+                        Label("Camera battery \(Int((station.cameraBattery * 100).rounded()))%", systemImage: station.cameraBattery < 0.2 ? "battery.25" : "battery.75")
+                            .font(.footnote.monospacedDigit())
+                    }
                     if station.connected && station.cameraBattery >= 0 && station.cameraBattery < 0.2 {
                         Text("The baby phone's battery is low. Plug it in.").font(.footnote).foregroundStyle(.orange)
                     }
@@ -1332,6 +1336,10 @@ struct DriverScreen: View {
                     StatusPill(text: station.connected ? (station.route?.label.map { "Connected · \($0)" } ?? "Connected") : station.status, good: station.connected)
                     if station.cameraTooDark && station.connected {
                         Text("It's dark back there, so the picture is hard to see. You can still hear the baby.").font(.footnote).foregroundStyle(.orange)
+                    }
+                    if station.connected && station.cameraBattery >= 0 && station.cameraBattery <= 1 {
+                        Label("Camera battery \(Int((station.cameraBattery * 100).rounded()))%", systemImage: station.cameraBattery < 0.2 ? "battery.25" : "battery.75")
+                            .font(.footnote.monospacedDigit())
                     }
                     if station.connected && station.cameraBattery >= 0 && station.cameraBattery < 0.2 {
                         Text("The camera phone's battery is low. Plug it in.").font(.footnote).foregroundStyle(.orange)
