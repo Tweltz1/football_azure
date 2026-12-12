@@ -93,56 +93,62 @@ try {
   r = await call('org', 'POST', `/${leagueId}/pause`, {}); check('pause', r.status === 200 && r.data.paused);
   r = await call('org', 'POST', `/${leagueId}/pause`, { resume: true }); check('resume', r.status === 200 && !r.data.paused);
   r = await call('org', 'POST', `/${leagueId}/undo`, {}); check('undo', r.status === 200 && r.data.draft.picks.length === 0);
-  r = await call('org', 'POST', `/${leagueId}/restore`, { backupId: backups[0].id }); check('restore a backup', r.status === 200 && r.data.draft.status === 'setup');
   r = await call('a', 'GET', ''); check('member\'s Leagues list has the league', r.status === 200 && r.data.some((x) => x.id === leagueId));
 
-  // Live website, signed in as member A (the restore above put the team name back to QA Team A) (the session the app keeps in localStorage)
+  // Check the active draft before restoring the pre-draft snapshot.
   const browser = await chromium.launch();
   try {
-    for (const [w, h, ua, name] of [[393, 852, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'phone'], [1280, 900, undefined, 'computer']]) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, userAgent: ua, deviceScaleFactor: 2, isMobile: w < 700, hasTouch: w < 700 });
-      const key = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
-      await ctx.addInitScript(([k, s]) => { if (!sessionStorage.getItem('qa')) { localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('qa', '1'); } }, [key, users.a.session]);
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on('pageerror', (e) => errors.push(String(e)));
-      const openLeague = () => page.goto(`https://hood-league.com/playoffs/${leagueId}`, { waitUntil: 'domcontentloaded' });
-      try {
-        await openLeague();
-      } catch (error) {
-        if (!/ERR_(SOCKET_NOT_CONNECTED|CONNECTION_RESET|CONNECTION_CLOSED|NETWORK_CHANGED)/.test(error.message)) throw error;
-        await sleep(1200);
-        await openLeague();
+    for (const phase of ['live', 'setup']) {
+      if (phase === 'setup') {
+        r = await call('org', 'POST', `/${leagueId}/restore`, { backupId: backups[0].id }); check('restore a backup', r.status === 200 && r.data.draft.status === 'setup');
       }
-      await page.locator('nav.playoff-tabbar').waitFor({ state: 'visible', timeout: 15000 });
-      const text = await page.innerText('body');
-      check(`live site (${name}) opens the league signed in`, text.includes('QA live check') && text.includes('QA Team A'), text.slice(0, 80).replace(/\n/g, ' '));
-      await page.screenshot({ path: `out/live-${name}-home.png` });
-      const draftTab = page.locator('nav.playoff-tabbar button', { hasText: 'Draft' });
-      const room = page.locator('.playoff-draft-grid');
-      if (await draftTab.count()) await draftTab.first().click();
-      const opened = await room.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false);
-      check(`live site (${name}) draft room actually opened`, opened, opened ? 'visible' : 'draft grid missing');
-      if (opened) {
-        await page.screenshot({ path: `out/live-${name}-draft.png` });
-        // Report selectors and widths only. Never log player or account text.
-        const offenders = await page.evaluate(() => {
-          const width = document.documentElement.clientWidth;
-          return Array.from(document.querySelectorAll('body *')).filter(el => {
-            const rect = el.getBoundingClientRect();
-            if (rect.right <= width + 1 || !rect.width) return false;
-            for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-              if (getComputedStyle(p).overflowX !== 'visible') return false;
-            }
-            return true;
-          }).slice(0, 8).map(el => [el.tagName, ...el.classList, Math.ceil(el.getBoundingClientRect().right)]);
-        });
-        if (offenders.length) console.log('Draft overflow candidates', offenders);
+      for (const [w, h, ua, device] of [[393, 852, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'phone'], [1280, 900, undefined, 'computer']]) {
+        const name = device + '-' + phase;
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, userAgent: ua, deviceScaleFactor: 2, isMobile: w < 700, hasTouch: w < 700 });
+        const key = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+        await ctx.addInitScript(([k, s]) => { if (!sessionStorage.getItem('qa')) { localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('qa', '1'); } }, [key, users.a.session]);
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        const openLeague = () => page.goto(`https://hood-league.com/playoffs/${leagueId}`, { waitUntil: 'domcontentloaded' });
+        try {
+          await openLeague();
+        } catch (error) {
+          if (!/ERR_(SOCKET_NOT_CONNECTED|CONNECTION_RESET|CONNECTION_CLOSED|NETWORK_CHANGED)/.test(error.message)) throw error;
+          await sleep(1200);
+          await openLeague();
+        }
+        await page.locator('nav.playoff-tabbar').waitFor({ state: 'visible', timeout: 15000 });
+        const text = await page.innerText('body');
+        check(`live site (${name}) opens the league signed in`, text.includes('QA live check') && text.includes('QA Team A'), text.slice(0, 80).replace(/\n/g, ' '));
+        await page.screenshot({ path: `out/live-${name}-home.png` });
+        const draftTab = page.locator('nav.playoff-tabbar button', { hasText: 'Draft' });
+        const room = phase === 'live' ? page.locator('.playoff-draft-grid') :
+          page.getByRole('heading', { name: "Draft hasn't started", exact: true });
+        if (await draftTab.count()) await draftTab.first().click();
+        const opened = await room.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false);
+        check(`live site (${name}) draft room actually opened`, opened, opened ? 'visible' : 'draft grid missing');
+        if (opened) {
+          await page.screenshot({ path: `out/live-${name}-draft.png` });
+          // Report selectors and widths only. Never log player or account text.
+          const offenders = await page.evaluate(() => {
+            const width = document.documentElement.clientWidth;
+            return Array.from(document.querySelectorAll('body *')).filter(el => {
+              const rect = el.getBoundingClientRect();
+              if (rect.right <= width + 1 || !rect.width) return false;
+              for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+                if (getComputedStyle(p).overflowX !== 'visible') return false;
+              }
+              return true;
+            }).slice(0, 8).map(el => [el.tagName, ...el.classList, Math.ceil(el.getBoundingClientRect().right)]);
+          });
+          if (offenders.length) console.log('Draft overflow candidates', offenders);
+        }
+        const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+        check(`live site (${name}) Draft tab has no sideways scroll`, opened && sw <= w + 1, `${sw}px wide`);
+        check(`live site (${name}) no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
+        await ctx.close();
       }
-      const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-      check(`live site (${name}) Draft tab has no sideways scroll`, opened && sw <= w + 1, `${sw}px wide`);
-      check(`live site (${name}) no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
-      await ctx.close();
     }
   } finally {
     await browser.close();
