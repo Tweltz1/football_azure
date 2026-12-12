@@ -174,6 +174,21 @@ jobs:
           alter table public.weltzcraft_previews enable row level security;
           revoke all on public.weltzcraft_previews from anon, authenticated;
           delete from public.weltzcraft_previews where expires_at < now() - interval '7 days';
+          -- Taps on tracked short links like weltzcraft.com/curbsy/tiktok (no IPs, a daily visitor hash only).
+          create table if not exists public.link_taps (
+            id bigint generated always as identity primary key,
+            link text not null,
+            at timestamptz not null default now(),
+            device text not null default 'other',
+            in_app text not null default '',
+            source text not null default '',
+            bot boolean not null default false,
+            visitor text not null default ''
+          );
+          create index if not exists link_taps_link_at on public.link_taps (link, at);
+          alter table public.link_taps enable row level security;
+          revoke all on public.link_taps from anon, authenticated;
+          delete from public.link_taps where at < now() - interval '400 days';
           SQL
           )
           curl --silent --show-error -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
