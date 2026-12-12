@@ -452,6 +452,8 @@ export interface OwnerCard {
   ratings: number;
   /** Founder number (first FOUNDER_SLOTS posters), null if not one or banned. */
   founderNo: number | null;
+  /** Curbsy Plus right now (paid or comp): the "+" badge. */
+  plus: boolean;
   /** Giveaways that count toward giver badges (BADGE_MIN_TRIP_KM, BADGE_PER_PERSON). */
   badgeGiven: number;
   /** Highest giver badge reached (0: none yet, 1 Giver ... 4 Curbsy Super Giver, see GIVER_LEVELS), from `badgeGiven`. */
@@ -695,7 +697,7 @@ export async function junkRoute(
     return theirs.m;
   };
   const ownerCard = async (userId: string): Promise<OwnerCard> => {
-    const [{ m }, allPickups, stars] = await Promise.all([memberInfo(userId), store.finishedPickups(userId), store.reviewsAbout(userId)]);
+    const [{ m }, allPickups, stars, plusEnd] = await Promise.all([memberInfo(userId), store.finishedPickups(userId), store.reviewsAbout(userId), plusUntil(store, userId, now)]);
     const since = m?.joinedAt ?? null;
     const partnerOf = (c: JunkClaim) => (c.ownerId === userId ? c.claimerId : c.ownerId);
     const real = new Map<string, JunkMember>();
@@ -732,6 +734,7 @@ export async function junkRoute(
       rating: counted.length ? Math.round((counted.reduce((a, n) => a + n, 0) / counted.length) * 10) / 10 : null,
       ratings: counted.length,
       founderNo: m && !m.bannedAt ? m.founderNo ?? null : null,
+      plus: !!plusEnd && !m?.bannedAt,
       badgeGiven,
       giverLevel: giverLevel(badgeGiven),
     };

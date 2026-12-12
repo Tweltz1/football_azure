@@ -1824,6 +1824,10 @@ test('badges: first 50 posters are Founders (numbered once), giver levels come f
   assert.deepEqual([card.badgeGiven, card.giverLevel], [5, 1]);
   // Takers don't earn giver badges.
   assert.equal((await cardOf(w, BOB)).giverLevel, 0);
+  // Curbsy Plus: "+" badge only while it's on.
+  assert.equal(card.plus, false);
+  w.plusRows.push({ userId: ALICE, productId: 'comp', expiresAt: '2099-01-01T00:00:00Z' } as never);
+  assert.equal((await cardOf(w, ALICE)).plus, true);
   // Banned: no Founder badge shown.
   w.members.get(ALICE)!.bannedAt = w.now();
   assert.equal((await cardOf(w, BOB)).founderNo, 2);
