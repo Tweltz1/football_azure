@@ -16,6 +16,10 @@ import { asCategory, distanceKm, searchWords, type JunkCategory, type JunkItem, 
 
 export const BUNDLE_ID = 'com.hoodleague.junk';
 export const PLUS_PRODUCT = 'com.hoodleague.junk.plus.monthly';
+/** productId of a free Plus the person running Curbsy gave (junk_plus_comps), not an Apple purchase. */
+export const COMP_PRODUCT = 'comp';
+/** What a comp with no end date says it runs until. */
+export const COMP_FOREVER = '9999-12-31T00:00:00.000Z';
 export const TIP_PRODUCTS = ['com.hoodleague.junk.tip.small', 'com.hoodleague.junk.tip.medium', 'com.hoodleague.junk.tip.large'];
 export const MI = 1.609344;
 export const FREE_MAX_MILES = 25;
@@ -65,7 +69,7 @@ export interface JunkPartner {
 }
 
 export interface PlusStore {
-  /** The person's subscriptions (one per Apple subscription they bought). */
+  /** The person's subscriptions (one per Apple subscription they bought), plus a free comp row (productId COMP_PRODUCT) if they have one. */
   plusRows(userId: string): Promise<JunkPlus[]>;
   /** Saves a subscription; 'taken' when that Apple subscription already belongs to another Curbsy account. */
   savePlus(row: JunkPlus): Promise<'ok' | 'taken'>;
@@ -111,6 +115,12 @@ export async function plusUntil(store: PlusStore, userId: string | null, now: Da
   const rows = await store.plusRows(userId);
   const best = rows.map((r) => r.expiresAt).sort().pop() ?? null;
   return best && Date.parse(best) > now.getTime() ? best : null;
+}
+
+/** True when the person's Plus right now is a free comp (no Apple subscription to manage). */
+export async function plusIsComp(store: PlusStore, userId: string | null, now: Date): Promise<boolean> {
+  if (!userId) return false;
+  return (await store.plusRows(userId)).some((r) => r.productId === COMP_PRODUCT && Date.parse(r.expiresAt) > now.getTime());
 }
 
 export const maxKmFor = (plus: boolean) => (plus ? PLUS_MAX_MILES : FREE_MAX_MILES) * MI + 0.1;
@@ -190,9 +200,12 @@ export async function junkPlusRoute(
 
   const status = async () => {
     const until = await plusUntil(store, me, now);
+    const comp = !!until && await plusIsComp(store, me, now);
     return {
       plus: !!until,
-      expiresAt: until,
+      // comp: free Plus given by Curbsy (nothing renews, no subscription to manage). expiresAt is null when it never ends.
+      comp,
+      expiresAt: comp && until === COMP_FOREVER ? null : until,
       products: { plus: PLUS_PRODUCT, tips: TIP_PRODUCTS },
       maxMiles: until ? PLUS_MAX_MILES : FREE_MAX_MILES,
       savedSearches: until ? PLUS_SAVED_SEARCHES : FREE_SAVED_SEARCHES,

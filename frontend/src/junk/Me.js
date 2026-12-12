@@ -26,7 +26,7 @@ function PlusCard() {
     <button type="button" className={`jk-plus-card${on ? ' is-on' : ''}`} onClick={() => askPlus('')}>
       <span className="jk-plus-badge">Curbsy <b>Plus</b></span>
       <strong>{on ? 'You\'re a Plus member' : 'Instant alerts, first look at new stuff, 100-mile search'}</strong>
-      <small>{on ? 'Manage your subscription' : `${PLUS_PRICE} a month · cancel anytime`}</small>
+      <small>{on ? (plus.comp ? 'Free Plus on your account' : 'Manage your subscription') : `${PLUS_PRICE} a month · cancel anytime`}</small>
     </button>
   );
 }
@@ -324,7 +324,7 @@ export default function Me() {
               using the others. {APP_DATA_NOTE.curbsy}
             </p>
             <p className="jk-muted">Delete everything removes your sign-in and your data in every app. Either way, this can't be undone.</p>
-            {plus && plus.plus && (
+            {plus && plus.plus && !plus.comp && (
               <p className="jk-muted">
                 <strong>Deleting your account doesn't cancel Curbsy Plus.</strong> Apple bills it, so cancel it first in
                 Settings &gt; your name &gt; Subscriptions.{' '}
