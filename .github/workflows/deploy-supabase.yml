@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run API tests
-        run: node --test supabase/tests/appData.test.ts supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts supabase/tests/photoVerdict.test.ts
+        run: node --test supabase/tests/appData.test.ts supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts supabase/tests/photoVerdict.test.ts supabase/tests/rateLimit.test.ts
 
   deploy:
     name: Deploy database and API
@@ -140,6 +140,26 @@ jobs:
           fi
           curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$body" \
             | jq '{external_github_enabled, external_google_enabled, external_apple_enabled, apple_ids: ((.external_apple_client_id // "") | split(",") | length), external_email_enabled, mailer_autoconfirm, custom_smtp_on: (.smtp_host != null and .smtp_host != "")}'
+
+      # Sign-in request limits (Supabase Auth). Only ever tightens: a value already lower is left alone.
+      # email_sent is for the whole project per hour (Resend's free plan is 100 emails a day for every app);
+      # the others are per network address per 5 minutes. Prints numbers only.
+      - name: Sign-in rate limits
+        if: steps.secrets.outputs.ready == 'true' && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          auth=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
+          current=$(curl -fsS "${auth[@]}" "$api/config/auth")
+          want='{"rate_limit_email_sent":20,"rate_limit_otp":20,"rate_limit_verify":30,"rate_limit_token_refresh":150,"rate_limit_anonymous_users":30}'
+          body=$(jq -n --argjson cur "$current" --argjson want "$want" \
+            '$want | with_entries(select(($cur[.key] // 1e9) > .value))')
+          echo "Sign-in limits now: $(echo "$current" | jq -c '{rate_limit_email_sent, rate_limit_otp, rate_limit_verify, rate_limit_token_refresh, rate_limit_anonymous_users, rate_limit_sms_sent, captcha: .security_captcha_enabled}')"
+          if [ "$body" != "{}" ]; then
+            curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$body" > /dev/null && echo "Tightened: $body"
+          else
+            echo "Already at or below the wanted limits."
+          fi
 
       # Sign-up, sign-in code and password emails for every hobby app (one shared Supabase project, so one sender).
       # Sender: Weltzcraft Studios <accounts@weltzcraft.com> (weltzcraft.com is verified in Resend).
