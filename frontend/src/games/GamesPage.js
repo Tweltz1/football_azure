@@ -26,7 +26,24 @@ const GamesPage = ({ guest = false }) => {
   const runner = useMemo(() => (game ? practiceRunner(game, { guest }) : null), [game, round, guest]);
   const bests = readBests();
 
-  const pick = (kind) => setParams(kind ? { game: kind } : {});
+  const [recent, setRecent] = useState(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('wc.practice.recent') || '[]');
+      return Array.isArray(saved) ? GAME_KINDS.filter((k) => saved.includes(k)).sort((a,b) => saved.indexOf(a) - saved.indexOf(b)).slice(0, 3) : [];
+    } catch { return []; }
+  });
+  const pick = (kind) => {
+    if (kind) {
+      const next = [kind, ...recent.filter((k) => k !== kind)].slice(0, 3);
+      setRecent(next);
+      try { window.localStorage.setItem('wc.practice.recent', JSON.stringify(next)); } catch { /* Private browsing */ }
+    }
+    setParams(kind ? { game: kind } : {});
+  };
+  const shuffle = () => {
+    const choices = GAME_KINDS.filter((k) => k !== recent[0]);
+    pick(choices[Math.floor(Math.random() * choices.length)] || GAME_KINDS[0]);
+  };
 
   return (
     <div className="games-page">
@@ -38,6 +55,13 @@ const GamesPage = ({ guest = false }) => {
         </div>
         <SoundToggle />
       </div>
+      {!game && GAME_KINDS.length > 0 && (
+        <div className="practice-shortcuts" role="group" aria-label="Practice shortcuts">
+          <button type="button" onClick={shuffle}>Pick a random game</button>
+          {recent.length > 0 && <span>Recently played</span>}
+          {recent.map((kind) => <button type="button" key={kind} onClick={() => pick(kind)}>{GAMES[kind].title}</button>)}
+        </div>
+      )}
       {game ? (
         <GamePlayer
           key={`${game}-${round}`}

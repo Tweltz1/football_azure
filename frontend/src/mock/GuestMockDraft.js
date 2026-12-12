@@ -96,6 +96,9 @@ export default function GuestMockDraft() {
           <span>Max bid <b>${cap}</b></span>
         </div>
 
+        {SLOTS.length > you.roster.length && (
+          <p className="mock-note">Average per open spot ${(you.budget / (SLOTS.length - you.roster.length)).toFixed(2)} · Keep ${Math.max(0, SLOTS.length - you.roster.length - 1)} for the other spots.</p>
+        )}
         {lot?.yourTurn && (
           <div className="mock-nominate">
             <p className="mock-kicker">Your turn to nominate</p>
