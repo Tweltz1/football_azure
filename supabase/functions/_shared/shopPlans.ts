@@ -164,6 +164,8 @@ export function checkoutFields(o: {
     'line_items[0][price_data][unit_amount]': String((o.interval === 'year' ? p.year : p.month) * 100),
     'line_items[0][price_data][recurring][interval]': o.interval,
     'line_items[0][price_data][product_data][name]': `Talk Shops ${p.name}`,
+    // Auto-renewal laws (e.g. California) want the renewal terms right next to the pay button.
+    'custom_text[submit][message]': `Talk Shops ${p.name} renews automatically every ${o.interval} at $${o.interval === 'year' ? p.year : p.month} until you cancel. Cancel any time on the Plan tab (Manage billing); your plan stays on until the end of the period you paid for.`,
     allow_promotion_codes: 'true',
     success_url: o.siteUrl + '/?plan=success',
     cancel_url: o.siteUrl + '/?plan=canceled',

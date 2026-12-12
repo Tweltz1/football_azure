@@ -238,7 +238,16 @@ test('upgrading goes through Stripe Checkout and only a signed webhook marks the
   assert.equal((await stripeWebhook(w.deps, raw, await signed(raw, 'whsec_test', t - 3600), w.now(), log)).status, 400, 'old signatures are refused');
   assert.equal(w.shops.get(shopId)!.plan!.plan, 'trial');
 
+  const mails: { to: string; subject: string; text: string }[] = [];
+  w.deps.email = { async send(to, subject, text) { mails.push({ to, subject, text }); return { delivery: 'sent' }; } };
+  w.subs.get('sub_1').items.data[0].price.unit_amount = 89000;
   assert.equal((await stripeWebhook(w.deps, raw, await signed(raw, 'whsec_test', t), w.now(), log)).status, 200);
+  assert.equal((await stripeWebhook(w.deps, raw, await signed(raw, 'whsec_test', t), w.now(), log)).status, 200, 'a resent event');
+  assert.equal(mails.length, 1, 'one plan confirmation email, even when Stripe resends the event');
+  assert.equal(mails[0].to, 'dan@ridgeline.test');
+  assert.match(mails[0].text, /renews automatically every year at \$890\.00/);
+  assert.match(mails[0].text, /Cancel any time on the Plan tab/);
+  assert.match(f['custom_text[submit][message]'], /renews automatically every year at \$890 until you cancel/);
   const p = w.shops.get(shopId)!.plan!;
   assert.equal(p.plan, 'starter');
   assert.equal(p.status, 'active');

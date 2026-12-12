@@ -1908,7 +1908,25 @@ export async function stripeWebhook(deps: ShopDeps, raw: string, signature: stri
   const current = shop.plan?.stripeSubscriptionId;
   if (current && current !== subId && ['active', 'trialing', 'past_due'].includes(shop.plan?.status ?? '') && !['active', 'trialing', 'past_due'].includes(patch.status ?? ''))
     return ok({ ignored: 'old subscription' });
+  const firstNews = current !== subId; // Stripe can resend an event; only the first one emails.
   await deps.store.setPlan(shop.id, patch);
+  // Confirmation with the renewal terms and how to cancel (auto-renewal laws, e.g. California, require one).
+  if (event.type === 'checkout.session.completed' && firstNews && shop.email && deps.email) {
+    const item = sub.items?.data?.[0] ?? {};
+    const cents = Number(item.price?.unit_amount ?? item.plan?.amount ?? NaN);
+    const every = patch.interval ?? 'month';
+    const name = patch.plan === 'pro' ? 'Pro' : 'Starter';
+    const price = Number.isFinite(cents) ? ` at $${(cents / 100).toFixed(2)}` : '';
+    const first = typeof sub.trial_end === 'number' && sub.trial_end * 1000 > now.getTime() ? ` Your first charge is on ${new Date(sub.trial_end * 1000).toISOString().slice(0, 10)}, when your free trial ends.` : '';
+    const site = (deps.siteUrl || 'https://talkshops.app').replace(/\/$/, '');
+    try {
+      await deps.email.send(shop.email, `Your Talk Shops ${name} plan is on`, [
+        `Thanks for choosing Talk Shops ${name} for ${shop.name}.`, '',
+        `Your plan renews automatically every ${every}${price} on the same card until you cancel.${first}`, '',
+        `Cancel any time on the Plan tab in Talk Shops (Manage billing). Your plan stays on until the end of the period you paid for. Terms: ${site}/terms`,
+      ].join('\n'), { fromName: 'Talk Shops', button: { label: 'Open the Plan tab', url: site + '/plan' } });
+    } catch (e) { log.warn('plan confirmation email failed', { error: String(e) }); }
+  }
   return ok({ updated: shop.id, status: patch.status });
 }
 
