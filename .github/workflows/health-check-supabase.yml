@@ -23,7 +23,7 @@ jobs:
           q() { curl -sS -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X POST \
                   "https://api.supabase.com/v1/projects/$1/database/query" -d "$(jq -n --arg q "$2" '{query:$q}')"; }
           logs() { curl -sS -G -H "Authorization: Bearer $TOKEN" \
-                  "https://api.supabase.com/v1/projects/$1/analytics/endpoints/logs.all" \
+                  "https://api.supabase.com/v1/projects/$1/analytics/endpoints/logs" \
                   --data-urlencode "sql=$2" \
                   --data-urlencode "iso_timestamp_start=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)" \
                   --data-urlencode "iso_timestamp_end=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; }
