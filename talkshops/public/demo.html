@@ -852,7 +852,8 @@ function boardView(){
   const ready=active.filter(j=>j.stage==="ready").length;
   const today=new Date().toDateString();
   const sent=state.jobs.reduce((a,j)=>a+j.messages.filter(m=>m.dir==="out"&&new Date(m.t).toDateString()===today).length,0);
-  const filters=[["all","All<span class=\"qf-long\"> Cars</span>",active.length],["approval","<span class=\"qf-long\">Awaiting </span>Approval",waiting],["ready","Ready<span class=\"qf-long\"> for Pickup</span>",ready]];
+  const urgent=active.filter(j=>j.urgency==="high").length;
+  const filters=[["all","All<span class=\"qf-long\"> Cars</span>",active.length],["urgent","High urgency",urgent],["approval","<span class=\"qf-long\">Awaiting </span>Approval",waiting],["ready","Ready<span class=\"qf-long\"> for Pickup</span>",ready]];
   let h=`<div class="board-top queue-top"><div><h2>${esc(bayName())}</h2><p class="muted queue-sub">${active.length} car${active.length===1?"":"s"} in the shop · ${sent} update${sent===1?"":"s"} sent today</p></div><button class="btn primary queue-add" data-view="checkin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Check In<span class="qa-long">Vehicle</span></button></div>
       <div class="queue-tools"><label class="board-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="boardSearch" type="search" placeholder="Search name, vehicle, RO, phone…" aria-label="Search cars in the shop" value="${esc(ui.q)}" autocomplete="off"></label>
     <div class="queue-filters" role="group" aria-label="Filter vehicles">${filters.map(([key,label,count])=>`<button type="button" class="qf ${key==="approval"?"warn":key==="ready"?"ok":""}" data-queue="${key}" aria-pressed="${key===(ui.queue||"all")}"><span>${label}</span><b>${count}</b></button>`).join("")}</div></div>
@@ -878,7 +879,7 @@ function boardView(){
       const unread=j.messages.length&&j.messages[j.messages.length-1].dir==="in";
       const age=ageOf(j);
       const hay=[vehicleStr(j),j.customer.name,j.customer.phone,j.customer.email,j.ro,j.concern,j.plate].filter(Boolean).join(" ").toLowerCase();
-      h+=`<button class="card ${age.cls}" ${window.BayBoard.metadata(j)} ${window.Workday.cardAttrs(j)} data-open="${j.id}" data-queue-key="${pending?"approval":j.stage==="ready"?"ready":"other"}" data-s="${esc(hay)}">
+      h+=`<button class="card ${age.cls}" ${window.BayBoard.metadata(j)} ${window.Workday.cardAttrs(j)} data-open="${j.id}" data-priority-high="${j.urgency==="high"}" data-queue-key="${pending?"approval":j.stage==="ready"?"ready":"other"}" data-s="${esc(hay)}">
         ${window.BayBoard.urgencyBadge(j)}<span class="veh queue-vehicle">${esc(vehicleStr(j))}<span aria-hidden="true">›</span></span>
         <span class="row"><span>${esc(ShopDisplay.name(j.customer.name))}</span><span class="mono">${j.ro}</span></span>
         <span class="row"><span>${esc(j.concern)}</span></span>
@@ -894,9 +895,9 @@ function boardView(){
 function filterBoard(){
   const terms=(ui.q||"").trim().toLowerCase().split(/\s+/).filter(Boolean);let shown=0;
   document.querySelectorAll(".board .col").forEach(col=>{let n=0;
-    col.querySelectorAll(".card[data-s]").forEach(c=>{const ok=(!ui.queue||ui.queue==="all"||ui.queue===c.dataset.queueKey)&&terms.every(t=>c.dataset.s.includes(t))&&!window.Workday.hidden(c);c.hidden=!ok;if(ok)n++});
+    col.querySelectorAll(".card[data-s]").forEach(c=>{const ok=(!ui.queue||ui.queue==="all"||ui.queue===c.dataset.queueKey||(ui.queue==="urgent"&&c.dataset.priorityHigh==="true"))&&terms.every(t=>c.dataset.s.includes(t))&&!window.Workday.hidden(c);c.hidden=!ok;if(ok)n++});
     col.classList.toggle("search-hide",!!((terms.length||(ui.queue&&ui.queue!=="all"))&&!n));const count=col.querySelector(".col-h span");if(count)count.textContent=n;shown+=n;});
-  const none=$("#boardNone");if(none){none.hidden=shown>0;none.textContent=terms.length?`No matching vehicles for "${ui.q.trim()}".`:ui.queue==="approval"?"No vehicles are awaiting approval.":ui.queue==="ready"?"No vehicles are ready for pickup.":"No vehicles in the shop."}
+  const none=$("#boardNone");if(none){none.hidden=shown>0;none.textContent=terms.length?`No matching vehicles for "${ui.q.trim()}".`:ui.queue==="urgent"?"No high urgency vehicles.":ui.queue==="approval"?"No vehicles are awaiting approval.":ui.queue==="ready"?"No vehicles are ready for pickup.":"No vehicles in the shop."}
 }
 function archiveView(){
   return `<section class="archive">
