@@ -31,6 +31,7 @@ function world(detection: JunkDetection | null = null) {
   const deletedAccounts: string[] = [];
   const claims: JunkClaim[] = [];
   const reviews: JunkReview[] = [];
+  let founders = 0;
   // Everyone in these tests agreed to the Terms already, unless a test says otherwise.
   const members = new Map<string, { termsAt: string | null; termsVersion?: number; bannedAt: string | null; joinedAt?: string | null; provider?: string | null }>(
     [ALICE, BOB, CARL].map((id) => [id, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null }]),
@@ -141,6 +142,14 @@ function world(detection: JunkDetection | null = null) {
       return [...members].filter(([, m]) => (m as { phoneHash?: string }).phoneHash === hash).map(([userId, m]) => ({ userId, banned: !!m.bannedAt }));
     },
     async setPhone(userId, phoneHash, phoneTail, phoneAt) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), phoneHash, phoneTail, phoneAt } as never); },
+    async claimFounder(userId, slots) {
+      const m = members.get(userId) as { founderNo?: number | null; bannedAt: string | null } | undefined;
+      if (m?.founderNo) return m.founderNo;
+      if (founders >= slots || m?.bannedAt) return null;
+      founders += 1;
+      members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), founderNo: founders } as never);
+      return founders;
+    },
     async touchMember(userId, joinedAt, provider) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), joinedAt, provider } as never); },
     async addFeedback(f) { feedback.push({ userId: f.userId, body: f.body, createdAt: f.createdAt, kind: f.kind ?? 'contact', itemId: f.itemId ?? null, aboutId: f.aboutId ?? null }); },
     async countFeedbackSince(userId, since) { return feedback.filter((f) => f.userId === userId && f.createdAt >= since).length; },
@@ -1317,11 +1326,12 @@ test('phone check: code by text earns Verified, one number per account, caps and
 // Anti-faking: pickups, stars and Trusted neighbor only count with real, separate, Verified people.
 const D1 = 'aaaaaaaa-0000-4000-8000-000000000001';
 const D2 = 'aaaaaaaa-0000-4000-8000-000000000002';
-const pickup = async (w: ReturnType<typeof world>, giver: string, taker: string, giverPhone: string | null, takerPhone: string | null, stars = 5) => {
+const pickup = async (w: ReturnType<typeof world>, giver: string, taker: string, giverPhone: string | null, takerPhone: string | null, stars = 5, fromKm = 0.1) => {
   w.usePhone(giverPhone);
   const item = await w.post(giver, { title: `Thing ${Math.random()}` });
   w.usePhone(takerPhone);
-  assert.equal((await w.call(taker, 'POST', `junk/items/${item.id}/claim`, north(0.1)))?.status, 200);
+  assert.equal((await w.call(taker, 'POST', `junk/items/${item.id}/claim`, north(fromKm)))?.status, 200);
+  if (fromKm > 0.5) { w.tick(2 * MIN); await w.call(taker, 'POST', 'junk/claim/ping', north(0.05)); }
   assert.equal((await w.call(taker, 'POST', 'junk/claim/done'))?.status, 200);
   const claimId = w.claims[w.claims.length - 1].id;
   assert.equal((await w.call(taker, 'POST', 'junk/reviews', { claimId, stars }))?.status, 200);
@@ -1764,4 +1774,57 @@ test('Terms v2: older App Store builds aren\'t stuck on screens that can\'t show
   assert.equal((await w.call(CARL, 'POST', 'junk/terms', { agree: true }))?.status, 200);
   w.members.delete(CARL);
   assert.equal((await w.call(CARL, 'POST', 'junk/wants', want))?.status, 428);
+});
+
+test('badges: first 50 posters are Founders (numbered once), giver levels come from real giveaways', async () => {
+  const w = world();
+  const first = await w.call(ALICE, 'POST', 'junk/items', { title: 'x' }); // bad post (no photo): no badge
+  assert.notEqual(first?.status, 200);
+  const alice = await w.call(ALICE, 'POST', 'junk/items', await (async () => {
+    const up = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+    return { title: 'Lamp', photos: [(up?.body as { path: string }).path], ...HOME };
+  })());
+  assert.equal((alice?.body as { newFounder: number | null }).newFounder, 1);
+  await w.post(ALICE, { title: 'Second' });
+  assert.equal((w.members.get(ALICE) as { founderNo?: number }).founderNo, 1, 'still #1, not a new number');
+  await w.post(BOB, { title: 'Chair' });
+  let card = await cardOf(w, ALICE);
+  assert.deepEqual([card.founderNo, card.giverLevel], [1, 0]);
+  assert.equal((await cardOf(w, BOB)).founderNo, 2);
+  // Giveaways with a real partner who actually travelled count toward Giver (same-phone pickups never count, tested
+  // above). A "pickup" by someone already at the giver's place counts as a pickup but not toward badges.
+  await pickup(w, ALICE, BOB, D1, D2, 5, 0.1);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.given, card.badgeGiven, card.giverLevel], [1, 0, 0]);
+  // One person counts at most 3 times.
+  for (let k = 0; k < 4; k++) await pickup(w, ALICE, BOB, D1, D2, 5, 2);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.given, card.badgeGiven, card.giverLevel], [5, 3, 0]);
+  w.members.set(CARL, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null } as never);
+  await pickup(w, ALICE, CARL, D1, 'aaaaaaaa-0000-4000-8000-000000000003', 5, 2);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.badgeGiven, card.giverLevel], [4, 0]);
+  await pickup(w, ALICE, CARL, D1, 'aaaaaaaa-0000-4000-8000-000000000003', 5, 2);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.badgeGiven, card.giverLevel], [5, 1]);
+  // Takers don't earn giver badges.
+  assert.equal((await cardOf(w, BOB)).giverLevel, 0);
+  // Banned: no Founder badge shown.
+  w.members.get(ALICE)!.bannedAt = w.now();
+  assert.equal((await cardOf(w, BOB)).founderNo, 2);
+});
+
+test('badges: Founder numbers stop at 50', async () => {
+  const w = world();
+  const ids = Array.from({ length: 51 }, (_, k) => `66666666-0000-4000-8000-${String(k).padStart(12, '0')}`);
+  ids.forEach((id) => w.members.set(id, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null } as never));
+  for (const [k, id] of ids.entries()) {
+    w.usePhone(`cccccccc-0000-4000-8000-${String(k).padStart(12, '0')}`);
+    await w.post(id, { title: `Thing ${k}` });
+  }
+  w.usePhone(null);
+  const nos = ids.map((id) => (w.members.get(id) as { founderNo?: number }).founderNo ?? null);
+  assert.equal(nos[0], 1);
+  assert.equal(nos[49], 50);
+  assert.equal(nos[50], null);
 });

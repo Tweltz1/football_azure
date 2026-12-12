@@ -8,7 +8,8 @@ import {
 import { categoryIcon, categoryLabel, clockTime, conditionLabel, distanceLabel, handoffLabel, locate, timeAgo } from './device';
 import PieceThumb from './PieceThumb';
 import { ContactSheet, MemberCard, SafetyTipsSheet, SpotCard, TrustLine, shareTrip, tipsSeen } from './Safety';
-import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, IconShare, IconSparkle, IconTrash } from './icons';
+import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, IconShare, IconSparkle, IconSprout, IconTrash } from './icons';
+import { FOUNDER_SLOTS } from './badges';
 import { HaulerCard } from './Plus';
 
 const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away' };
@@ -176,7 +177,9 @@ export default function ItemPage() {
   // The status before the poster's last Taken / Pending tap, so the notice can offer Undo.
   const [undo, setUndo] = useState(null);
   // Right after posting: offer to share it (every shared listing is an ad for Curbsy).
-  const justPosted = Boolean(useLocation().state?.justPosted);
+  const location = useLocation();
+  const justPosted = Boolean(location.state?.justPosted);
+  const newFounder = location.state?.newFounder || null;
   const share = async () => {
     const how = await shareListing(item);
     if (how === 'copied') setNotice('Link copied. Paste it in a text or a Facebook group.');
@@ -468,6 +471,7 @@ export default function ItemPage() {
         )}
         {justPosted && item.mine && item.status === 'available' && (
           <div className="jk-share-card">
+            {newFounder && <p className="jk-founder-note"><IconSprout size={18} /> You're Founder #{newFounder}, one of the first {FOUNDER_SLOTS} people to post on Curbsy. The badge shows next to your name.</p>}
             <strong>It's live! Share it to find a taker faster.</strong>
             <p>Post it in a neighborhood Facebook group or text it to a friend. The link shows the photo and what it is, never your address.</p>
             <button type="button" className="jk-btn jk-full" onClick={share}><IconShare size={18} /> Share this listing</button>

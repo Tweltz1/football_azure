@@ -6,6 +6,7 @@ import { APP_DATA_NOTE, otherAppNames } from '../sharedApps';
 import { ItemCard } from './Browse';
 import { IconBox, IconClose, IconPlus } from './icons';
 import { ContactSheet, MemberBadges, StandingNotice, starsLabel } from './Safety';
+import { BadgeIcons, BadgeList } from './badges';
 import { setSharesCrops, sharesCrops } from './learning';
 import { AdvertiseSheet, TipSheet } from './Plus';
 import { PLUS_PRICE, alertStatus, canBuy, manageSubscription, restore, turnOnAlerts } from './store';
@@ -215,7 +216,7 @@ export default function Me() {
       <header className="jk-page-head jk-me-head">
         <div className="jk-avatar" aria-hidden="true">{shownName.slice(0, 1).toUpperCase()}</div>
         <div>
-          <h1>{shownName}</h1>
+          <h1>{shownName}{member && member.card && <BadgeIcons card={member.card} size={20} />}</h1>
           <button type="button" className="jk-link" onClick={() => setNaming(true)}>Change the name neighbors see</button>
           <p className="jk-muted">{items ? `${live.length} up for grabs · ${gone.length} given away` : ' '}</p>
           {member && member.card && (
@@ -231,6 +232,7 @@ export default function Me() {
 
       {error && <p className="jk-error">{error}</p>}
       <StandingNotice member={member} onAppeal={() => setAppeal(true)} />
+      {member && member.card && <BadgeList card={member.card} />}
       <PlusCard />
       <SavedSearches />
       <div className="jk-list-head"><h2>Your listings</h2><Link to="/junk/post" className="jk-chip"><IconPlus size={16} /> Post</Link></div>

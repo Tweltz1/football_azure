@@ -177,6 +177,9 @@ export interface JunkStore extends ClaimStore, PlusStore {
   /** Other accounts that already confirmed this number (hash), and whether each is banned. */
   phoneOwners(phoneHash: string): Promise<{ userId: string; banned: boolean }[]>;
   setPhone(userId: string, phoneHash: string, tail: string, at: string): Promise<void>;
+  /** Gives the person the next Founder number if they don't have one and fewer than `slots` are taken (one at a time,
+   *  so two posts at once can't get the same number); returns their number, or null when all are taken. */
+  claimFounder(userId: string, slots: number): Promise<number | null>;
 }
 
 /** Stars one side of a finished pickup left for the other (0: they skipped it, not counted in ratings). */
@@ -217,6 +220,8 @@ export interface JunkMember {
   name?: string;
   /** When they confirmed a phone number by text code (see junkPhone.ts); only a salted hash of the number is kept. */
   phoneAt?: string | null; phoneHash?: string | null; phoneTail?: string;
+  /** Founder #1 to #FOUNDER_SLOTS: set by the server when their first listing goes up (null: not a founder). */
+  founderNo?: number | null;
 }
 
 export interface JunkPhotos {
@@ -288,6 +293,21 @@ export const CHATS_PER_DAY = 40;
 export const ACCOUNTS_PER_DEVICE = 3;
 /** "Verified neighbor": finished pickups (checked at the spot by location) with this many different people. */
 export const VERIFIED_PICKUPS = 3;
+/** Founder badge: the first people to post a listing (Tyler, 2026-12-12). Numbers are never handed out twice. */
+export const FOUNDER_SLOTS = 50;
+/** Giver badges: finished giveaways (pickups of your listings, with real other people, see ownerCard). The card shows
+ *  the highest one reached. Names avoid "Verified" (that's the sign-in badge) and "sales" (everything's free). */
+export const GIVER_LEVELS = [
+  { level: 1, name: 'Giver', at: 5 },
+  { level: 2, name: 'Generous Giver', at: 15 },
+  { level: 3, name: 'Curb Hero', at: 40 },
+  { level: 4, name: 'Curbsy Super Giver', at: 100 },
+] as const;
+/** Badge giveaways only count when the taker's trip started at least this far from the item (a second account
+ *  sitting at the giver's house can't "pick up"), and each person counts at most BADGE_PER_PERSON times. */
+export const BADGE_MIN_TRIP_KM = 0.5;
+export const BADGE_PER_PERSON = 3;
+export const giverLevel = (given: number) => GIVER_LEVELS.filter((g) => given >= g.at).length;
 /** A member card says "New member" for this long. */
 export const NEW_MEMBER_DAYS = 14;
 /** How long after a pickup each side can rate the other. */
@@ -430,6 +450,12 @@ export interface OwnerCard {
   /** Average stars from other people (one decimal), null until someone rates them. */
   rating: number | null;
   ratings: number;
+  /** Founder number (first FOUNDER_SLOTS posters), null if not one or banned. */
+  founderNo: number | null;
+  /** Giveaways that count toward giver badges (BADGE_MIN_TRIP_KM, BADGE_PER_PERSON). */
+  badgeGiven: number;
+  /** Highest giver badge reached (0: none yet, 1 Giver ... 4 Curbsy Super Giver, see GIVER_LEVELS), from `badgeGiven`. */
+  giverLevel: number;
 }
 
 const itemOut = (
@@ -683,10 +709,21 @@ export async function junkRoute(
     const latest = new Map<string, number>();
     for (const r of stars) if (real.has(r.reviewerId) && !latest.has(r.reviewerId)) latest.set(r.reviewerId, r.stars);
     const counted = [...latest.values()];
+    const given = pickups.filter((c) => c.ownerId === userId).length;
+    // Giver badges: real giveaways where the taker actually travelled, at most BADGE_PER_PERSON per taker.
+    const perTaker = new Map<string, number>();
+    let badgeGiven = 0;
+    for (const c of pickups) {
+      if (c.ownerId !== userId || !(c.startKm >= BADGE_MIN_TRIP_KM)) continue;
+      const n = perTaker.get(c.claimerId) ?? 0;
+      if (n >= BADGE_PER_PERSON) continue;
+      perTaker.set(c.claimerId, n + 1);
+      badgeGiven += 1;
+    }
     return {
       since,
       provider: m?.provider ?? null,
-      given: pickups.filter((c) => c.ownerId === userId).length,
+      given,
       isNew: !since || now.getTime() - Date.parse(since) < NEW_MEMBER_DAYS * 86_400_000,
       verified: accountVerified && verifiedPartners >= VERIFIED_PICKUPS,
       accountVerified,
@@ -694,6 +731,9 @@ export async function junkRoute(
       pickups: pickups.length,
       rating: counted.length ? Math.round((counted.reduce((a, n) => a + n, 0) / counted.length) * 10) / 10 : null,
       ratings: counted.length,
+      founderNo: m && !m.bannedAt ? m.founderNo ?? null : null,
+      badgeGiven,
+      giverLevel: giverLevel(badgeGiven),
     };
   };
   /** Member cards for everyone on the way to the poster's item. */
@@ -1099,6 +1139,12 @@ export async function junkRoute(
     };
     item.searchText = searchTextOf(item);
     await store.putItem(item);
+    // First listing from one of the first FOUNDER_SLOTS posters: Founder badge.
+    let founderNo = myMember?.founderNo ?? null;
+    // Not from a phone crowded with accounts (throwaway accounts grabbing Founder spots).
+    if (!founderNo && !crowdedDevice) {
+      founderNo = await store.claimFounder(me, FOUNDER_SLOTS).catch((error) => { ctx.log.warn('junk: founder badge failed', error); return null; });
+    }
     // Plus members whose saved search matches hear about it right away.
     await alertSavedSearches(ctx, deps, item).catch((error) => ctx.log.warn('junk: saved-search alerts failed', error));
     // Posted for a "Looking for": tell the asker, in a message about the new listing.
@@ -1111,7 +1157,8 @@ export async function junkRoute(
         });
       }
     }
-    return ok(itemOut(deps, item, me));
+    // newFounder: this post just made them a Founder, so the app can say so once.
+    return ok({ ...itemOut(deps, item, me), newFounder: founderNo && !myMember?.founderNo ? founderNo : null });
   }
 
   if (section === 'items' && a && !b && (method === 'POST' || method === 'DELETE')) {
