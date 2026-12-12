@@ -3,6 +3,9 @@
 name: Talk Shops end-to-end check
 on:
   workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-9kv1ez']
+    paths: ['talkshops/tests/e2e/site.mjs']
 permissions:
   contents: read
 concurrency: talkshops-e2e
@@ -12,6 +15,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Use the live app code for the is-it-live check
+        run: |
+          git fetch --depth=1 origin claude/project-thread-6lgsrr
+          git checkout FETCH_HEAD -- talkshops/public
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -126,6 +126,7 @@ try {
       } else if (await page.locator('#setupForm #sh-name').isVisible().catch(() => false) && !(await page.locator('.settings-wrap').count())) {
         if (!(await page.$eval('#sh-phone', (el) => el.required))) problems.push('shop phone is not required on first setup');
         await page.fill('#sh-name', 'E2E Test Garage'); await page.fill('#sh-phone', phone); await page.fill('#sh-hours', 'Mon–Fri 8am–5pm');
+        if (await page.locator('#sh-terms').count()) await page.check('#sh-terms');
         await shot(page, 'setup');
         await page.click('#setupForm button[type=submit]');
       } else if (await page.locator('.prices-step').isVisible().catch(() => false)) {
