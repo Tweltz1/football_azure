@@ -484,6 +484,13 @@ test('driving toward it: closer and closer, then arrive and tap Got it', async (
   const w = world();
   const item = await w.post(ALICE);
   await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(8));
+  // Before Bob gets any closer, the poster must not be told he's getting closer.
+  const before = (await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { claim?: ClaimOut; claims?: ClaimOut[] };
+  const seen = before.claim ?? before.claims?.[0];
+  assert.equal(seen?.trend, 'not_started');
+  w.tick(MIN);
+  const still = (await w.call(BOB, 'POST', 'junk/claim/ping', north(8)))?.body as { claim: ClaimOut };
+  assert.equal(still.claim.trend, 'not_started');
   for (const km of [7, 5.5, 4, 2.5, 1]) {
     w.tick(2 * MIN);
     const r = (await w.call(BOB, 'POST', 'junk/claim/ping', north(km)))?.body as { claim: ClaimOut; tracking: boolean };
