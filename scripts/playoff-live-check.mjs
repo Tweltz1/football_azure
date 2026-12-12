@@ -119,6 +119,9 @@ try {
           await openLeague();
         }
         await page.locator('nav.playoff-tabbar').waitFor({ state: 'visible', timeout: 15000 });
+        // A live draft can open straight to the clock on mobile. Check membership on Home.
+        await page.locator('nav.playoff-tabbar button', { hasText: 'Home' }).first().click();
+        await page.locator('.hero-pill.is-mine').filter({ hasText: 'QA Team A' }).waitFor({ state: 'visible', timeout: 10000 });
         const text = await page.innerText('body');
         check(`live site (${name}) opens the league signed in`, text.includes('QA live check') && text.includes('QA Team A'), text.slice(0, 80).replace(/\n/g, ' '));
         await page.screenshot({ path: `out/live-${name}-home.png` });
