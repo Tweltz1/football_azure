@@ -28,8 +28,8 @@ jobs:
           -----END PUBLIC KEY-----
           K
           sed -i 's/^ *//' pub.pem
-          q="select jsonb_build_object('league', to_jsonb(l), 'commissioner', (select jsonb_build_object('email', u.email, 'made', u.created_at, 'provider', u.raw_app_meta_data->>'provider') from auth.users u where u.id = l.commissioner_id), 'members', (select jsonb_agg(jsonb_build_object('email', u.email, 'made', u.created_at)) from auth.users u where u.id = any(l.members))) as r from public.playoff_leagues l where l.created_at > now() - interval '30 hours' order by l.created_at"
-          curl --fail --silent --show-error --max-time 60 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json"             -d "$(jq -n --arg q "$q" '{query: $q}')" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" > out.json 2>err.txt || { echo "query failed"; head -c 300 err.txt; }
+          q="select jsonb_build_object('league', to_jsonb(l), 'commissioner', (select jsonb_build_object('email', u.email, 'made', u.created_at, 'provider', u.raw_app_meta_data->>'provider') from auth.users u where u.id::text = l.commissioner_id::text), 'members', (select jsonb_agg(jsonb_build_object('email', u.email, 'made', u.created_at)) from auth.users u where u.id::text in (select jsonb_array_elements_text(to_jsonb(l.members))))) as r from public.playoff_leagues l where l.created_at > now() - interval '30 hours' order by l.created_at"
+          curl --silent --show-error --max-time 60 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json"             -d "$(jq -n --arg q "$q" '{query: $q}')" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" > out.json 2>err.txt || { echo "query failed"; head -c 300 err.txt; }
           openssl rand -hex 32 > k.txt
           openssl enc -aes-256-cbc -pbkdf2 -salt -in out.json -out out.enc -pass file:k.txt
           echo "ENCKEY $(openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k.txt | base64 -w0)"
