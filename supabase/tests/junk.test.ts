@@ -1526,6 +1526,32 @@ test('hold it for me: nothing is judged during the hold, then 5 minutes to get g
   assert.equal((await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(1)))?.status, 200);
 });
 
+test('a listing the poster marked Pending for someone on the way goes back up when that trip ends', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
+  w.tick(MIN);
+  assert.equal((await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'pending' }))?.status, 200);
+  w.tick(7 * MIN);
+  // Bob never headed over: the first look at the feed releases him and shows the listing up for grabs again.
+  const feed = (await w.call(CARL, 'GET', 'junk/items', undefined, { ...NORTH, km: 10 }))?.body as { id: string; status: string }[];
+  assert.equal(feed.find((i) => i.id === item.id)?.status, 'available');
+  assert.equal(((await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { status: string }).status, 'available');
+
+  // Cancelling the trip does the same.
+  const item2 = await w.post(ALICE);
+  w.tick(60 * MIN);
+  await w.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(3));
+  await w.call(ALICE, 'POST', `junk/items/${item2.id}`, { status: 'pending' });
+  await w.call(CARL, 'POST', 'junk/claim/cancel');
+  assert.equal(((await w.call(ALICE, 'GET', `junk/items/${item2.id}`))?.body as { status: string }).status, 'available');
+
+  // Pending set before anyone was on the way (held for a friend) stays pending.
+  const item3 = await w.post(ALICE);
+  await w.call(ALICE, 'POST', `junk/items/${item3.id}`, { status: 'pending' });
+  assert.equal(((await w.call(ALICE, 'GET', `junk/items/${item3.id}`))?.body as { status: string }).status, 'pending');
+});
+
 test('need more time: holds can be added up to 30 minutes in all, and "Leaving now" ends one', async () => {
   const w = world();
   const item = await w.post(ALICE);

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PullRefresh from './PullRefresh';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useJunk } from './JunkApp';
 import { saveSearch, searchItems, seeSavedSearch } from './junkApi';
@@ -162,6 +163,12 @@ export default function Browse() {
     return () => { live = false; window.clearInterval(t); document.removeEventListener('visibilitychange', again); };
   }, [spot, radiusMi, query, category, sort]);
 
+  // Pull down at the top to check right away (the Curbsy + pops while it loads).
+  const refresh = () => (spot
+    ? searchItems({ lat: spot.lat, lng: spot.lng, km: milesToKm(radiusMi).toFixed(1), q: query, category, sort })
+      .then((list) => { setItems(list); setError(''); })
+    : Promise.resolve());
+
   const searching = Boolean(query || category);
   const emptyArea = !searching && !!items && items.length === 0 && !error;
 
@@ -201,6 +208,7 @@ export default function Browse() {
 
   return (
     <main className="jk-page jk-browse">
+      <PullRefresh onRefresh={refresh} />
       <header className="jk-browse-head">
         <div className="jk-brand-row">
           <div>

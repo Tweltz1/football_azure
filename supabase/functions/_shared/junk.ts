@@ -643,11 +643,33 @@ export async function junkRoute(
   const nowIso = now.toISOString();
   const [, section, a, b] = parts;
 
+  /** Listings put back up for grabs during this request (see reopenAfterTrip), so lists already read show it. */
+  const reopened = new Set<string>();
+  /**
+   * A trip ended without a pickup (released by the trip rules, or the claimer cancelled). If the poster tapped
+   * "Pending" while that person was on the way, it was for them, so the listing goes back up for grabs too,
+   * unless someone else is still on the way.
+   */
+  const reopenAfterTrip = async (c: JunkClaim) => {
+    if (c.status !== 'released' && c.status !== 'cancelled') return;
+    const item = await store.getItem(c.itemId);
+    if (!item || item.status !== 'pending' || item.updatedAt < c.createdAt) return;
+    if ((await store.openClaimsForItems([item.id])).some((x) => x.id !== c.id && OPEN_CLAIM.includes(x.status))) return;
+    await store.putItem({ ...item, status: 'available', updatedAt: nowIso });
+    reopened.add(item.id);
+  };
+  /** Saves a claim the trip rules just judged, and puts the listing back up if that ended it. */
+  const saveJudged = async (before: JunkClaim, judged: JunkClaim) => {
+    if (judged === before) return;
+    await store.updateClaim(judged);
+    if (OPEN_CLAIM.includes(before.status) && !OPEN_CLAIM.includes(judged.status)) await reopenAfterTrip(judged);
+  };
+  const fresh = <T extends { id: string; status: JunkItem['status'] }>(i: T): T => (reopened.has(i.id) && i.status === 'pending' ? { ...i, status: 'available' } : i);
   /** An open claim as it stands now: ended (and saved) first when the trip rules say so. */
   const liveClaim = async (c: JunkClaim | null): Promise<JunkClaim | null> => {
     if (!c) return null;
     const judged = judgeClaim(c, now);
-    if (judged !== c) await store.updateClaim(judged);
+    await saveJudged(c, judged);
     return OPEN_CLAIM.includes(judged.status) ? judged : null;
   };
   /** Open claims on these items as they stand now, by item. */
@@ -665,6 +687,7 @@ export async function junkRoute(
   const endClaim = async (c: JunkClaim, status: JunkClaim['status'], reason: string) => {
     const ended: JunkClaim = { ...c, status, reason, endedAt: nowIso };
     await store.updateClaim(ended);
+    if (status === 'cancelled' && reason === 'You cancelled the trip.') await reopenAfterTrip(ended);
     return ended;
   };
 
@@ -775,7 +798,7 @@ export async function junkRoute(
     const claims = await liveClaimsFor(shown.map((r) => r.id));
     // Items someone is already driving to go after the ones still up for grabs (the order is otherwise kept).
     // First come, first served listings stay where they are.
-    const out = shown.map((r) => ({ ...itemOut(deps, r, me, r.km, claims.get(r.id), { now }), ...(plus && r.ownerId !== me && isEarly(r.createdAt, now) ? { early: true } : {}) }));
+    const out = shown.map(fresh).map((r) => ({ ...itemOut(deps, r, me, r.km, claims.get(r.id), { now }), ...(plus && r.ownerId !== me && isEarly(r.createdAt, now) ? { early: true } : {}) }));
     const held = (o: typeof out[number]) => !o.firstCome && o.onTheWay > 0 && o.pieces.every((p) => p.gone || p.held);
     return ok([...out.filter((o) => !held(o)), ...out.filter(held)]);
   }
@@ -787,6 +810,7 @@ export async function junkRoute(
     const lat = num(params?.get('lat')), lng = num(params?.get('lng'));
     const km = isLat(lat) && isLng(lng) ? distanceKm(lat, lng, item.lat, item.lng) : undefined;
     const claims = await liveClaimsOn(item.id);
+    if (reopened.has(item.id)) item.status = 'available';
     return ok(itemOut(deps, item, me, km, claims, {
       now,
       spotOk: await canSeeSpot(item, claims), owner: await ownerCard(item.ownerId),
@@ -1337,7 +1361,7 @@ export async function junkRoute(
     let claim = await store.latestClaimForUser(me);
     if (claim && OPEN_CLAIM.includes(claim.status)) {
       const judged = judgeClaim(claim, now);
-      if (judged !== claim) await store.updateClaim(judged);
+      await saveJudged(claim, judged);
       claim = judged;
     }
     const item = claim ? await store.getItem(claim.itemId) : null;
@@ -1365,6 +1389,7 @@ export async function junkRoute(
       if (!here) return bad('Location missing.');
       const next = pingClaim(open, distanceKm(here.lat, here.lng, item.lat, item.lng), now);
       await store.updateClaim(next);
+      if (!OPEN_CLAIM.includes(next.status)) await reopenAfterTrip(next);
       return ok({ claim: claimOut(next, me, now), tracking: OPEN_CLAIM.includes(next.status) });
     }
     // "Need more time?" (holdMin > 0) or "Leaving now" (holdMin 0).
