@@ -131,7 +131,7 @@ export default function ListScreen() {
           </Pressable>
         )}
         {items.length > 0 && (
-          <View accessibilityLabel={`${checkedCount} of ${items.length} checked off`} style={styles.progress}>
+          <View accessibilityLabel={`${checkedCount} of ${items.length} checked off`} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: items.length, now: checkedCount }} style={styles.progress}>
             <View style={[styles.progressFill, { width: `${Math.round((checkedCount / items.length) * 100)}%`, backgroundColor: t.accent }]} />
           </View>
         )}
@@ -262,8 +262,9 @@ export default function ListScreen() {
               >
                 <Pressable
                   accessibilityRole="checkbox"
+                  accessibilityLabel={item.name}
                   accessibilityState={{ checked: item.checked }}
-                  hitSlop={10}
+                  style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
                   onPress={() => {
                     tap();
                     toggleItem(item.id);
@@ -366,7 +367,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 17, paddingVertical: 13 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14 },
-  check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   itemName: { fontSize: 17, fontWeight: '600' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, marginBottom: 8, marginLeft: 2, marginRight: 6 },
   sectionBadge: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
