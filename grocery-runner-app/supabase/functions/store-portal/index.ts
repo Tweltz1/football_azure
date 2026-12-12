@@ -46,6 +46,7 @@
 //     {action:"admin-undo", change_id}                  puts back what that save replaced
 //
 // Only a SHA-256 hash of each store key is saved. The web page in portal/index.html calls this.
+import { clientIp, HOUR, MINUTE, take, tooMany } from '../grocery-runner/rateLimit.ts';
 import {
   cleanDealRows,
   cleanEmail,
@@ -895,6 +896,14 @@ async function handleRequest(req: Request): Promise<Response> {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body.action !== 'string') throw new HttpError(400, 'Send JSON with an "action".');
     const action = body.action;
+    // Per network: sign-in tries, admin key tries and store-link calls are limited so nothing can be guessed.
+    const ip = clientIp(req);
+    const rule: [string, number, number] = action.startsWith('admin-') ? ['admin', 60, HOUR]
+      : action.startsWith('login-') ? ['login', 20, 10 * MINUTE]
+      : action === 'claim' ? ['claim', 10, HOUR]
+      : ['portal', 120, MINUTE];
+    const wait = take(rule[0] + ':' + ip, rule[1], rule[2]);
+    if (wait) return tooMany(wait, cors);
     if (action.startsWith('admin-')) {
       await checkAdmin(req);
       return json(await admin(action, body));
