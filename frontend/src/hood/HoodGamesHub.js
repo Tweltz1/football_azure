@@ -104,18 +104,35 @@ function JoinQr({ text }) {
 
 function QuickStart() {
   const [pick, setPick] = useState(QUICK[0]);
+  const [smallGroup, setSmallGroup] = useState(false);
+  const games = smallGroup ? QUICK.filter((g) => !['mash', 'mask', 'cards'].includes(g.id)) : QUICK;
+  const surprise = () => {
+    const others = games.filter((g) => g.id !== pick.id);
+    if (others.length) setPick(others[Math.floor(Math.random() * others.length)]);
+  };
   const host = siteOrigin().replace(/^https?:\/\//, '');
   const tvUrl = `${host}${pick.href}`;
   return (
     <section className="hg-quick" aria-label="Start a game in 30 seconds">
       <h2>Start a game in 30 seconds</h2>
+      <div className="hg-quick-picks">
+        <button type="button" aria-pressed={smallGroup} className={smallGroup ? 'on' : ''} onClick={() => {
+          if (!smallGroup && ['mash', 'mask', 'cards'].includes(pick.id)) setPick(QUICK[0]);
+          setSmallGroup(!smallGroup);
+        }}>For 1–2 players</button>
+        <button type="button" onClick={surprise}>Choose for us</button>
+      </div>
       <div className="hg-quick-picks" role="radiogroup" aria-label="Pick a game">
-        {QUICK.map((g) => (
+        {games.map((g) => (
           <button key={g.id} type="button" role="radio" aria-checked={pick.id === g.id} className={pick.id === g.id ? 'on' : ''} onClick={() => setPick(g)}>
             <span aria-hidden="true">{g.icon}</span> {g.name}
           </button>
         ))}
       </div>
+      <p aria-live="polite"><strong>{pick.name}</strong> · {pick.who}</p>
+      {pick.id === 'cards' ? (
+        <p>Play on your phones without a TV. <a href={pick.href}>Open Card Table</a> and choose 500 or Dirty Clubs.</p>
+      ) : (
       <ol className="hg-quick-steps">
         <li>
           <b>Open it on the TV or a laptop.</b> Go to <code>{tvUrl}</code>, or <a href={pick.href}>start it on this screen</a>.
@@ -124,8 +141,9 @@ function QuickStart() {
           <b>The TV shows a room code.</b> Everyone scans this code or goes to <code>{host}/play</code> on their phone and types it in.
           <JoinQr text={`${siteOrigin()}/play`} />
         </li>
-        <li><b>Pick a character and play.</b> No app or sign-in needed. {pick.who}.</li>
+        <li><b>Pick a character and play.</b> No app or sign-in needed.</li>
       </ol>
+      )}
     </section>
   );
 }

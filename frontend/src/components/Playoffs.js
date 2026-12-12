@@ -4,6 +4,7 @@
 //
 // Inside the iPhone app the money parts (buy-in, payouts, prizes, Venmo) are left out: real-money pools are
 // a gambling risk at App Review. They stay on the website.
+import { drawRecapImage, shareImage } from './recapShare';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
@@ -1399,6 +1400,44 @@ function ReactCount({ c }) {
 const gradeTone = (g) => (g.startsWith('A') ? 'is-a' : g.startsWith('D') || g === 'F' ? 'is-low' : '');
 
 /** Every team's grade and roast (Draft results), or just yours with a link to the rest (Home). */
+function SharePlayoffRoster({ league, grade, teamName }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const picks = league.draft.picks.filter((p) => p.teamId === league.myTeamId && p.player);
+  if (!picks.length || !league.myTeamId || league.guest) return null;
+  const share = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const blob = await drawRecapImage({
+        brand: 'Fantasy Playoff Showdown',
+        footer: 'hood-league.com/playoffs',
+        kicker: 'Fantasy Playoff Showdown',
+        title: teamName(league.myTeamId),
+        subtitle: `Draft grade ${grade} · ${picks.length} picks`,
+        lines: picks.map(({ n, player }) => ({
+          left: `#${n + 1}  ${player.name}`,
+          right: [player.position, player.team].filter(Boolean).join(' · '),
+        })),
+      });
+      if (!blob) throw new Error('Image unavailable');
+      const result = await shareImage(blob, 'playoff-roster.png', 'My Fantasy Playoff Showdown draft');
+      if (result === 'downloaded') setMessage('Roster image download started.');
+    } catch {
+      setMessage('Could not create the image. Try again in your browser.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="playoff-row">
+      <button type="button" onClick={share} disabled={busy}>{busy ? 'Preparing image…' : 'Share my draft card'}</button>
+      <span className="playoff-muted" role="status">{message || 'Includes your team name, grade and picks.'}</span>
+    </div>
+  );
+}
+
 function DraftGrades({ league, teamName, go, mineOnly = false }) {
   const grades = league.grades || [];
   if (!grades.length) return null;
@@ -1425,6 +1464,7 @@ function DraftGrades({ league, teamName, go, mineOnly = false }) {
       <h2>Draft grades</h2>
       <p className="playoff-muted">Value for where each player went, how far their NFL teams should go, and a little off for auto-picks. Graded on a curve.</p>
       <ul className="grade-list">{grades.map(row)}</ul>
+      {mine && <SharePlayoffRoster league={league} grade={mine.grade} teamName={teamName} />}
       <DraftAwards league={league} teamName={teamName} />
     </section>
   );
