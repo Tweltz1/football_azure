@@ -1046,7 +1046,7 @@
     const ready = active.filter((j) => j.stage === "ready").length;
     const today = new Date().toDateString();
     const sent = jobs.reduce((a, j) => a + j.messages.filter((m) => m.dir === "out" && m.delivery === "sent" && new Date(m.t).toDateString() === today).length, 0);
-    const filters = [["all", "All<span class=\"qf-long\"> Cars</span>", inShop.length], ["approval", "<span class=\"qf-long\">Awaiting </span>Approval", waiting], ["ready", "Ready<span class=\"qf-long\"> for Pickup</span>", ready]];
+    const filters = [["all", "All<span class=\"qf-long\"> Cars</span>", inShop.length], ["urgent", "High urgency", inShop.filter(j => j.urgency === "high").length], ["approval", "<span class=\"qf-long\">Awaiting </span>Approval", waiting], ["ready", "Ready<span class=\"qf-long\"> for Pickup</span>", ready]];
     let h = `<div class="board-top queue-top"><div><h2>${esc(bayName())}</h2><p class="muted queue-sub">${inShop.length} car${inShop.length === 1 ? "" : "s"} in the shop · ${sent} update${sent === 1 ? "" : "s"} sent today</p></div><button class="btn primary queue-add" data-view="checkin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Check In<span class="qa-long">Vehicle</span></button></div>
       <div class="queue-tools"><label class="board-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="boardSearch" type="search" placeholder="Search name, vehicle, RO, phone…" aria-label="Search cars in the shop" value="${esc(ui.q || "")}" autocomplete="off"></label>
       <div class="queue-filters" role="group" aria-label="Filter vehicles">${filters.map(([key, label, count]) => `<button type="button" class="qf ${key === "approval" ? "warn" : key === "ready" ? "ok" : ""}" data-queue="${key}" aria-pressed="${key === (ui.queue || "all")}"><span>${label}</span><b>${count}</b></button>`).join("")}</div></div>
@@ -1072,7 +1072,7 @@
         const age = ageOf(j);
         const hay = [vehicleStr(j), j.customer.name, j.customer.phone, j.customer.email, j.ro, j.concern, j.plate, j.vehicle?.plate, j.vehicle?.vin].filter(Boolean).join(" ").toLowerCase();
         const qk = awaitingDecision(j) ? "approval" : j.stage === "ready" ? "ready" : "other";
-        h += `<button class="card ${age.cls}" draggable="true" ${window.BayBoard.metadata(j)} ${window.Workday.cardAttrs(j)} data-open="${j.id}" data-queue-key="${qk}" data-s="${esc(hay)}">
+        h += `<button class="card ${age.cls}" draggable="true" ${window.BayBoard.metadata(j)} ${window.Workday.cardAttrs(j)} data-open="${j.id}" data-priority-high="${j.stage !== "invited" && j.urgency === "high"}" data-queue-key="${qk}" data-s="${esc(hay)}">
           ${window.BayBoard.urgencyBadge(j)}<span class="veh queue-vehicle">${esc(vehicleStr(j) || "Vehicle details pending")}<span class="chev" aria-hidden="true">›</span></span>
           <span class="row"><span>${esc(ShopDisplay.name(j.customer.name))}</span><span class="mono">${esc(j.ro)}</span></span>
           ${j.concern ? `<span class="row concern"><span>${esc(j.concern)}</span></span>` : ""}
@@ -1097,14 +1097,14 @@
     document.querySelectorAll(".board .col").forEach((col) => {
       let n = 0;
       const q2 = ui.queue && ui.queue !== "all" ? ui.queue : "";
-      col.querySelectorAll(".card[data-s]").forEach((c) => { const ok = (!q2 || c.dataset.queueKey === q2) && terms.every((t) => c.dataset.s.includes(t)) && !window.Workday.hidden(c); c.hidden = !ok; if (ok) n++; });
+      col.querySelectorAll(".card[data-s]").forEach((c) => { const ok = (!q2 || c.dataset.queueKey === q2 || (q2 === "urgent" && c.dataset.priorityHigh === "true")) && terms.every((t) => c.dataset.s.includes(t)) && !window.Workday.hidden(c); c.hidden = !ok; if (ok) n++; });
       col.classList.toggle("search-hide", !!((terms.length || q2) && !n));
       const count = col.querySelector(".col-h span"); if (count) count.textContent = n;
       shown += n;
     });
     const none = $("#boardNone");
     const q2 = ui.queue && ui.queue !== "all" ? ui.queue : "";
-    if (none) { none.hidden = (!terms.length && !q2) || shown > 0; none.textContent = terms.length ? `No cars in the shop match "${(ui.q || "").trim()}". Picked-up cars are in the Archive.` : q2 === "approval" ? "No cars are awaiting approval." : "No cars are ready for pickup."; }
+    if (none) { none.hidden = (!terms.length && !q2) || shown > 0; none.textContent = terms.length ? `No cars in the shop match "${(ui.q || "").trim()}". Picked-up cars are in the Archive.` : q2 === "urgent" ? "No high urgency vehicles." : q2 === "approval" ? "No cars are awaiting approval." : "No cars are ready for pickup."; }
   }
 
   // ---------------- Archive: picked-up cars, kept one year ----------------
