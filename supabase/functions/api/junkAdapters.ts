@@ -260,6 +260,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       const data = must(await db.from('junk_reviews').select('claim_id').eq('reviewer_id', reviewerId).limit(1000)) as { claim_id: string }[] | null;
       return (data ?? []).map((r) => r.claim_id);
     },
+    async reviewsBy(reviewerId) {
+      const data = must(await db.from('junk_reviews').select('claim_id, stars').eq('reviewer_id', reviewerId).limit(1000)) as { claim_id: string; stars: number }[] | null;
+      return (data ?? []).map((r) => ({ claimId: r.claim_id, stars: r.stars }));
+    },
+    async rateSkipped(claimId, reviewerId, stars, at) {
+      const data = must(await db.from('junk_reviews').update({ stars, created_at: at })
+        .eq('claim_id', claimId).eq('reviewer_id', reviewerId).eq('stars', 0).select('id')) as { id: string }[] | null;
+      return (data ?? []).length > 0;
+    },
     async reviewsAbout(subjectId) {
       const data = must(await db.from('junk_reviews').select('reviewer_id, stars').eq('subject_id', subjectId).gt('stars', 0)
         .order('created_at', { ascending: false }).limit(2000)) as { reviewer_id: string; stars: number }[] | null;

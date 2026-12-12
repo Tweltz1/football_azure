@@ -136,6 +136,7 @@ export const cancelClaim = () => call('POST', 'claim/cancel', {});
 export const finishClaim = () => call('POST', 'claim/done', {});
 // Stars after a pickup: the finished pickups you haven't rated yet, and rating (or skipping) one.
 export const pendingReviews = () => call('GET', 'reviews');
+export const recentPickups = () => call('GET', 'reviews/recent');
 export const rateMember = (claimId, stars) => call('POST', 'reviews', stars ? { claimId, stars } : { claimId, skip: true });
 
 /** Signs out on this phone and stays in the Junk App (Hood League's sign-out goes to its own front page). */

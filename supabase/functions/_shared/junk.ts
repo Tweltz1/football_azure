@@ -151,6 +151,10 @@ export interface JunkStore extends ClaimStore, PlusStore {
   addReview(r: JunkReview): Promise<boolean>;
   /** The pickups (claim ids) this person already rated or skipped. */
   reviewedClaims(reviewerId: string): Promise<string[]>;
+  /** What this person gave each pickup they answered (0 = skipped). */
+  reviewsBy(reviewerId: string): Promise<{ claimId: string; stars: number }[]>;
+  /** Turns a skipped pickup into a star rating; false when it wasn't a skip (rated already, or never answered). */
+  rateSkipped(claimId: string, reviewerId: string, stars: number, at: string): Promise<boolean>;
   /** Star ratings others left about this person (skips not counted), newest first. */
   reviewsAbout(subjectId: string): Promise<{ reviewerId: string; stars: number }[]>;
   /** The phones (X-Curbsy-Device ids) this account has used. */
@@ -1487,6 +1491,27 @@ export async function junkRoute(
     }
     return ok({ pending: out });
   }
+  // Me > "Rate your recent pickups": every finished pickup from the last REVIEW_DAYS, with what you gave it
+  // (null: not answered yet, 0: skipped, so it can still be rated).
+  if (section === 'reviews' && a === 'recent' && method === 'GET') {
+    const since = daysAgo(now, REVIEW_DAYS);
+    const [done, mine, blockedIds] = await Promise.all([store.finishedPickups(me), store.reviewsBy(me), store.blocked(me)]);
+    const given = new Map(mine.map((r) => [r.claimId, r.stars]));
+    const hidden = new Set(blockedIds);
+    const recent = done.filter((c) => (c.endedAt ?? c.createdAt) >= since && !hidden.has(c.ownerId === me ? c.claimerId : c.ownerId));
+    const out = [];
+    for (const c of recent.slice(0, 20)) {
+      const item = await store.getItem(c.itemId);
+      const gave = c.ownerId === me;
+      out.push({
+        claimId: c.id, itemId: c.itemId, role: gave ? 'gave' : 'got', at: c.endedAt ?? c.createdAt,
+        otherName: gave ? c.claimerName || 'Neighbor' : item?.ownerName || 'Neighbor',
+        title: item?.title ?? 'your pickup', photo: item?.photos[0] ? photos.url(item.photos[0]) : null,
+        stars: given.has(c.id) ? given.get(c.id)! : null,
+      });
+    }
+    return ok({ recent: out, days: REVIEW_DAYS });
+  }
   if (section === 'reviews' && !a && method === 'POST') {
     const claimId = str(body.claimId, 64);
     if (!UUID.test(claimId)) return bad('Which pickup?');
@@ -1502,7 +1527,8 @@ export async function junkRoute(
     const saved = await store.addReview({
       id: ctx.newId(), claimId: c.id, itemId: c.itemId, reviewerId: me, subjectId, stars: skip ? 0 : stars, createdAt: nowIso,
     });
-    if (!saved) return { status: 409, body: 'You already rated this pickup.' };
+    // Skipped at first, rated later from Me > Rate your recent pickups. A real rating is final.
+    if (!saved && (skip || !(await store.rateSkipped(c.id, me, stars, nowIso)))) return { status: 409, body: 'You already rated this pickup.' };
     return ok({ saved: true });
   }
 
