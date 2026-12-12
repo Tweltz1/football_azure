@@ -12,7 +12,6 @@ struct HoodProtocolApp: App {
 }
 
 struct RootView: View {
-    @State private var showGuide = false
     @State private var table: Table?
     /// App Store screenshots only: CI launches the simulator with `-shot role|game|looks|rewards|rules`.
     private let shot = UserDefaults.standard.string(forKey: "shot")
@@ -34,21 +33,6 @@ struct RootView: View {
             } else {
                 HomeView { table = $0 }
                     .modifier(AppUpdateModifier())
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("How to play") { showGuide = true }
-                        }
-                    }
-                    .sheet(isPresented: $showGuide) {
-                        NavigationStack {
-                            RulesView()
-                                .toolbar {
-                                    ToolbarItem(placement: .confirmationAction) {
-                                        Button("Done") { showGuide = false }
-                                    }
-                                }
-                        }
-                    }
             }
         }
         .tint(Theme.accent)
