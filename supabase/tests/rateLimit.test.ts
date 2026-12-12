@@ -48,3 +48,11 @@ test('rate limit: a fast auction (2 bids a second) still fits', () => {
   const l = new Limiter();
   for (let s = 0; s < 60; s++) for (let k = 0; k < 2; k++) assert.equal(checkApi(l, 'ip', 'u1', 'POST', 'leagues/x/submit-final-bid', s * 1000), null);
 });
+
+test('rate limit: chat sends and reports also count in the database', async () => {
+  const { dbRule } = await import('../functions/api/rateLimit.ts');
+  assert.equal(dbRule('POST', 'playoff/abc/chat')?.kind, 'chat');
+  assert.equal(dbRule('POST', 'playoff/abc/chat/unsend'), null);
+  assert.equal(dbRule('POST', 'junk/items/x/report')?.kind, 'report');
+  assert.equal(dbRule('GET', 'junk/chat/a/b'), null);
+});

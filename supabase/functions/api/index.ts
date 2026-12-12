@@ -32,7 +32,7 @@ import {
   createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
 } from './supabaseAdapters.ts';
 import { gameDay } from './gameDay.ts';
-import { checkApi, checkIp, clientIp, Limiter, tooMany } from './rateLimit.ts';
+import { checkApi, checkIp, clientIp, dbRule, Limiter, tooMany } from './rateLimit.ts';
 import { type ChatHistory, chatSigner } from '../_shared/chatEdits.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -625,6 +625,12 @@ async function handleRequest(req: Request): Promise<Response> {
     const user = await getSignedInUser(req);
     const busy = checkApi(limiter, ip, user?.id ?? null, req.method, path);
     if (busy) return tooMany(busy, corsHeaders);
+    // Chat messages and reports also count in the database, so the limit holds across every running copy.
+    const rule = user ? dbRule(req.method, path) : null;
+    if (rule) {
+      const { data: allowed, error } = await db.rpc('api_rate_take', { p_key: await userRateKey('db-' + rule.kind, user!.id), p_seconds: rule.seconds, p_max: rule.max });
+      if (!error && allowed === false) return tooMany({ retryAfter: rule.seconds, message: rule.message }, corsHeaders);
+    }
     const ctx: Ctx = {
       leagues,
       profiles,

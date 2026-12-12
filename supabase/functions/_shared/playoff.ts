@@ -913,6 +913,11 @@ async function snapTeamGames(l: PlayoffLeague, deps: PlayoffDeps): Promise<boole
   return true;
 }
 
+/** Guest (signed-out) views of public leagues, kept briefly per league version. */
+const guestViews = new Map<string, { at: number; body: unknown }>();
+const GUEST_VIEW_MS = 15_000;
+export const clearGuestViews = () => guestViews.clear();
+
 /** Draft grades for a finished draft (empty before then). */
 export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
   if (l.draft.status !== 'done') return [];
@@ -1520,11 +1525,20 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   if (!userId && method === 'GET' && parts[1] && !parts[2]) {
     const found = await deps.store.get(parts[1]);
     if (found?.league.publicView) {
+      // The guest view is the same for every guest, so it is kept for a few seconds per league version (the demo
+      // league on hood-league.com/playoffs is opened by every visitor). Load test 2026-12-12: without this, the
+      // page slowed past 1 s at ~25 requests/s and timed out at ~50/s.
+      const key = `${found.league.id}:${found.version}`;
+      const hit = guestViews.get(key);
+      if (hit && ctx.now().getTime() - hit.at < GUEST_VIEW_MS) return ok(hit.body);
       // Guests don't get anyone's account ids.
       const v = view(found.league, '');
       const rows = deps.reactions && found.league.draft.status !== 'setup' ? await deps.reactions.list(found.league.id).catch(() => []) : [];
-      return ok({ ...v, ...tallyReactions(found.league, rows, ''), grades: gradesFor(found.league, deps.players?.()), guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
-        chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } });
+      const body = { ...v, ...tallyReactions(found.league, rows, ''), grades: gradesFor(found.league, deps.players?.()), guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
+        chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } };
+      if (guestViews.size > 200) guestViews.clear();
+      guestViews.set(key, { at: ctx.now().getTime(), body });
+      return ok(body);
     }
   }
   // Guests of a public league can practice with the mock draft too (read-only route).
