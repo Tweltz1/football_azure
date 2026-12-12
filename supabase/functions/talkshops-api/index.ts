@@ -37,7 +37,11 @@ const shop: ShopDeps = {
   staff: createStaffStore(db),
   sessions: createSessionStore(db),
   email: createShopEmailSender(Deno.env.get('RESEND_API_KEY'), Deno.env.get('TALKSHOPS_EMAIL_FROM')),
-  sms: createSmsSender((name) => Deno.env.get(name)),
+  sms: createSmsSender((name) => Deno.env.get(name), fetch, async (phone, day, limit) => {
+    const { data, error } = await db.rpc('repair_sms_phone_take', { p_phone: phone, p_day: day, p_limit: limit });
+    if (error) throw error;
+    return data === true;
+  }),
   linkBase: Deno.env.get('SHOP_LINK_BASE') || 'https://talkshops.app/?c=',
   demoDailyLimit: Number(Deno.env.get('DEMO_TEXT_DAILY_LIMIT')) || 10,
   // Plans: payments switch on once STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are set.
