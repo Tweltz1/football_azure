@@ -32,6 +32,8 @@ function world(detection: JunkDetection | null = null) {
   const claims: JunkClaim[] = [];
   const reviews: JunkReview[] = [];
   let founders = 0;
+  let filter: 'ok' | 'blocked' | 'down' | null = null;
+  const checked: number[] = [];
   // Everyone in these tests agreed to the Terms already, unless a test says otherwise.
   const members = new Map<string, { termsAt: string | null; termsVersion?: number; bannedAt: string | null; joinedAt?: string | null; provider?: string | null }>(
     [ALICE, BOB, CARL].map((id) => [id, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null }]),
@@ -198,6 +200,12 @@ function world(detection: JunkDetection | null = null) {
       url: (path) => `https://cdn.test/${path}`,
     },
     detector: detection ? { async detect() { return detection; } } : null,
+    // Stand-in for the photo-check function.
+    get photoCheck() {
+      return filter ? {
+        async check(jpeg: Uint8Array) { checked.push(jpeg.length); if (filter === 'down') throw new Error('photo-check 546'); return filter as 'ok' | 'blocked'; },
+      } : null;
+    },
     deleteAccount: async (id) => { deletedAccounts.push(id); },
     // Stand-in for Twilio Verify: the code is always the last 6 digits reversed.
     get phone() {
@@ -252,7 +260,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { photoFilter: (v: typeof filter) => { filter = v; }, checked, uploads, chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -312,6 +320,36 @@ test('Gemini fills in the item from the first photo, and refuses photos it shoul
   assert.equal(refused?.status, 422);
   assert.equal(refused?.body, 'Only items can be posted.');
   assert.equal(w.stored.size, 0, 'refused photos are not saved');
+});
+
+test('every photo goes through the photo filter before it is saved', async () => {
+  const w = world();
+  w.photoFilter('ok');
+  const up = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal(up?.status, 200);
+  assert.equal(w.checked.length, 1);
+  assert.equal(w.stored.size, 1);
+  assert.equal(w.uploads.length, 1, 'counted once');
+
+  w.photoFilter('blocked');
+  const blocked = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal(blocked?.status, 422);
+  assert.match(String(blocked?.body), /can't be posted/);
+  assert.equal(w.stored.size, 1, 'blocked photos are not saved');
+  assert.equal(w.uploads.length, 2, 'blocked photos use up the day\'s uploads');
+
+  w.photoFilter('down');
+  const down = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal(down?.status, 502);
+  assert.equal(w.stored.size, 1, 'nothing is saved when the filter is not answering');
+
+  // A JPEG bigger than the filter takes (1600 x 1200 in its SOF0 header) is refused before the check.
+  w.photoFilter('ok');
+  const n = w.checked.length;
+  const big = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x04, 0xb0, 0x06, 0x40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+  const tooBig = await w.call(ALICE, 'POST', 'junk/photos', { image: 'data:image/jpeg;base64,' + big.toString('base64') });
+  assert.equal(tooBig?.status, 400);
+  assert.equal(w.checked.length, n);
 });
 
 test('rejects photos that are not JPEGs and photos from other people', async () => {
@@ -917,6 +955,11 @@ test('chat refuses money asks and flags phone numbers', async () => {
   res = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Text me at 612-555-1234' });
   assert.equal(res?.status, 200);
   assert.equal((res?.body as { offApp?: boolean }).offApp, true);
+  res = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'send nudes' });
+  assert.equal(res?.status, 400);
+  assert.match(String(res?.body), /Adult or sexual/);
+  res = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Are the nude heels a size 8?' });
+  assert.equal(res?.status, 200);
 });
 
 test('a banned phone stays banned for new accounts, and a crowded phone gets new-account limits', async () => {

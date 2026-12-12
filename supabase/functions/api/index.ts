@@ -75,19 +75,21 @@ const playoffGifs = GIPHY_KEY ? {
   },
 } : undefined;
 const CHAT_BUCKET = 'playoff-chat';
+/** Our free photo filter (photo-check function): 'ok' or 'blocked', throws when it doesn't answer. Playoff chat and Curbsy. */
+async function photoCheck(jpeg: Uint8Array): Promise<'ok' | 'blocked'> {
+  // One retry: a fresh worker can run out of its CPU budget while it loads the models (HTTP 546).
+  const ask = () => fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/photo-check`, {
+    method: 'POST', headers: { Authorization: `Bearer ${SERVICE_ROLE_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(20_000),
+  });
+  let res = await ask();
+  if (res.status >= 500) { await res.body?.cancel(); res = await ask(); }
+  if (!res.ok) throw new Error(`photo-check ${res.status}`);
+  const r = await res.json() as { verdict?: string };
+  if (r.verdict !== 'ok' && r.verdict !== 'blocked') throw new Error('photo-check gave no answer');
+  return r.verdict;
+}
 const playoffPhotos = {
-  check: async (jpeg: Uint8Array) => {
-    // One retry: a fresh worker can run out of its CPU budget while it loads the models (HTTP 546).
-    const ask = () => fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/photo-check`, {
-      method: 'POST', headers: { Authorization: `Bearer ${SERVICE_ROLE_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(20_000),
-    });
-    let res = await ask();
-    if (res.status >= 500) { await res.body?.cancel(); res = await ask(); }
-    if (!res.ok) throw new Error(`photo-check ${res.status}`);
-    const r = await res.json() as { verdict?: string };
-    if (r.verdict !== 'ok' && r.verdict !== 'blocked') throw new Error('photo-check gave no answer');
-    return r.verdict;
-  },
+  check: photoCheck,
   put: async (path: string, jpeg: Uint8Array) => {
     const { error } = await db.storage.from(CHAT_BUCKET).upload(path, jpeg, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
     if (error) throw error;
@@ -200,6 +202,8 @@ const junk: JunkDeps = {
   // Off: Curbsy names items on the phone (Tyler, 2026-11-09). Left on, anyone could spend the shared Gemini key's free
   // quota (which the other apps need) by calling the photo upload with detect: true.
   detector: null,
+  // Every listing photo goes through our free nudity/sexual photo filter before it's saved (server side, so every app version gets it).
+  photoCheck: { check: photoCheck },
   // Curbsy Plus and tips: App Store purchases are checked against Apple's signature, no API key needed.
   verifyPurchase: (jws) => verifyAppleJws(jws),
   // Saved-search alerts go straight to Apple's notification service (secrets set in Supabase; off without them).
