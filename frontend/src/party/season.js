@@ -131,7 +131,7 @@ export const themeInfo = (date) => ({ id: season(date), ...THEMES[season(date)] 
 
 export const isSpooky = (date) => season(date) === 'spooky';
 
-// The look of Weltzcraft Games for each theme: title font (Google Fonts) and what drifts down the home screens.
+// The look of Weltzcraft Games for each theme: title font (self-hosted copies in public/fonts) and what drifts down the home screens.
 // The colors live in themeLook.css, keyed by data-hg-theme on <html>.
 export const LOOKS = {
   spooky: { font: 'Creepster', fontParam: 'Creepster', sky: ['🦇', '🍂', '🦇'] },
@@ -146,7 +146,9 @@ export const LOOKS = {
 };
 
 /** The Google Fonts stylesheet for the party pages: Fredoka for text plus the theme's title font. */
-export const fontsHref = () => `https://fonts.googleapis.com/css2?family=${LOOKS[season()].fontParam}&family=Fredoka:wght@500;700&display=swap`;
+// Fonts are served from our own site (public/fonts/season-<id>.css, made by scripts/self-host-fonts.py on main)
+// so visitors' IP addresses are not sent to Google.
+export const fontsHref = () => `${process.env.PUBLIC_URL || ''}/fonts/season-${LOOKS[season()] ? season() : 'classic'}.css`;
 
 /** Marks <html> with the theme so themeLook.css can recolor every Weltzcraft Games page. */
 export function applyThemeLook() {
