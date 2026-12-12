@@ -11,7 +11,7 @@ import { IconBox, IconCamera, IconClose, IconMegaphone } from './icons';
  * Open requests at once: 2 free, 5 with Curbsy Plus (the server enforces it). Only a rough distance, never the spot.
  */
 export default function Requests() {
-  const { spot, me, askSignIn, askPlus, refreshSpot, locating } = useJunk();
+  const { spot, me, askSignIn, askPlus, askLocation, chooseArea, locating } = useJunk();
   const [near, setNear] = useState(null);
   const [mine, setMine] = useState(null);
   const [asking, setAsking] = useState(false);
@@ -67,7 +67,12 @@ export default function Requests() {
           <div className="jk-empty-art" aria-hidden="true"><IconMegaphone size={34} /></div>
           <h2>{locating ? 'Finding you…' : 'Where are you?'}</h2>
           <p className="jk-muted">Requests are from neighbors close by, so Curbsy needs your location. Your exact spot is never shown.</p>
-          {!locating && <button type="button" className="jk-btn jk-btn-primary" onClick={refreshSpot}>Use my location</button>}
+          {!locating && (
+            <div className="jk-location-actions">
+              <button type="button" className="jk-btn jk-btn-primary" onClick={askLocation}>Use my location</button>
+              <button type="button" className="jk-link" onClick={chooseArea}>Pick my area on the map</button>
+            </div>
+          )}
         </div>
       )}
 

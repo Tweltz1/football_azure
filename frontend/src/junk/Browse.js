@@ -112,7 +112,7 @@ function FirstPostCard({ radiusMi, maxMiles, onFurther, onPlus100 }) {
 }
 
 export default function Browse() {
-  const { spot, spotError, locating, refreshSpot, radiusMi: wantMi, setRadiusMi, maxMiles, askPlus, me, askSignIn, plus } = useJunk();
+  const { spot, spotError, locating, askLocation, chooseArea, radiusMi: wantMi, setRadiusMi, maxMiles, askPlus, me, askSignIn, plus } = useJunk();
   // A saved search opened from the Me tab arrives as ?q=…&category=…&saved=<id>.
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') || '');
@@ -235,7 +235,8 @@ export default function Browse() {
                 </button>
               ))}
             </div>
-            <button type="button" className="jk-link" onClick={() => { refreshSpot(); setShowRadius(false); }}>Update my location</button>
+            <button type="button" className="jk-link" onClick={() => { askLocation(); setShowRadius(false); }}>Update my location</button>
+            {spot && spot.picked && <button type="button" className="jk-link" onClick={() => { chooseArea(); setShowRadius(false); }}>Change my area</button>}
           </div>
         )}
         <div className="jk-cats" role="list">
@@ -255,7 +256,12 @@ export default function Browse() {
           <div className="jk-empty-art" aria-hidden="true"><IconPin size={34} /></div>
           <h2>{locating ? 'Finding you…' : 'Where are you?'}</h2>
           <p className="jk-muted">{spotError || 'Curbsy uses your location to show free stuff close by. Your exact spot is never shown to anyone.'}</p>
-          {!locating && <button type="button" className="jk-btn jk-btn-primary" onClick={refreshSpot}>Use my location</button>}
+          {!locating && (
+            <div className="jk-location-actions">
+              <button type="button" className="jk-btn jk-btn-primary" onClick={askLocation}>Use my location</button>
+              <button type="button" className="jk-link" onClick={chooseArea}>Pick my area on the map</button>
+            </div>
+          )}
         </div>
       )}
 

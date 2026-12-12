@@ -949,7 +949,20 @@ public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
     ]
+
+    /// Curbsy's own page in the Settings app. iOS only asks for location once, so after "Don't Allow"
+    /// this is the only way back. JS: openAppSettings in frontend/src/junk/device.js
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                call.reject("Settings can't be opened.")
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { ok in call.resolve(["opened": ok]) }
+        }
+    }
 
     /// The poster's private pickup pin (mode "home") or a public meeting spot (mode "public"), picked on Apple Maps.
     /// Resolves { lat, lng, name }, or {} when cancelled. JS: frontend/src/junk/PinPicker.js
@@ -960,8 +973,11 @@ public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let isPublic = call.getString("mode") == "public"
         let name = call.getString("name") ?? ""
+        let wide = call.getBool("wide") ?? false
+        // "area": someone with location off picking the area Curbsy shows free stuff around.
+        let isArea = call.getString("mode") == "area"
         DispatchQueue.main.async {
-            let picker = PinPickerViewController(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), isPublic: isPublic, placeName: name)
+            let picker = PinPickerViewController(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), isPublic: isPublic, placeName: name, wide: wide, isArea: isArea)
             picker.onFinish = { result in
                 if let r = result {
                     call.resolve(["lat": r.coordinate.latitude, "lng": r.coordinate.longitude, "name": r.name])
@@ -1058,6 +1074,9 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
 
     private let start: CLLocationCoordinate2D
     private let isPublic: Bool
+    // No location to start from (location off): the map starts zoomed out and you search your address or town.
+    private let wide: Bool
+    private let isArea: Bool
     private var placeName: String
     private var placeCoordinate: CLLocationCoordinate2D?
     private let map = MKMapView()
@@ -1074,9 +1093,11 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
     private var finished = false
     private static let green = UIColor(red: 0x15 / 255.0, green: 0x80 / 255.0, blue: 0x3d / 255.0, alpha: 1)
 
-    init(center: CLLocationCoordinate2D, isPublic: Bool, placeName: String) {
+    init(center: CLLocationCoordinate2D, isPublic: Bool, placeName: String, wide: Bool = false, isArea: Bool = false) {
         self.start = center
         self.isPublic = isPublic
+        self.wide = wide
+        self.isArea = isArea
         self.placeName = placeName
         self.placeCoordinate = placeName.isEmpty ? nil : center
         super.init(nibName: nil, bundle: nil)
@@ -1089,20 +1110,20 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        title = isPublic ? "Pick a public spot" : "Pickup pin"
+        title = isPublic ? "Pick a public spot" : isArea ? "Your area" : "Pickup pin"
         navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
         navigationController?.presentationController?.delegate = self
 
         map.delegate = self
         map.showsUserLocation = true
         map.pointOfInterestFilter = isPublic ? .includingAll : .excludingAll
-        let meters: CLLocationDistance = isPublic ? (placeName.isEmpty ? 3000 : 300) : 120
+        let meters: CLLocationDistance = wide ? 4_000_000 : isArea ? 4000 : isPublic ? (placeName.isEmpty ? 3000 : 300) : 120
         map.setRegion(MKCoordinateRegion(center: start, latitudinalMeters: meters, longitudinalMeters: meters), animated: false)
 
         let kind = UISegmentedControl(items: ["Map", "Satellite"])
         kind.selectedSegmentIndex = 0
         kind.addTarget(self, action: #selector(kindChanged(_:)), for: .valueChanged)
-        navigationItem.titleView = isPublic ? nil : kind
+        navigationItem.titleView = isPublic || isArea ? nil : kind
 
         pin.image = UIImage(systemName: "mappin", withConfiguration: UIImage.SymbolConfiguration(pointSize: 40, weight: .semibold))
         pin.tintColor = .systemRed
@@ -1113,12 +1134,10 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
         hintLabel.font = .preferredFont(forTextStyle: .footnote)
         hintLabel.textColor = .secondaryLabel
         hintLabel.numberOfLines = 0
-        hintLabel.text = isPublic
-            ? "Pick somewhere busy and well lit. Only the person on the way gets directions here."
-            : "Drag the map so the pin sits where the item will be, like the curb or the end of the driveway. Only the person on the way gets directions here, never your address."
+        hintLabel.text = homeHint
 
         var config = UIButton.Configuration.filled()
-        config.title = "Use this spot"
+        config.title = isArea ? "Use this area" : "Use this spot"
         config.baseBackgroundColor = Self.green
         config.cornerStyle = .large
         config.buttonSize = .large
@@ -1134,18 +1153,17 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
         let stack = UIStackView()
         stack.axis = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
-        if isPublic {
-            searchBar.placeholder = "Search for a store, park or library"
-            searchBar.searchBarStyle = .minimal
-            searchBar.delegate = self
-            table.dataSource = self
-            table.delegate = self
-            table.keyboardDismissMode = .onDrag
-            table.heightAnchor.constraint(equalToConstant: 220).isActive = true
-            table.isHidden = !placeName.isEmpty
-            stack.addArrangedSubview(searchBar)
-            stack.addArrangedSubview(table)
-        }
+        // Public: search stores, parks, libraries. Home: search an address or town to jump the map there.
+        searchBar.placeholder = isPublic ? "Search for a store, park or library" : "Search an address or town"
+        searchBar.searchBarStyle = .minimal
+        searchBar.delegate = self
+        table.dataSource = self
+        table.delegate = self
+        table.keyboardDismissMode = .onDrag
+        table.heightAnchor.constraint(equalToConstant: 220).isActive = true
+        table.isHidden = !isPublic || !placeName.isEmpty
+        stack.addArrangedSubview(searchBar)
+        stack.addArrangedSubview(table)
         stack.addArrangedSubview(map)
         stack.addArrangedSubview(panel)
         view.addSubview(stack)
@@ -1159,8 +1177,19 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
             pin.bottomAnchor.constraint(equalTo: map.centerYAnchor),
         ])
         updatePanel()
-        if isPublic { loadSuggestions() }
+        if isPublic && !wide { loadSuggestions() }
+        if wide { DispatchQueue.main.async { self.searchBar.becomeFirstResponder() } }
     }
+
+    private var homeHint: String {
+        if isPublic { return "Pick somewhere busy and well lit. Only the person on the way gets directions here." }
+        if isArea { return "Search your town or drag the map. Curbsy shows free stuff around this spot, and nobody else sees it." }
+        if zoomedOut { return "Search your address or town above, or zoom in, then drag the map so the pin sits where the item will be." }
+        return "Drag the map so the pin sits where the item will be, like the curb or the end of the driveway. Only the person on the way gets directions here, never your address."
+    }
+
+    // Too far out to be a real spot (so nobody posts from the middle of the country by accident).
+    private var zoomedOut: Bool { map.region.span.latitudeDelta > (isArea ? 0.6 : 0.08) }
 
     private func loadSuggestions() {
         let request = MKLocalPointsOfInterestRequest(center: start, radius: 8000)
@@ -1191,18 +1220,21 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
         } else {
             nameLabel.isHidden = true
         }
-        useButton.isEnabled = !isPublic || !placeName.isEmpty
+        hintLabel.text = homeHint
+        useButton.isEnabled = isPublic ? !placeName.isEmpty : !zoomedOut
     }
 
     // MARK: Search
 
     func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
-        table.isHidden = false
+        table.isHidden = !isPublic && results.isEmpty
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
             searching = false
+            results = []
+            if !isPublic { table.isHidden = true }
             table.reloadData()
         }
     }
@@ -1212,15 +1244,16 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
         searchBar.resignFirstResponder()
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
-        request.resultTypes = .pointOfInterest
-        request.region = MKCoordinateRegion(center: start, latitudinalMeters: 30000, longitudinalMeters: 30000)
+        request.resultTypes = isPublic ? .pointOfInterest : [.address, .pointOfInterest]
+        if !wide { request.region = MKCoordinateRegion(center: start, latitudinalMeters: 30000, longitudinalMeters: 30000) }
         search?.cancel()
         let s = MKLocalSearch(request: request)
         search = s
         s.start { [weak self] response, _ in
             guard let self = self else { return }
             self.searching = true
-            self.results = self.byDistance(response?.mapItems ?? [])
+            let items = response?.mapItems ?? []
+            self.results = self.wide ? Array(items.filter { ($0.name ?? "").count > 1 }.prefix(25)) : self.byDistance(items)
             self.table.isHidden = false
             self.table.reloadData()
         }
@@ -1235,7 +1268,10 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
         let c = item.placemark.coordinate
         let miles = CLLocation(latitude: start.latitude, longitude: start.longitude)
             .distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1609.344
-        cell.detailTextLabel?.text = [String(format: "%.1f mi", miles), item.placemark.thoroughfare].compactMap { $0 }.joined(separator: " · ")
+        let place = [item.placemark.locality, item.placemark.administrativeArea].compactMap { $0 }.joined(separator: ", ")
+        cell.detailTextLabel?.text = wide
+            ? place
+            : [String(format: "%.1f mi", miles), isPublic ? item.placemark.thoroughfare : place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         cell.detailTextLabel?.textColor = .secondaryLabel
         return cell
     }
@@ -1244,10 +1280,17 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
         tableView.deselectRow(at: indexPath, animated: true)
         let item = shown[indexPath.row]
         let c = item.placemark.coordinate
-        placeName = String((item.name ?? "").prefix(80))
-        placeCoordinate = c
         searchBar.resignFirstResponder()
         table.isHidden = true
+        if !isPublic {
+            // A street address lands right on it; a town shows the town so you can drag to your street.
+            let exact = item.placemark.thoroughfare != nil && !isArea
+            let meters: CLLocationDistance = exact ? 150 : 4000
+            map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: meters, longitudinalMeters: meters), animated: true)
+            return
+        }
+        placeName = String((item.name ?? "").prefix(80))
+        placeCoordinate = c
         map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 250, longitudinalMeters: 250), animated: true)
         updatePanel()
     }
@@ -1255,7 +1298,8 @@ final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISear
     // MARK: Map
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
-        guard isPublic, let p = placeCoordinate else { return }
+        if !isPublic { updatePanel(); return }
+        guard let p = placeCoordinate else { return }
         let moved = CLLocation(latitude: p.latitude, longitude: p.longitude)
             .distance(from: CLLocation(latitude: mapView.centerCoordinate.latitude, longitude: mapView.centerCoordinate.longitude))
         if moved > 300 {
