@@ -881,9 +881,10 @@ export function createPlayoffStore(db: SupabaseClient): PlayoffStore {
       return data ? { league: data.data as PlayoffLeague, version: Number(data.version) } : null;
     },
     async put(league, version, members) {
-      const row = { data: league, members, join_code: league.joinCode ?? null, updated_at: league.updatedAt };
+      // commissioner_id follows the organizer when the league is handed on, because deleting that sign-in deletes the row.
+      const row = { data: league, members, join_code: league.joinCode ?? null, commissioner_id: league.commissionerId, updated_at: league.updatedAt };
       if (version == null) {
-        const { error } = await db.from('playoff_leagues').insert({ ...row, id: league.id, commissioner_id: league.commissionerId, version: 1 });
+        const { error } = await db.from('playoff_leagues').insert({ ...row, id: league.id, version: 1 });
         if (error) throw error;
         return true;
       }

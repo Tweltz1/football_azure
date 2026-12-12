@@ -3,13 +3,14 @@
 // the health check are public; every other route checks the sign-in token itself in handlers.ts.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
-import { handle, type Ctx, type Res } from '../_shared/handlers.ts';
+import { forgetLeagueUser, handle, type Ctx, type Res } from '../_shared/handlers.ts';
+import { appDataRoute, type AppDataDeps } from '../_shared/appData.ts';
 import { emailName } from '../_shared/privacy.ts';
 import { getInitialPlayerPool } from '../_shared/playerData.ts';
 import { dndRoute } from '../_shared/dnd.ts';
 import { askRoute } from '../_shared/footballAsk.ts';
 import { cardsRoute } from '../_shared/cards.ts';
-import { playoffRoute } from '../_shared/playoff.ts';
+import { forgetPlayoffUser, playoffRoute } from '../_shared/playoff.ts';
 import { getPlayoffPlayers } from '../_shared/playoffPlayers.ts';
 import { makeNflRace } from '../_shared/nflRace.ts';
 import { junkRoute, type JunkDeps } from '../_shared/junk.ts';
@@ -357,8 +358,64 @@ async function rateHit(key: string): Promise<void> {
 const PLAYOFF_CODE_MISSES_PER_HOUR = 30;
 
 // Stork View sign-in backup: the sleep log and settings, so a new phone gets them back (App/Account.swift).
-// Signed in with Apple or Google on the shared hobby accounts. DELETE stork/account deletes the backup and the
-// sign-in account itself (App Store rule 5.1.1(v)).
+// Signed in with Apple or Google on the shared hobby accounts.
+const must = async (q: PromiseLike<{ error: unknown }>) => { const { error } = await q; if (error) throw error; };
+
+// "Delete my <app> data" for each app on the shared sign-in, and "Delete everything" (supabase/functions/_shared/appData.ts).
+// Shared league records (draft history, chat already sent in a league) stay, like they always have on account deletion.
+const appData = (ctx: Ctx): AppDataDeps => ({
+  forget: {
+    hoodleague: async (userId) => {
+      await forgetLeagueUser(ctx, userId);
+      await must(db.from('profiles').delete().eq('id', userId));
+      await must(db.from('league_email_prefs').delete().eq('user_id', userId));
+      await must(db.from('league_push_tokens').delete().eq('user_id', userId).eq('app', 'league'));
+      await must(db.from('ask_log').update({ user_id: null }).eq('user_id', userId));
+    },
+    games: async (userId) => {
+      await must(db.from('game_scores').delete().eq('user_id', userId));
+      await must(db.from('game_sessions').delete().eq('user_id', userId));
+      await must(db.from('dnd_characters').delete().eq('user_id', userId));
+      // Campaigns they run pass to another player; one nobody else is in is deleted with its sessions.
+      const { data: camps, error } = await db.from('dnd_campaigns').select('id, owner_id, members').contains('members', [userId]);
+      if (error) throw error;
+      for (const c of (camps ?? []) as { id: string; owner_id: string; members: string[] | null }[]) {
+        const others = (c.members ?? []).filter((m) => m !== userId);
+        if (c.owner_id === userId && others.length === 0) {
+          await must(db.from('dnd_sessions').delete().eq('campaign_id', c.id));
+          await must(db.from('dnd_campaigns').delete().eq('id', c.id));
+        } else {
+          await must(db.from('dnd_campaigns').update({ members: others, owner_id: c.owner_id === userId ? others[0] : c.owner_id }).eq('id', c.id));
+        }
+      }
+      const { data: owned, error: ownedError } = await db.from('dnd_campaigns').select('id').eq('owner_id', userId);
+      if (ownedError) throw ownedError;
+      for (const c of owned ?? []) {
+        await must(db.from('dnd_sessions').delete().eq('campaign_id', c.id));
+        await must(db.from('dnd_campaigns').delete().eq('id', c.id));
+      }
+    },
+    curbsy: async (userId) => {
+      const paths = await junk.store.deleteUserData(userId);
+      await junk.photos.remove(paths).catch((error) => log.warn('curbsy: photo cleanup failed', error));
+    },
+    playoffs: async (userId) => {
+      await forgetPlayoffUser(ctx, playoff, userId);
+      await must(db.from('playoff_reactions').delete().eq('user_id', userId));
+      await must(db.from('league_push_tokens').delete().eq('user_id', userId).eq('app', 'playoffs'));
+    },
+    stork: async (userId) => {
+      await must(db.from('stork_backups').delete().eq('user_id', userId));
+    },
+  },
+  deleteSignIn: async (userId) => {
+    // Private copies of edited/unsent chat messages from every app.
+    await must(db.from('chat_history').delete().eq('user_id', userId));
+    const { error } = await db.auth.admin.deleteUser(userId);
+    if (error) throw error;
+  },
+});
+
 async function storkRoute(userId: string | null, method: string, parts: string[], body: unknown): Promise<Res | null> {
   if (parts[0] !== 'stork') return null;
   if (!userId) return { status: 401, body: 'Sign in first.' };
@@ -376,12 +433,7 @@ async function storkRoute(userId: string | null, method: string, parts: string[]
     if (error) throw error;
     return { status: 200, body: { updatedAt } };
   }
-  if (parts[1] === 'account' && method === 'DELETE') {
-    await db.from('stork_backups').delete().eq('user_id', userId);
-    const { error } = await db.auth.admin.deleteUser(userId);
-    if (error) throw error;
-    return { status: 200, body: { deleted: true } };
-  }
+  // DELETE stork/account is handled by appDataRoute (every app's data, then the sign-in).
   return { status: 405, body: 'Not allowed.' };
 }
 
@@ -581,7 +633,11 @@ async function handleRequest(req: Request): Promise<Response> {
     if (codeLookup && await rateHits(codeKey, 3600) >= PLAYOFF_CODE_MISSES_PER_HOUR) {
       return new Response('Too many league codes tried. Wait an hour and try again.', { status: 429, headers: corsHeaders });
     }
-    const result = (await storkRoute(ctx.userId, req.method, parts, body))
+    // Older app builds delete the whole account at junk/account (Curbsy, Hood League, Weltzcraft Games, Showdown)
+    // and stork/account (Stork View); both now clear every app's data first, like me/account.
+    const oldDelete = req.method === 'DELETE' && parts.length === 2 && (parts[0] === 'junk' || parts[0] === 'stork') && parts[1] === 'account';
+    const result = (await appDataRoute(ctx.userId, appData(ctx), req.method, oldDelete ? ['me', 'account'] : parts))
+      ?? (await storkRoute(ctx.userId, req.method, parts, body))
       ?? (await shopRoute(ctx, shop, req.method, parts, body))
       ?? (await dndRoute(ctx, dnd, req.method, parts, body))
       ?? (await playoffRoute(ctx, playoff, req.method, parts, body))

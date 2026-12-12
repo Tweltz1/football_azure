@@ -182,7 +182,7 @@ export default function HoodGamesHub() {
             <>
               <span>Signed in as <b>{firstName(user) || user.email}</b>. Every game starts with your name (you can still change it) and saves your characters, heroes and scores.</span>
               <button type="button" className="lcp-link" onClick={() => signOutHere().then(() => setUser(null))}>Sign out</button>
-              <DeleteAccount onDeleted={() => setUser(null)} />
+              <DeleteAccount app="games" onDeleted={() => setUser(null)} />
             </>
           ) : (
             <>

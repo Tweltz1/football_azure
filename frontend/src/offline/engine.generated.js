@@ -5899,6 +5899,39 @@ async function leaveLeague(ctx, leagueId) {
   });
   return done(result, "You left the league.");
 }
+async function forgetLeagueUser(ctx, userId) {
+  let changed = 0;
+  for (const stored of await ctx.leagues.listForMember(userId)) {
+    let alone = false;
+    const result = await updateLeague(ctx, stored.league.id, (league) => {
+      var _a;
+      const others = league.members.filter((id) => id !== userId);
+      if (league.adminId === userId) {
+        const next = league.cohostId && others.includes(league.cohostId) ? league.cohostId : others[0];
+        if (!next) {
+          alone = true;
+          return { status: 204, body: null };
+        }
+        league.adminId = next;
+        if (league.cohostId === next)
+          league.cohostId = null;
+      }
+      const status = str(league.status).toLowerCase();
+      if (!status || status === "created" || status === "lobby")
+        league.teams = league.teams.filter((t) => t.ownerId !== userId);
+      league.members = others;
+      league.readyMembers = ((_a = league.readyMembers) != null ? _a : []).filter((id) => id !== userId);
+      if (league.cohostId === userId)
+        league.cohostId = null;
+      return null;
+    });
+    if (alone)
+      await ctx.leagues.delete(stored.league.id);
+    if (alone || result !== "conflict" && !isRes(result))
+      changed++;
+  }
+  return changed;
+}
 var BOARD_REVIEW = "boardreview";
 var newTimer = (ctx, seconds) => ({ endTime: secondsFromNow(ctx.now(), seconds), isPaused: false, timeRemainingOnPause: 0 });
 async function startDraft(ctx, leagueId) {
@@ -7473,5 +7506,6 @@ async function handle(ctx, method, path, query, body) {
 }
 export {
   clearSnapshotTimes,
+  forgetLeagueUser,
   handle
 };

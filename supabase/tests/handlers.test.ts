@@ -2,7 +2,7 @@
 import { chatSigner, type ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearSnapshotTimes, handle, type Ctx } from '../functions/_shared/handlers.ts';
+import { clearSnapshotTimes, forgetLeagueUser, handle, type Ctx } from '../functions/_shared/handlers.ts';
 import { applyOps, diffObjects } from '../functions/_shared/diff.ts';
 import { HANDWRITING_LIMITS, learnFromBoard, sanitizeHandwriting, splitBoardDigits } from '../functions/_shared/handwriting.ts';
 import { getInitialPlayerPool } from '../functions/_shared/playerData.ts';
@@ -107,7 +107,7 @@ function memoryWorld({ latencyMs = 0 } = {}) {
     handle(ctxFor(userId), method, path, new URLSearchParams(query), body);
 
   return {
-    call, sent, notified, chatKept, leagueRows, historyRows, snapshotRows, fetched,
+    call, ctxFor, sent, notified, chatKept, leagueRows, historyRows, snapshotRows, fetched,
     respondWith: (fn: (url: string) => unknown) => { fetchResponses = fn; },
     advance: (seconds: number) => { clock += seconds * 1000; },
     league: (id: string) => leagueRows.get(id)!.league as League,
@@ -1163,6 +1163,26 @@ test('a player can leave a league before the draft starts', async () => {
   assert.ok(!league.readyMembers.includes('bob'));
   await world.call('admin', 'POST', `leagues/${leagueId}/startDraft`, {});
   assert.equal((await world.call('cara', 'POST', `leagues/${leagueId}/leave`)).status, 400, 'teams stay once the draft starts');
+});
+
+test('"Delete my Hood League data": out of every league, the commissioner role passes on, a lone league is deleted', async () => {
+  const world = memoryWorld();
+  const leagueId = await setupAuctionLeague(world, ['admin', 'bob', 'cara']);
+  assert.equal((await world.call('admin', 'POST', `leagues/${leagueId}/settings`, { cohostId: 'cara' })).status, 200);
+  assert.equal(await forgetLeagueUser(world.ctxFor('bob'), 'bob'), 1);
+  let league = world.league(leagueId);
+  assert.ok(!league.members.includes('bob'));
+  assert.ok(!league.teams.some((t) => t.ownerId === 'bob'), 'before the draft the team goes');
+  await world.call('admin', 'POST', `leagues/${leagueId}/startDraft`, {});
+  assert.equal(await forgetLeagueUser(world.ctxFor('admin'), 'admin'), 1);
+  league = world.league(leagueId);
+  assert.equal(league.adminId, 'cara', 'the co-host takes over');
+  assert.equal(league.cohostId, null);
+  assert.ok(league.teams.some((t) => t.ownerId === 'admin'), 'after the start the team stays for the commissioner to hand on');
+  assert.ok(!league.members.includes('admin'));
+  assert.equal(await forgetLeagueUser(world.ctxFor('cara'), 'cara'), 1);
+  assert.equal(world.leagueRows.size, 0, 'nobody left, so the league is deleted');
+  assert.equal(await forgetLeagueUser(world.ctxFor('cara'), 'cara'), 0);
 });
 
 test('whiteboard: only the commissioner awards, within the max bid, and the pick keeps its boards', async () => {
