@@ -991,6 +991,21 @@ test('Curbsy Plus from a promo code (no account tag) goes to the signed-in accou
   assert.equal((res?.body as { tips: number }).tips, 0);
 });
 
+test('free (comp) Curbsy Plus given by Curbsy counts as Plus, never runs out, and is marked comp', async () => {
+  const w = world();
+  w.plusRows.push({ userId: BOB, originalTransactionId: 'comp', productId: 'comp', expiresAt: '9999-12-31T00:00:00.000Z', environment: 'Comp', updatedAt: w.now() });
+  let res = await w.call(BOB, 'GET', 'junk/plus');
+  const s = res?.body as { plus: boolean; comp: boolean; expiresAt: string | null; maxMiles: number; savedSearches: number };
+  assert.deepEqual([s.plus, s.comp, s.expiresAt, s.maxMiles, s.savedSearches], [true, true, null, 100, 10]);
+  res = await w.call(CARL, 'GET', 'junk/plus');
+  assert.deepEqual([(res?.body as { plus: boolean }).plus, (res?.body as { comp: boolean }).comp], [false, false]);
+  // A comp with an end date stops then.
+  w.plusRows.length = 0;
+  w.plusRows.push({ userId: BOB, originalTransactionId: 'comp', productId: 'comp', expiresAt: '2026-01-01T00:00:00.000Z', environment: 'Comp', updatedAt: w.now() });
+  res = await w.call(BOB, 'GET', 'junk/plus');
+  assert.deepEqual([(res?.body as { plus: boolean }).plus, (res?.body as { comp: boolean }).comp], [false, false]);
+});
+
 test('tips are recorded once each', async () => {
   const w = world();
   const tip = signed({ bundleId: 'com.hoodleague.junk', productId: 'com.hoodleague.junk.tip.small', transactionId: 'tip1', appAccountToken: BOB });

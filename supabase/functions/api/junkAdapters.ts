@@ -3,7 +3,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4';
 import type { JunkItem, JunkMessage, JunkPhotos, JunkStore, JunkWant } from '../_shared/junk.ts';
 import { distanceKm } from '../_shared/junk.ts';
-import type { JunkPartner, JunkPlus, JunkSaved } from '../_shared/junkPlus.ts';
+import { COMP_FOREVER, COMP_PRODUCT, type JunkPartner, type JunkPlus, type JunkSaved } from '../_shared/junkPlus.ts';
 import type { JunkClaim } from '../_shared/junkClaims.ts';
 
 interface ClaimDb {
@@ -342,10 +342,19 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     // ---- Curbsy Plus, tips, saved searches, notifications, partners (junkPlus.ts) ----
     async plusRows(userId) {
       const data = must(await db.from('junk_plus').select('*').eq('user_id', userId)) as PlusDb[] | null;
-      return (data ?? []).map((r) => ({
+      const rows: JunkPlus[] = (data ?? []).map((r) => ({
         userId: r.user_id, originalTransactionId: r.original_transaction_id, productId: r.product_id,
         expiresAt: r.expires_at, environment: r.environment, updatedAt: r.updated_at,
       }));
+      // Free Plus given by Curbsy (junk_plus_comps); no expiry means it never runs out.
+      const comp = must(await db.from('junk_plus_comps').select('expires_at, granted_at').eq('user_id', userId).maybeSingle()) as { expires_at: string | null; granted_at: string } | null;
+      if (comp) {
+        rows.push({
+          userId, originalTransactionId: COMP_PRODUCT, productId: COMP_PRODUCT,
+          expiresAt: comp.expires_at ? new Date(comp.expires_at).toISOString() : COMP_FOREVER, environment: 'Comp', updatedAt: comp.granted_at,
+        });
+      }
+      return rows;
     },
     async savePlus(p: JunkPlus) {
       const prev = must(await db.from('junk_plus').select('user_id').eq('original_transaction_id', p.originalTransactionId).maybeSingle()) as { user_id: string } | null;

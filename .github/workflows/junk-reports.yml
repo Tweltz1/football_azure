@@ -16,6 +16,14 @@ name: Curbsy reports
 #                 Their listings stay hidden; restore any that were fine with restore_item.
 #   reply_to + reply_text: answer a Contact Curbsy message or appeal (its message id, printed below). The reply
 #                 shows in that person's Me tab under "Replies from Curbsy".
+#
+# Free ("comp") Curbsy Plus, no Apple purchase involved (table junk_plus_comps):
+#   comp_find:    a Curbsy name (or the md5 of it in lower case, to keep the name out of this public log).
+#                 Lists matching accounts (user id, sign-in, joined, listings) so you can pick the right one.
+#   comp_grant:   a user id. Gives them Plus for free. Forever, unless comp_days is set.
+#   comp_days:    with comp_grant: how many days it lasts (blank = never runs out).
+#   comp_revoke:  a user id. Takes their free Plus away (a paid Apple subscription is not touched).
+# Every run lists who has free Plus.
 on:
   schedule:
     # 09:00 UTC = 3 AM Central (4 AM in summer), so it's done before the 5 AM Central support review.
@@ -40,6 +48,18 @@ on:
       reply_text:
         description: 'The reply to that message'
         default: ''
+      comp_find:
+        description: 'Free Plus: find accounts by Curbsy name (or md5 of the lower-case name)'
+        default: ''
+      comp_grant:
+        description: 'Free Plus: user id to give free Curbsy Plus'
+        default: ''
+      comp_days:
+        description: 'Free Plus: days it lasts (blank = forever)'
+        default: ''
+      comp_revoke:
+        description: 'Free Plus: user id to take free Plus away from'
+        default: ''
 
 jobs:
   reports:
@@ -53,7 +73,11 @@ jobs:
       UNBAN_USER: ${{ github.event.inputs.unban_user }}
       REPLY_TO: ${{ github.event.inputs.reply_to }}
       REPLY_TEXT: ${{ github.event.inputs.reply_text }}
-      ACTING: ${{ github.event.inputs.hide_item != '' || github.event.inputs.ban_user != '' || github.event.inputs.restore_item != '' || github.event.inputs.unban_user != '' || github.event.inputs.reply_to != '' }}
+      COMP_FIND: ${{ github.event.inputs.comp_find }}
+      COMP_GRANT: ${{ github.event.inputs.comp_grant }}
+      COMP_DAYS: ${{ github.event.inputs.comp_days }}
+      COMP_REVOKE: ${{ github.event.inputs.comp_revoke }}
+      ACTING: ${{ github.event.inputs.hide_item != '' || github.event.inputs.ban_user != '' || github.event.inputs.restore_item != '' || github.event.inputs.unban_user != '' || github.event.inputs.reply_to != '' || github.event.inputs.comp_find != '' || github.event.inputs.comp_grant != '' || github.event.inputs.comp_revoke != '' }}
     steps:
       - name: Take action
         if: ${{ env.ACTING == 'true' }}
@@ -109,6 +133,40 @@ jobs:
             sql "with phones as (update public.junk_devices set banned = false where device_id in (select device_id from public.junk_devices where user_id = '$UNBAN_USER'))
               update public.junk_members set banned_at = null, ban_reason = '', strikes = 0 where user_id = '$UNBAN_USER' returning user_id" | jq -r '.[] | "Unbanned \(.user_id). Restore any listings that were fine with restore_item."'
           fi
+          if [ -n "$COMP_FIND" ]; then
+            # Matches the Curbsy name, or the name from the sign-in (Apple gives it on the first sign-in only).
+            # Prints no names or emails, only enough to tell accounts apart.
+            if [[ "$COMP_FIND" =~ ^[0-9a-fA-F]{32}$ ]]; then
+              match="md5(lower(trim(n))) = '${COMP_FIND,,}'"
+            else
+              name=$(printf '%s' "${COMP_FIND:0:80}" | sed "s/'/''/g")
+              match="lower(trim(n)) = lower(trim('$name'))"
+            fi
+            sql "select u.id as user_id, coalesce(u.raw_app_meta_data->>'provider', '?') as sign_in, u.created_at::date as joined, u.last_sign_in_at::date as last_sign_in,
+                (select count(*) from public.junk_items i where i.owner_id = u.id) as listings,
+                exists (select 1 from public.junk_plus_comps c where c.user_id = u.id) as has_comp
+              from auth.users u left join public.junk_members m on m.user_id = u.id
+              where exists (select 1 from unnest(array[m.name, u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name']) as n where n is not null and $match)
+              order by u.last_sign_in_at desc nulls last" | jq -r '"Accounts found: \(length)", (.[] | "  user id \(.user_id)  signs in with \(.sign_in), joined \(.joined), last sign-in \(.last_sign_in), \(.listings) listing(s)\(if .has_comp then ", HAS FREE PLUS" else "" end)")'
+          fi
+          if [ -n "$COMP_GRANT" ]; then
+            [[ "$COMP_GRANT" =~ $uuid ]] || { echo "comp_grant must be a user id"; exit 1; }
+            if [ -n "$COMP_DAYS" ]; then
+              [[ "$COMP_DAYS" =~ ^[0-9]{1,5}$ ]] || { echo "comp_days must be a number of days"; exit 1; }
+              until="now() + interval '$COMP_DAYS days'"
+            else
+              until="null"
+            fi
+            sql "insert into public.junk_plus_comps (user_id, expires_at, note, granted_at)
+              select id, $until, 'comp_grant ' || to_char(now(), 'YYYY-MM-DD'), now() from auth.users where id = '$COMP_GRANT'
+              on conflict (user_id) do update set expires_at = excluded.expires_at, note = excluded.note, granted_at = now()
+              returning user_id, expires_at" | jq -r 'if length == 0 then "No account with that user id." else (.[] | "Free Curbsy Plus for \(.user_id) \(if .expires_at then "until \(.expires_at)" else "forever" end).") end'
+          fi
+          if [ -n "$COMP_REVOKE" ]; then
+            [[ "$COMP_REVOKE" =~ $uuid ]] || { echo "comp_revoke must be a user id"; exit 1; }
+            sql "delete from public.junk_plus_comps where user_id = '$COMP_REVOKE' returning user_id" | jq -r 'if length == 0 then "That account had no free Plus." else (.[] | "Free Plus taken away from \(.user_id).") end'
+          fi
+          sql "select user_id, expires_at, granted_at::date as granted from public.junk_plus_comps order by granted_at" | jq -r '"Free Curbsy Plus accounts: \(length)", (.[] | "  user id \(.user_id)  since \(.granted), \(if .expires_at then "until \(.expires_at)" else "forever" end)")'
 
       - name: Reports, messages, appeals and blocked accounts
         if: ${{ env.ACTING != 'true' }}

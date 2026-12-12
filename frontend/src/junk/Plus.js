@@ -119,7 +119,12 @@ export function PlusSheet({ reason, onClose }) {
           ))}
         </ul>
         {error && <p className="jk-error">{error}</p>}
-        {plus && plus.plus ? (
+        {plus && plus.plus && plus.comp ? (
+          <>
+            <p className="jk-muted jk-center">{plus.expiresAt ? `Plus is on your account free through ${endDate(plus.expiresAt)}.` : 'Plus is on your account for free. Nothing to pay and nothing renews.'}</p>
+            <button type="button" className="jk-btn jk-btn-primary jk-full" onClick={onClose}>Done</button>
+          </>
+        ) : plus && plus.plus ? (
           <>
             <p className="jk-muted jk-center">Paid through {endDate(plus.expiresAt)}. It renews monthly unless you cancel.</p>
             <button type="button" className="jk-btn jk-full" onClick={() => manageSubscription()}>Manage subscription</button>
