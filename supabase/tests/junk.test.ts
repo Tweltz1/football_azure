@@ -130,6 +130,13 @@ function world(detection: JunkDetection | null = null) {
       return true;
     },
     async reviewedClaims(reviewerId) { return reviews.filter((r) => r.reviewerId === reviewerId).map((r) => r.claimId); },
+    async reviewsBy(reviewerId) { return reviews.filter((r) => r.reviewerId === reviewerId).map((r) => ({ claimId: r.claimId, stars: r.stars })); },
+    async rateSkipped(claimId, reviewerId, stars, at) {
+      const r = reviews.find((x) => x.claimId === claimId && x.reviewerId === reviewerId && x.stars === 0);
+      if (!r) return false;
+      r.stars = stars; r.createdAt = at;
+      return true;
+    },
     async reviewsAbout(subjectId) {
       return reviews.filter((r) => r.subjectId === subjectId && r.stars > 0).reverse().map((r) => ({ reviewerId: r.reviewerId, stars: r.stars }));
     },
@@ -1246,6 +1253,32 @@ test('contact messages come back with their replies', async () => {
 });
 
 // ---- Stars after a pickup ----
+
+test('Me > Rate your recent pickups: lists the last two weeks, and a skipped pickup can still be rated once', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(0.1));
+  await w.call(BOB, 'POST', 'junk/claim/done');
+  const claimId = w.claims[0].id;
+  type Recent = { recent: { claimId: string; role: string; otherName: string; stars: number | null }[] };
+  const recent = async (who: string) => ((await w.call(who, 'GET', 'junk/reviews/recent'))?.body as Recent).recent;
+  assert.deepEqual((await recent(ALICE)).map((p) => [p.claimId, p.role, p.otherName, p.stars]), [[claimId, 'gave', 'Bob', null]]);
+  assert.deepEqual(await recent(CARL), []);
+  // Skipped from the pop-up, then rated later from the Me tab.
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, skip: true }))?.status, 200);
+  assert.equal((await recent(ALICE))[0].stars, 0);
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, skip: true }))?.status, 409);
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, stars: 5 }))?.status, 200);
+  assert.equal((await recent(ALICE))[0].stars, 5);
+  // A real rating is final.
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, stars: 1 }))?.status, 409);
+  const bobCard = ((await w.call(BOB, 'GET', 'junk/member'))?.body as { card: Record<string, unknown> }).card;
+  assert.deepEqual([bobCard.rating, bobCard.ratings], [5, 1]);
+  assert.equal(w.reviews.length, 1);
+  // Gone from the list after two weeks.
+  w.tick(15 * 86_400_000);
+  assert.deepEqual(await recent(ALICE), []);
+});
 
 test('after a pickup both sides can rate each other once, and cards show stars, pickups and badges', async () => {
   const w = world();

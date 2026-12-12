@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SignInPrompt, useJunk } from './JunkApp';
-import { deleteAccount, deleteAppData, deleteSavedSearch, getMember, junkSignOut as signOut, myContactMessages, myItems, savedSearches, setCurbsyName, sendPhoneCode, checkPhoneCode } from './junkApi';
+import { deleteAccount, deleteAppData, deleteSavedSearch, getMember, junkSignOut as signOut, myContactMessages, myItems, recentPickups, savedSearches, setCurbsyName, sendPhoneCode, checkPhoneCode } from './junkApi';
 import { APP_DATA_NOTE, otherAppNames } from '../sharedApps';
 import { ItemCard } from './Browse';
 import { IconBox, IconClose, IconPlus } from './icons';
-import { ContactSheet, MemberBadges, StandingNotice, starsLabel } from './Safety';
+import { ContactSheet, MemberBadges, RateSheet, StandingNotice, starsLabel } from './Safety';
 import { BadgeIcons, BadgeList } from './badges';
 import { setSharesCrops, sharesCrops } from './learning';
 import { AdvertiseSheet, TipSheet } from './Plus';
@@ -83,6 +83,40 @@ function SavedSearches() {
 }
 
 /** "Your name on Curbsy": what neighbors see on listings, messages and trips. */
+const dayLabel = (iso) => {
+  try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (error) { return ''; }
+};
+
+/** Finished pickups from the last two weeks: rate the ones you haven't (or skipped). */
+function RecentPickups() {
+  const [list, setList] = useState(null);
+  const [rating, setRating] = useState(null);
+  const load = () => recentPickups().then((r) => setList((r && r.recent) || [])).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  if (!list || !list.length) return null;
+  return (
+    <>
+      <div className="jk-list-head"><h2>Rate your recent pickups</h2></div>
+      <ul className="jk-saved jk-rate-list">
+        {list.map((p) => (
+          <li key={p.claimId}>
+            {p.photo ? <img className="jk-rate-thumb" src={p.photo} alt="" /> : <span className="jk-rate-thumb"><IconBox size={18} /></span>}
+            <Link to={`/junk/item/${p.itemId}`} className="jk-saved-open">
+              <strong>{p.title}</strong>
+              <small>{p.role === 'gave' ? `${p.otherName} picked it up` : `From ${p.otherName}`} · {dayLabel(p.at)}</small>
+            </Link>
+            {p.stars > 0
+              ? <span className="jk-rate-given" aria-label={`You gave ${p.stars} ${p.stars === 1 ? 'star' : 'stars'}`}>{'★'.repeat(p.stars)}</span>
+              : <button type="button" className="jk-chip" onClick={() => setRating(p)}>Rate</button>}
+          </li>
+        ))}
+      </ul>
+      <p className="jk-muted jk-rate-note">You can rate a pickup for 2 weeks. They won't see which stars you gave.</p>
+      {rating && <RateSheet pickup={rating} onDone={() => { setRating(null); load(); }} />}
+    </>
+  );
+}
+
 function NameSheet({ current, onSaved, onClose }) {
   const [name, setName] = useState(current || '');
   const [busy, setBusy] = useState(false);
@@ -235,6 +269,7 @@ export default function Me() {
       {member && member.card && <BadgeList card={member.card} />}
       <PlusCard />
       <SavedSearches />
+      <RecentPickups />
       <div className="jk-list-head"><h2>Your listings</h2><Link to="/junk/post" className="jk-chip"><IconPlus size={16} /> Post</Link></div>
       {items && items.length === 0 && (
         <div className="jk-empty jk-empty-small">

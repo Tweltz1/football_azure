@@ -1074,3 +1074,11 @@ body.jk-body::before { background: #f5f3ee; }
 }
 @media (prefers-reduced-motion: reduce) { .jk-pr.is-busy .jk-pr-tile { animation-duration: 1.8s; } }
 .jk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Me > Rate your recent pickups ---------- */
+
+.jk-rate-list li { padding-left: 10px; padding-right: 10px; }
+.jk-rate-thumb { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: var(--jk-surface-2); color: var(--jk-ink-3); }
+.jk-rate-list .jk-saved-open { padding: 10px 4px; }
+.jk-rate-given { flex: none; color: #e0a106; letter-spacing: 1px; font-size: 14px; }
+.jk-rate-note { font-size: 13px; margin: 0 0 16px; }
