@@ -1,7 +1,7 @@
 name: Cloudflare rate limit rule (weltzcraft.com)
 # Cloudflare's own per-address limit in front of weltzcraft.com's API routes (the worker's in-memory counts are
 # split across Cloudflare's machines). Free plan: one rule, 10-second window, keyed by address + data center.
-# Webhooks are left out. Safe to run again: it replaces the zone's rate limiting rules with this one.
+# Webhooks are left out. Safe to run again: it replaces the zone's rate limiting rules with this one. (re-run 2026-12-12)
 on:
   push:
     branches: ['claude/*-load']
