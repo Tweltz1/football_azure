@@ -1,0 +1,75 @@
+name: Load test (reads only)
+# Realistic-peak load test of every app's public read paths, from 8 runners (8 network addresses).
+# No sign-ins, no writes, nothing that emails, texts, charges or calls an AI. Results are committed to
+# loadtest-results/ on this branch. Run by pushing scripts/loadtest/** to a claude/*-load branch.
+on:
+  push:
+    branches: ['claude/*-load']
+    paths: ['scripts/loadtest/**', '.github/workflows/load-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      start: ${{ steps.s.outputs.start }}
+    steps:
+      - id: s
+        run: echo "start=$(( ($(date +%s) + 150) * 1000 ))" >> "$GITHUB_OUTPUT"
+  load:
+    needs: setup
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      HOBBY_REF: ${{ secrets.SUPABASE_PROJECT_ID }}
+      TS_REF: ${{ secrets.TALKSHOPS_SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run
+        run: |
+          set -euo pipefail
+          export HOBBY_URL="https://$HOBBY_REF.supabase.co" TS_URL="https://$TS_REF.supabase.co"
+          export HOBBY_ANON=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$HOBBY_REF/api-keys" | jq -r '.[] | select(.name=="anon") | .api_key')
+          echo "::add-mask::$HOBBY_REF"; echo "::add-mask::$TS_REF"
+          echo "my address: $(curl -fsS https://api.ipify.org 2>/dev/null | sed 's/[0-9]*$/x/' || echo '?')"
+          START=${{ needs.setup.outputs.start }} RUNNER=${{ matrix.runner }} OUT=results node scripts/loadtest/run.mjs
+          if [ "${{ matrix.runner }}" = "1" ]; then
+            # After the load stages, so the limit bursts don't mix into the numbers.
+            OUT=results node scripts/loadtest/limits.mjs > /dev/null
+            q() { curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -X POST "https://api.supabase.com/v1/projects/$1/database/query" -d "{\"query\":\"$2\"}"; }
+            {
+              echo "Hobby project database size: $(q "$HOBBY_REF" "select pg_size_pretty(pg_database_size(current_database())) as s" | jq -r '.[0].s') of 500 MB free"
+              echo "Biggest hobby tables:"; q "$HOBBY_REF" "select relname as t, pg_size_pretty(pg_total_relation_size(c.oid)) as s from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','storage','auth') and c.relkind='r' order by pg_total_relation_size(c.oid) desc limit 8" | jq -r '.[] | "  \(.t): \(.s)"'
+              echo "Hobby connections now: $(q "$HOBBY_REF" "select count(*) as n from pg_stat_activity" | jq -r '.[0].n'), max $(q "$HOBBY_REF" "show max_connections" | jq -r '.[0].max_connections')"
+              echo "Talk Shops database size: $(q "$TS_REF" "select pg_size_pretty(pg_database_size(current_database())) as s" | jq -r '.[0].s') of 500 MB free"
+              echo "Auth limits (hobby): $(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$HOBBY_REF/config/auth" | jq -c '{rate_limit_email_sent, rate_limit_otp, rate_limit_verify, rate_limit_token_refresh, rate_limit_anonymous_users, captcha: .security_captcha_enabled}')"
+              echo "Auth limits (Talk Shops): $(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$TS_REF/config/auth" | jq -c '{rate_limit_email_sent, rate_limit_otp, rate_limit_verify, rate_limit_token_refresh, rate_limit_anonymous_users, captcha: .security_captcha_enabled}')"
+            } > results/db.txt 2>&1 || true
+            mkdir -p results/limits && mv results/limits.json results/limits/ 2>/dev/null || true
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: 'r${{ matrix.runner }}', path: results }
+  summary:
+    needs: load
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - name: Add up and save
+        run: |
+          set -euo pipefail
+          mkdir -p merged/limits
+          for d in all/r*; do cp "$d"/*.json merged/ 2>/dev/null || true; cp "$d"/db.txt merged/ 2>/dev/null || true; cp "$d"/limits/*.json merged/limits/ 2>/dev/null || true; done
+          node scripts/loadtest/summary.mjs merged | tee -a "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add loadtest-results && git commit -m "Load test results" && git push
