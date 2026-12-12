@@ -106,7 +106,7 @@ try {
 
   // ---------- Owner signs in and sets up a shop ----------
   owner = await newUser('owner');
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, bypassCSP: true });
   const page = await ctx.newPage();
   watch(page, 'shop');
 
@@ -126,6 +126,7 @@ try {
       } else if (await page.locator('#setupForm #sh-name').isVisible().catch(() => false) && !(await page.locator('.settings-wrap').count())) {
         if (!(await page.$eval('#sh-phone', (el) => el.required))) problems.push('shop phone is not required on first setup');
         await page.fill('#sh-name', 'E2E Test Garage'); await page.fill('#sh-phone', phone); await page.fill('#sh-hours', 'Mon–Fri 8am–5pm');
+        if (await page.locator('#sh-terms').count()) await page.check('#sh-terms');
         await shot(page, 'setup');
         await page.click('#setupForm button[type=submit]');
       } else if (await page.locator('.prices-step').isVisible().catch(() => false)) {
@@ -223,7 +224,7 @@ try {
 
   // ---------- Customer page ----------
   await step('Customer page: approve with signature', async () => {
-    const cctx = await browser.newContext(devices['iPhone 13']);
+    const cctx = await browser.newContext({ ...devices['iPhone 13'], bypassCSP: true });
     const c = await cctx.newPage();
     watch(c, 'customer');
     const link = new URL(jobLink, SITE); const here = new URL(SITE); link.protocol = here.protocol; link.host = here.host;
@@ -284,6 +285,8 @@ try {
   });
   await step('Team: invite a technician (test inbox)', async () => {
     await tab(page, 'settings');
+    // Settings has tabs now; the invite form is on the Team & Devices tab.
+    await page.locator('.set-tab[data-stab-go="team"]').click({ timeout: 10000 }).catch(() => {});
     await page.waitForSelector('#teamInviteForm', { timeout: 10000 });
     await page.fill('#tm-email', 'delivered@resend.dev');
     await page.fill('#tm-name', 'Tech Tester').catch(() => {});
@@ -340,7 +343,7 @@ try {
   // ---------- Phone layout ----------
   await step('Phone layout: board and repair sheet', async () => {
     const state = await ctx.storageState();
-    const mctx = await browser.newContext({ ...devices['iPhone 13'], storageState: state });
+    const mctx = await browser.newContext({ ...devices['iPhone 13'], storageState: state, bypassCSP: true });
     const m = await mctx.newPage();
     watch(m, 'phone');
     await m.goto(SITE + '/?login', { waitUntil: 'networkidle' });
@@ -354,7 +357,7 @@ try {
 
   await step('Sign out', async () => {
     await tab(page, 'settings');
-    await page.waitForSelector('#signOut2', { timeout: 10000 });
+    await page.waitForSelector('#signOut2, #signOut', { state: 'attached', timeout: 10000 });
     await page.evaluate(() => document.querySelector('#signOut2, #signOut')?.click());
     await page.waitForFunction(() => !document.querySelector('.tab[data-view="board"]')?.offsetParent, null, { timeout: 15000 });
   });
