@@ -2414,6 +2414,75 @@ async function curbsyAdReport(request, env) {
   return json(200, { ok: true, sent });
 }
 
+
+// ---- Tracked app links ----------------------------------------------------------------------------------------
+// weltzcraft.com/curbsy/tiktok (and the other links in TRACKED): one short link for a bio or a post. iPhones and iPads go
+// straight to the App Store, everything else to the app's page. Each tap is saved in Supabase table link_taps: which
+// link, when, phone or computer, whether it came from inside the TikTok/Instagram/Facebook app, and whether it
+// looks like a bot (link previews). No IP address is kept: "visitor" is a hash of IP + browser that changes every day,
+// only so one person tapping twice counts once. weltzcraft.com/curbsy/taps shows the counts next to new Curbsy accounts.
+const TRACKED = {
+  '/curbsy/tiktok': { link: 'curbsy-tiktok', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+  '/curbsy/get': { link: 'curbsy-get', ios: 'https://apps.apple.com/app/id6832274125', web: '/curbsy/' },
+};
+const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|go-http|headless|monitor|scan/i;
+function tapInfo(request) {
+  const ua = request.headers.get('User-Agent') || '';
+  const device = /iPhone|iPod/.test(ua) ? 'iphone' : /iPad/.test(ua) ? 'ipad' : /Android/.test(ua) ? 'android' : /Macintosh|Windows|Linux|CrOS/.test(ua) ? 'computer' : 'other';
+  const inApp = /musical_ly|BytedanceWebview|TikTok|trill/i.test(ua) ? 'tiktok' : /Instagram/.test(ua) ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'facebook' : '';
+  return { ua, device, inApp, bot: !ua || BOT_UA.test(ua) };
+}
+async function trackedLink(request, url, env, ctx) {
+  const t = TRACKED[url.pathname.replace(/\/+$/, '')];
+  const info = tapInfo(request);
+  const ios = info.device === 'iphone' || info.device === 'ipad';
+  const to = ios ? t.ios : new URL(t.web + (url.search || ''), url.origin).toString();
+  if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY && request.method === 'GET') {
+    const day = new Date().toISOString().slice(0, 10);
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    const save = sha('wc-tap:' + day + ':' + ip + ':' + info.ua + ':' + env.SUPABASE_SERVICE_KEY).then((h) => sb(env, 'link_taps', {
+      method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ link: t.link, device: info.device, in_app: info.inApp, bot: info.bot, visitor: h.slice(0, 16), source: (url.searchParams.get('from') || '').slice(0, 30) }),
+    })).catch(() => {});
+    if (ctx && ctx.waitUntil) ctx.waitUntil(save); else await save;
+  }
+  return new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+}
+// weltzcraft.com/curbsy/taps: taps on the tracked Curbsy links by day (Central time), and new Curbsy accounts the same days.
+async function tapsPage(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return new Response('Not set up', { status: 503 });
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const [tr, mr] = await Promise.all([
+    sb(env, 'link_taps?select=link,at,device,in_app,bot,visitor&link=like.curbsy-*&at=gte.' + since + '&order=at.desc&limit=20000'),
+    sb(env, 'junk_members?select=joined_at&joined_at=gte.' + since + '&limit=20000'),
+  ]);
+  const taps = tr.ok ? await tr.json() : [];
+  const joins = mr.ok ? await mr.json() : [];
+  const day = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+  const people = taps.filter((x) => !x.bot);
+  const rows = {};
+  const row = (d) => rows[d] || (rows[d] = { people: new Set(), taps: 0, iphone: 0, other: 0, tiktok: 0, joined: 0, bots: 0 });
+  for (const x of taps) {
+    const r = row(day(x.at));
+    if (x.bot) { r.bots++; continue; }
+    r.taps++; r.people.add(x.visitor);
+    if (x.device === 'iphone' || x.device === 'ipad') r.iphone++; else r.other++;
+    if (x.in_app === 'tiktok') r.tiktok++;
+  }
+  for (const m of joins) if (m.joined_at) row(day(m.joined_at)).joined++;
+  const order = Object.keys(rows).sort((a, b) => Date.parse(b + ' 2026') - Date.parse(a + ' 2026'));
+  const uniq = new Set(people.map((x) => x.at.slice(0, 10) + x.visitor)).size;
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Curbsy link taps</title>' +
+    '<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px 60px}h1{font-size:24px;margin:0 0 4px}.big{font-size:34px;font-weight:800;margin:14px 0 0}.mut{opacity:.7;font-size:14px}.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14.5px;margin-top:18px}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid rgba(128,128,128,.3);white-space:nowrap}th:first-child,td:first-child{text-align:left}</style>' +
+    '<h1>Curbsy link taps</h1><p class="mut">weltzcraft.com/curbsy/tiktok, last 30 days. Times are Central.</p>' +
+    '<p class="big">' + uniq + ' ' + (uniq === 1 ? 'person' : 'people') + ' tapped</p><p>' + people.length + ' taps in all, ' + joins.length + ' new Curbsy ' + (joins.length === 1 ? 'account' : 'accounts') + ' (from anywhere).</p>' +
+    '<div class="sc"><table><tr><th>Day</th><th>People</th><th>Taps</th><th>iPhone</th><th>Other</th><th>From TikTok app</th><th>New Curbsy accounts</th></tr>' +
+    (order.length ? order.map((d) => { const r = rows[d]; return '<tr><td>' + esc(d) + '</td><td>' + r.people.size + '</td><td>' + r.taps + '</td><td>' + r.iphone + '</td><td>' + r.other + '</td><td>' + r.tiktok + '</td><td>' + r.joined + '</td></tr>'; }).join('') : '<tr><td colspan="7">No taps yet.</td></tr>') +
+    '</table></div><p class="mut">"People" counts one person once a day (no names, no IP addresses kept). Link previews and bots are left out. iPhone taps go straight to the App Store; Apple doesn\'t say who installed, so compare with new accounts.</p></html>';
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2440,6 +2509,10 @@ export default {
     if (url.pathname === '/live/view' || url.pathname === '/live/view/') {
       const page = await env.ASSETS.fetch(new Request(new URL('/sample', url), request));
       return new Response(page.body, page);
+    }
+    if (TRACKED[url.pathname.replace(/\/+$/, '')]) return trackedLink(request, url, env, ctx);
+    if (url.pathname === '/curbsy/taps' || url.pathname === '/curbsy/taps/') {
+      try { return await tapsPage(env); } catch (e) { return new Response('Something went wrong. Try again in a minute.', { status: 500 }); }
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
     if (url.pathname === '/api/curbsy/advertise') {
