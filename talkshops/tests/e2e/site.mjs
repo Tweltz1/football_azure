@@ -75,6 +75,16 @@ const jobsNow = async () => { const d = (await shopApi(owner.token, 'GET', 'shop
 const clickEl = (page, sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) throw new Error('not found: ' + sel); el.click(); }, sel);
 const browser = await chromium.launch();
 let owner, shopId, jobLink;
+// page.waitForFunction is blocked by the site's CSP (no unsafe-eval); poll with page.evaluate instead.
+async function pollUntil(pg, fn, arg, { timeout = 30000 } = {}) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await pg.evaluate(fn, arg).catch(() => false)) return;
+    if (Date.now() > end) throw new Error('timed out after ' + timeout + ' ms waiting for the page');
+    await pg.waitForTimeout(250);
+  }
+}
+
 try {
   // ---------- Public pages ----------
   const pub = await browser.newPage();
@@ -106,7 +116,7 @@ try {
 
   // ---------- Owner signs in and sets up a shop ----------
   owner = await newUser('owner');
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, bypassCSP: true });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   watch(page, 'shop');
 
@@ -156,7 +166,7 @@ try {
     await page.selectOption('#ci-method', 'staff').catch(() => {});
     await page.fill('#ci-vin', '1HGCM82633A004352');
     await page.click('#ci-vin-go');
-    await page.waitForFunction(() => { const t = document.querySelector('#ci-vin-msg')?.textContent.trim(); return t && !/Looking up/i.test(t); }, null, { timeout: 25000 });
+    await pollUntil(page, () => { const t = document.querySelector('#ci-vin-msg')?.textContent.trim(); return t && !/Looking up/i.test(t); }, null, { timeout: 25000 });
     return (await page.textContent('#ci-vin-msg')) + ' · make=' + (await page.inputValue('#ci-make'));
   });
 
@@ -224,7 +234,7 @@ try {
 
   // ---------- Customer page ----------
   await step('Customer page: approve with signature', async () => {
-    const cctx = await browser.newContext({ ...devices['iPhone 13'], bypassCSP: true });
+    const cctx = await browser.newContext(devices['iPhone 13']);
     const c = await cctx.newPage();
     watch(c, 'customer');
     const link = new URL(jobLink, SITE); const here = new URL(SITE); link.protocol = here.protocol; link.host = here.host;
@@ -300,7 +310,7 @@ try {
     await page.fill('#howtoYear', '2016'); await page.fill('#howtoMake', 'Honda'); await page.fill('#howtoModel', 'Civic');
     await page.fill('#howtoQ', 'Replace the cabin air filter');
     await page.click('#howtoAsk');
-    await page.waitForFunction(() => !document.querySelector('#howtoAsk')?.disabled, null, { timeout: 90000 });
+    await pollUntil(page, () => !document.querySelector('#howtoAsk')?.disabled, null, { timeout: 90000 });
     await shot(page, 'howto-answer');
     const err = await page.locator('#howtoForm ~ * .form-err, .howto .form-err').first().textContent({ timeout: 500 }).catch(() => '');
     if (err) throw new Error(err);
@@ -343,7 +353,7 @@ try {
   // ---------- Phone layout ----------
   await step('Phone layout: board and repair sheet', async () => {
     const state = await ctx.storageState();
-    const mctx = await browser.newContext({ ...devices['iPhone 13'], storageState: state, bypassCSP: true });
+    const mctx = await browser.newContext({ ...devices['iPhone 13'], storageState: state });
     const m = await mctx.newPage();
     watch(m, 'phone');
     await m.goto(SITE + '/?login', { waitUntil: 'networkidle' });
@@ -359,7 +369,7 @@ try {
     await tab(page, 'settings');
     await page.waitForSelector('#signOut2, #signOut', { state: 'attached', timeout: 10000 });
     await page.evaluate(() => document.querySelector('#signOut2, #signOut')?.click());
-    await page.waitForFunction(() => !document.querySelector('.tab[data-view="board"]')?.offsetParent, null, { timeout: 15000 });
+    await pollUntil(page, () => !document.querySelector('.tab[data-view="board"]')?.offsetParent, null, { timeout: 15000 });
   });
 } finally {
   // ---------- Clean up ----------
