@@ -1,0 +1,47 @@
+name: Supabase health check (read-only, one-off)
+
+# Read-only. Counts cron job runs/failures and edge function 4xx/5xx in the last 24h for the hobby
+# project and the Talk Shops project. Prints counts and job/function names only (logs are public).
+on:
+  push:
+    branches: ['claude/project-thread-9kv1ez']
+    paths: ['.github/workflows/health-check-supabase.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
+      TS: ${{ secrets.TALKSHOPS_SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Check
+        run: |
+          q() { curl -sS -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -X POST \
+                  "https://api.supabase.com/v1/projects/$1/database/query" -d "$(jq -n --arg q "$2" '{query:$q}')"; }
+          logs() { curl -sS -G -H "Authorization: Bearer $TOKEN" \
+                  "https://api.supabase.com/v1/projects/$1/analytics/endpoints/logs.all" \
+                  --data-urlencode "sql=$2" \
+                  --data-urlencode "iso_timestamp_start=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)" \
+                  --data-urlencode "iso_timestamp_end=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; }
+          for p in hobby ts; do
+            if [ $p = hobby ]; then REF=$HOBBY; else REF=$TS; fi
+            echo "===== $p"
+            echo "-- project status"
+            curl -sS -H "Authorization: Bearer $TOKEN" "https://api.supabase.com/v1/projects/$REF" | jq -c '{status}'
+            echo "-- cron jobs (active) and last-24h runs"
+            q "$REF" "select j.jobname, j.schedule, j.active, count(d.*) filter (where d.status='succeeded') ok, count(d.*) filter (where d.status<>'succeeded') bad, max(d.start_time) last_run from cron.job j left join cron.job_run_details d on d.jobid=j.jobid and d.start_time > now()-interval '24 hours' group by 1,2,3 order by 1" | jq -c '.[]?' || true
+            echo "-- cron failure reasons (first 80 chars, distinct)"
+            q "$REF" "select j.jobname, left(regexp_replace(d.return_message,'[0-9a-f-]{20,}','<id>','g'),80) msg, count(*) n from cron.job_run_details d join cron.job j using (jobid) where d.start_time > now()-interval '24 hours' and d.status<>'succeeded' group by 1,2 order by 3 desc limit 15" | jq -c '.[]?' || true
+            echo "-- net.http responses last 24h by status (pg_net)"
+            q "$REF" "select status_code, count(*) n from net._http_response where created > now()-interval '24 hours' group by 1 order by 1" | jq -c '.[]?' 2>/dev/null || true
+            echo "-- edge function calls by function and status, last 24h"
+            logs "$REF" "select regexp_extract(r.pathname, '/functions/v1/([^/]+)') fn, resp.status_code code, count(*) n from function_edge_logs cross join unnest(metadata) m cross join unnest(m.request) r cross join unnest(m.response) resp group by fn, code order by fn, code" | jq -c '.result[]?, .error?' || true
+            echo "-- edge function 5xx by path (top 15)"
+            logs "$REF" "select r.pathname path, resp.status_code code, count(*) n from function_edge_logs cross join unnest(metadata) m cross join unnest(m.request) r cross join unnest(m.response) resp where resp.status_code >= 500 group by path, code order by n desc limit 15" | jq -c '.result[]?, .error?' || true
+            echo "-- postgres ERROR count last 24h (top messages, ids stripped)"
+            logs "$REF" "select left(regexp_replace(event_message, '[0-9a-f-]{20,}|[0-9]{3,}', '#', 'g'), 90) msg, count(*) n from postgres_logs cross join unnest(metadata) m cross join unnest(m.parsed) p where p.error_severity in ('ERROR','FATAL','PANIC') group by msg order by n desc limit 15" | jq -c '.result[]?, .error?' || true
+          done
