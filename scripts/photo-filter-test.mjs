@@ -3,7 +3,8 @@
 // (this repo and its run logs are public); images are kept out of the logs and artifacts.
 // CHECK_URL = the photo-check function (local `deno run` or live), CHECK_KEY = the key it expects.
 // With SUPABASE_URL + SERVICE_KEY + ANON_KEY + SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID it also runs the full
-// chat flow on the live server: a throwaway account sends one safe and one explicit photo to a throwaway league.
+// chat flow on the live server: a throwaway account sends one safe and one explicit photo to a throwaway league,
+// then uploads the same two as Curbsy listing photos.
 import fs from 'node:fs';
 import { jpegSize } from '../supabase/functions/_shared/jpegSize.ts';
 
@@ -127,6 +128,16 @@ if (SUPABASE_URL && SERVICE_KEY && ANON_KEY) {
     await sleep(1200);
     if (samples.unsafe) { r = await call('POST', `/${leagueId}/chat/photo`, { image: b64(samples.unsafe), w: 1280, h: 960 }); say('explicit photo is refused', r.status === 400, `HTTP ${r.status} ${typeof r.data === 'string' ? r.data : ''}`); }
     r = await call('DELETE', `/${leagueId}`); say('test league deleted', r.status === 200);
+    // Curbsy listing photos go through the same filter (api/junk/photos).
+    const junk = async (method, path, body) => {
+      const x = await fetch(`${SUPABASE_URL}/functions/v1/api/junk/${path}`, { method, headers: { Authorization: `Bearer ${token}`, apikey: ANON_KEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      const text = await x.text(); let data; try { data = JSON.parse(text); } catch { data = text; }
+      return { status: x.status, data };
+    };
+    await junk('POST', 'terms', { agree: true });
+    if (samples.safe) { r = await junk('POST', 'photos', { image: b64(samples.safe) }); say('Curbsy: safe photo uploads', r.status === 200 && !!r.data?.path, `HTTP ${r.status} ${typeof r.data === 'string' ? r.data : ''}`); }
+    if (samples.unsafe) { r = await junk('POST', 'photos', { image: b64(samples.unsafe) }); say('Curbsy: explicit photo is refused', r.status === 422, `HTTP ${r.status} ${typeof r.data === 'string' ? r.data : ''}`); }
+    r = await junk('DELETE', 'account'); say('Curbsy: test account and its photos deleted', r.status === 200, `HTTP ${r.status}`);
   } catch (e) { say('chat flow', false, e.message); }
   finally {
     if (SUPABASE_ACCESS_TOKEN && SUPABASE_PROJECT_ID) {

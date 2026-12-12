@@ -19,6 +19,7 @@ import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText,
 import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
 import type { DeviceChecker } from './junkDeviceCheck.ts';
 import { editBlock, keepOriginal, UNSENT_TEXT, unsendBlock } from './chatEdits.ts';
+import { jpegSize } from './jpegSize.ts';
 
 export const JUNK_CATEGORIES = [
   'furniture', 'appliances', 'electronics', 'home', 'kids', 'clothing', 'books', 'sports', 'tools', 'garden',
@@ -246,10 +247,15 @@ export interface JunkDetection {
 
 export interface JunkDetector { detect(jpegBase64: string): Promise<JunkDetection> }
 
+/** Our own free nudity/sexual photo filter (the photo-check function, NudeNet + NSFWJS; see photoVerdict.ts). */
+export interface JunkPhotoCheck { check(jpeg: Uint8Array): Promise<'ok' | 'blocked'> }
+
 export interface JunkDeps extends PlusDeps {
   store: JunkStore;
   photos: JunkPhotos;
   detector: JunkDetector | null;
+  /** Every uploaded photo goes through it before it is saved; null skips it (tests, local runs). */
+  photoCheck?: JunkPhotoCheck | null;
   /** Deletes the sign-in account itself (the user's data is removed first). */
   deleteAccount: (userId: string) => Promise<void>;
   /** Texts phone codes (Twilio Verify); null keeps the phone check switched off. */
@@ -267,6 +273,8 @@ const AUTO_MESSAGE = /\(sent by Curbsy\)\s*$/i;
 
 export const MAX_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 2_500_000;
+/** Longest side the photo filter takes (every Curbsy build sends 1280 px). */
+export const PHOTO_MAX_SIDE = 1300;
 export const UPLOADS_PER_DAY = 60;
 /** Photo uploads a day for new accounts (3 listings of up to 6 photos, plus a few retakes). */
 export const NEW_UPLOADS_PER_DAY = 24;
@@ -1134,6 +1142,18 @@ export async function junkRoute(
       return { status: 429, body: 'That\'s a lot of photos today. Try again tomorrow.' };
     }
     const path = `${me}/${ctx.newId().toLowerCase()}.jpg`;
+    if (deps.photoCheck) {
+      const size = jpegSize(jpeg);
+      if (size && Math.max(size.w, size.h) > PHOTO_MAX_SIDE) return bad('That photo is too big. Try another one.');
+      // Counted before the check, so refused photos use up the day's uploads too (no retrying forever).
+      await store.logUpload(me, path, nowIso);
+      const verdict = await deps.photoCheck.check(jpeg).catch((error) => { ctx.log.warn('junk: photo check failed', error); return null; });
+      if (verdict === null) return { status: 502, body: 'The photo check isn\'t answering. Try again in a minute.' };
+      if (verdict === 'blocked') {
+        ctx.log.warn(`junk: photo blocked by the filter for ${me}`);
+        return { status: 422, body: 'This photo can\'t be posted on Curbsy. Try a photo of just the item.' };
+      }
+    }
     let detected: JunkDetection | null = null;
     // Gemini naming is off for Curbsy (Tyler chose free on-phone naming, 2026-11-09); deps.detector is null in the api.
     if (body.detect === true && deps.detector) {
@@ -1147,7 +1167,7 @@ export async function junkRoute(
       }
     }
     await photos.put(path, jpeg);
-    await store.logUpload(me, path, nowIso);
+    if (!deps.photoCheck) await store.logUpload(me, path, nowIso);
     return ok({ path, url: photos.url(path), detected });
   }
 

@@ -220,7 +220,7 @@ export const SAFETY_RULES: SafetyRule[] = [
 ];
 
 /** Rules that also apply to private chat messages (the rest only matter for public listings). */
-export const CHAT_RULES = ['hate', 'money'];
+export const CHAT_RULES = ['hate', 'money', 'adult'];
 
 // Look-alike characters inside a word ("w33d", "p0rn", "c@nnabis"). Only these, so "cat5" or "2x4" stay as they are.
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '@': 'a', '$': 's' };
