@@ -71,18 +71,15 @@ export default function Home() {
       ? sorted.map((tote) => ({ tote, matches: [] }))
       : sorted
       .map((tote) => {
+        const context = [tote.name, tote.location, tote.notes].join(" ").toLowerCase();
+        const missing = words.filter((word) => !context.includes(word));
         const matches = tote.items
-          .filter((i) => i.name.toLowerCase().includes(q))
-          .map((i) => i.name);
-        const hit =
-          matches.length > 0 ||
-          tote.name.toLowerCase().includes(q) ||
-          tote.location.toLowerCase().includes(q) ||
-          tote.notes.toLowerCase().includes(q) ||
-          (words.length > 1 && tote.items.some((item) => {
-            const context = [tote.name, tote.location, tote.notes, item.name].join(" ").toLowerCase();
-            return words.every((word) => context.includes(word));
-          }));
+          .filter((item) => {
+            const name = item.name.toLowerCase();
+            return name.includes(q) || (missing.length > 0 && missing.every((word) => name.includes(word)));
+          })
+          .map((item) => item.name);
+        const hit = matches.length > 0 || missing.length === 0;
         return hit ? { tote, matches } : null;
       })
       .filter((r): r is Row => r !== null);
