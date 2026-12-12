@@ -111,3 +111,16 @@ export function checkApi(limiter: Limiter, ip: string, userId: string | null, me
 export function tooMany(v: NonNullable<Verdict>, headers: Record<string, string> = {}): Response {
   return new Response(v.message, { status: 429, headers: { ...headers, 'Retry-After': String(v.retryAfter), 'Content-Type': 'text/plain; charset=utf-8' } });
 }
+
+/** Which database-backed limit a request also needs (chat messages and reports), or null. */
+export function dbRule(method: string, path: string): { kind: string; seconds: number; max: number; message: string } | null {
+  if (method !== 'POST') return null;
+  const segs = path.split('/');
+  if (segs.includes('report') || segs.includes('reports') || /(^|\/)report(-|$)/.test(path)) {
+    return { kind: 'report', seconds: 3600, max: API_RULES.userReports.max, message: "That's a lot of reports. We'll look at the ones you sent. Try again later." };
+  }
+  if ((segs.includes('chat') || segs.includes('messages') || segs.includes('message')) && !/(unsend|edit|delete|read|seen)$/.test(path)) {
+    return { kind: 'chat', seconds: 60, max: API_RULES.userChat.max, message: 'Slow down a little. Try sending again in a minute.' };
+  }
+  return null;
+}
