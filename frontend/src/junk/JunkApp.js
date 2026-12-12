@@ -1,14 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { signIn, useAuth } from '../AuthContext';
-import { clockTime, distanceLabel, lastSpot, locate } from './device';
+import { NO_SPOT_START, clockTime, distanceLabel, inJunkApp, lastSpot, locate, locationStatus, openAppSettings, pickedSpot } from './device';
+import { PinPickerSheet, pickOnPhone } from './PinPicker';
 import { getMember, getPlus, inbox as fetchInbox, myClaim, pendingReviews, setTermsPrompt } from './junkApi';
 import { RateSheet, TermsSheet } from './Safety';
 import { onAlertOpen, onStoreUpdates, refreshAlerts, syncPurchases } from './store';
 import { PlusSheet } from './Plus';
 import { LovingPrompt } from './loving';
 import { refreshTripToken, startTrip, stopTrip } from './trip';
-import { IconBack, IconCar, IconChat, IconClose, IconGrid, IconMegaphone, IconPlus, IconUser } from './icons';
+import { IconBack, IconCar, IconChat, IconClose, IconGrid, IconMegaphone, IconPin, IconPlus, IconUser } from './icons';
 import Browse from './Browse';
 import ItemPage from './ItemPage';
 import PostItem from './PostItem';
@@ -27,6 +28,30 @@ const RADIUS_KEY = 'junk.radiusMi';
 const readRadius = () => {
   try { return Number(window.localStorage.getItem(RADIUS_KEY)) || 10; } catch (error) { return 10; }
 };
+
+// Location is off for Curbsy. iPhone only shows its own "Allow location?" question once, so after "Don't Allow"
+// this sheet sends people to Curbsy's page in Settings, or lets them pick their area on the map instead.
+function LocationSheet({ onSettings, onMap, onClose }) {
+  const app = inJunkApp();
+  return (
+    <div className="jk-sheet-backdrop" role="presentation" onClick={onClose}>
+      <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Turn on location" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onClose} aria-label="Close"><IconClose /></button>
+        <div className="jk-sheet-mark" aria-hidden="true"><IconPin size={26} /></div>
+        <h2>Turn on location</h2>
+        <p className="jk-muted">
+          {app ? 'Curbsy uses your location to place your pickup pin and show free stuff near you. Your iPhone only asks once, so turn it on in Settings: tap Location, then While Using the App.'
+            : 'Curbsy uses your location to place your pickup pin and show free stuff near you. Allow location for this site in your browser settings.'}
+        </p>
+        <div className="jk-location-actions">
+          {app && <button type="button" className="jk-btn jk-btn-primary jk-full" onClick={onSettings}>Open Settings</button>}
+          <button type="button" className={`jk-btn${app ? '' : ' jk-btn-primary'} jk-full`} onClick={onMap}>Pick my area on the map</button>
+          <button type="button" className="jk-link" onClick={onClose}>Not now</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function SignInSheet({ reason, onClose }) {
   return (
@@ -143,6 +168,9 @@ function Shell() {
   const [spot, setSpot] = useState(lastSpot);
   const [spotError, setSpotError] = useState('');
   const [locating, setLocating] = useState(false);
+  const [spotDenied, setSpotDenied] = useState(false);
+  const [locationAsk, setLocationAsk] = useState(false); // the "Turn on location" sheet
+  const [areaPicking, setAreaPicking] = useState(null); // web map sheet for "Pick my area"
   const [radiusMi, setRadiusMiState] = useState(readRadius);
   const [signInReason, setSignInReason] = useState(null);
   const [unread, setUnread] = useState(0);
@@ -199,14 +227,52 @@ function Shell() {
     setSpotError('');
     try {
       setSpot(await locate());
+      setSpotDenied(false);
+      setLocationAsk(false);
+      return true;
     } catch (error) {
       setSpotError(error.message);
+      setSpotDenied(!!error.denied);
+      return false;
     } finally {
       setLocating(false);
     }
   }, []);
 
   useEffect(() => { refreshSpot(); }, [refreshSpot]);
+
+  // "Turn on location" buttons: the iPhone's own question if it hasn't been asked yet, otherwise our sheet
+  // with Open Settings (iOS never asks again after "Don't Allow").
+  const askLocation = useCallback(async () => {
+    const status = await locationStatus();
+    if (status === 'denied') { setLocationAsk(true); return false; }
+    return refreshSpot();
+  }, [refreshSpot]);
+
+  // Location off: pick your area on the map instead (search a town or address). Resolves the spot or null.
+  const chooseArea = useCallback(async () => {
+    setLocationAsk(false);
+    const start = spot ? { lat: spot.lat, lng: spot.lng } : NO_SPOT_START;
+    const picked = await pickOnPhone({ start, mode: 'area', placeName: '' });
+    if (picked === 'web') { setAreaPicking({ start }); return null; }
+    if (!picked) return null;
+    const next = pickedSpot(picked);
+    setSpot(next);
+    setSpotError('');
+    return next;
+  }, [spot]);
+
+  // Back from Settings with location turned on: use it straight away.
+  const usingPicked = !spot || !!spot.picked;
+  useEffect(() => {
+    if (!usingPicked) return undefined;
+    const onShow = async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (await locationStatus() === 'granted') refreshSpot();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [usingPicked, refreshSpot]);
 
   // The site's dark page background would show when iOS bounces past the top or bottom,
   // and the strip behind the clock, so both match the Junk App (see body.jk-body in junk.css).
@@ -292,11 +358,11 @@ function Shell() {
   }, [tripOpen, refreshTrip]);
 
   const value = useMemo(() => ({
-    me, authLoading: loading, spot, spotError, locating, refreshSpot, radiusMi, setRadiusMi,
+    me, authLoading: loading, spot, spotError, spotDenied, locating, refreshSpot, askLocation, chooseArea, radiusMi, setRadiusMi,
     askSignIn: (reason) => setSignInReason(reason || ''), refreshUnread, trip, setTrip, refreshTrip,
     plus, setPlus, refreshPlus, askPlus: (reason) => setPlusReason(reason || ''),
     maxMiles: (plus && plus.maxMiles) || 25, askTerms,
-  }), [askTerms, me, loading, spot, spotError, locating, refreshSpot, radiusMi, refreshUnread, trip, refreshTrip, plus, refreshPlus]);
+  }), [askTerms, me, loading, spot, spotError, spotDenied, locating, refreshSpot, askLocation, chooseArea, radiusMi, refreshUnread, trip, refreshTrip, plus, refreshPlus]);
 
   const showTrip = trip && trip.claim && dismissedTrip !== trip.claim.id ? trip : null;
 
@@ -320,7 +386,16 @@ function Shell() {
         {plusReason !== null && <PlusSheet reason={plusReason} onClose={() => setPlusReason(null)} />}
         {terms && <TermsSheet updated={terms.updated} onDone={() => closeTerms(true)} onCancel={() => closeTerms(false)} />}
         {legal && <LegalPanel src={legal} onClose={closeLegal} />}
-        <LovingPrompt blocked={signInReason !== null || plusReason !== null || !!legal || !!terms || toRate.length > 0} />
+        {locationAsk && (
+          <LocationSheet onClose={() => setLocationAsk(false)} onMap={chooseArea}
+            onSettings={() => { setLocationAsk(false); openAppSettings(); }} />
+        )}
+        {areaPicking && (
+          <PinPickerSheet start={areaPicking.start} mode="area" placeName=""
+            onCancel={() => setAreaPicking(null)}
+            onDone={(r) => { setSpot(pickedSpot(r)); setSpotError(''); setAreaPicking(null); }} />
+        )}
+        <LovingPrompt blocked={locationAsk || !!areaPicking || signInReason !== null || plusReason !== null || !!legal || !!terms || toRate.length > 0} />
         {me && toRate.length > 0 && !signInReason && plusReason === null && !legal && !terms && (
           <RatePrompt pickup={toRate[0]} onDone={(id) => setToRate((list) => list.filter((p) => p.claimId !== id))} />
         )}

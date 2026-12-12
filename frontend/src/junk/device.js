@@ -17,13 +17,57 @@ const saveSpot = (s) => {
   try { window.localStorage.setItem(LAST_SPOT, JSON.stringify(s)); } catch (error) { /* private mode */ }
 };
 
-/** Where the phone is: { lat, lng }. Uses the app's native location when it has it. */
-export async function locate() {
-  const native = typeof window !== 'undefined' && window.Capacitor?.Plugins?.Geolocation;
+const geo = () => (typeof window !== 'undefined' && window.Capacitor?.Plugins?.Geolocation) || null;
+const OFF_TEXT = 'Location is off for Curbsy. Turn it on in Settings to see free stuff near you.';
+const denied = () => Object.assign(new Error(OFF_TEXT), { denied: true });
+
+/**
+ * Has Curbsy been allowed location? 'granted', 'prompt' (never asked, so iOS will show its own question),
+ * 'denied' (iOS won't ask again: only Settings can turn it back on) or 'unknown'.
+ */
+export async function locationStatus() {
+  const native = geo();
   if (native) {
     try {
       const perm = await native.checkPermissions();
-      if (perm.location !== 'granted') await native.requestPermissions({ permissions: ['location'] });
+      if (perm.location === 'granted') return 'granted';
+      if (perm.location === 'denied') return 'denied';
+      return 'prompt';
+    } catch (error) {
+      // Location Services are off for the whole phone: also a Settings job.
+      return 'denied';
+    }
+  }
+  try {
+    const perm = await navigator.permissions?.query({ name: 'geolocation' });
+    if (perm && perm.state) return perm.state;
+  } catch (error) { /* not supported */ }
+  return 'unknown';
+}
+
+/** Opens Curbsy's own page in the iPhone Settings app (Location, Notifications…). */
+export async function openAppSettings() {
+  const plugin = typeof window !== 'undefined' && window.Capacitor?.Plugins?.ZoneMap;
+  try {
+    if (plugin && plugin.openSettings) { await plugin.openSettings(); return true; }
+  } catch (error) { /* older build: try the link */ }
+  if (inJunkApp()) { window.location.href = 'app-settings:'; return true; }
+  return false;
+}
+
+/** Where the phone is: { lat, lng }. Uses the app's native location when it has it. Throws error.denied when location is off. */
+export async function locate() {
+  const native = geo();
+  if (native) {
+    let perm = null;
+    try {
+      perm = await native.checkPermissions();
+      if (perm.location !== 'granted' && perm.location !== 'denied') perm = await native.requestPermissions({ permissions: ['location'] });
+    } catch (error) {
+      throw denied(); // Location Services are off for the whole phone.
+    }
+    if (perm && perm.location === 'denied') throw denied();
+    try {
       const pos = await native.getCurrentPosition({ enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
       const spot = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       saveSpot(spot);
@@ -35,15 +79,23 @@ export async function locate() {
   if (!navigator.geolocation) throw new Error('This device can\'t share its location.');
   const pos = await new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, (err) => {
-      reject(new Error(err && err.code === 1
-        ? 'Location is off for Curbsy. Turn it on in Settings to see free stuff near you.'
-        : 'Couldn\'t find your location. Try again.'));
+      reject(err && err.code === 1 ? denied() : new Error('Couldn\'t find your location. Try again.'));
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
   });
   const spot = { lat: pos.coords.latitude, lng: pos.coords.longitude };
   saveSpot(spot);
   return spot;
 }
+
+/** An area picked on the map by someone with location off. Remembered like a real spot, marked picked. */
+export function pickedSpot(s) {
+  const spot = { lat: s.lat, lng: s.lng, picked: true };
+  saveSpot(spot);
+  return spot;
+}
+
+/** Where the map starts when we know nothing: the middle of the US, zoomed out, with search to find your town. */
+export const NO_SPOT_START = { lat: 39.5, lng: -98.35, wide: true };
 
 const MAX_SIDE = 1280;
 

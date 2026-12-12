@@ -594,6 +594,8 @@
 .jk-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .jk-location-note { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--jk-accent-soft); color: var(--jk-ink); font-size: 14px; }
 .jk-location-note svg { flex: none; color: var(--jk-accent); margin-top: 1px; }
+.jk-location-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
+.jk-location-actions .jk-link { padding: 6px 12px; }
 .jk-form-actions { position: sticky; bottom: calc(var(--jk-safe-bottom) + 12px); }
 
 /* ---------- Messages ---------- */
