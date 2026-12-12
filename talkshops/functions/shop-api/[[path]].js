@@ -1,5 +1,9 @@
+import { limit } from "../_limit.js";
+
 // Forward shop requests through the site. The upstream API still verifies the user token.
 export async function onRequest({ request, env }) {
+  const limited = limit("shop", request);
+  if (limited) return limited;
   const incoming = new URL(request.url);
   const path = incoming.pathname.slice("/shop-api/".length);
   if (!path.startsWith("shop/") || !/^[a-zA-Z0-9_/-]+$/.test(path) || path.includes("..")) {

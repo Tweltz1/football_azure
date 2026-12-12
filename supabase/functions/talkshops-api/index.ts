@@ -11,6 +11,7 @@ import { confirmBySms, createSmsSender, runCron, shopRoute, stopReminders, strip
 import { incomingSms, incomingTelnyxSms } from '../_shared/shopSms.ts';
 import { createStripe } from '../_shared/shopPlans.ts';
 import { geminiNarrator, DEFAULT_GEMINI_MODEL } from '../api/narrator.ts';
+import { checkApi, clientIp, Limiter, MINUTE, tooMany } from '../api/rateLimit.ts';
 import { geminiDamageFinder } from '../_shared/shopDamage.ts';
 import { HOWTO_SCHEMA } from '../_shared/shopHowTo.ts';
 import { geminiPriceReader } from '../_shared/shopPriceImport.ts';
@@ -129,8 +130,22 @@ function withCors(req: Request, res: Response): Response {
   }
 }
 
+// Request limits kept in memory (../api/rateLimit.ts). The talkshops.app proxy (talkshops/functions/*-api) has its
+// own per-visitor limits; calls through it arrive here from Cloudflare's addresses, so the per-address limits
+// here are only flood guards and per-person limits do the real work. Webhooks and the timer are never limited.
+const limiter = new Limiter();
+const TS_IP_FLOOD = { max: 3000, windowMs: MINUTE };
+const TS_IP_ANON_WRITES = { max: 600, windowMs: MINUTE };
+const UNLIMITED = new Set(['shop/incoming-sms', 'shop/cron', 'shop/stripe-webhook', 'health']);
+
 async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const ip = clientIp(req);
+  const limitPath = new URL(req.url).pathname.replace(/^\/(functions\/v1\/)?api\/?/, '');
+  if (!UNLIMITED.has(limitPath)) {
+    const flood = limiter.take('ip:' + ip, TS_IP_FLOOD);
+    if (flood) return tooMany({ retryAfter: flood, message: 'Too many requests. Wait a minute and try again.' }, corsHeaders);
+  }
 
   const url = new URL(req.url);
   // Requests arrive as /api/<route> (the function name, then the route the app asked for).
@@ -193,6 +208,13 @@ async function handleRequest(req: Request): Promise<Response> {
 
   try {
     const user = await getSignedInUser(req);
+    if (user) {
+      const busy = checkApi(limiter, ip, user.id, req.method, path);
+      if (busy) return tooMany(busy, corsHeaders);
+    } else if (req.method !== 'GET') {
+      const w = limiter.take('aw:' + ip, TS_IP_ANON_WRITES);
+      if (w) return tooMany({ retryAfter: w, message: 'Too many requests. Wait a minute and try again.' }, corsHeaders);
+    }
     // Talk Shops routes only read the fields below; the hobby-app stores are not part of this project.
     const ctx = {
       log,
