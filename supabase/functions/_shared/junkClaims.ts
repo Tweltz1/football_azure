@@ -225,8 +225,13 @@ export function newClaim(f: { id: string; itemId: string; ownerId: string; claim
   return holdClaim(claim, f.holdMin, f.now, f.maxHoldMin ?? HOLD_MAX_MIN) ?? claim;
 }
 
-/** Getting closer, holding steady, or drifting away, from the last two readings we judge on. */
-const trend = (c: JunkClaim) => (c.lastKm <= c.bestKm + 0.05 ? 'closer' : c.lastKm > c.bestKm + 0.5 ? 'away' : 'steady');
+/**
+ * Getting closer, holding steady, or drifting away, from the last two readings we judge on. 'not_started' until they've
+ * actually got closer since the trip began (before that, the closest they've been is simply where they started, which
+ * used to read as "getting closer" to the poster while the claimer hadn't left).
+ */
+const trend = (c: JunkClaim) => (c.status === 'active' && !movedYet(c) ? 'not_started'
+  : c.lastKm <= c.bestKm + 0.05 ? 'closer' : c.lastKm > c.bestKm + 0.5 ? 'away' : 'steady');
 
 /** What each person may see about a claim. */
 export function claimOut(c: JunkClaim, me: string | null, now?: Date) {

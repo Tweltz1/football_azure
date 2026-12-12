@@ -12,7 +12,7 @@ import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, Ic
 import { FOUNDER_SLOTS } from './badges';
 import { HaulerCard } from './Plus';
 
-const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away' };
+const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away', not_started: 'hasn\'t headed out yet' };
 /** Close enough to the item to tap "Got it" (the server agrees at 0.6 km). */
 const NEAR_KM = 0.6;
 /** "Hold it for me" choices, in minutes (on your own, up to 30 minutes after the claim in all). */
