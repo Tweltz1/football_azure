@@ -3,9 +3,6 @@
 name: Talk Shops end-to-end check
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-9kv1ez-ts-e2e']
-    paths: ['talkshops/tests/e2e/site.mjs']
 permissions:
   contents: read
 concurrency: talkshops-e2e
