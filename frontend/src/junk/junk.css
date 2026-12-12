@@ -1042,3 +1042,6 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-founder-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; font-size: 14px; }
 .jk-founder-note svg { color: var(--jk-accent); flex: none; margin-top: 1px; }
 .jk-member strong + .jk-badge-icons { margin-left: -4px; }
+.jk-badge-plus { color: var(--jk-ink); }
+.jk-plus-mark { stroke: var(--jk-free); }
+@media (prefers-color-scheme: dark) { .jk-plus-mark { stroke: var(--jk-bg); } }

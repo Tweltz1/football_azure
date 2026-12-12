@@ -1,6 +1,14 @@
 import React from 'react';
 import { IconGift, IconHeart, IconShield, IconSprout, IconStar } from './icons';
 
+/** The "+" for Curbsy Plus members: a small filled square with a plus, like the Plus card's dark label. */
+const IconPlusBadge = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" />
+    <path d="M12 7v10M7 12h10" className="jk-plus-mark" strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+);
+
 // Badges the server hands out (supabase/functions/_shared/junk.ts: FOUNDER_SLOTS, GIVER_LEVELS). The app only shows them.
 export const GIVER_LEVELS = [
   { level: 1, name: 'Giver', at: 5, Icon: IconGift },
@@ -16,6 +24,7 @@ const giveaways = (n) => `${n} ${n === 1 ? 'giveaway' : 'giveaways'}`;
 export function earnedBadges(card) {
   if (!card) return [];
   const out = [];
+  if (card.plus) out.push({ key: 'plus', name: 'Curbsy Plus member', Icon: IconPlusBadge });
   if (card.founderNo) out.push({ key: 'founder', name: `Founder #${card.founderNo}`, Icon: IconSprout });
   const level = GIVER_LEVELS.find((g) => g.level === card.giverLevel);
   if (level) out.push({ key: `giver-${level.level}`, name: level.name, Icon: level.Icon });
@@ -47,6 +56,12 @@ export function BadgeList({ card }) {
     <section className="jk-badges">
       <div className="jk-list-head"><h2>Badges</h2></div>
       <ul>
+        {card.plus ? (
+          <li>
+            <span className="jk-badge-icon jk-badge-plus"><IconPlusBadge size={20} /></span>
+            <span><strong>Curbsy Plus</strong><small>Shows while your Plus is on.</small></span>
+          </li>
+        ) : null}
         {card.founderNo ? (
           <li>
             <span className="jk-badge-icon jk-badge-founder"><IconSprout size={20} /></span>
