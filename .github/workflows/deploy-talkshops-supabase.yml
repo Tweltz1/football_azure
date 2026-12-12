@@ -15,6 +15,7 @@ on:
       - "supabase/functions/_shared/**"
       - "supabase/functions/api/supabaseAdapters.ts"
       - "supabase/functions/api/narrator.ts"
+      - "supabase/functions/api/rateLimit.ts"
       - ".github/workflows/deploy-talkshops-supabase.yml"
   pull_request:
     paths:
@@ -70,7 +71,7 @@ jobs:
           mkdir -p talkshops/supabase/functions/api
           cp -r supabase/functions/_shared talkshops/supabase/functions/_shared
           cp supabase/functions/talkshops-api/index.ts talkshops/supabase/functions/api/index.ts
-          cp supabase/functions/api/supabaseAdapters.ts supabase/functions/api/narrator.ts talkshops/supabase/functions/api/
+          cp supabase/functions/api/supabaseAdapters.ts supabase/functions/api/narrator.ts supabase/functions/api/rateLimit.ts talkshops/supabase/functions/api/
       - name: Link project
         if: steps.secrets.outputs.ready == 'true'
         run: supabase link --workdir talkshops --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
@@ -118,6 +119,8 @@ jobs:
         run: |
           # Site URL and redirect list always; Resend SMTP when its key is set; Google sign-in when its client is set.
           BODY=$(jq -n '{site_url: "https://talkshops.app", uri_allow_list: "https://talkshops.app/**,https://*.talkshops.pages.dev/**"}')
+          # Sign-in request limits per network address per 5 minutes (codes, verifications, guest sign-ups).
+          BODY=$(echo "$BODY" | jq '. + {rate_limit_otp: 20, rate_limit_verify: 30, rate_limit_anonymous_users: 30, rate_limit_token_refresh: 150}')
           # The sign-up confirmation email, in the same look as the app's other emails (replaces Supabase's stock template).
           BODY=$(echo "$BODY" | jq --rawfile html talkshops/supabase/email-confirm.html '. + {mailer_subjects_confirmation: "Confirm your email to open your Talk Shops account", mailer_templates_confirmation_content: $html}')
           if [ -n "$RESEND_API_KEY" ]; then
