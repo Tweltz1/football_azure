@@ -33,3 +33,8 @@ jobs:
           if [ "$(echo "$r" | jq -r .success)" != "true" ]; then
             echo "::warning::Cloudflare refused the rule. The token probably lacks Zone > Zone WAF > Edit (or Account Rulesets). Worker limits still apply."
           fi
+      - name: Check the rule answers 429 (one address, 120 quick calls)
+        run: |
+          sleep 30
+          seq 120 | xargs -P 20 -I{} curl -s -o /dev/null -w "%{http_code}\n" https://weltzcraft.com/api/app-versions | sort | uniq -c
+          echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://weltzcraft.com/)"
