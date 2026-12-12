@@ -12,7 +12,7 @@ const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submi
 const PLAN = [
   // 2026-12-12 round (Tyler 2026-12-11 23:50Z "Yes do the new update"): swap: true pulls a version that is waiting
   // with an older build, attaches the newest build and resubmits (restarts Apple's queue; Tyler OK'd that).
-  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.3', min: 150, replaceWhatsNew: true, swap: true,
+  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.3', min: 158, replaceWhatsNew: true, swap: true,
     whatsNew: [
       'New in this update:',
       '- Requests: ask neighbors for something you need, and if you have it, tap I have this to start a chat.',
@@ -21,6 +21,7 @@ const PLAN = [
       '- Local businesses can sign up in the app to advertise.',
       '- Delete just your Curbsy data and stay signed in to our other apps, or delete everything.',
       '- Curbsy Plus: try your first month for $2.99.',
+      '- Location off? Curbsy now takes you to Settings, and you can drop your pickup pin by hand.',
       '- Updated terms, clearer reporting, and small fixes.',
     ].join('\n') },
   { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.3', min: 154, replaceWhatsNew: true, swap: true,
