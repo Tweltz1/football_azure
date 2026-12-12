@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BadgeIcons, badgeNames } from './badges';
 import { agreeToTerms, appealCurbsy, contactCurbsy, rateMember } from './junkApi';
 import { setSharesCrops } from './learning';
 import { IconClose, IconPin } from './icons';
@@ -251,10 +252,11 @@ export function MemberCard({ name, owner }) {
     <div className="jk-member">
       <div className="jk-avatar jk-avatar-sm" aria-hidden="true">{(name || '?').slice(0, 1).toUpperCase()}</div>
       <div>
-        <strong>{name}</strong>
+        <strong>{name}</strong><BadgeIcons card={owner} />
         <MemberBadges card={owner} />
         <p className="jk-muted">
           {[
+            ...badgeNames(owner),
             hasPickups ? starsLabel(owner) : null,
             hasPickups ? pickupsLabel(owner.pickups) : null,
             `${owner.given} given away`,
@@ -272,7 +274,7 @@ export function TrustLine({ card }) {
   if (!card) return null;
   return (
     <span className="jk-trust-line">
-      {starsLabel(card)} · {pickupsLabel(card.pickups || 0)}
+      <BadgeIcons card={card} size={14} />{starsLabel(card)} · {pickupsLabel(card.pickups || 0)}
       {card.accountVerified ? ' · ✓ Verified' : ''}{card.isNew && !card.verified ? ' · New member' : ''}
     </span>
   );

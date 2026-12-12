@@ -1026,3 +1026,19 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-offer-note { width: 100%; font: inherit; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--jk-line); background: var(--jk-surface); color: inherit; margin-bottom: 12px; }
 .jk-offer-actions { display: grid; gap: 8px; }
 .jk-offer-actions .jk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Badges: Founder + giver levels (badges.js) */
+.jk-badge-icons { display: inline-flex; gap: 3px; vertical-align: -2px; margin: 0 6px 0 4px; }
+.jk-badge-icon { display: inline-flex; color: var(--jk-accent); }
+.jk-trust-line .jk-badge-icons { margin: 0 6px 0 0; }
+.jk-badges ul { list-style: none; margin: 0; padding: 0; }
+.jk-badges li { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.jk-badges li strong { display: block; font-size: 15px; }
+.jk-badges li small { display: block; color: var(--jk-ink-2); font-size: 13px; }
+.jk-badges li .jk-badge-icon { width: 36px; height: 36px; border-radius: 50%; align-items: center; justify-content: center; background: var(--jk-surface-2); flex: none; }
+.jk-badge-locked .jk-badge-icon { color: var(--jk-ink-3, var(--jk-ink-2)); opacity: 0.5; }
+.jk-badge-locked strong { color: var(--jk-ink-2); }
+.jk-badges-note { font-size: 12px; margin: 4px 0 16px; }
+.jk-founder-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; font-size: 14px; }
+.jk-founder-note svg { color: var(--jk-accent); flex: none; margin-top: 1px; }
+.jk-member strong + .jk-badge-icons { margin-left: -4px; }

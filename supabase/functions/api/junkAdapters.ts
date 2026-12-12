@@ -205,12 +205,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       return paths;
     },
     async member(userId) {
-      const r = must(await db.from('junk_members').select('terms_at, terms_version, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at').eq('user_id', userId).maybeSingle()) as
-        { terms_at: string | null; terms_version: number | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null } | null;
+      const r = must(await db.from('junk_members').select('terms_at, terms_version, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at, founder_no').eq('user_id', userId).maybeSingle()) as
+        { terms_at: string | null; terms_version: number | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null; founder_no: number | null } | null;
       return r ? {
         termsAt: r.terms_at, termsVersion: r.terms_version ?? 1, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '',
-        phoneHash: r.phone_hash, phoneTail: r.phone_tail ?? '', phoneAt: r.phone_at,
+        phoneHash: r.phone_hash, phoneTail: r.phone_tail ?? '', phoneAt: r.phone_at, founderNo: r.founder_no,
       } : null;
+    },
+    async claimFounder(userId, slots) {
+      return (must(await db.rpc('junk_claim_founder', { p_user: userId, p_slots: slots })) as number | null) ?? null;
     },
     async countPhoneSendsSince(q, since) {
       let query = db.from('junk_phone_sends').select('id', { count: 'exact', head: true }).gte('created_at', since);

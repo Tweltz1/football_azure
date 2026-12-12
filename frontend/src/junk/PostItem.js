@@ -305,7 +305,7 @@ export default function PostItem() {
         const fixes = namesToTeach(finished);
         if (fixes.length) sendFixes(fixes, guessPhoto.current);
       }
-      navigate(`/junk/item/${item.id}`, { replace: true, state: editing ? undefined : { justPosted: true } });
+      navigate(`/junk/item/${item.id}`, { replace: true, state: editing ? undefined : { justPosted: true, newFounder: item.newFounder || null } });
     } catch (err) {
       setSaving(false);
       if (err.status === 428) {
