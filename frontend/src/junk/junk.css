@@ -1047,3 +1047,30 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-badge-plus { color: var(--jk-ink); }
 .jk-plus-mark { stroke: var(--jk-free); }
 @media (prefers-color-scheme: dark) { .jk-plus-mark { stroke: var(--jk-bg); } }
+
+/* ---------- Pull to refresh (Browse) ---------- */
+
+.jk-pr { display: flex; align-items: flex-end; justify-content: center; overflow: hidden; transition: height 0.25s ease; }
+.jk-pr.is-on:not(.is-busy) { transition: none; }
+.jk-pr-tile {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: var(--jk-accent);
+  color: var(--jk-accent-ink);
+  box-shadow: 0 6px 16px rgba(21, 128, 61, 0.3);
+  opacity: 0.85;
+}
+.jk-pr-tile.is-ready { opacity: 1; }
+.jk-pr.is-busy .jk-pr-tile { opacity: 1; animation: jk-pr-pop 0.9s cubic-bezier(.3, 1.6, .5, 1) infinite; }
+@keyframes jk-pr-pop {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.3) rotate(90deg); }
+  60% { transform: scale(0.92) rotate(90deg); }
+  100% { transform: scale(1) rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) { .jk-pr.is-busy .jk-pr-tile { animation-duration: 1.8s; } }
+.jk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
