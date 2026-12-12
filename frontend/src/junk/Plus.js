@@ -14,6 +14,16 @@ const PERKS = [
   ['✨', 'No sponsor cards', 'Just free stuff in your feed.'],
 ];
 
+/** "$2.99 first month" from the App Store's introductory offer, or '' when this Apple ID can't get one. */
+export function introText(intro) {
+  if (!intro || !intro.price) return '';
+  const n = Number(intro.periods) || 1;
+  const unit = intro.period || 'month';
+  if (intro.mode === 'free') return n === 1 ? `First ${unit} free` : `First ${n} ${unit}s free`;
+  if (intro.mode === 'upfront') return `${intro.price} for the first ${n === 1 ? unit : `${n} ${unit}s`}`;
+  return n === 1 ? `${intro.price} first ${unit}` : `${intro.price}/${unit} for the first ${n} ${unit}s`;
+}
+
 const endDate = (iso) => {
   try { return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }); } catch (error) { return ''; }
 };
@@ -33,6 +43,8 @@ export function PlusSheet({ reason, onClose }) {
   }, []);
 
   const price = product ? product.price : PLUS_PRICE;
+  const intro = introText(product && product.intro);
+  const renewal = `${intro ? `${intro}, then ` : ''}${price}/mo. Renews automatically. Cancel anytime in Settings at least 24 hours before renewal.`;
   const subscribe = async () => {
     if (!me) { onClose(); askSignIn('Sign in to get Curbsy Plus. It stays with your account.'); return; }
     setBusy(true);
@@ -116,16 +128,18 @@ export function PlusSheet({ reason, onClose }) {
         ) : (
           <>
             <button type="button" className="jk-btn jk-btn-primary jk-full jk-plus-buy" disabled={busy || !canBuy()} onClick={subscribe}>
-              {busy ? 'One moment…' : `Subscribe for ${price}/month`}
+              {busy ? 'One moment…' : !intro ? `Subscribe for ${price}/month` : product.intro.mode === 'free' ? 'Try it free' : `Start for ${product.intro.price}`}
             </button>
+            {canBuy() && <p className="jk-muted jk-center jk-plus-renewal">{renewal}</p>}
             {!canBuy() && <p className="jk-muted jk-center">Update Curbsy from the App Store to subscribe.</p>}
             <button type="button" className="jk-link jk-center-block" disabled={busy || !canBuy()} onClick={doRestore}>Restore purchases</button>
             {canRedeem() && <button type="button" className="jk-link jk-center-block" disabled={busy} onClick={doRedeem}>Have a promo code?</button>}
           </>
         )}
         <p className="jk-legal">
-          Curbsy Plus is {price} a month, charged to your Apple ID. It renews every month unless you cancel at least 24 hours
-          before the end of the month, in Settings &gt; your name &gt; Subscriptions. Listing and claiming free stuff stays free for everyone.
+          Curbsy Plus is {intro ? `${intro} for new subscribers, then ${price} a month` : `${price} a month`}, charged to your Apple ID.
+          It renews automatically every month unless you cancel at least 24 hours before renewal, in Settings &gt; your name &gt; Subscriptions.
+          Listing and claiming free stuff stays free for everyone.
           {' '}<a href="https://weltzcraft.com/curbsy/terms">Terms of Use</a> · <a href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>
         </p>
       </div>

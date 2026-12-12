@@ -4,7 +4,7 @@ name: Curbsy App Store setup
 
 on:
   push:
-    branches: ['claude/project-thread-bv36or', 'claude/project-thread-1v1zpc', 'claude/project-thread-d0obgt', 'claude/project-thread-1hmshm']
+    branches: ['claude/project-thread-bv36or', 'claude/project-thread-1v1zpc', 'claude/project-thread-d0obgt', 'claude/project-thread-1hmshm', 'claude/project-thread-qb3jzw']
     paths:
       - 'scripts/curbsy-store/**'
       - '.github/workflows/curbsy-store-setup.yml'

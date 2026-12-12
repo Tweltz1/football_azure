@@ -741,17 +741,27 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func products(_ call: CAPPluginCall) {
         let ids = call.getArray("ids", String.self) ?? []
+        func name(_ period: Product.SubscriptionPeriod) -> String {
+            period.unit == .month ? (period.value == 1 ? "month" : "\(period.value) months")
+                : period.unit == .year ? "year" : period.unit == .week ? "week" : "day"
+        }
         Task {
             do {
                 let list = try await Product.products(for: ids)
-                call.resolve(["products": list.map { p -> [String: Any] in
+                var products: [[String: Any]] = []
+                for p in list {
                     var out: [String: Any] = ["id": p.id, "title": p.displayName, "description": p.description, "price": p.displayPrice]
-                    if let period = p.subscription?.subscriptionPeriod {
-                        out["period"] = period.unit == .month ? (period.value == 1 ? "month" : "\(period.value) months")
-                            : period.unit == .year ? "year" : period.unit == .week ? "week" : "day"
+                    if let sub = p.subscription {
+                        out["period"] = name(sub.subscriptionPeriod)
+                        // Introductory offer (e.g. $2.99 first month), only when this Apple ID can still get it.
+                        if let intro = sub.introductoryOffer, await sub.isEligibleForIntroOffer {
+                            let mode = intro.paymentMode == .freeTrial ? "free" : intro.paymentMode == .payUpFront ? "upfront" : "payAsYouGo"
+                            out["intro"] = ["price": intro.displayPrice, "period": name(intro.period), "periods": intro.periodCount, "mode": mode]
+                        }
                     }
-                    return out
-                }])
+                    products.append(out)
+                }
+                call.resolve(["products": products])
             } catch {
                 call.reject("The App Store isn't available right now.")
             }
