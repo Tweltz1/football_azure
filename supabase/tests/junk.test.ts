@@ -1397,6 +1397,7 @@ test('phone check: code by text earns Verified, one number per account, caps and
   w.providers.set(CARL, 'google');
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '12345' }))?.status, 400);
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '+44 20 7946 0958' }))?.status, 400, 'US/Canada only');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(876) 555-0199' }))?.status, 400, 'Jamaica (+1 876) is international');
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(715) 832-4671' }))?.status, 200);
   assert.equal(w.texted[0].to, '+17158324671');
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: '000000' }))?.status, 400);
