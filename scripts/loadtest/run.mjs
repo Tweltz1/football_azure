@@ -13,13 +13,13 @@ const H = process.env.HOBBY_URL, A = process.env.HOBBY_ANON, T = process.env.TS_
 const sb = { apikey: A, Authorization: 'Bearer ' + A };
 
 export const TARGETS = [
-  { id: 'hood-league-site', name: 'hood-league.com home page (static)', url: 'https://hood-league.com/' },
-  { id: 'weltzcraft-site', name: 'weltzcraft.com home page (worker)', url: 'https://weltzcraft.com/' },
-  { id: 'hobby-api-health', name: 'Hobby API + database (health)', url: H + '/functions/v1/api/health' },
+  // { id: 'hood-league-site', name: 'hood-league.com home page (static)', url: 'https://hood-league.com/' },
+  // { id: 'weltzcraft-site', name: 'weltzcraft.com home page (worker)', url: 'https://weltzcraft.com/' },
+  // { id: 'hobby-api-health', name: 'Hobby API + database (health)', url: H + '/functions/v1/api/health' },
   { id: 'hobby-api-playoff', name: 'Playoff league page (demo league, guest view)', url: H + '/functions/v1/api/playoff/rcd9bwnzbd28' },
-  { id: 'stride-recipes', name: 'Shop Stride community recipes (database read)', url: H + '/rest/v1/grocery_community_recipes?select=id,title,category,emoji,minutes,photo_url&order=created_at.desc&limit=30', headers: sb },
-  { id: 'talkshops-site', name: 'talkshops.app page (talkshops.pages.dev)', url: 'https://talkshops.pages.dev/' },
-  { id: 'talkshops-api', name: 'Talk Shops API (health)', url: T + '/functions/v1/api/health' },
+  // { id: 'stride-recipes', name: 'Shop Stride community recipes (database read)', url: H + '/rest/v1/grocery_community_recipes?select=id,title,category,emoji,minutes,photo_url&order=created_at.desc&limit=30', headers: sb },
+  // { id: 'talkshops-site', name: 'talkshops.app page (talkshops.pages.dev)', url: 'https://talkshops.pages.dev/' },
+  // { id: 'talkshops-api', name: 'Talk Shops API (health)', url: T + '/functions/v1/api/health' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

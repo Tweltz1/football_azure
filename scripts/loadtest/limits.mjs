@@ -12,7 +12,8 @@ async function burst(name, url, n, conc, headers = {}) {
   return { name, sent: n, counts };
 }
 const res = [];
-res.push(await burst('weltzcraft.com checkout route, 15 calls in a few seconds (limit 10/min)', 'https://weltzcraft.com/api/merch/checkout', 15, 3));
+res.push(await burst('weltzcraft.com checkout route, 15 calls in a few seconds (worker limit 10/min)', 'https://weltzcraft.com/api/merch/checkout', 15, 3));
+res.push(await burst('weltzcraft.com API, 90 calls in a few seconds (Cloudflare rule 60 per 10 s)', 'https://weltzcraft.com/api/app-versions', 90, 10));
 res.push(await burst('Shop Stride grocery-runner, 340 calls in under a minute (limit 300/min)', H + '/functions/v1/grocery-runner?action=status', 340, 20, { apikey: A, Authorization: 'Bearer ' + A }));
 res.push(await burst('Hobby API, 1300 calls in under a minute (flood limit 1200/min per address)', H + '/functions/v1/api/health', 1300, 25));
 console.log(JSON.stringify(res));
