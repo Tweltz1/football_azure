@@ -1957,10 +1957,40 @@ export function createTelnyxSender(apiKey?: string, from?: string, fetchImpl: ty
   };
 }
 
+/** NANP area codes outside the US and Canada (Caribbean and Bermuda). They are billed as international and are a
+ * common target for "SMS pumping" fraud, so Talk Shops never texts them. */
+const NON_US_NANP = new Set(['242','246','264','268','284','345','441','473','649','658','664','721','758','767','784','809','829','849','868','869','876']);
+/** True for a US or Canada mobile number in +1 form. Talk Shops only texts these numbers. */
+export function textablePhone(phone: string): boolean {
+  const m = /^\+1([2-9]\d{2})\d{7}$/.exec(phone);
+  return !!m && !NON_US_NANP.has(m[1]);
+}
+/** Most texts one phone number can get from Talk Shops in a day, across every shop. Stops a bug, a bad actor or a
+ * stuck reminder from flooding one person. */
+export const TEXTS_PER_PHONE_PER_DAY = 15;
+
+/** Wraps a sender so it only texts US/Canada numbers and never more than TEXTS_PER_PHONE_PER_DAY to one number.
+ * `take` counts the send in the database and answers false once the number's daily cap is reached. */
+export function guardSms(inner: SmsSender, take?: (phone: string, day: string, limit: number) => Promise<boolean>, now: () => Date = () => new Date()): SmsSender {
+  return {
+    async send(to, body) {
+      if (!textablePhone(to)) return { delivery: 'not_sent', note: 'Talk Shops only texts US and Canada mobile numbers.' };
+      if (take) {
+        let allowed = true;
+        try { allowed = await take(to, now().toISOString().slice(0, 10), TEXTS_PER_PHONE_PER_DAY); } catch { allowed = true; /* the shop's plan cap still applies */ }
+        if (!allowed) return { delivery: 'not_sent', note: `This number already got ${TEXTS_PER_PHONE_PER_DAY} texts today. Texting it starts again tomorrow (UTC).` };
+      }
+      return inner.send(to, body);
+    },
+  };
+}
+
 /** Texts go through Telnyx when TELNYX_API_KEY is set, otherwise through Twilio (kept as a fallback). */
-export function createSmsSender(env: (name: string) => string | undefined, fetchImpl: typeof fetch = fetch): SmsSender {
-  if (env('TELNYX_API_KEY')) return createTelnyxSender(env('TELNYX_API_KEY'), env('TELNYX_FROM'), fetchImpl);
-  return createTwilioSender(env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN'), env('TWILIO_FROM'), fetchImpl);
+export function createSmsSender(env: (name: string) => string | undefined, fetchImpl: typeof fetch = fetch,
+  take?: (phone: string, day: string, limit: number) => Promise<boolean>): SmsSender {
+  const inner = env('TELNYX_API_KEY') ? createTelnyxSender(env('TELNYX_API_KEY'), env('TELNYX_FROM'), fetchImpl)
+    : createTwilioSender(env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN'), env('TWILIO_FROM'), fetchImpl);
+  return guardSms(inner, take);
 }
 
 /** Twilio sender. Without credentials, texts are saved on the job but marked as not sent. */

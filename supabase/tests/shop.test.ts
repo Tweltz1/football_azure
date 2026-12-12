@@ -1564,3 +1564,24 @@ test('customers pay the final bill by card on the shop\'s own Stripe account; co
   assert.match(rows[1], /^RO-1001,Maria Delgado,\d\d\/\d\d\/2026,/);
   assert.match(rows[1], /Parts,Brake pads,1,140\.00,140\.00$/);
 });
+
+test('texts only go to US/Canada numbers and at most TEXTS_PER_PHONE_PER_DAY a day to one number', async () => {
+  const { guardSms, textablePhone, TEXTS_PER_PHONE_PER_DAY } = await import('../functions/_shared/shop.ts');
+  assert.equal(textablePhone('+17155551234'), true);
+  assert.equal(textablePhone('+14165551234'), true, 'Toronto');
+  assert.equal(textablePhone('+18765551234'), false, 'Jamaica (international NANP)');
+  assert.equal(textablePhone('+447700900123'), false);
+  let sent = 0;
+  const counts = new Map<string, number>();
+  const take = async (p: string, d: string, limit: number) => { const k = p + d, n = (counts.get(k) ?? 0) + 1; if (n > limit) return false; counts.set(k, n); return true; };
+  const sms = guardSms({ send: async () => { sent++; return { delivery: 'sent' as const }; } }, take);
+  assert.equal((await sms.send('+447700900123', 'hi')).delivery, 'not_sent');
+  for (let i = 0; i < TEXTS_PER_PHONE_PER_DAY; i++) assert.equal((await sms.send('+17155551234', 'hi')).delivery, 'sent');
+  const over = await sms.send('+17155551234', 'hi');
+  assert.equal(over.delivery, 'not_sent');
+  assert.match(over.note ?? '', /today/);
+  assert.equal(sent, TEXTS_PER_PHONE_PER_DAY);
+  // A database hiccup never blocks a text (the shop's plan cap still applies).
+  const flaky = guardSms({ send: async () => ({ delivery: 'sent' as const }) }, async () => { throw new Error('db'); });
+  assert.equal((await flaky.send('+17155551234', 'hi')).delivery, 'sent');
+});
