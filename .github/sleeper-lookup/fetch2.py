@@ -5,7 +5,8 @@ POS = "&".join(f"position[]={p}" for p in ("QB", "RB", "WR", "TE"))
 
 
 def g(url):
-    with urllib.request.urlopen(url, timeout=90) as r:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (hood-league lookup)", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=90) as r:
         return json.load(r)
 
 
@@ -19,7 +20,12 @@ for r in g(f"{base}/league/{lid}/rosters"):
 
 def grab(kind, week):
     out = {}
-    for row in g(f"https://api.sleeper.com/{kind}/nfl/2026/{week}?season_type=regular&{POS}") or []:
+    try:
+        rows = g(f"https://api.sleeper.com/{kind}/nfl/2026/{week}?season_type=regular&{POS}") or []
+    except Exception as e:
+        print(kind, week, "failed", e)
+        return {}
+    for row in rows:
         pid = row.get("player_id")
         if pid in ids:
             s = row.get("stats") or {}
