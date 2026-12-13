@@ -167,8 +167,7 @@ jobs:
         if: always()
         working-directory: e2e-out
         run: |
-          rm -rf maestro-debug/*.json 2>/dev/null || true
-          find . -name '*.pdf' -size +3M -delete || true
+          find . \( -name '*.log' -o -name '*.pdf' -o -name '*.json' \) -size +2M -delete || true
           git init -q -b totetrack-e2e-results
           git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "ToteTrack end-to-end results from ${GITHUB_SHA::7} (run ${{ github.run_id }})"

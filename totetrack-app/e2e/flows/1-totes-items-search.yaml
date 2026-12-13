@@ -16,7 +16,7 @@ appId: com.tweltz1.totetrack
 - tapOn: "Garage"
 - tapOn: "e.g. Shelf 2, unit #14, under the stairs"
 - inputText: "Shelf 2"
-- hideKeyboard
+- pressKey: Enter
 - scrollUntilVisible:
     element: "Christmas"
     direction: DOWN
@@ -38,7 +38,7 @@ appId: com.tweltz1.totetrack
 - pressKey: Enter
 - inputText: "Strings of lights"
 - pressKey: Enter
-- hideKeyboard
+- tapOn: "What.s inside"
 - assertVisible: ".*2024 tax papers.*"
 - assertVisible: ".*Extension cord.*"
 - assertVisible: ".*7 items.*"
@@ -80,7 +80,7 @@ appId: com.tweltz1.totetrack
 - pressKey: Enter
 - inputText: "AA batteries x12"
 - pressKey: Enter
-- hideKeyboard
+- tapOn: "What.s inside"
 - assertVisible: ".*14 items.*"
 
 # Move the tent into the other tote.
@@ -108,7 +108,7 @@ appId: com.tweltz1.totetrack
 - inputText: "snowblower"
 - assertVisible: "Nothing found"
 - eraseText: 20
-- hideKeyboard
+- tapOn: "My Totes"
 
 # Reminders shows the lent timer and the coming season.
 - tapOn: ".*Reminders.*"

@@ -37,7 +37,7 @@ export default function E2ESnap() {
             results[f.name] = { error: e instanceof Error ? e.message : String(e) };
           }
         }
-        new File(e2eDir(), 'snap.json').write(JSON.stringify({ native: !!ToteNative, photos: photos.length, results }, null, 1));
+        new File(e2eDir(), 'snap.json').writeSync(JSON.stringify({ native: !!ToteNative, photos: photos.length, results }, null, 1));
         setStatus(`E2E done: ${photos.length} photos`);
       } catch (e) {
         setStatus(`E2E failed: ${e instanceof Error ? e.message : String(e)}`);

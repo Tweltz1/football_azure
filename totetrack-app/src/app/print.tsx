@@ -109,7 +109,7 @@ export default function PrintLabels() {
         keepForTest(uri, `labels-${layout.id}.pdf`);
         const specs = [...Array.from({ length: skip }, () => null), ...allSpecs()];
         const expected = specs.map((s) => (s ? labelText(s, options).qr : null));
-        new File(e2eDir(), `labels-${layout.id}.json`).write(JSON.stringify({ layout, expected }));
+        new File(e2eDir(), `labels-${layout.id}.json`).writeSync(JSON.stringify({ layout, expected }));
         Alert.alert('Saved for the test', `labels-${layout.id}.pdf`);
         return;
       }
