@@ -20,6 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: App Store downloads
+        # Counts only. Saved to a file for the email; this step can't stop the email.
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          ASC_VENDOR_NUMBER: ${{ secrets.APP_STORE_VENDOR_NUMBER }}
+          DOWNLOADS_OUT: ${{ runner.temp }}/downloads.json
+        run: |
+          pip install --quiet 'pyjwt[crypto]'
+          python3 .github/scripts/app_store_downloads.py
       - name: Send the report
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -27,4 +39,5 @@ jobs:
           RESEND_API_KEY: ${{ secrets.WELTZCRAFT_RESEND_API_KEY }}
           REPORT_TO: ${{ secrets.OWNER_REPORT_EMAIL }}
           DAYS: ${{ inputs.days || '1' }}
+          DOWNLOADS_FILE: ${{ runner.temp }}/downloads.json
         run: python3 .github/scripts/new_signups_email.py
