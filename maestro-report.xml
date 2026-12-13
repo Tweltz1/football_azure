@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 Pro - iOS 26.5 - EDC6EEC2-B004-4673-96EA-C5EA1FF59B25" tests="4" failures="4" time="411.473" timestamp="2026-12-13T21:00:28">
+    <testcase id="1-totes-items-search" name="1-totes-items-search" classname="1-totes-items-search" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/1-totes-items-search.yaml" time="74.853" timestamp="2026-12-13T21:00:28" status="ERROR">
+      <failure>Assertion is false: ".*Garage, Shelf 2.*" is visible</failure>
+    </testcase>
+    <testcase id="2-labels-print" name="2-labels-print" classname="2-labels-print" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/2-labels-print.yaml" time="144.85" timestamp="2026-12-13T21:01:43" status="ERROR">
+      <failure>Assertion is false: "Saved for the test" is visible</failure>
+    </testcase>
+    <testcase id="3-snap-account-limits" name="3-snap-account-limits" classname="3-snap-account-limits" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/3-snap-account-limits.yaml" time="27.667" timestamp="2026-12-13T21:04:08" status="ERROR">
+      <failure>Element not found: Text matching regex: .*Camping gear.*</failure>
+    </testcase>
+    <testcase id="4-free-limit" name="4-free-limit" classname="4-free-limit" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/4-free-limit.yaml" time="163.818" timestamp="2026-12-13T21:04:36" status="ERROR">
+      <failure>Assertion is false: ".*Box 3.*" is visible</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
