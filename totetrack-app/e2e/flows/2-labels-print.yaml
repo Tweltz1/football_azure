@@ -87,10 +87,16 @@ appId: com.tweltz1.totetrack
 # The real Print button: the iPhone print sheet opens; closing it must not show an error.
 - tapOn: ".*Print"
 - extendedWaitUntil:
-    visible: "Cancel"
+    visible: "Options"
     timeout: 30000
+- assertVisible: ".*US Letter.*"
 - takeScreenshot: 14-print-sheet
-- tapOn: "Cancel"
+- tapOn:
+    text: "Cancel|Close"
+    optional: true
+- tapOn:
+    point: "9%,12%"
+    optional: true
 - waitForAnimationToEnd
 - assertNotVisible: "Printing failed"
 - takeScreenshot: 15-after-print-cancel

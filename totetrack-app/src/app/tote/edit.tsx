@@ -166,6 +166,7 @@ function EditToteForm() {
             placeholder="e.g. Christmas lights"
             placeholderTextColor={t.textMuted}
             autoFocus={!existing}
+            testID="tote-name"
             autoCapitalize="words"
             returnKeyType="next"
             style={[styles.input, { backgroundColor: t.card, color: t.text, borderColor: t.border }]}
@@ -205,6 +206,7 @@ function EditToteForm() {
             value={spot}
             onChangeText={setSpot}
             placeholder="e.g. Shelf 2, unit #14, under the stairs"
+            testID="tote-spot"
             placeholderTextColor={t.textMuted}
             autoCapitalize="sentences"
             style={[styles.input, { backgroundColor: t.card, color: t.text, borderColor: t.border }]}

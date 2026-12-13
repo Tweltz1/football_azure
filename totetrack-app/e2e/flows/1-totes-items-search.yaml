@@ -13,8 +13,14 @@ appId: com.tweltz1.totetrack
     visible: "Place"
     timeout: 15000
 - inputText: "Christmas lights"
+- pressKey: Enter
 - tapOn: "Garage"
-- tapOn: "e.g. Shelf 2, unit #14, under the stairs"
+- scrollUntilVisible:
+    element:
+      id: "tote-spot"
+    direction: DOWN
+- tapOn:
+    id: "tote-spot"
 - inputText: "Shelf 2"
 - pressKey: Enter
 - scrollUntilVisible:
