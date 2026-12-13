@@ -1,4 +1,5 @@
-# Free limit: 10 totes, then New tote asks for Pro (existing totes stay usable).
+# Free limit: 10 totes, then setting up another tote (scan or New tote) asks for Pro.
+# Earlier flows already made some totes, so keep scanning blank labels until the limit shows.
 appId: com.tweltz1.totetrack
 ---
 - launchApp
@@ -14,17 +15,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 1.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 1.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-1
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000102?name=Box%202"
 - tapOn:
     text: "Open"
@@ -34,17 +50,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 2.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 2.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-2
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000103?name=Box%203"
 - tapOn:
     text: "Open"
@@ -54,17 +85,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 3.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 3.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-3
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000104?name=Box%204"
 - tapOn:
     text: "Open"
@@ -74,17 +120,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 4.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 4.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-4
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000105?name=Box%205"
 - tapOn:
     text: "Open"
@@ -94,17 +155,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 5.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 5.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-5
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000106?name=Box%206"
 - tapOn:
     text: "Open"
@@ -114,17 +190,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 6.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 6.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-6
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000107?name=Box%207"
 - tapOn:
     text: "Open"
@@ -134,17 +225,32 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
-- tapOn:
-    text: "Not Now"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*Box 7.*"
-    timeout: 20000
-- tapOn: "Back"
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 7.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-7
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000108?name=Box%208"
 - tapOn:
     text: "Open"
@@ -154,17 +260,102 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:
-    visible: "Save"
+    visible: "Save|ToteTrack Pro"
     timeout: 10000
-- tapOn: "Save"
-- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 8.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-8
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
+- openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000109?name=Box%209"
 - tapOn:
-    text: "Not Now"
+    text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: ".*Box 8.*"
-    timeout: 20000
-- tapOn: "Back"
+    visible: ".*Set up this tote"
+    timeout: 15000
+- tapOn: ".*Set up this tote"
+- extendedWaitUntil:
+    visible: "Save|ToteTrack Pro"
+    timeout: 10000
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 9.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-9
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
+- openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000110?name=Box%2010"
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*Set up this tote"
+    timeout: 15000
+- tapOn: ".*Set up this tote"
+- extendedWaitUntil:
+    visible: "Save|ToteTrack Pro"
+    timeout: 10000
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible: ".*Box 10.*"
+          timeout: 20000
+      - tapOn: "Back"
+- runFlow:
+    when:
+      visible: "ToteTrack Pro"
+    commands:
+      - assertVisible: ".*used your 10 free totes.*"
+      - takeScreenshot: 22-limit-from-scan-10
+      - tapOn: "Cancel|Close"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Back"
+          optional: true
 - extendedWaitUntil:
     visible: "My Totes"
     timeout: 10000

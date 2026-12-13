@@ -151,8 +151,15 @@ appId: com.tweltz1.totetrack
 - assertVisible: ".*Lantern.*"
 - tapOn: ".*Lantern.*"
 - takeScreenshot: 08-packing-list
-- tapOn: "Back"
-- tapOn: "Back"
+# This screen's back arrow carries the previous screen's name, so tap where it sits.
+- tapOn:
+    point: "9%,9.5%"
+- waitForAnimationToEnd
+- tapOn:
+    point: "9%,9.5%"
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 10000
 
 # Moving day: give a tote a room.
 - tapOn: ".*Moving.*"

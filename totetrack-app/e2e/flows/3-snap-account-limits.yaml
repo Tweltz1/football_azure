@@ -50,13 +50,13 @@ appId: com.tweltz1.totetrack
 - takeScreenshot: 19-snap-test-photos
 - tapOn: "Back"
 
-# Account: not signed in on this test build, so the sign-in buttons show.
+# Account: this test build has no cloud key, so it says sign-in isn't set up (the App Store build shows the sign-in buttons).
 - extendedWaitUntil:
     visible: "My Totes"
     timeout: 10000
 - tapOn: "Account and backup"
 - assertVisible: "Back up your totes"
-- assertVisible: ".*Continue with Google.*"
+- assertVisible: ".*Continue with Google.*|Sign-in isn.t set up in this build.*"
 - assertVisible: ".*of 10 free totes used.*"
 - takeScreenshot: 20-account
 - tapOn: ".*Get ToteTrack Pro.*"
