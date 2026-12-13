@@ -1,16 +1,19 @@
 import { Item, Tote } from './types';
 
-/** Seasons and holidays a tote can be tagged with. `month` is 1-12; the reminder counts down to that day. */
-export const SEASONS: { name: string; month: number; day: number; icon: string }[] = [
-  { name: 'Christmas', month: 12, day: 1, icon: 'gift' },
-  { name: 'Halloween', month: 10, day: 1, icon: 'moon' },
-  { name: 'Thanksgiving', month: 11, day: 15, icon: 'restaurant' },
-  { name: 'Easter', month: 3, day: 20, icon: 'egg' },
-  { name: '4th of July', month: 7, day: 1, icon: 'sparkles' },
-  { name: 'Summer', month: 6, day: 1, icon: 'sunny' },
-  { name: 'Winter', month: 11, day: 15, icon: 'snow' },
-  { name: 'Back to school', month: 8, day: 10, icon: 'school' },
-  { name: 'Camping', month: 5, day: 15, icon: 'bonfire' },
+/**
+ * Seasons and holidays a tote can be tagged with. `month`/`day` is when the season starts
+ * (the reminder counts down to it); `end` is the last day it's still in season.
+ */
+export const SEASONS: { name: string; month: number; day: number; end: [number, number]; icon: string }[] = [
+  { name: 'Christmas', month: 12, day: 1, end: [12, 31], icon: 'gift' },
+  { name: 'Halloween', month: 10, day: 1, end: [10, 31], icon: 'moon' },
+  { name: 'Thanksgiving', month: 11, day: 15, end: [11, 30], icon: 'restaurant' },
+  { name: 'Easter', month: 3, day: 20, end: [4, 25], icon: 'egg' },
+  { name: '4th of July', month: 7, day: 1, end: [7, 5], icon: 'sparkles' },
+  { name: 'Summer', month: 6, day: 1, end: [8, 31], icon: 'sunny' },
+  { name: 'Winter', month: 11, day: 15, end: [3, 1], icon: 'snow' },
+  { name: 'Back to school', month: 8, day: 10, end: [9, 10], icon: 'school' },
+  { name: 'Camping', month: 5, day: 15, end: [9, 15], icon: 'bonfire' },
 ];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -19,11 +22,18 @@ function startOfToday(now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-/** Days until a season next starts (0 = today). Undefined for unknown seasons. */
+/** Days until a season next starts (0 = today or already in season). Undefined for unknown seasons. */
 export function daysUntilSeason(name: string, now = new Date()): number | undefined {
   const s = SEASONS.find((x) => x.name === name);
   if (!s) return undefined;
   const today = startOfToday(now);
+  // Already in season (e.g. Christmas on Dec 13): it's time now, not next year.
+  for (const y of [today.getFullYear() - 1, today.getFullYear()]) {
+    const start = new Date(y, s.month - 1, s.day);
+    const endYear = s.end[0] < s.month || (s.end[0] === s.month && s.end[1] < s.day) ? y + 1 : y;
+    const end = new Date(endYear, s.end[0] - 1, s.end[1]);
+    if (start <= today && today <= end) return 0;
+  }
   let next = new Date(today.getFullYear(), s.month - 1, s.day);
   if (next < today) next = new Date(today.getFullYear() + 1, s.month - 1, s.day);
   return Math.round((next.getTime() - today.getTime()) / DAY);

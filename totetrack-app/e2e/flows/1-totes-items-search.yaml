@@ -44,14 +44,19 @@ appId: com.tweltz1.totetrack
 - tapOn: "Add an item.*"
 - inputText: "3 strings of lights"
 - pressKey: Enter
+- waitForAnimationToEnd
 - inputText: "Extension cord x2"
 - pressKey: Enter
+- waitForAnimationToEnd
 - inputText: "Timer"
 - pressKey: Enter
+- waitForAnimationToEnd
 - inputText: "2024 tax papers"
 - pressKey: Enter
+- waitForAnimationToEnd
 - inputText: "Strings of lights"
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: "What.s inside"
 - assertVisible: ".*2024 tax papers.*"
 - assertVisible: ".*Extension cord.*"
