@@ -20,7 +20,7 @@ import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 import TeamMark from './TeamMark';
 import { downloadDraft } from './draftExport';
-import { alertStatus, alertsSaved, haptic, syncDraftCard, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, turnOnDraftAlerts } from '../playoffapp/native';
+import { addDraftToCalendar, alertAskDismissed, haptic, syncDraftCard, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, shouldAskAlerts, turnOnDraftAlerts } from '../playoffapp/native';
 import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
@@ -383,24 +383,24 @@ export function PlayoffLeaguePage() {
   );
 }
 
-// In the app, once you have a team: one ask to turn on alerts (your pick, @mentions, round results).
-const ALERTS_ASKED = 'playoff-alerts-asked';
+// In the app, once you have a team: an ask to turn on alerts (your pick, @mentions, round results). "Not now"
+// brings it back a few days later and again in the last day before the draft (rule in playoffapp/native.js).
 function AlertsAsk({ league }) {
   const [show, setShow] = useState(false);
   const [note, setNote] = useState('');
   const want = inPlayoffApp() && !!league.myTeamId && !league.guest;
+  const draftAt = league.draft.status === 'setup' ? Date.parse(league.settings.draftStartAt || '') || null : null;
   useEffect(() => {
-    if (!want) return;
-    let asked = false;
-    try { asked = !!window.localStorage.getItem(ALERTS_ASKED); } catch (e) { /* private mode */ }
-    if (asked) return;
-    alertStatus().then((st) => setShow(st === 'ask' || st === 'prompt' || (st === 'granted' && !alertsSaved())));
-  }, [want]);
+    if (!want) return undefined;
+    let live = true;
+    shouldAskAlerts(draftAt).then((yes) => { if (live) setShow(yes); });
+    return () => { live = false; };
+  }, [want, draftAt]);
   if (!show) return null;
-  const done = () => { try { window.localStorage.setItem(ALERTS_ASKED, '1'); } catch (e) { /* private mode */ } setShow(false); };
+  const done = () => { alertAskDismissed(); setShow(false); };
   const turnOn = async () => {
     const r = await turnOnDraftAlerts();
-    if (r.ok) { haptic('success'); done(); } else setNote(r.reason || 'Alerts are off in Settings.');
+    if (r.ok) { haptic('success'); setShow(false); } else setNote(r.reason || 'Alerts are off in Settings.');
   };
   return (
     <section className="playoff-card alerts-ask">
@@ -1170,6 +1170,9 @@ function DraftClock({ league, act, go, room = false, reload }) {
         </div>
         <strong className="draft-clock-left">{untilText(at - now)}</strong>
       </div>
+      {!due && (
+        <button type="button" className="playoff-link draft-clock-cal" onClick={() => addDraftToCalendar(league.id)}>Add to my calendar</button>
+      )}
       <p className="playoff-muted">
         {open
           ? (auto ? 'The draft starts on its own at the set time.' : 'The organizer starts the draft.')

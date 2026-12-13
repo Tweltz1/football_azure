@@ -646,3 +646,10 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .pa-live-players i.pos-qb { background: var(--pos-qb); } .pa-live-players i.pos-rb { background: var(--pos-rb); } .pa-live-players i.pos-wr { background: var(--pos-wr); }
 .pa-live-players i.pos-te { background: var(--pos-te); } .pa-live-players i.pos-k { background: var(--pos-k); }
 .pa-live-players b { font-weight: 800; }
+
+/* Leagues screen: turn on alerts */
+.pa-alerts-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; margin: 0 16px 14px; padding: 12px 14px; border-radius: 14px; background: var(--pa-card, #151c33); }
+.pa-alerts-row span { display: grid; gap: 2px; min-width: 0; }
+.pa-alerts-row small { color: var(--pa-muted, #9aa3bd); font-size: 0.82rem; }
+.pa-alerts-row .pa-btn { width: auto; min-height: 36px; padding: 0 16px; }
+.pa-alerts-later { grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 4px 0 0; min-height: 0; color: var(--pa-muted, #9aa3bd); font-size: 0.85rem; text-decoration: underline; }

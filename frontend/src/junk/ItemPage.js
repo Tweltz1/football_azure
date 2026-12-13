@@ -475,6 +475,7 @@ export default function ItemPage() {
             <strong>It's live! Share it to find a taker faster.</strong>
             <p>Post it in a neighborhood Facebook group or text it to a friend. The link shows the photo and what it is, never your address.</p>
             <button type="button" className="jk-btn jk-full" onClick={share}><IconShare size={18} /> Share this listing</button>
+            <button type="button" className="jk-link jk-post-another" onClick={() => navigate('/junk/post', { state: { sameSpot: true } })}>Post another from the same spot</button>
           </div>
         )}
         <h1>{item.title}</h1>
