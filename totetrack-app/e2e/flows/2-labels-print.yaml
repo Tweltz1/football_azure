@@ -15,7 +15,7 @@ appId: com.tweltz1.totetrack
     visible: ".*isn't set up yet.*"
     timeout: 15000
 - takeScreenshot: 10-blank-label-scanned
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: ".*Linking label.*"
     timeout: 10000
@@ -85,7 +85,7 @@ appId: com.tweltz1.totetrack
 - takeScreenshot: 13-print-preview
 
 # The real Print button: the iPhone print sheet opens; closing it must not show an error.
-- tapOn: ".*Print.*"
+- tapOn: ".*Print"
 - extendedWaitUntil:
     visible: "Cancel"
     timeout: 30000

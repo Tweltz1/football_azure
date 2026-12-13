@@ -18,9 +18,9 @@ appId: com.tweltz1.totetrack
 - inputText: "Shelf 2"
 - pressKey: Enter
 - scrollUntilVisible:
-    element: "Christmas"
+    element: ".*Christmas"
     direction: DOWN
-- tapOn: "Christmas"
+- tapOn: ".*Christmas"
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: ".*Garage, Shelf 2.*"

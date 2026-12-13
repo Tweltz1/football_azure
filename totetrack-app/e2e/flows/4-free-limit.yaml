@@ -10,9 +10,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -26,9 +26,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -42,9 +42,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -58,9 +58,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -74,9 +74,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -90,9 +90,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -106,9 +106,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -122,9 +122,9 @@ appId: com.tweltz1.totetrack
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Set up this tote"
+    visible: ".*Set up this tote"
     timeout: 15000
-- tapOn: ".*Set up this tote.*"
+- tapOn: ".*Set up this tote"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
