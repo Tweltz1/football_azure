@@ -121,7 +121,6 @@ appId: com.tweltz1.totetrack
 - tapOn:
     text: "Not Now"
     optional: true
-- tapOn: "Search items, totes, rooms or notes"
 - eraseText: 20
 - inputText: "garage tent"
 - assertVisible: ".*Christmas lights.*"

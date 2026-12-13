@@ -76,7 +76,7 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: ".*Garage tote 1.*"
 - scrollUntilVisible:
-    element: "Delete tote"
+    element: ".*Delete tote"
     direction: DOWN
 - tapOn: ".*Delete tote.*"
 - tapOn: "Delete"
