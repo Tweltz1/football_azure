@@ -46,8 +46,9 @@ export default function ToteDetail() {
     // "3 tent stakes" or "tent stakes x3" set a quantity.
     let name = draft.trim();
     let qty = 1;
-    const lead = name.match(/^(\d+)\s*[x×]?\s+(.+)$/i);
-    const trail = name.match(/^(.+?)\s*[x×]\s*(\d+)$/i);
+    // Up to 3 digits, so "2024 tax papers" or "1990s toys" stay as typed.
+    const lead = name.match(/^(\d{1,3})\s*[x×]?\s+(.+)$/i);
+    const trail = name.match(/^(.+?)\s*[x×]\s*(\d{1,3})$/i);
     if (lead) {
       qty = parseInt(lead[1], 10);
       name = lead[2];

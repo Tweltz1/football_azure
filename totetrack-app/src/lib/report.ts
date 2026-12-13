@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { E2E, keepForTest } from './e2e';
 import { formatDate, money, toISODate, toteValue } from './extras';
 import { photoUri } from './photos';
 import { Tote } from './types';
@@ -68,5 +69,6 @@ export async function inventoryHtml(totes: Tote[]): Promise<string> {
 export async function shareInventoryReport(totes: Tote[]) {
   const html = await inventoryHtml(totes);
   const { uri } = await Print.printToFileAsync({ html });
+  if (E2E) return keepForTest(uri, 'inventory.pdf');
   await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Home inventory' });
 }

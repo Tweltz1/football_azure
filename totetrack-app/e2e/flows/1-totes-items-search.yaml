@@ -1,0 +1,147 @@
+# Real use, start to finish: make totes, add items the way people type them, search, lend, expire, move.
+appId: com.tweltz1.totetrack
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Organize your totes"
+    timeout: 60000
+- takeScreenshot: 01-empty-home
+
+# First tote, typed the way a person would.
+- tapOn: "New tote"
+- extendedWaitUntil:
+    visible: "Place"
+    timeout: 15000
+- inputText: "Christmas lights"
+- tapOn: "Garage"
+- tapOn: "e.g. Shelf 2, unit #14, under the stairs"
+- inputText: "Shelf 2"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Christmas"
+    direction: DOWN
+- tapOn: "Christmas"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*Garage, Shelf 2.*"
+    timeout: 15000
+- takeScreenshot: 02-new-tote
+
+- tapOn: "Add an item.*"
+- inputText: "3 strings of lights"
+- pressKey: Enter
+- inputText: "Extension cord x2"
+- pressKey: Enter
+- inputText: "Timer"
+- pressKey: Enter
+- inputText: "2024 tax papers"
+- pressKey: Enter
+- inputText: "Strings of lights"
+- pressKey: Enter
+- hideKeyboard
+- assertVisible: ".*2024 tax papers.*"
+- assertVisible: ".*Extension cord.*"
+- assertVisible: ".*7 items.*"
+- takeScreenshot: 03-items
+
+# Lend the timer to Mike.
+- tapOn: "Timer.*"
+- tapOn: "Lend out.*"
+- inputText: "Mike"
+- tapOn: "OK"
+- assertVisible: ".*Out: Mike.*"
+
+# Expiration typed as month/day.
+- tapOn: "Extension cord.*"
+- tapOn: "Add expiration date"
+- tapOn: "Type a date.*"
+- inputText: "3/15"
+- tapOn: "OK"
+- assertVisible: ".*Expires.*"
+- assertNotVisible: ".*Expired.*"
+- takeScreenshot: 04-lent-and-expiry
+
+# Second tote.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 10000
+- tapOn: "New tote"
+- inputText: "Camping gear"
+- tapOn: "Basement"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Add an item.*"
+    timeout: 15000
+- tapOn: "Add an item.*"
+- inputText: "Tent"
+- pressKey: Enter
+- inputText: "Lantern"
+- pressKey: Enter
+- inputText: "AA batteries x12"
+- pressKey: Enter
+- hideKeyboard
+- assertVisible: ".*14 items.*"
+
+# Move the tent into the other tote.
+- tapOn: "Tent.*"
+- tapOn: "Move to another tote"
+- tapOn: "Christmas lights"
+- assertNotVisible: "Tent.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 10000
+- takeScreenshot: 05-two-totes
+
+# Search: an item, a place + item, and something missing.
+- tapOn: "Search items, totes, rooms or notes"
+- inputText: "lantern"
+- assertVisible: ".*Has: Lantern.*"
+- assertNotVisible: ".*Christmas lights.*"
+- takeScreenshot: 06-search-item
+- eraseText: 20
+- inputText: "garage tent"
+- assertVisible: ".*Christmas lights.*"
+- assertVisible: ".*Has: Tent.*"
+- eraseText: 20
+- inputText: "snowblower"
+- assertVisible: "Nothing found"
+- eraseText: 20
+- hideKeyboard
+
+# Reminders shows the lent timer and the coming season.
+- tapOn: "Reminders.*"
+- assertVisible: ".*Mike.*"
+- assertVisible: ".*Christmas.*"
+- takeScreenshot: 07-reminders
+- tapOn: "Back"
+
+# Packing list from an item.
+- tapOn: ".*Camping gear.*"
+- tapOn: "Lantern.*"
+- tapOn: "Add to packing list"
+- inputText: "Camping trip"
+- tapOn: "OK"
+- tapOn: "Back"
+- tapOn: "Packing lists"
+- tapOn: ".*Camping trip.*"
+- assertVisible: ".*Lantern.*"
+- tapOn: ".*Lantern.*"
+- takeScreenshot: 08-packing-list
+- tapOn: "Back"
+- tapOn: "Back"
+
+# Moving day: give a tote a room.
+- tapOn: "Moving"
+- tapOn: ".*Camping gear.*"
+- tapOn: "Other room.*"
+- inputText: "Kitchen"
+- tapOn: "OK"
+- assertVisible: ".*Kitchen.*"
+- takeScreenshot: 09-moving
+- tapOn: "Back"
+
+# Home inventory PDF (kept for the test machine to check).
+- tapOn: "Inventory PDF"
+- waitForAnimationToEnd

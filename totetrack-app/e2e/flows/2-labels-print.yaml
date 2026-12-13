@@ -1,0 +1,90 @@
+# Labels: a pre-printed blank label scanned from the iPhone Camera, then every label type to PDF, then the print sheet.
+appId: com.tweltz1.totetrack
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 60000
+
+# The Camera app opens this link when it sees a blank label's QR code.
+- openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000abc?name=Garage%20tote%201&loc=Garage&c=30A46C"
+- extendedWaitUntil:
+    visible: ".*isn't set up yet.*"
+    timeout: 15000
+- takeScreenshot: 10-blank-label-scanned
+- tapOn: "Set up this tote"
+- extendedWaitUntil:
+    visible: ".*Linking label.*"
+    timeout: 10000
+- takeScreenshot: 11-blank-label-setup
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*Garage tote 1.*"
+    timeout: 10000
+- tapOn: "Back"
+
+# Scanning the same label again opens the tote it now belongs to.
+- openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000abc"
+- extendedWaitUntil:
+    visible: "What’s inside"
+    timeout: 15000
+- assertNotVisible: ".*isn't set up yet.*"
+- tapOn: "Back"
+
+# Every label type to PDF, with all totes plus 3 numbered blank labels.
+- tapOn: "Print labels"
+- extendedWaitUntil:
+    visible: "Label type"
+    timeout: 10000
+- tapOn: "Select all"
+- scrollUntilVisible:
+    element: "Blank labels"
+    direction: DOWN
+- tapOn: "Increase how many"
+- tapOn: "Increase how many"
+- tapOn: "Increase how many"
+- scrollUntilVisible:
+    element: "Number them"
+    direction: DOWN
+- tapOn:
+    id: "switch-number-them"
+- takeScreenshot: 12-print-options
+- scrollUntilVisible:
+    element: "Label type"
+    direction: UP
+- tapOn: ".*Big tote sign.*"
+- tapOn: "PDF"
+- extendedWaitUntil:
+    visible: "Saved for the test"
+    timeout: 30000
+- tapOn: "OK"
+- tapOn: ".*Avery 5163.*"
+- tapOn: "PDF"
+- extendedWaitUntil:
+    visible: "Saved for the test"
+    timeout: 30000
+- tapOn: "OK"
+- tapOn: ".*Avery 22806.*"
+- tapOn: "PDF"
+- extendedWaitUntil:
+    visible: "Saved for the test"
+    timeout: 30000
+- tapOn: "OK"
+- tapOn: ".*Avery 5160.*"
+- tapOn: "PDF"
+- extendedWaitUntil:
+    visible: "Saved for the test"
+    timeout: 30000
+- tapOn: "OK"
+- takeScreenshot: 13-print-preview
+
+# The real Print button: the iPhone print sheet opens; closing it must not show an error.
+- tapOn: "Print"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 30000
+- takeScreenshot: 14-print-sheet
+- tapOn: "Cancel"
+- waitForAnimationToEnd
+- assertNotVisible: "Printing failed"
+- takeScreenshot: 15-after-print-cancel

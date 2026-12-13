@@ -43,7 +43,12 @@ export default function Snap() {
       if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access in Settings to snap your tote.');
     }
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
-    const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    let res: ImagePicker.ImagePickerResult;
+    try {
+      res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    } catch (e) {
+      return Alert.alert(camera ? "Couldn't open the camera" : "Couldn't open your photos", e instanceof Error ? e.message : String(e));
+    }
     if (res.canceled || !res.assets?.[0]) return;
     const uri = res.assets[0].uri;
     setPhoto(uri);

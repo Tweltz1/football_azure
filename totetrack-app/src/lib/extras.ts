@@ -51,13 +51,17 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
  * Reads a typed date: "2027-03-15", "3/15/2027", "3/2027", "March 2027", "Mar 15 2027".
  * A month without a day means the end of that month. Returns YYYY-MM-DD or null.
  */
-export function parseDate(text: string): string | null {
+export function parseDate(text: string, now = new Date()): string | null {
   const s = text.trim().toLowerCase().replace(/,/g, ' ');
   let y: number | undefined, m: number | undefined, d: number | undefined;
   let r: RegExpMatchArray | null;
   if ((r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, m, d] = [+r[1], +r[2], +r[3]];
   else if ((r = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) [m, d, y] = [+r[1], +r[2], +r[3]];
-  else if ((r = s.match(/^(\d{1,2})\/(\d{2,4})$/))) [m, y] = [+r[1], +r[2]];
+  else if ((r = s.match(/^(\d{1,2})\/(\d{2,4})$/))) {
+    [m, y] = [+r[1], +r[2]];
+    // "3/15" is March 15 (the next one), not March 2015: expiration dates are in the future.
+    if (r[2].length === 2 && y + 2000 < now.getFullYear() && y <= 31) [d, y] = [y, now.getFullYear()];
+  }
   else if ((r = s.match(/^([a-z]+)\s+(?:(\d{1,2})\s+)?(\d{4})$/))) {
     const idx = MONTHS.indexOf(r[1].slice(0, 3));
     if (idx < 0) return null;
@@ -69,6 +73,8 @@ export function parseDate(text: string): string | null {
   if (!m || m < 1 || m > 12) return null;
   if (d === undefined) d = new Date(y, m, 0).getDate();
   if (d < 1 || d > new Date(y, m, 0).getDate()) return null;
+  // A month/day that already passed this year means next year's.
+  if (/^\d{1,2}\/\d{1,2}$/.test(s) && new Date(y, m - 1, d) < startOfToday(now)) y += 1;
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
