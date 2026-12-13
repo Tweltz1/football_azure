@@ -9,6 +9,7 @@ import { haptic, inPlayoffApp } from './native';
 import { SITE } from './PlayoffWelcome';
 import PlayoffWelcome from './PlayoffWelcome';
 import PullRefresh from './PullRefresh';
+import { useLovingPrompt } from './loving';
 import { ChevronRight, EyeIcon, PersonIcon, PlusIcon, TicketIcon, TrophyIcon } from './icons';
 
 const api = (path) => `${API_BASE_URL}/playoff${path}`;
@@ -126,6 +127,8 @@ export default function PlayoffAppHome() {
   const demos = (leagues || []).filter((l) => l.featured);
   const myTurn = mine.find((l) => l.myTurn);
   const first = String(user?.displayName || '').split(/\s/)[0];
+  // Ask for an App Store review only here, with a league already joined and nothing else going on.
+  const loving = useLovingPrompt(!!user && !!mine.length && !myTurn && !sheet);
   // A guest who came in through the demo league and tapped back to Leagues: sign in first.
   if (!user) return <PlayoffWelcome />;
 
@@ -207,6 +210,15 @@ export default function PlayoffAppHome() {
         <p className="pa-web-foot"><a href="/">Hood League</a> · <a href={`${SITE}/privacy.html`}>Privacy</a> · <a href={`${SITE}/terms.html`}>Terms</a></p>
       )}
 
+      {loving.open && !sheet && (
+        <Sheet title="Loving Fantasy Playoff Showdown?" onClose={loving.close}>
+          <div className="pa-sheet-form">
+            <p className="pa-hint">A quick review helps other leagues find the app, and it takes about ten seconds.</p>
+            <button type="button" className="pa-btn pa-btn-gold" onClick={loving.review}>Leave a review</button>
+            <button type="button" className="pa-btn" onClick={loving.close}>Close</button>
+          </div>
+        </Sheet>
+      )}
       {sheet === 'join' && (
         <Sheet title="Join a league" onClose={() => setSheet(null)}>
           <form onSubmit={join} className="pa-sheet-form">
