@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch and encrypt (output never printed)
         run: |
-          python3 .github/sleeper-lookup/fetch.py /tmp/out.json
+          python3 .github/sleeper-lookup/fetch2.py /tmp/out.json
           gzip -9 /tmp/out.json
           openssl rand -out /tmp/k.bin 32
           openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/out.json.gz -out .github/sleeper-lookup/out.enc -pass file:/tmp/k.bin
