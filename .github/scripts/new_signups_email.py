@@ -8,11 +8,14 @@ import json
 import os
 import sys
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 TOKEN = os.environ["SUPABASE_ACCESS_TOKEN"]
 PROJECT = os.environ["SUPABASE_PROJECT_ID"]
 RESEND = os.environ["RESEND_API_KEY"]
 TO = os.environ.get("REPORT_TO") or "sales@weltzcraft.com"
+STAMP = datetime.now(ZoneInfo("America/Chicago")).strftime("%b %-d, %-I:%M %p")  # in the subject, so each email is its own thread
 DAYS = max(1, min(60, int(os.environ.get("DAYS") or "1")))
 
 
@@ -77,7 +80,10 @@ select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_
   (select string_agg(data->>'name', ', ') from public.playoff_leagues l where u.id::text = any(l.members)) as leagues,
   exists(select 1 from public.junk_members m where m.user_id = u.id) as curbsy,
   exists(select 1 from public.stork_backups s where s.user_id = u.id) as stork,
-  exists(select 1 from public.totetrack_totes t where t.user_id = u.id) as totetrack
+  exists(select 1 from public.totetrack_totes t where t.user_id = u.id) as totetrack,
+  (select count(*) from public.totetrack_totes t where t.user_id = u.id) as totes,
+  (select to_char(max((to_jsonb(t)->>'created_at')::timestamptz) at time zone 'America/Chicago', 'Mon DD') from public.totetrack_totes t where t.user_id = u.id) as tote_last,
+  (select count(*) from public.junk_items i where i.owner_id = u.id) as curbsy_items
 """
 ACCOUNTS = SEEN + ACCOUNT_FIELDS + "from auth.users u left join lateral (select max(at) as at from seen s where s.user_id = u.id) ls on true where u.created_at > now() - interval '%d days' order by u.created_at desc limit 300" % DAYS
 # Everyone, most recently used first.
@@ -109,15 +115,16 @@ def table(heads, rows):
 
 
 def apps(a):
+    plural = lambda n, word: f"{n} {word}" + ("" if n == 1 else "s")
     out = []
     if a.get("leagues"):
         out.append("Playoff league: " + a["leagues"])
     if a.get("curbsy"):
-        out.append("Curbsy")
+        out.append("Curbsy" + (f" ({plural(a['curbsy_items'], 'item')} posted)" if a.get("curbsy_items") else ""))
     if a.get("stork"):
         out.append("Stork View")
     if a.get("totetrack"):
-        out.append("ToteTrack")
+        out.append(f"ToteTrack ({plural(a.get('totes') or 0, 'tote')}" + (f", newest {a['tote_last']}" if a.get("tote_last") else "") + ")")
     return "; ".join(out) or "nothing yet"
 
 
@@ -154,6 +161,6 @@ page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color
 
 sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],
-    "subject": f"New leagues and accounts: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
+    "subject": f"New leagues and accounts, {STAMP}: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
 print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues),
                                               "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone)}))
