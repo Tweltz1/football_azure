@@ -46,7 +46,7 @@ from public.playoff_leagues order by created_at desc limit 200
 """ % DAYS
 
 # Name: what the person gave at sign-up, else their playoff team owner name, else a masked email.
-ACCOUNTS = """
+ACCOUNT_FIELDS = """
 select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_user_meta_data->>'full_name', ''),
     nullif(u.raw_user_meta_data->>'name', ''),
     (select nullif(t->>'ownerName', '') from public.playoff_leagues l, jsonb_array_elements(coalesce(l.data->'teams', '[]'::jsonb)) t
@@ -54,17 +54,21 @@ select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_
     case when u.email is null then 'no name' else left(u.email, 2) || '***@' || split_part(u.email, '@', 2) end) as name,
   coalesce(u.raw_app_meta_data->>'provider', 'unknown') as sign_in,
   to_char(u.created_at at time zone 'America/Chicago', 'Dy Mon DD, HH12:MI AM') as made,
+  coalesce(to_char(u.last_sign_in_at at time zone 'America/Chicago', 'Dy Mon DD, HH12:MI AM'), 'never') as last_in,
   (u.email_confirmed_at is not null or coalesce(u.raw_app_meta_data->>'provider', '') <> 'email') as confirmed,
   (select string_agg(data->>'name', ', ') from public.playoff_leagues l where u.id::text = any(l.members)) as leagues,
   exists(select 1 from public.junk_members m where m.user_id = u.id) as curbsy,
   exists(select 1 from public.stork_backups s where s.user_id = u.id) as stork,
   exists(select 1 from public.totetrack_totes t where t.user_id = u.id) as totetrack
-from auth.users u where u.created_at > now() - interval '%d days' order by u.created_at desc limit 300
-""" % DAYS
+"""
+ACCOUNTS = ACCOUNT_FIELDS + "from auth.users u where u.created_at > now() - interval '%d days' order by u.created_at desc limit 300" % DAYS
+# Everyone, most recent sign-in first.
+EVERYONE = ACCOUNT_FIELDS + "from auth.users u where coalesce(u.is_anonymous, false) = false order by u.last_sign_in_at desc nulls last limit 500"
 
 leagues = query(LEAGUES)
 accounts = query(ACCOUNTS)
-if not isinstance(leagues, list) or not isinstance(accounts, list):
+everyone = query(EVERYONE)
+if not isinstance(leagues, list) or not isinstance(accounts, list) or not isinstance(everyone, list):
     print("unexpected answer from the database")
     sys.exit(1)
 
@@ -99,6 +103,8 @@ def apps(a):
     return "; ".join(out) or "nothing yet"
 
 
+who = lambda a: mask(a["name"]) if "***@" not in a["name"] else a["name"]
+how = lambda a: a["sign_in"] + ("" if a["confirmed"] else " (email not confirmed)")
 new_leagues = [l for l in leagues if l.get("is_new")]
 league_rows = lambda ls: [[l["name"], mask(l["starter"]), l["made"], l["teams"], l["members"], l["draft"], "yes" if l["featured"] else ""] for l in ls]
 heads = ["League", "Started by", "Created (Central)", "Teams", "Members", "Draft", "Featured"]
@@ -106,12 +112,13 @@ span = "24 hours" if DAYS == 1 else f"{DAYS} days"
 page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111">
 <h2>New leagues and accounts, last {span}</h2>
 <h3>New playoff leagues ({len(new_leagues)})</h3>{table(heads, league_rows(new_leagues))}
-<h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Using"], [[mask(a["name"]) if "***@" not in a["name"] else a["name"], a["sign_in"] + ("" if a["confirmed"] else " (email not confirmed)"), a["made"], apps(a)] for a in accounts])}
+<h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Last signed in", "Using"], [[who(a), how(a), a["made"], a["last_in"], apps(a)] for a in accounts])}
+<h3>Last signed in, everyone ({len(everyone)})</h3>{table(["Name", "Last signed in (Central)", "Signed in with", "Joined", "Using"], [[who(a), a["last_in"], how(a), a["made"], apps(a)] for a in everyone])}
 <h3>All playoff leagues ({len(leagues)})</h3>{table(heads, league_rows(leagues))}
-<p style="color:#666;font-size:12px">Private report for the owner. People without a name show a shortened email.</p></div>"""
+<p style="color:#666;font-size:12px">Private report for the owner. People without a name show a shortened email. "Last signed in" is the last time the person signed in or the app renewed their sign-in.</p></div>"""
 
 sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],
     "subject": f"New leagues and accounts: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
 print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues),
-                                              "leagues_total": len(leagues), "new_accounts": len(accounts)}))
+                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone)}))
