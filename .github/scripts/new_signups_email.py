@@ -123,6 +123,22 @@ def apps(a):
 
 who = lambda a: mask(a["name"]) if "***@" not in a["name"] else a["name"]
 how = lambda a: a["sign_in"] + ("" if a["confirmed"] else " (email not confirmed)")
+def downloads_block():
+    """App Store downloads per app (from app_store_downloads.py, same job). Empty when that step had nothing."""
+    try:
+        with open(os.environ.get("DOWNLOADS_FILE") or "", encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    if not d.get("apps"):
+        return ""
+    rows = sorted(d["apps"].items(), key=lambda kv: (-kv[1]["week"]["downloads"], kv[0]))
+    cells = [[name, a["latest"]["downloads"], a["week"]["downloads"], a["week"]["redownloads"], a["week"]["updates"], a["week"]["purchases"]] for name, a in rows]
+    cells.append(["All apps"] + [sum(c[i] for c in cells) for i in range(1, 6)])
+    heads = ["App", f"New downloads {d.get('latest_day', '')}", "New downloads, 7 days", "Re-downloads, 7 days", "Updates, 7 days", "In-app purchases, 7 days"]
+    return f"<h3>App Store downloads</h3>{table(heads, cells)}"
+
+
 new_leagues = [l for l in leagues if l.get("is_new")]
 league_rows = lambda ls: [[l["name"], mask(l["starter"]), l["made"], l["teams"], l["members"], l["draft"], "yes" if l["featured"] else ""] for l in ls]
 heads = ["League", "Started by", "Created (Central)", "Teams", "Members", "Draft", "Featured"]
@@ -131,6 +147,7 @@ page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color
 <h2>New leagues and accounts, last {span}</h2>
 <h3>New playoff leagues ({len(new_leagues)})</h3>{table(heads, league_rows(new_leagues))}
 <h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Last used", "Where", "Has data in"], [[who(a), how(a), a["made"], a["last_used"], a["used_apps"], apps(a)] for a in accounts])}
+{downloads_block()}
 <h3>Last used, everyone ({len(everyone)})</h3>{table(["Name", "Last used (Central)", "Where, newest first", "Has data in", "Last sign-in", "Joined"], [[who(a), a["last_used"], a["used_apps"], apps(a), a["last_in"], a["made"]] for a in everyone])}
 <h3>All playoff leagues ({len(leagues)})</h3>{table(heads, league_rows(leagues))}
 <p style="color:#666;font-size:12px">Private report for the owner. People without a name show a shortened email. "Last used" is the last time an app or the website renewed that person's sign-in, which happens about once an hour while it is open, so it can be up to an hour behind. "Where" shows each app or website they used and when.</p></div>"""

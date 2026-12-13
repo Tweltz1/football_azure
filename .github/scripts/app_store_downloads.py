@@ -18,6 +18,9 @@ DAYS = 7
 
 def finish(out):
     print("APPSTORE_DOWNLOADS_JSON " + json.dumps(out))
+    if os.environ.get("DOWNLOADS_OUT"):  # for the private email job
+        with open(os.environ["DOWNLOADS_OUT"], "w") as f:
+            json.dump(out, f)
     sys.exit(0)
 
 
