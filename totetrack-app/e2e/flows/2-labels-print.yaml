@@ -15,6 +15,19 @@ appId: com.tweltz1.totetrack
 - extendedWaitUntil:
     visible: ".*isn't set up yet.*"
     timeout: 25000
+    optional: true
+# The simulator sometimes drops a link sent while the app is closed; send it again, like a second scan.
+- runFlow:
+    when:
+      notVisible: ".*isn't set up yet.*"
+    commands:
+      - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000abc?name=Garage%20tote%201&loc=Garage&c=30A46C"
+      - tapOn:
+          text: "Open"
+          optional: true
+- extendedWaitUntil:
+    visible: ".*isn't set up yet.*"
+    timeout: 25000
 - takeScreenshot: 10-blank-label-scanned
 - tapOn: ".*Set up this tote"
 - extendedWaitUntil:

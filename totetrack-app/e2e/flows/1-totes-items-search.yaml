@@ -23,6 +23,10 @@ appId: com.tweltz1.totetrack
     id: "tote-spot"
 - inputText: "Shelf 2"
 - pressKey: Enter
+# If the keyboard is still up, tap the Season heading to put it away.
+- tapOn:
+    text: "(?i)season or holiday"
+    optional: true
 - scrollUntilVisible:
     element: ".*Christmas"
     direction: DOWN
