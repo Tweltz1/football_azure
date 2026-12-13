@@ -70,6 +70,10 @@ public class ToteNativeModule: Module {
       }
     }
 
+    Function("cameraAvailable") { () -> Bool in
+      UIImagePickerController.isSourceTypeAvailable(.camera)
+    }
+
     Function("nfcAvailable") { () -> Bool in
       ToteNFC.available
     }

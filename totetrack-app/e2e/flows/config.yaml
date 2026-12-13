@@ -1,0 +1,9 @@
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 1-totes-items-search
+    - 2-labels-print
+    - 3-snap-account-limits
+    - 4-free-limit

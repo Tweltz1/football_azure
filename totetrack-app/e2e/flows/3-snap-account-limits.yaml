@@ -1,0 +1,87 @@
+# Snap to add from a photo, the account screen, Pro, deleting a tote, and the free tote limit.
+appId: com.tweltz1.totetrack
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 60000
+
+# Snap to add on the real screen: the simulator has no camera, so Snap must not open it
+# (that used to crash), the camera button explains, and the library still works.
+- tapOn: ".*Camping gear.*"
+- tapOn: ".*Snap to add.*"
+- waitForAnimationToEnd
+- tapOn: ".*Take photo.*"
+- extendedWaitUntil:
+    visible: "Camera not available"
+    timeout: 10000
+- tapOn: "OK"
+- tapOn: ".*Library.*"
+- waitForAnimationToEnd
+- takeScreenshot: 16-photo-picker
+- tapOn:
+    point: "17%,22%"
+    optional: true
+- tapOn:
+    text: "Add"
+    optional: true
+- extendedWaitUntil:
+    visible: "Choose items to add|Add \\d+ items?|Nothing new recognized.*"
+    timeout: 60000
+    optional: true
+- takeScreenshot: 17-snap-suggestions
+- tapOn:
+    text: ".*Add \\d+ items?.*"
+    optional: true
+- tapOn:
+    text: "Cancel"
+    optional: true
+- takeScreenshot: 18-after-snap
+- tapOn: "Back"
+
+# Snap's photo reading on the test photos, saved for the test machine.
+- openLink: "totetrack://e2e"
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "E2E done.*"
+    timeout: 240000
+- takeScreenshot: 19-snap-test-photos
+- tapOn: "Back"
+
+# Account: this test build has no cloud key, so it says sign-in isn't set up (the App Store build shows the sign-in buttons).
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 10000
+- tapOn: "Account and backup"
+- assertVisible: "Back up your totes"
+- assertVisible: ".*Continue with Google.*|Sign-in isn.t set up in this build.*"
+- assertVisible: ".*of 10 free totes used.*"
+- takeScreenshot: 20-account
+- tapOn: ".*Get ToteTrack Pro.*"
+- extendedWaitUntil:
+    visible: ".*\\$1\\.99.*|.*\\$14\\.99.*|.*month.*"
+    timeout: 15000
+- takeScreenshot: 21-pro
+- tapOn: "Close"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Close"
+    optional: true
+
+# Delete a tote from its page.
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 10000
+- tapOn: ".*Garage tote 1.*"
+- scrollUntilVisible:
+    element: ".*Delete tote"
+    direction: DOWN
+- tapOn: ".*Delete tote.*"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 10000
+- assertNotVisible: ".*Garage tote 1.*"
+- takeScreenshot: 22-after-delete

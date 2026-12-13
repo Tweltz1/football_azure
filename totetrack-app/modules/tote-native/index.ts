@@ -51,6 +51,8 @@ type ToteNativeModule = {
   notificationStatus(): Promise<'granted' | 'denied' | 'undetermined'>;
   requestNotifications(): Promise<boolean>;
   scheduleReminders(reminders: ScheduledReminder[]): Promise<void>;
+  /** False when there is no usable camera (simulator, Screen Time). Older builds lack it. */
+  cameraAvailable?(): boolean;
   nfcAvailable(): boolean;
   /** True when written, null if the person cancelled. */
   writeNfc(url: string): Promise<boolean | null>;

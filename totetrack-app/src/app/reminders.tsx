@@ -30,7 +30,7 @@ export default function RemindersScreen() {
                 {s.season}
               </Text>
               <Text style={{ color: t.textMuted, marginBottom: 8 }}>
-                {s.days === 0 ? 'Time to get these out today:' : `Time to get these out in ${s.days} day${s.days === 1 ? '' : 's'}:`}
+                {s.days === 0 ? 'Time to get these out:' : `Time to get these out in ${s.days} day${s.days === 1 ? '' : 's'}:`}
               </Text>
               {s.totes.map((tote) => (
                 <Pressable key={tote.id} onPress={() => router.push(`/tote/${tote.id}`)} style={styles.row}>

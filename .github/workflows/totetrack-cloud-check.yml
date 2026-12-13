@@ -1,0 +1,46 @@
+# Live check of ToteTrack's cloud backup, privacy rules, household sharing and account deletion on the real
+# Supabase project (the one Hood League shares), using three throwaway accounts it deletes at the end.
+# See totetrack-app/tools/cloud_check.mjs.
+name: ToteTrack cloud check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-12laiu']
+    paths:
+      - 'totetrack-app/tools/cloud_check.mjs'
+      - '.github/workflows/totetrack-cloud-check.yml'
+
+permissions:
+  contents: read
+
+concurrency: totetrack-cloud-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REF: ${{ secrets.SUPABASE_PROJECT_ID || 'nkwedlskhnojseeroezm' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get project keys
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          keys=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
+          anon=$(echo "$keys" | jq -r '[.[] | select(.name=="anon")][0].api_key // ([.[] | select(.type=="publishable")][0].api_key)')
+          service=$(echo "$keys" | jq -r '[.[] | select(.name=="service_role")][0].api_key // ([.[] | select(.type=="secret")][0].api_key)')
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          { echo "SB_URL=https://$REF.supabase.co"; echo "SB_ANON=$anon"; echo "SB_SERVICE=$service"; } >> "$GITHUB_ENV"
+      - name: Run the check
+        run: |
+          mkdir -p "$RUNNER_TEMP/cc" && cp totetrack-app/tools/cloud_check.mjs "$RUNNER_TEMP/cc/"
+          cd "$RUNNER_TEMP/cc"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @supabase/supabase-js@2 > /dev/null
+          node cloud_check.mjs

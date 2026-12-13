@@ -9,8 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, IconButton, SectionTitle, tap, ToteBadge } from '../components/ui';
 import { QRCodeView } from '../components/QRCodeView';
 import { buildLabelHtml, LabelLayout, LabelLayoutId, LabelOptions, LabelSpec, contentsLine, fitsContents, labelText, LAYOUTS } from '../lib/labels';
+import { File } from 'expo-file-system';
+import { E2E, e2eDir, keepForTest } from '../lib/e2e';
 import { useTotes } from '../lib/store';
 import { radius, TOTE_COLORS, useTheme } from '../lib/theme';
+
+/** Closing the print sheet without printing isn't a failure (expo-print rejects with this). */
+const cancelled = (e: unknown) => /did not complete|cancel/i.test(e instanceof Error ? e.message : String(e));
 
 export default function PrintLabels() {
   const params = useLocalSearchParams<{ ids?: string }>();
@@ -89,7 +94,7 @@ export default function PrintLabels() {
     try {
       await Print.printAsync({ html: build(), margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     } catch (e) {
-      Alert.alert('Printing failed', String(e));
+      if (!cancelled(e)) Alert.alert('Printing failed', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -99,9 +104,18 @@ export default function PrintLabels() {
     setBusy(true);
     try {
       const { uri } = await Print.printToFileAsync({ html: build(), width: 612, height: 792, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+      if (E2E) {
+        // Simulator test run: keep the PDF (and what it should hold) for the test machine to check.
+        keepForTest(uri, `labels-${layout.id}.pdf`);
+        const specs = [...Array.from({ length: skip }, () => null), ...allSpecs()];
+        const expected = specs.map((s) => (s ? labelText(s, options).qr : null));
+        new File(e2eDir(), `labels-${layout.id}.json`).writeSync(JSON.stringify({ layout, expected }));
+        Alert.alert('Saved for the test', `labels-${layout.id}.pdf`);
+        return;
+      }
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Tote labels' });
     } catch (e) {
-      Alert.alert("Couldn't create PDF", String(e));
+      Alert.alert("Couldn't create PDF", e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -447,6 +461,8 @@ function Stepper({ label, hint, value, onChange, max, step = 1, border }: { labe
   const t = useTheme();
   const btn = (icon: 'remove' | 'add', next: number) => (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${icon === 'add' ? 'Increase' : 'Decrease'} ${label.toLowerCase()}`}
       onPress={() => {
         tap();
         onChange(Math.min(max, Math.max(0, next)));
@@ -477,7 +493,13 @@ function Toggle({ label, hint, value, onChange, first }: { label: string; hint?:
         <Text style={{ color: t.text, fontSize: 16, fontWeight: '500' }}>{label}</Text>
         {hint ? <Text style={{ color: t.textMuted, fontSize: 13, marginTop: 2 }}>{hint}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: t.primary }} />
+      <Switch
+        accessibilityLabel={label}
+        testID={`switch-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: t.primary }}
+      />
     </View>
   );
 }

@@ -5,6 +5,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ToteNative } from '../../../modules/tote-native';
+import { cameraReady, noCameraAlert } from '../../lib/camera';
 import { ProPaywall } from '../../components/ProPaywall';
 import { Button, EmptyState, IconButton, SectionTitle, tap } from '../../components/ui';
 import { usePro } from '../../lib/pro';
@@ -39,11 +40,17 @@ export default function Snap() {
   const take = useCallback(async (camera: boolean) => {
     if (!pro.canSnap) return setNeedPro(true);
     if (camera) {
+      if (!cameraReady()) return noCameraAlert();
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access in Settings to snap your tote.');
     }
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
-    const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    let res: ImagePicker.ImagePickerResult;
+    try {
+      res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    } catch (e) {
+      return Alert.alert(camera ? "Couldn't open the camera" : "Couldn't open your photos", e instanceof Error ? e.message : String(e));
+    }
     if (res.canceled || !res.assets?.[0]) return;
     const uri = res.assets[0].uri;
     setPhoto(uri);
@@ -74,7 +81,7 @@ export default function Snap() {
 
   // Open the camera straight away.
   useEffect(() => {
-    if (!ToteNative || !tote) return;
+    if (!ToteNative || !tote || !cameraReady()) return;
     const timer = setTimeout(() => take(true), 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
