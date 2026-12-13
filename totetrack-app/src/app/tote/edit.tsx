@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { ProPaywall } from '../../components/ProPaywall';
 import { Button, IconButton, IconName, SectionTitle, tap, ToteBadge } from '../../components/ui';
 import { deletePhoto, photoUri, savePhoto } from '../../lib/photos';
+import { cameraReady, noCameraAlert } from '../../lib/camera';
 import { shortCode } from '../../lib/qr';
 import { usePro } from '../../lib/pro';
 import { useTotes } from '../../lib/store';
@@ -71,6 +72,7 @@ function EditToteForm() {
   const pickPhoto = async (camera: boolean) => {
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, allowsEditing: true, aspect: [4, 3] };
     if (camera) {
+      if (!cameraReady()) return noCameraAlert();
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access in Settings to take tote photos.');
     }

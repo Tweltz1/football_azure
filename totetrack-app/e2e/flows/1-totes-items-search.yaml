@@ -108,6 +108,9 @@ appId: com.tweltz1.totetrack
     visible: "My Totes"
     timeout: 10000
 - takeScreenshot: 05-two-totes
+- tapOn:
+    text: "Not Now"
+    optional: true
 
 # Search: an item, a place + item, and something missing.
 - tapOn: "Search items, totes, rooms or notes"
@@ -115,6 +118,10 @@ appId: com.tweltz1.totetrack
 - assertVisible: ".*Has: Lantern.*"
 - assertNotVisible: ".*Christmas lights.*"
 - takeScreenshot: 06-search-item
+- tapOn:
+    text: "Not Now"
+    optional: true
+- tapOn: "Search items, totes, rooms or notes"
 - eraseText: 20
 - inputText: "garage tent"
 - assertVisible: ".*Christmas lights.*"

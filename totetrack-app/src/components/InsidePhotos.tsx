@@ -5,6 +5,7 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getPhotoVersion, photoUri, saveInsidePhoto, subscribePhotos } from '../lib/photos';
+import { cameraReady, noCameraAlert } from '../lib/camera';
 import { useTotes } from '../lib/store';
 import { radius, useTheme } from '../lib/theme';
 import { Tote } from '../lib/types';
@@ -24,6 +25,7 @@ export function InsidePhotos({ tote }: { tote: Tote }) {
 
   const add = async (camera: boolean) => {
     if (camera) {
+      if (!cameraReady()) return noCameraAlert();
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access in Settings to take photos of what’s inside.');
     }

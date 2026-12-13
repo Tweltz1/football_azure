@@ -6,16 +6,16 @@ appId: com.tweltz1.totetrack
     visible: "My Totes"
     timeout: 60000
 
-# Snap to add on the real screen: the simulator has no camera, so pick a test photo from the library.
+# Snap to add on the real screen: the simulator has no camera, so Snap must not open it
+# (that used to crash), the camera button explains, and the library still works.
 - tapOn: ".*Camping gear.*"
 - tapOn: ".*Snap to add.*"
+- waitForAnimationToEnd
+- tapOn: ".*Take photo.*"
 - extendedWaitUntil:
-    visible: "Couldn't open the camera"
-    timeout: 15000
-    optional: true
-- tapOn:
-    text: "OK"
-    optional: true
+    visible: "Camera not available"
+    timeout: 10000
+- tapOn: "OK"
 - tapOn: ".*Library.*"
 - waitForAnimationToEnd
 - takeScreenshot: 16-photo-picker
