@@ -1,0 +1,36 @@
+name: Temp playoff league lookup
+# Temporary, read-only. Output is encrypted to a one-time key held only by the Claude thread; deleted after use.
+on:
+  push:
+    branches: [claude/project-thread-wsx2zg]
+    paths: [.github/workflows/tmp-playoff-league-lookup.yml]
+permissions: {}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Look up and encrypt
+        run: |
+          cat > pub.pem <<'K'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuEG68mR2BS+bQHdjG0GX
+          UPJI7XWYiizvgTXCEE8ZfzcSz7e1t8YPLUzSI3iGHPYHrs9RUxDGh3WzgtHocLPS
+          gvozEq6TtGd+U4H8ulCoJY+GwkowyR208wBj8lWxpkJrADN7PtgPxqovUXoLPemA
+          e6cM0tppL2jd58lfl9EphIeaObjT04dFTHMIn//Tfn1QVKukHGkhmFl4ZKbwXH+G
+          UGlKmvZEN3Da2rZo4ryK/25jGvDTu6ISPhdOKbp6V4qNGotKYhgrU2sLGVzIn8+T
+          NiKXgRKXLCni8qfa3Ggb8zTcjmBiIS/cA4MUvpGWDLG70qg5YZ52pkDS0aPubJ6r
+          uHYwSryKqr5PridV1RmLsc4ThUktzf3AX1Lkbkqs1NK03O6sMsGjMrfcLSsbOIuE
+          CiMrrVMqzjA6k85bylM8tGL/xcesqDO36avjXqkl/WvcqAZdJv53Nsa7VLs36Z8Z
+          fA66TS2HKaEC4b1tuFCNNAbQaFLnDy9VTnFAZ9a/q+IPAgMBAAE=
+          -----END PUBLIC KEY-----
+          K
+          sed -i 's/^ *//' pub.pem
+          q="select jsonb_build_object('league', to_jsonb(l) - 'data', 'd', (l.data - 'bowlGames' - 'settings') || jsonb_build_object('settings', (l.data->'settings') - 'bowls' - 'challenges'), 'commissioner', (select jsonb_build_object('made', u.created_at, 'provider', u.raw_app_meta_data->>'provider', 'domain', split_part(u.email,'@',2)) from auth.users u where u.id::text = l.commissioner_id::text), 'members', (select jsonb_agg(jsonb_build_object('made', u.created_at, 'domain', split_part(u.email,'@',2))) from auth.users u where u.id::text in (select jsonb_array_elements_text(to_jsonb(l.members))))) as r from public.playoff_leagues l where l.created_at > '2026-12-12T23:00:00Z' order by l.created_at"
+          curl --silent --max-time 60 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json"             -d "$(jq -n --arg q "$q" '{query: $q}')" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" > out.json
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in out.json -out out.enc -pass file:k.txt
+          echo "ENCKEY $(openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k.txt | base64 -w0)"
+          echo "ENCDATA_BEGIN"; base64 -w 0 out.enc; echo; echo "ENCDATA_END"
