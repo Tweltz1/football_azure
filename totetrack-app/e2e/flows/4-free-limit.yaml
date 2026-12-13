@@ -6,10 +6,13 @@ appId: com.tweltz1.totetrack
     visible: "My Totes"
     timeout: 60000
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000101?name=Box%201"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -19,10 +22,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000102?name=Box%202"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -32,10 +38,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000103?name=Box%203"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -45,10 +54,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000104?name=Box%204"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -58,10 +70,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000105?name=Box%205"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -71,10 +86,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000106?name=Box%206"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -84,10 +102,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000107?name=Box%207"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -97,10 +118,13 @@ appId: com.tweltz1.totetrack
     timeout: 10000
 - tapOn: "Back"
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000108?name=Box%208"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Set up this tote"
     timeout: 15000
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: "Save"
     timeout: 10000
@@ -117,7 +141,7 @@ appId: com.tweltz1.totetrack
     direction: UP
     optional: true
 - takeScreenshot: 23-ten-totes
-- tapOn: "New tote"
+- tapOn: ".*New tote.*"
 - extendedWaitUntil:
     visible: "ToteTrack Pro"
     timeout: 10000

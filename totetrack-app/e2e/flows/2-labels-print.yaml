@@ -8,11 +8,14 @@ appId: com.tweltz1.totetrack
 
 # The Camera app opens this link when it sees a blank label's QR code.
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000abc?name=Garage%20tote%201&loc=Garage&c=30A46C"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: ".*isn't set up yet.*"
     timeout: 15000
 - takeScreenshot: 10-blank-label-scanned
-- tapOn: "Set up this tote"
+- tapOn: ".*Set up this tote.*"
 - extendedWaitUntil:
     visible: ".*Linking label.*"
     timeout: 10000
@@ -25,6 +28,9 @@ appId: com.tweltz1.totetrack
 
 # Scanning the same label again opens the tote it now belongs to.
 - openLink: "totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000abc"
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "What’s inside"
     timeout: 15000
@@ -53,25 +59,25 @@ appId: com.tweltz1.totetrack
     element: "Label type"
     direction: UP
 - tapOn: ".*Big tote sign.*"
-- tapOn: "PDF"
+- tapOn: ".*PDF.*"
 - extendedWaitUntil:
     visible: "Saved for the test"
     timeout: 30000
 - tapOn: "OK"
 - tapOn: ".*Avery 5163.*"
-- tapOn: "PDF"
+- tapOn: ".*PDF.*"
 - extendedWaitUntil:
     visible: "Saved for the test"
     timeout: 30000
 - tapOn: "OK"
 - tapOn: ".*Avery 22806.*"
-- tapOn: "PDF"
+- tapOn: ".*PDF.*"
 - extendedWaitUntil:
     visible: "Saved for the test"
     timeout: 30000
 - tapOn: "OK"
 - tapOn: ".*Avery 5160.*"
-- tapOn: "PDF"
+- tapOn: ".*PDF.*"
 - extendedWaitUntil:
     visible: "Saved for the test"
     timeout: 30000
@@ -79,7 +85,7 @@ appId: com.tweltz1.totetrack
 - takeScreenshot: 13-print-preview
 
 # The real Print button: the iPhone print sheet opens; closing it must not show an error.
-- tapOn: "Print"
+- tapOn: ".*Print.*"
 - extendedWaitUntil:
     visible: "Cancel"
     timeout: 30000

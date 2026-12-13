@@ -14,11 +14,6 @@ on:
         description: 'Reuse the test app from this earlier run (id), skipping the 20-minute build'
         required: false
         default: ''
-  push:
-    branches: ['claude/project-thread-12laiu']
-    paths:
-      - 'totetrack-app/e2e/**'
-      - '.github/workflows/totetrack-e2e.yml'
 
 concurrency:
   group: totetrack-e2e-${{ github.ref }}
@@ -29,7 +24,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     permissions:
-      contents: read
+      contents: write
       actions: read
     env:
       CI: 1
@@ -162,10 +157,22 @@ jobs:
         if: always()
         run: |
           xcrun simctl io "$DEV" screenshot "$OUT/final-screen.png" || true
-          cp -R "$DATA/Documents/e2e" "$OUT/app-files" || echo "No Documents/e2e folder"
+          cp -R "$DATA/Documents/e2e" "$OUT/app-files" || { echo "No Documents/e2e folder"; mkdir -p "$OUT/app-files"; }
           python3 -m venv "$RUNNER_TEMP/py"
           "$RUNNER_TEMP/py/bin/pip" -q install opencv-python-headless pymupdf numpy
           "$RUNNER_TEMP/py/bin/python" e2e/check_outputs.py "$OUT/app-files" "$OUT/pdf-pages" | tee "$OUT/checks.txt"
+
+      # Also kept on the totetrack-e2e-results branch (screenshots, PDF page pictures, report), easy to open.
+      - name: Save the results to the totetrack-e2e-results branch
+        if: always()
+        working-directory: e2e-out
+        run: |
+          rm -rf maestro-debug/*.json 2>/dev/null || true
+          find . -name '*.pdf' -size +3M -delete || true
+          git init -q -b totetrack-e2e-results
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "ToteTrack end-to-end results from ${GITHUB_SHA::7} (run ${{ github.run_id }})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" totetrack-e2e-results
 
       - uses: actions/upload-artifact@v4
         if: always()

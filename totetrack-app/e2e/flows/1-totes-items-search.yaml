@@ -8,7 +8,7 @@ appId: com.tweltz1.totetrack
 - takeScreenshot: 01-empty-home
 
 # First tote, typed the way a person would.
-- tapOn: "New tote"
+- tapOn: ".*New tote.*"
 - extendedWaitUntil:
     visible: "Place"
     timeout: 15000
@@ -66,7 +66,7 @@ appId: com.tweltz1.totetrack
 - extendedWaitUntil:
     visible: "My Totes"
     timeout: 10000
-- tapOn: "New tote"
+- tapOn: ".*New tote.*"
 - inputText: "Camping gear"
 - tapOn: "Basement"
 - tapOn: "Save"
@@ -111,7 +111,7 @@ appId: com.tweltz1.totetrack
 - hideKeyboard
 
 # Reminders shows the lent timer and the coming season.
-- tapOn: "Reminders.*"
+- tapOn: ".*Reminders.*"
 - assertVisible: ".*Mike.*"
 - assertVisible: ".*Christmas.*"
 - takeScreenshot: 07-reminders
@@ -124,7 +124,7 @@ appId: com.tweltz1.totetrack
 - inputText: "Camping trip"
 - tapOn: "OK"
 - tapOn: "Back"
-- tapOn: "Packing lists"
+- tapOn: ".*Packing lists.*"
 - tapOn: ".*Camping trip.*"
 - assertVisible: ".*Lantern.*"
 - tapOn: ".*Lantern.*"
@@ -133,7 +133,7 @@ appId: com.tweltz1.totetrack
 - tapOn: "Back"
 
 # Moving day: give a tote a room.
-- tapOn: "Moving"
+- tapOn: ".*Moving.*"
 - tapOn: ".*Camping gear.*"
 - tapOn: "Other room.*"
 - inputText: "Kitchen"
@@ -143,5 +143,5 @@ appId: com.tweltz1.totetrack
 - tapOn: "Back"
 
 # Home inventory PDF (kept for the test machine to check).
-- tapOn: "Inventory PDF"
+- tapOn: ".*Inventory PDF.*"
 - waitForAnimationToEnd

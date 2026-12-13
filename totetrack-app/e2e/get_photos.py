@@ -7,12 +7,14 @@ import urllib.parse
 import urllib.request
 
 SEARCHES = {
-    'hammer': 'claw hammer isolated',
-    'flashlight': 'flashlight torch isolated',
-    'mug': 'coffee mug white background',
+    'hammer': 'claw hammer',
+    'flashlight': 'LED flashlight',
+    'mug': 'coffee mug',
     'scissors': 'scissors isolated',
-    'tape-measure': 'tape measure tool',
-    'ornaments': 'christmas ornaments box',
+    'tape-measure': 'tape measure',
+    'ornaments': 'christmas ornaments',
+    'extension-cord': 'extension cord',
+    'teddy-bear': 'teddy bear',
 }
 UA = {'User-Agent': 'ToteTrackE2E/1.0 (GitHub Actions test run)'}
 out = sys.argv[1]
@@ -24,8 +26,8 @@ for name, q in SEARCHES.items():
     }
     try:
         req = urllib.request.Request('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(params), headers=UA)
-        pages = sorted(json.load(urllib.request.urlopen(req, timeout=30))['query']['pages'].values(), key=lambda p: p.get('index', 0))
-        page = next(p for p in pages if p['imageinfo'][0]['mime'] in ('image/jpeg', 'image/png'))
+        pages = sorted(json.load(urllib.request.urlopen(req, timeout=30)).get('query', {}).get('pages', {}).values(), key=lambda p: p.get('index', 0))
+        page = next(p for p in pages if p.get('imageinfo') and p['imageinfo'][0]['mime'] in ('image/jpeg', 'image/png'))
         url = page['imageinfo'][0]['thumburl']
         data = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60).read()
         with open(os.path.join(out, f'{name}.jpg'), 'wb') as f:
