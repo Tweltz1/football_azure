@@ -1494,6 +1494,25 @@ export function autoFillPlayoffTeams(l: PlayoffLeague, race: NflRace, now: strin
   return true;
 }
 
+/** The draft as a calendar file (name and time only, nothing private), with reminders 1 hour and 10 minutes ahead.
+ *  Null when no draft time is set. */
+export function draftIcs(l: PlayoffLeague, now: Date): string | null {
+  const at = Date.parse(l.settings.draftStartAt ?? '');
+  if (!Number.isFinite(at)) return null;
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const text = (v: string) => v.replace(/[\r\n]+/g, ' ').replace(/([\\;,])/g, '\\$1').slice(0, 120);
+  const title = text(`${l.name} draft`);
+  const alarm = (trigger: string, what: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${what}`, `TRIGGER:${trigger}`, 'END:VALARM'];
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Weltzcraft//Fantasy Playoff Showdown//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VEVENT', `UID:playoff-draft-${l.id}@weltzcraft.com`, `DTSTAMP:${stamp(now)}`,
+    `DTSTART:${stamp(new Date(at))}`, `DTEND:${stamp(new Date(at + 60 * 60 * 1000))}`,
+    `SUMMARY:${title}`, 'DESCRIPTION:Your playoff fantasy draft. Open Fantasy Playoff Showdown a few minutes early. If you miss a pick\\, the best player left is picked for you.',
+    ...alarm('-PT1H', `${title} starts in 1 hour`), ...alarm('-PT10M', `${title} starts in 10 minutes`),
+    'END:VEVENT', 'END:VCALENDAR', '',
+  ].join('\r\n');
+}
+
 export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: string, parts: string[], data: unknown): Promise<Res | null> {
   if (parts[0] !== 'playoff') return null;
   if (!deps) return { status: 503, body: 'Playoff leagues are not available here.' };
@@ -1519,6 +1538,13 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const race = deps.nflRace ? await deps.nflRace(season).catch(() => null) : null;
     if (!race) return { status: 503, body: `NFL standings are not available right now. Try again in a minute.${raceWhy(deps)}` };
     return ok({ ...race, clinched: fieldClinched(race) });
+  }
+  // The draft as a calendar file. No sign-in: the phone's calendar opens it from a plain link. Name and time only.
+  if (method === 'GET' && parts[1] && parts[2] === 'draft.ics' && !parts[3]) {
+    const found = await deps.store.get(parts[1]);
+    const file = found ? draftIcs(found.league, ctx.now()) : null;
+    if (!file) return { status: 404, body: 'No draft time is set for this league yet.' };
+    return { status: 200, body: file, headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' } };
   }
   const userId = ctx.userId;
   // A league the organizer opened to everyone can be looked at without signing in (view only).

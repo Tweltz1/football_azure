@@ -1625,3 +1625,20 @@ test('one QB spot: a second QB is refused for own picks, organizer picks, auto-p
   const qbs = l.draft.picks.filter((p) => p.teamId === a.id && p.player.position === 'QB');
   assert.equal(qbs.length, 1);
 });
+
+test('the draft calendar file: no sign-in, name and time only, two reminders; 404 until a time is set', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'Hood, Playoffs', season: 2026 });
+  const id = 'league123';
+  assert.equal((await w.call(null, 'GET', `playoff/${id}/draft.ics`))!.status, 404);
+  assert.equal((await w.call(null, 'GET', 'playoff/nope/draft.ics'))!.status, 404);
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], draftStartAt: '2027-01-08T22:00:00Z', playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  const r = (await w.call(null, 'GET', `playoff/${id}/draft.ics`))!;
+  assert.equal(r.status, 200);
+  assert.match(r.headers!['Content-Type'], /^text\/calendar/);
+  const file = String(r.body);
+  assert.ok(file.includes('DTSTART:20270108T220000Z') && file.includes('DTEND:20270108T230000Z'));
+  assert.ok(file.includes('SUMMARY:Hood\\, Playoffs draft'));
+  assert.equal(file.split('BEGIN:VALARM').length - 1, 2);
+  assert.ok(!file.includes('boss') && !file.includes('ABC234'));
+});

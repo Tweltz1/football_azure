@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { useAuth } from '../AuthContext';
-import { haptic, inPlayoffApp } from './native';
+import { alertAskDismissed, haptic, inPlayoffApp, shouldAskAlerts, turnOnDraftAlerts } from './native';
 import { SITE } from './PlayoffWelcome';
 import PlayoffWelcome from './PlayoffWelcome';
 import PullRefresh from './PullRefresh';
@@ -27,6 +27,30 @@ function draftWhen(iso) {
   const day = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
   return `${day}, ${time}`;
+}
+
+// Leagues screen: a second place to turn on alerts, for people who said "Not now" inside a league (or never
+// opened one). Same pacing as the ask in the league (playoffapp/native.js), sooner when a draft is a day away.
+function AlertsRow({ draftMs }) {
+  const [show, setShow] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    let live = true;
+    shouldAskAlerts(draftMs).then((yes) => { if (live) setShow(yes); });
+    return () => { live = false; };
+  }, [draftMs]);
+  if (!show) return null;
+  const turnOn = async () => {
+    const r = await turnOnDraftAlerts();
+    if (r.ok) { haptic('success'); setShow(false); } else setNote(r.reason || 'Alerts are off in Settings.');
+  };
+  return (
+    <div className="pa-alerts-row" role="group" aria-label="Draft alerts">
+      <span><strong>Get a tap when it's your pick</strong><small>{note || 'Draft start, your turn on the clock, and @mentions.'}</small></span>
+      <button type="button" className="pa-btn pa-btn-gold" onClick={turnOn}>Turn on</button>
+      <button type="button" className="pa-alerts-later" onClick={() => { alertAskDismissed(); setShow(false); }}>Not now</button>
+    </div>
+  );
 }
 
 function LeagueCard({ l }) {
@@ -128,6 +152,8 @@ export default function PlayoffAppHome() {
   const myTurn = mine.find((l) => l.myTurn);
   const first = String(user?.displayName || '').split(/\s/)[0];
   // Ask for an App Store review only here, with a league already joined and nothing else going on.
+  // The soonest draft that hasn't started, for pacing the alerts ask.
+  const nextDraft = mine.filter((l) => l.status === 'setup').map((l) => Date.parse(l.draftStartAt || '')).filter((t) => t > Date.now()).sort((x, y) => x - y)[0] || null;
   const loving = useLovingPrompt(!!user && !!mine.length && !myTurn && !sheet);
   // A guest who came in through the demo league and tapped back to Leagues: sign in first.
   if (!user) return <PlayoffWelcome />;
@@ -152,6 +178,8 @@ export default function PlayoffAppHome() {
           <span className="pa-turn-go">Pick now</span>
         </Link>
       )}
+
+      {!myTurn && !!mine.length && <AlertsRow draftMs={nextDraft} />}
 
       {error && !sheet && <p className="pa-error" role="alert">{error}</p>}
 

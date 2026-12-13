@@ -11,6 +11,7 @@ import PostPreview from './PostPreview';
 import { PinPickerSheet, pickOnPhone } from './PinPicker';
 import { namesToTeach, rememberNames, sendFixes } from './learning';
 import { IconCamera, IconClose, IconPin, IconSparkle } from './icons';
+import { lastSpot, rememberSpot } from './lastSpot';
 
 const MAX_PHOTOS = 6;
 // Item detection runs on the phone with Apple Vision (free, no limit; Tyler's choice 2026-11-09).
@@ -40,12 +41,14 @@ export default function PostItem() {
   const { me, authLoading, spot, askLocation, locating } = useJunk();
   const [photos, setPhotos] = useState([]); // { key, path?, url?, preview, uploading, error }
   // Posting for a neighbor's "Looking for" (from "I have one" in Browse): ?want=<id>&title=…&category=…&who=…
-  const { search } = useLocation();
+  const { search, state: navState } = useLocation();
   const [answering] = useState(() => {
     const q = new URLSearchParams(search);
     return !editing && q.get('want') ? { id: q.get('want'), title: q.get('title') || '', category: q.get('category') || '', who: q.get('who') || 'A neighbor' } : null;
   });
-  const [form, setForm] = useState(() => (answering ? { ...EMPTY, title: answering.title.slice(0, 60), category: CATEGORIES.some(([key]) => key === answering.category) ? answering.category : '' } : EMPTY));
+  // "Post another from the same spot" (the card after posting): start with the last post's pickup details.
+  const [sameSpot] = useState(() => (!editing && navState?.sameSpot ? lastSpot() : null));
+  const [form, setForm] = useState(() => (sameSpot ? { ...EMPTY, ...sameSpot } : answering ? { ...EMPTY, title: answering.title.slice(0, 60), category: CATEGORIES.some(([key]) => key === answering.category) ? answering.category : '' } : EMPTY));
   const [touched, setTouched] = useState({});
   const [detecting, setDetecting] = useState(false);
   const [detected, setDetected] = useState(false);
@@ -306,6 +309,7 @@ export default function PostItem() {
         const fixes = namesToTeach(finished);
         if (fixes.length) sendFixes(fixes, guessPhoto.current);
       }
+      if (!editing && pinOut) rememberSpot({ pin: pinOut, handoff: form.handoff, placeName: form.handoff === 'public' ? placeName : '', spot: form.spot, pickup: form.pickup });
       navigate(`/junk/item/${item.id}`, { replace: true, state: editing ? undefined : { justPosted: true, newFounder: item.newFounder || null } });
     } catch (err) {
       setSaving(false);
@@ -468,6 +472,7 @@ export default function PostItem() {
           </small>
         </div>
 
+        {sameSpot && <p className="jk-muted jk-same-spot">Same pickup spot as your last post. Change anything below if this one is different.</p>}
         <div className="jk-field jk-pin-field">
           <span>{form.handoff === 'public' ? 'Meeting spot' : 'Pickup pin'} <em>private</em></span>
           <div className="jk-pin-row">

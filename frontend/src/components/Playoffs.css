@@ -959,3 +959,5 @@ html.playoff-light .draw-pad-inks button.active { box-shadow: 0 0 0 2px #f2f3f8,
   }
   .playoff-draft-grid .playoff-board-wrap { overscroll-behavior-x: contain; }
 }
+
+.draft-clock-cal { display: inline-block; margin: 2px 0 8px; font-size: 0.95rem; }

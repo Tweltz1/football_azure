@@ -1082,3 +1082,5 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-rate-list .jk-saved-open { padding: 10px 4px; }
 .jk-rate-given { flex: none; color: #e0a106; letter-spacing: 1px; font-size: 14px; }
 .jk-rate-note { font-size: 13px; margin: 0 0 16px; }
+.jk-share-card .jk-post-another { display: block; margin: 12px auto 0; font-size: 15px; }
+.jk-same-spot { margin: 0 0 6px; }
