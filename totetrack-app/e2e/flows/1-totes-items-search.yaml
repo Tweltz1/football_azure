@@ -28,6 +28,10 @@ appId: com.tweltz1.totetrack
     direction: DOWN
 - tapOn: ".*Christmas"
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Garage, Shelf 2.*"
     timeout: 15000
@@ -47,7 +51,8 @@ appId: com.tweltz1.totetrack
 - tapOn: "What.s inside"
 - assertVisible: ".*2024 tax papers.*"
 - assertVisible: ".*Extension cord.*"
-- assertVisible: ".*7 items.*"
+- assertVisible: ".*8 items.*"
+- assertVisible: "strings of lights.*"
 - takeScreenshot: 03-items
 
 # Lend the timer to Mike.
@@ -76,6 +81,10 @@ appId: com.tweltz1.totetrack
 - inputText: "Camping gear"
 - tapOn: "Basement"
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: "Add an item.*"
     timeout: 15000

@@ -17,6 +17,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 1.*"
     timeout: 20000
@@ -33,6 +37,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 2.*"
     timeout: 20000
@@ -49,6 +57,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 3.*"
     timeout: 20000
@@ -65,6 +77,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 4.*"
     timeout: 20000
@@ -81,6 +97,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 5.*"
     timeout: 20000
@@ -97,6 +117,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 6.*"
     timeout: 20000
@@ -113,6 +137,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 7.*"
     timeout: 20000
@@ -129,6 +157,10 @@ appId: com.tweltz1.totetrack
     visible: "Save"
     timeout: 10000
 - tapOn: "Save"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Box 8.*"
     timeout: 20000
