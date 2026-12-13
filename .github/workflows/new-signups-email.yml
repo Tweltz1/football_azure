@@ -1,0 +1,30 @@
+name: New leagues and accounts email
+
+# Private email to the owner with playoff league names, who started each, member counts and new account names.
+# The names go ONLY into the email. The log shows counts only (this repo's logs are public).
+on:
+  schedule:
+    # 10:40 UTC, about 4:40 AM Central, before the morning review.
+    - cron: '40 10 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: How many days back counts as new
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  email:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send the report
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          RESEND_API_KEY: ${{ secrets.WELTZCRAFT_RESEND_API_KEY }}
+          REPORT_TO: ${{ secrets.OWNER_REPORT_EMAIL }}
+          DAYS: ${{ inputs.days || '1' }}
+        run: python3 .github/scripts/new_signups_email.py
