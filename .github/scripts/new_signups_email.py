@@ -46,6 +46,21 @@ from public.playoff_leagues order by created_at desc limit 200
 """ % DAYS
 
 # Name: what the person gave at sign-up, else their playoff team owner name, else a masked email.
+SEEN = """
+with seen as (
+  select s.user_id, coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at) as at,
+    case when s.user_agent like '%PlayoffApp%' then 'Showdown app'
+      when s.user_agent like '%JunkApp%' then 'Curbsy app'
+      when s.user_agent like '%HoodGames%' then 'Weltzcraft Games app'
+      when s.user_agent ilike '%stork%' or s.user_agent ilike '%backseat%' then 'Stork View app'
+      when s.user_agent ilike '%totetrack%' then 'ToteTrack app'
+      when s.user_agent ilike '%stride%' or s.user_agent ilike '%grocery%' then 'Shop Stride app'
+      when s.user_agent like 'Mozilla%' and s.user_agent like '%Mobile%' and s.user_agent not like '%Safari/%' then 'Hood League app'
+      when s.user_agent like 'Mozilla%' then 'website'
+      else 'another app' end as app
+  from auth.sessions s
+)
+"""
 ACCOUNT_FIELDS = """
 select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_user_meta_data->>'full_name', ''),
     nullif(u.raw_user_meta_data->>'name', ''),
@@ -55,15 +70,18 @@ select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_
   coalesce(u.raw_app_meta_data->>'provider', 'unknown') as sign_in,
   to_char(u.created_at at time zone 'America/Chicago', 'Dy Mon DD, HH12:MI AM') as made,
   coalesce(to_char(u.last_sign_in_at at time zone 'America/Chicago', 'Dy Mon DD, HH12:MI AM'), 'never') as last_in,
+  coalesce(to_char(greatest(ls.at, u.last_sign_in_at) at time zone 'America/Chicago', 'Dy Mon DD, HH12:MI AM'), 'never') as last_used,
+  coalesce((select string_agg(a.app || ' (' || to_char(a.at at time zone 'America/Chicago', 'Mon DD, HH12:MI AM') || ')', ', ' order by a.at desc)
+    from (select app, max(at) as at from seen s where s.user_id = u.id group by app) a), '') as used_apps,
   (u.email_confirmed_at is not null or coalesce(u.raw_app_meta_data->>'provider', '') <> 'email') as confirmed,
   (select string_agg(data->>'name', ', ') from public.playoff_leagues l where u.id::text = any(l.members)) as leagues,
   exists(select 1 from public.junk_members m where m.user_id = u.id) as curbsy,
   exists(select 1 from public.stork_backups s where s.user_id = u.id) as stork,
   exists(select 1 from public.totetrack_totes t where t.user_id = u.id) as totetrack
 """
-ACCOUNTS = ACCOUNT_FIELDS + "from auth.users u where u.created_at > now() - interval '%d days' order by u.created_at desc limit 300" % DAYS
-# Everyone, most recent sign-in first.
-EVERYONE = ACCOUNT_FIELDS + "from auth.users u where coalesce(u.is_anonymous, false) = false order by u.last_sign_in_at desc nulls last limit 500"
+ACCOUNTS = SEEN + ACCOUNT_FIELDS + "from auth.users u left join lateral (select max(at) as at from seen s where s.user_id = u.id) ls on true where u.created_at > now() - interval '%d days' order by u.created_at desc limit 300" % DAYS
+# Everyone, most recently used first.
+EVERYONE = SEEN + ACCOUNT_FIELDS + "from auth.users u left join lateral (select max(at) as at from seen s where s.user_id = u.id) ls on true where coalesce(u.is_anonymous, false) = false order by greatest(ls.at, u.last_sign_in_at) desc nulls last limit 500"
 
 leagues = query(LEAGUES)
 accounts = query(ACCOUNTS)
@@ -112,10 +130,10 @@ span = "24 hours" if DAYS == 1 else f"{DAYS} days"
 page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111">
 <h2>New leagues and accounts, last {span}</h2>
 <h3>New playoff leagues ({len(new_leagues)})</h3>{table(heads, league_rows(new_leagues))}
-<h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Last signed in", "Using"], [[who(a), how(a), a["made"], a["last_in"], apps(a)] for a in accounts])}
-<h3>Last signed in, everyone ({len(everyone)})</h3>{table(["Name", "Last signed in (Central)", "Signed in with", "Joined", "Using"], [[who(a), a["last_in"], how(a), a["made"], apps(a)] for a in everyone])}
+<h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Last used", "Where", "Has data in"], [[who(a), how(a), a["made"], a["last_used"], a["used_apps"], apps(a)] for a in accounts])}
+<h3>Last used, everyone ({len(everyone)})</h3>{table(["Name", "Last used (Central)", "Where, newest first", "Has data in", "Last sign-in", "Joined"], [[who(a), a["last_used"], a["used_apps"], apps(a), a["last_in"], a["made"]] for a in everyone])}
 <h3>All playoff leagues ({len(leagues)})</h3>{table(heads, league_rows(leagues))}
-<p style="color:#666;font-size:12px">Private report for the owner. People without a name show a shortened email. "Last signed in" is the last time the person signed in or the app renewed their sign-in.</p></div>"""
+<p style="color:#666;font-size:12px">Private report for the owner. People without a name show a shortened email. "Last used" is the last time an app or the website renewed that person's sign-in, which happens about once an hour while it is open, so it can be up to an hour behind. "Where" shows each app or website they used and when.</p></div>"""
 
 sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],

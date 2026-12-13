@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/app-store-feedback.yml'
       - '.github/scripts/app_store_feedback.py'
+      - '.github/scripts/app_store_downloads.py'
   schedule:
     # 09:05 UTC = 3:05 AM Central (4:05 in summer), before the 4:47 AM Central review.
     - cron: '5 9 * * *'
@@ -33,3 +34,13 @@ jobs:
           ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
           DAYS: ${{ github.event.inputs.days }}
         run: python3 .github/scripts/app_store_feedback.py
+      - name: Downloads per app
+        # Daily Sales and Trends report: first-time downloads, re-downloads, updates and in-app purchases. Counts only.
+        if: always()
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          ASC_VENDOR_NUMBER: ${{ secrets.APP_STORE_VENDOR_NUMBER }}
+        run: python3 .github/scripts/app_store_downloads.py
