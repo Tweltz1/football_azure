@@ -1,0 +1,29 @@
+name: Sleeper league lookup (encrypted)
+
+# One-off read of Tyler's Sleeper league. Runs only on this thread's branch; the output is encrypted
+# with a public key before it is committed, since the repo is public.
+on:
+  push:
+    branches: [claude/project-thread-a6mzpo]
+    paths: [.github/sleeper-lookup/trigger]
+
+permissions:
+  contents: write
+
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and encrypt (output never printed)
+        run: |
+          python3 .github/sleeper-lookup/fetch.py /tmp/out.json
+          gzip -9 /tmp/out.json
+          openssl rand -out /tmp/k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/out.json.gz -out .github/sleeper-lookup/out.enc -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey .github/sleeper-lookup/pub.pem -in /tmp/k.bin -out .github/sleeper-lookup/key.enc
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add .github/sleeper-lookup/out.enc .github/sleeper-lookup/key.enc
+          git commit -m "Encrypted Sleeper lookup output"
+          git push
