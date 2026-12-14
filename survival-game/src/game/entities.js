@@ -1,0 +1,198 @@
+import * as THREE from 'three';
+import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS } from '../data/world.js';
+import { MONSTERS } from '../data/monsters.js';
+import { RES, buildResourceModel } from './resources.js';
+import { buildingModel } from './buildings.js';
+import { dressTowns } from './townprops.js';
+import { Character } from './character.js';
+import { creatureModel, animateCreature } from './creatures.js';
+import { mulberry32 } from '../world/noise.js';
+import { height, slope, isRoad } from '../world/heightfield.js';
+
+// Everything you can see and tap in the world, besides the ground.
+export class Entities {
+  constructor(game) {
+    this.g = game;
+    this.list = [];            // all interactive entities
+    this.monsters = [];
+    this.npcs = [];
+    this.root = new THREE.Group();
+    game.stage.scene.add(this.root);
+    this.reserved = [];        // areas scenery trees should avoid
+  }
+
+  build() {
+    const r = mulberry32(99);
+    // Buildings
+    for (const b of BUILDINGS) {
+      const m = buildingModel(b);
+      const y = this.#groundUnder(b.x, b.z, m.w, m.d, b.rot);
+      m.group.position.set(b.x, b.type === 'dock' ? 0 : y - 0.25, b.z);
+      m.group.rotation.y = b.rot || 0;
+      this.root.add(m.group);
+      const ent = { kind: 'building', def: b, obj: m.group, x: b.x, z: b.z, name: b.name || null };
+      if (m.dock) {
+        // Docks: walkable strip out over the water.
+        const len = b.len || 24, c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+        const cx = b.x - s * len / 2, cz = b.z - c * len / 2;
+        this.g.grid.addRect(cx, cz, 3, len, b.rot || 0, true);
+        ent.deck = 1.4;
+        ent.dockRect = { cx, cz, len, rot: b.rot || 0 };
+        this.docks = this.docks || []; this.docks.push(ent);
+      } else if (m.walls) {
+        const S = m.walls;
+        for (const [x, z, w, d] of [[0, -S / 2, S, 3], [-S / 2, 0, 3, S], [S / 2, 0, 3, S], [-S / 4 - 2, S / 2, S / 2 - 4, 3], [S / 4 + 2, S / 2, S / 2 - 4, 3]]) {
+          const c = Math.cos(b.rot), s = Math.sin(b.rot);
+          this.g.grid.addRect(b.x + x * c + z * s, b.z - x * s + z * c, w, d, b.rot);
+        }
+      } else if (m.w) {
+        this.g.grid.addRect(b.x, b.z, m.w, m.d, b.rot || 0);
+      }
+      this.reserved.push({ x: b.x, z: b.z, r: Math.max(m.w, m.d, 8) * 0.8 + 6 });
+      if (m.group.userData.spin) this.spinners = [...(this.spinners || []), m.group.userData.spin];
+      if (b.range) {
+        const c = Math.cos(b.rot), s = Math.sin(b.rot);
+        this.#station('range', b.x + s * 9 + c * 3, b.z + c * 9 - s * 3);
+      }
+      if (b.locked) ent.locked = b.locked;
+      this.list.push(ent);
+    }
+    for (const st of STATIONS) this.#station(st.kind, st.x, st.z);
+    this.root.add(dressTowns(this, TOWNS, BUILDINGS));
+    // Resources
+    for (const c of RESOURCES) {
+      const def = RES[c.kind];
+      let placed = 0;
+      for (let tries = 0; tries < c.n * 30 && placed < c.n; tries++) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r()) * c.r;
+        const x = Math.round((c.x + Math.cos(a) * d) / 2) * 2 + 1, z = Math.round((c.z + Math.sin(a) * d) / 2) * 2 + 1;
+        const y = height(x, z);
+        if (c.water) {
+          if (y > -0.6 || y < -6) continue;
+          // must be near some walkable shore
+          let shore = false;
+          for (let k = 0; k < 8 && !shore; k++) { const q = k / 8 * Math.PI * 2; if (height(x + Math.cos(q) * 6, z + Math.sin(q) * 6) > 0.6) shore = true; }
+          if (!shore) continue;
+        } else {
+          if (y < 1.0 || slope(x, z) > 0.32 || isRoad(x, z)) continue;
+        }
+        if (this.list.some((e) => Math.hypot(e.x - x, e.z - z) < (def.type === 'tree' ? 6 : 3.5))) continue;
+        this.#node(c.kind, x, z, c.water);
+        placed++;
+      }
+    }
+    // People
+    for (const n of NPCS) {
+      const ch = new Character(n.look || {});
+      const y = height(n.x, n.z);
+      ch.root.position.set(n.x, y, n.z);
+      ch.root.rotation.y = r() * 6.28;
+      this.root.add(ch.root);
+      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.bank || n.shop ? 0 : 5, t: r() * 5 };
+      this.list.push(ent); this.npcs.push(ent);
+    }
+    // Creatures
+    for (const sp of SPAWNS) {
+      const def = MONSTERS[sp.m];
+      for (let k = 0; k < sp.n; k++) {
+        let x = sp.x, z = sp.z;
+        for (let t = 0; t < 30; t++) {
+          const a = r() * 6.28, d = Math.sqrt(r()) * sp.r;
+          x = sp.x + Math.cos(a) * d; z = sp.z + Math.sin(a) * d;
+          if (height(x, z) > 0.8 && slope(x, z) < 0.35) break;
+        }
+        const model = creatureModel(def);
+        this.root.add(model.root);
+        const ent = { kind: 'monster', id: sp.m, def, model, obj: model.root, x, z, home: { x, z }, hp: def.hp, state: 'idle', t: r() * 5, name: def.name, dead: 0, target: null, cool: 0 };
+        model.root.position.set(x, height(x, z), z);
+        this.list.push(ent); this.monsters.push(ent);
+      }
+    }
+    for (const e of this.list) e.obj.traverse((o) => { o.userData.entity = e; });
+  }
+
+  #groundUnder(x, z, w = 6, d = 6, rot = 0) {
+    let lo = 1e9;
+    const c = Math.cos(rot), s = Math.sin(rot);
+    for (const [u, v] of [[0, 0], [-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) lo = Math.min(lo, height(x + u * c + v * s, z - u * s + v * c));
+    return lo;
+  }
+
+  #station(kind, x, z) {
+    const m = buildResourceModel(kind);
+    m.position.set(x, height(x, z), z);
+    this.root.add(m);
+    const ent = { kind: 'station', res: kind, def: RES[kind], obj: m, x, z, name: RES[kind].name };
+    this.g.grid.addCircle(x, z, kind === 'meteor' ? 3 : 1.2);
+    this.reserved.push({ x, z, r: 5 });
+    this.list.push(ent);
+    return ent;
+  }
+
+  #node(kind, x, z, water) {
+    const def = RES[kind];
+    const m = buildResourceModel(kind);
+    const y = water ? (water === 'lava' ? this.g.lavaLevel ?? 0 : 0) : height(x, z);
+    m.position.set(x, y, z);
+    m.rotation.y = (x * 13.7 + z * 7.1) % 6.28;
+    this.root.add(m);
+    const ent = { kind: 'node', res: kind, def, obj: m, x, z, name: def.name, depleted: 0, picks: def.picks || 0, water: !!water };
+    if (!water) this.g.grid.addCircle(x, z, def.type === 'tree' ? 0.9 : 1.1);
+    this.reserved.push({ x, z, r: def.type === 'tree' ? 5 : 3 });
+    this.list.push(ent);
+    return ent;
+  }
+
+  isReserved(x, z) { return this.reserved.some((a) => Math.abs(a.x - x) < a.r && Math.abs(a.z - z) < a.r && Math.hypot(a.x - x, a.z - z) < a.r); }
+
+  deplete(e) {
+    e.depleted = e.def.respawn;
+    if (e.obj.userData.full) e.obj.userData.full.visible = false;
+    if (e.obj.userData.empty) e.obj.userData.empty.visible = true;
+  }
+
+  update(dt, t, px, pz) {
+    for (const e of this.list) {
+      const near = Math.abs(e.x - px) < 700 && Math.abs(e.z - pz) < 700;
+      e.obj.visible = near && !(e.kind === 'monster' && e.dead > 0 && e.def.respawn > 0 && e.state === 'gone');
+      if (!near) continue;
+      if (e.kind === 'node') {
+        if (e.depleted > 0) {
+          e.depleted -= dt;
+          if (e.depleted <= 0) {
+            e.depleted = 0; e.picks = e.def.picks || 0;
+            if (e.obj.userData.full) e.obj.userData.full.visible = true;
+            if (e.obj.userData.empty) e.obj.userData.empty.visible = false;
+          }
+        }
+        if (e.obj.userData.rings) e.obj.userData.rings.forEach((r, i) => { const p = (t * 0.5 + i / 3) % 1; r.scale.setScalar(0.4 + p * 1.6); r.material.opacity = 0.55 * (1 - p); });
+      }
+      if (e.kind === 'station' && e.obj.children[0]?.userData.flame) {
+        const f = e.obj.children[0].userData.flame; f.scale.set(1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9.3) * 0.15, 1);
+      }
+      if (e.kind === 'npc') this.#npc(e, dt, t);
+    }
+    this.spinners?.forEach((s) => (s.rotation.z += dt * 0.4));
+  }
+
+  #npc(e, dt, t) {
+    if (e.talking) { e.ch.state = 'idle'; e.ch.update(dt); return; }
+    e.t -= dt;
+    if (e.wander && e.t <= 0 && !e.goal) {
+      e.t = 4 + Math.random() * 6;
+      const a = Math.random() * 6.28, d = Math.random() * e.wander;
+      const x = e.home.x + Math.cos(a) * d, z = e.home.z + Math.sin(a) * d;
+      const [i, j] = this.g.grid.toTile(x, z);
+      if (this.g.grid.walkable(i, j)) e.goal = { x, z };
+    }
+    if (e.goal) {
+      const dx = e.goal.x - e.x, dz = e.goal.z - e.z, d = Math.hypot(dx, dz);
+      if (d < 0.2) { e.goal = null; e.ch.state = 'idle'; }
+      else { const s = Math.min(d, 1.6 * dt); e.x += dx / d * s; e.z += dz / d * s; e.obj.rotation.y = Math.atan2(dx, dz); e.ch.state = 'walk'; }
+      e.obj.position.set(e.x, this.g.groundAt(e.x, e.z), e.z);
+    }
+    e.ch.update(dt);
+  }
+}
+
+export { animateCreature };

@@ -1,0 +1,216 @@
+import { fbm, ridged, noise, smoothstep, lerp } from './noise.js';
+
+// The whole map: 8 km square. Seven regions sit in basins separated by mountains,
+// joined by roads through passes. The sea runs along the south edge.
+export const WORLD = { half: 4096, water: 0 };
+
+// Region basins: center, inner radius (fully the region), outer radius (fades into mountains).
+export const REGIONS = [
+  { id: 'mirrormere', name: 'Mirrormere Valley', x: 0, z: 0, r0: 480, r1: 900, level: '1+' },
+  { id: 'harlow', name: 'Harlow Fields', x: 1950, z: 150, r0: 750, r1: 1250, level: '5+' },
+  { id: 'cragholt', name: 'Cragholt Highlands', x: 150, z: -2050, r0: 650, r1: 1100, level: '20+' },
+  { id: 'saltreach', name: 'Saltreach Coast', x: 250, z: 2250, r0: 800, r1: 1300, level: '10+' },
+  { id: 'mirefen', name: 'Mirefen', x: -2050, z: 450, r0: 700, r1: 1150, level: '30+' },
+  { id: 'redrock', name: 'Redrock Badlands', x: 2250, z: 2200, r0: 650, r1: 1100, level: '40+' },
+  { id: 'ashen', name: 'The Ashen Reach', x: -2150, z: -2150, r0: 650, r1: 1100, level: '60+' },
+];
+
+// Roads (polyline waypoints) linking towns through the passes.
+export const ROADS = [
+  [[60, 330], [420, 330], [900, 260], [1350, 180], [1750, 160]],          // valley -> Harlow
+  [[-180, -120], [-330, -500], [-260, -1000], [-60, -1450], [120, -1800]],   // valley -> Cragholt
+  [[40, 420], [80, 900], [180, 1450], [260, 1900]],                          // valley -> Saltreach
+  [[-320, 160], [-800, 260], [-1300, 380], [-1750, 430]],                    // valley -> Mirefen
+  [[1950, 500], [2100, 1100], [2200, 1750]],                                 // Harlow -> Redrock
+  [[700, 2300], [1300, 2250], [1850, 2200]],                                 // Saltreach -> Redrock
+  [[-1950, -50], [-2050, -700], [-2100, -1350], [-2120, -1800]],             // Mirefen -> Ashen
+];
+
+// Mirrormere lake (start).
+const LAKE = { x: 0, z: 0, a: 300, b: 175 };
+export function lakeR(x, z) {
+  const dx = x - LAKE.x, dz = z - LAKE.z;
+  const wob = noise(x * 0.0035, z * 0.0035) * 0.13 + noise(x * 0.011, z * 0.011) * 0.04;
+  return Math.sqrt((dx / LAKE.a) ** 2 + (dz / LAKE.b) ** 2) + wob;
+}
+
+function mirrormere(x, z) {
+  const r = lakeR(x, z);
+  const shore = smoothstep(0.93, 1.1, r);
+  const floor = -1.2 - 17 * smoothstep(0.97, 0.35, r);
+  let land = 1.4 + fbm(x * 0.006, z * 0.006, 4) * 3.5 + Math.max(0, fbm(x * 0.0021 + 9, z * 0.0021, 4)) * 14;
+  land += smoothstep(1.12, 1.9, r) * (14 + fbm(x * 0.004, z * 0.004, 4) * 12);
+  // North cliff with the waterfall.
+  const north = smoothstep(-0.05, -0.75, z / Math.max(1, Math.hypot(x, z)));
+  const span = 1 - smoothstep(120, 330, Math.abs(x + 20));
+  const c = north * span;
+  if (c > 0) {
+    const wall = smoothstep(1.03, 1.16, r);
+    const top = 150 + fbm(x * 0.01, z * 0.01, 3) * 10;
+    land = lerp(land, Math.max(land, top * wall + land * (1 - wall)), c * (1 - smoothstep(1.6, 2.2, r)));
+  }
+  const camp = 1 - smoothstep(18, 55, Math.hypot(x - 10, z - 205));
+  land = lerp(land, 1.9, camp * shore);
+  let h = lerp(floor, land, shore);
+  // Brookhollow sits on a flat point that juts into the lake.
+  const vill = 1 - smoothstep(48, 92, Math.hypot(x - 335, z - 30));
+  h = lerp(h, 2.2 + fbm(x * 0.02, z * 0.02, 2) * 0.5, vill);
+  return h;
+}
+
+function harlow(x, z) {
+  // Broad rolling farmland with a river running east.
+  let h = 6 + fbm(x * 0.0025, z * 0.0025, 4) * 10 + fbm(x * 0.01, z * 0.01, 2) * 1.5;
+  const town = 1 - smoothstep(90, 220, Math.hypot(x - 1950, z - 150));
+  h = lerp(h, 5, town);
+  return h;
+}
+
+function cragholt(x, z) {
+  // High rocky plateau with sharp peaks and a quarry bowl.
+  let h = 95 + fbm(x * 0.004, z * 0.004, 4) * 20 + Math.pow(ridged(x * 0.003, z * 0.003), 2) * 140;
+  const town = 1 - smoothstep(70, 180, Math.hypot(x - 150, z + 2050));
+  h = lerp(h, 92, town);
+  const quarry = 1 - smoothstep(60, 150, Math.hypot(x + 250, z + 2250));
+  h -= quarry * 28;
+  return h;
+}
+
+function saltreach(x, z) {
+  // Grassy downs sloping to beaches; the sea is handled by seaLevel().
+  let h = 12 + fbm(x * 0.003, z * 0.003, 4) * 12 - smoothstep(1900, 2550, z) * 14;
+  const port = 1 - smoothstep(70, 170, Math.hypot(x - 250, z - 2420));
+  h = lerp(h, 2.2, port);
+  return h;
+}
+
+function mirefen(x, z) {
+  // Flat bog: pools sit just under the waterline.
+  const n = fbm(x * 0.006, z * 0.006, 5);
+  let h = 1.0 + n * 3.2 + fbm(x * 0.03, z * 0.03, 2) * 0.4;
+  const hamlet = 1 - smoothstep(60, 140, Math.hypot(x + 2050, z - 450));
+  h = lerp(h, 2.4, hamlet);
+  return h;
+}
+
+function redrock(x, z) {
+  // Terraced mesas cut by dry canyons.
+  const n = fbm(x * 0.0025, z * 0.0025, 4) * 0.5 + 0.5;
+  const steps = Math.floor(n * 6) / 6;
+  const frac = n * 6 - Math.floor(n * 6);
+  let h = 18 + (steps + smoothstep(0.82, 0.98, frac) / 6) * 120;
+  const camp = 1 - smoothstep(60, 150, Math.hypot(x - 2250, z - 2200));
+  h = lerp(h, 22, camp);
+  return h;
+}
+
+function ashen(x, z) {
+  // Dark broken basalt; lava pools are low spots filled by a lava sheet.
+  let h = 30 + fbm(x * 0.004, z * 0.004, 5) * 34 + Math.pow(ridged(x * 0.006, z * 0.006), 3) * 40;
+  const fort = 1 - smoothstep(60, 140, Math.hypot(x + 2150, z + 2150));
+  h = lerp(h, 40, fort);
+  return h;
+}
+
+const RF = { mirrormere, harlow, cragholt, saltreach, mirefen, redrock, ashen };
+
+function mountains(x, z) {
+  return 170 + ridged(x * 0.0016, z * 0.0016) * 460 + fbm(x * 0.0007, z * 0.0007, 3) * 90;
+}
+
+function segDist(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+  return [Math.hypot(px - ax - vx * t, pz - az - vz * t), t];
+}
+
+// Nearest road: distance and the road's base height there.
+export function roadInfo(x, z) {
+  let best = 1e9, bh = 0;
+  for (const road of ROADS) for (let i = 0; i < road.length - 1; i++) {
+    const [a, b] = [road[i], road[i + 1]];
+    // Quick reject
+    if (x < Math.min(a[0], b[0]) - 120 || x > Math.max(a[0], b[0]) + 120 || z < Math.min(a[1], b[1]) - 120 || z > Math.max(a[1], b[1]) + 120) continue;
+    const [d, t] = segDist(x, z, a[0], a[1], b[0], b[1]);
+    if (d < best) {
+      best = d;
+      const ha = baseHeight(a[0], a[1], true), hb = baseHeight(b[0], b[1], true);
+      bh = lerp(ha, hb, t);
+    }
+  }
+  return { d: best, h: bh };
+}
+
+const roadCache = new Map();
+function baseHeight(x, z, cache = false) {
+  if (cache) {
+    const k = x + ',' + z;
+    if (roadCache.has(k)) return roadCache.get(k);
+    const v = Math.max(2.5, baseHeight(x, z));
+    roadCache.set(k, v);
+    return v;
+  }
+  let h = mountains(x, z);
+  let wsum = 0;
+  for (const r of REGIONS) {
+    const d = Math.hypot(x - r.x, z - r.z) + noise(x * 0.002 + r.x, z * 0.002) * 160;
+    const w = smoothstep(r.r1, r.r0, d);
+    if (w <= 0) continue;
+    h = lerp(h, RF[r.id](x, z), w);
+    wsum = Math.max(wsum, w);
+  }
+  // Map edge: tall mountains except the open sea to the south.
+  const edge = Math.max(Math.abs(x), z < 0 ? -z : 0);
+  h += smoothstep(3300, 3900, edge) * 500;
+  return h;
+}
+
+export function seaBlend(x, z) {
+  return smoothstep(2520, 2780, z + noise(x * 0.0015, 3.3) * 180 + noise(x * 0.006, 1.7) * 40);
+}
+
+export function height(x, z) {
+  let h = baseHeight(x, z);
+  const road = roadInfo(x, z);
+  if (road.d < 70) {
+    const w = 1 - smoothstep(7, 70, road.d);
+    h = lerp(h, road.h + fbm(x * 0.01, z * 0.01, 2) * 2, w);
+  }
+  const sea = seaBlend(x, z);
+  if (sea > 0) h = lerp(h, -16 + fbm(x * 0.004, z * 0.004, 3) * 4, sea);
+  return h;
+}
+
+export function isRoad(x, z) { return roadInfo(x, z).d < 4.5; }
+
+export function regionAt(x, z) {
+  let best = null, bd = 1e9;
+  for (const r of REGIONS) {
+    const d = Math.hypot(x - r.x, z - r.z) / r.r1;
+    if (d < bd) { bd = d; best = r; }
+  }
+  return bd < 1.05 ? best : null;
+}
+
+export function regionWeights(x, z) {
+  const out = {};
+  for (const r of REGIONS) {
+    const d = Math.hypot(x - r.x, z - r.z) + noise(x * 0.002 + r.x, z * 0.002) * 160;
+    out[r.id] = smoothstep(r.r1, r.r0, d);
+  }
+  return out;
+}
+
+export function slope(x, z) {
+  const e = 2;
+  const dx = height(x + e, z) - height(x - e, z);
+  const dz = height(x, z + e) - height(x, z - e);
+  return 1 - (2 * e) / Math.hypot(dx, 2 * e, dz);
+}
+
+export const SPOTS = {
+  camp: { x: 10, z: 205 },
+  dock: { x: 8, z: 172 },
+  village: { x: 330, z: 30 },
+  waterfall: { x: -20, z: -205 },
+};

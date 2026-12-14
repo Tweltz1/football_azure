@@ -1,0 +1,20 @@
+// Creatures. level, hp, atk/str/def (levels), drops: [itemId, qty|[min,max], chance].
+// look drives the chunky model (see game/creatures.js).
+export const MONSTERS = {
+  toad: { name: 'Marsh toad', level: 2, hp: 4, atk: 1, str: 0, def: 1, speed: 1.6, look: 'toad', color: 0x6a8a3a, aggro: false, respawn: 20, drops: [['bones', 1, 1], ['bait', [2, 6], 0.5]] },
+  rabbit: { name: 'Hare', level: 1, hp: 4, atk: 1, str: 1, def: 1, speed: 1.6, look: 'hare', color: 0xa08a6a, aggro: false, respawn: 20, drops: [['bones', 1, 1], ['raw_meat', 1, 1]] },
+  boar: { name: 'Wild boar', level: 4, hp: 9, atk: 2, str: 2, def: 2, speed: 1.8, look: 'boar', color: 0x5a4434, aggro: false, respawn: 30, drops: [['bones', 1, 1], ['raw_meat', 1, 1], ['cowhide', 1, 0.6], ['coins', [2, 12], 0.4]] },
+  wolf: { name: 'Grey wolf', level: 13, hp: 24, atk: 12, str: 12, def: 10, speed: 2.4, look: 'wolf', color: 0x7a7a78, aggro: true, respawn: 35, drops: [['bones', 1, 1], ['wolf_pelt', 1, 0.5], ['coins', [5, 25], 0.5]] },
+  bandit: { name: 'Road bandit', level: 19, hp: 32, atk: 18, str: 17, def: 16, speed: 2, look: 'human', color: 0x5a3a2a, aggro: true, respawn: 40, drops: [['bones', 1, 1], ['coins', [20, 80], 0.9], ['iron_dagger', 1, 0.05], ['bread', 1, 0.2], ['uncut_jade', 1, 0.04]] },
+  crab: { name: 'Shore crab', level: 9, hp: 18, atk: 8, str: 8, def: 14, speed: 1.4, look: 'crab', color: 0xc05a3a, aggro: false, respawn: 25, drops: [['bones', 1, 1], ['coins', [3, 15], 0.4], ['raw_cod', 1, 0.05]] },
+  pirate: { name: 'Pirate', level: 28, hp: 45, atk: 26, str: 26, def: 24, speed: 2, look: 'human', color: 0x8a2a2a, aggro: true, respawn: 45, drops: [['bones', 1, 1], ['coins', [40, 150], 0.9], ['steel_sword', 1, 0.03], ['uncut_garnet', 1, 0.04], ['captain_log', 1, 0]] },
+  troll: { name: 'Cave troll', level: 34, hp: 70, atk: 30, str: 36, def: 30, speed: 1.6, look: 'troll', color: 0x6a7a6a, aggro: true, respawn: 60, drops: [['bones', 1, 1], ['coins', [50, 200], 0.8], ['coal_ore', [2, 4], 0.3], ['troll_tooth', 1, 0]] },
+  golem: { name: 'Stone golem', level: 42, hp: 90, atk: 38, str: 42, def: 50, speed: 1.3, look: 'golem', color: 0x8a8580, aggro: true, respawn: 70, drops: [['iron_ore', [2, 5], 0.6], ['coins', [60, 240], 0.7], ['uncut_topaz', 1, 0.03], ['golem_core', 1, 0]] },
+  lurker: { name: 'Bog lurker', level: 47, hp: 95, atk: 46, str: 46, def: 40, speed: 1.8, look: 'lurker', color: 0x3a4a2a, aggro: true, respawn: 60, drops: [['bones', 1, 1], ['bog_scales', 1, 0.5], ['coins', [80, 300], 0.8], ['raw_eel', 1, 0.3], ['uncut_topaz', 1, 0.04]] },
+  witch: { name: 'Mire witch', level: 58, hp: 140, atk: 55, str: 50, def: 52, speed: 1.8, look: 'human', color: 0x2a3a2a, aggro: true, respawn: 600, boss: true, drops: [['witch_key', 1, 1], ['coins', [500, 900], 1]] },
+  scorpion: { name: 'Canyon scorpion', level: 52, hp: 100, atk: 50, str: 52, def: 55, speed: 2, look: 'scorpion', color: 0x9a5a2a, aggro: true, respawn: 60, drops: [['coins', [90, 300], 0.8], ['scorpion_venom', 1, 0], ['uncut_sapphire', 1, 0.02]] },
+  raider: { name: 'Dune raider', level: 60, hp: 120, atk: 58, str: 58, def: 56, speed: 2.1, look: 'human', color: 0xb07a3a, aggro: true, respawn: 60, drops: [['bones', 1, 1], ['coins', [120, 420], 0.9], ['duskite_sword', 1, 0.02], ['ancient_coin', 1, 0.1]] },
+  hound: { name: 'Ash hound', level: 68, hp: 130, atk: 66, str: 64, def: 60, speed: 2.6, look: 'wolf', color: 0x3a2a26, aggro: true, respawn: 50, drops: [['bones', 1, 1], ['ash_pelt', 1, 0.5], ['coins', [150, 500], 0.8], ['emberite_ore', 1, 0.1]] },
+  knight: { name: 'Cinder knight', level: 78, hp: 180, atk: 76, str: 76, def: 80, speed: 1.8, look: 'knight', color: 0x2a2220, aggro: true, respawn: 70, drops: [['bones', 1, 1], ['coins', [250, 800], 0.9], ['emberite_bar', 1, 0.1], ['emberite_helm', 1, 0.01]] },
+  tyrant: { name: 'Tyrant of Ash', level: 99, hp: 600, atk: 90, str: 92, def: 92, speed: 1.6, look: 'tyrant', color: 0x1a1412, aggro: true, respawn: 900, boss: true, scale: 2.2, drops: [['ember_crown', 1, 1], ['coins', [3000, 6000], 1], ['starmetal_ore', [1, 3], 1]] },
+};
