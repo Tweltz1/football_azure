@@ -47,6 +47,9 @@ export function attachAudio(game) {
   // Music and sound sliders at the top of the Menu tab.
   wrap(ui, 'renderMenu', () => {
     const list = ui.panel.querySelector('.menu-list'); if (!list) return;
+    const credit = document.createElement('div'); credit.className = 'row muted small';
+    credit.textContent = 'Music by Weltzcraft Studios. Instrument notes from the FluidR3 GM soundfont by Frank Wen (CC BY 3.0).';
+    list.append(credit);
     list.prepend(volumeRow('Music', audio.settings.music, (v) => audio.setMusicVolume(v)), volumeRow('Sound effects', audio.settings.sfx, (v) => { audio.setSfxVolume(v); audio.sfx('pickup'); }));
   });
 

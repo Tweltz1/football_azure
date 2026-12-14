@@ -2,6 +2,8 @@
 // and the game downloads nothing extra. Each instrument schedules one note on a Web Audio
 // context (real or offline) at an exact time.
 
+import { SAMPLE_MAP } from './samplemap.js';
+
 const A4 = 440;
 const NOTE = { c: -9, d: -7, e: -5, f: -4, g: -2, a: 0, b: 2 };
 
@@ -232,4 +234,58 @@ export const DRUM = {
       x.connect(g).connect(dest); x.start(t); x.stop(t + d + 0.02);
     }
   },
+};
+
+// ---------- recorded instrument notes ----------
+// When the small instrument files have loaded, these replace the code-made voices above
+// (see tools/build_instruments.py). Until then, or if loading fails, the code voices play.
+const PLUCKED = new Set(['guitar', 'banjo', 'harp', 'bass']);
+const LEVEL = { fiddle: 1.05, flute: 0.85, lowwhistle: 0.95, accordion: 0.7, horn: 0.75, guitar: 0.9, banjo: 0.8, harp: 1.0, bass: 1.3, taiko: 1.4 };
+const loaded = new WeakMap();
+const bufs = (ctx) => { let m = loaded.get(ctx); if (!m) { m = {}; loaded.set(ctx, m); } return m; };
+
+export function sampleReady(ctx, name) { const b = bufs(ctx)[name]; return b && !(b instanceof Promise) ? b : null; }
+export function loadSamples(ctx, names, base = 'audio/') {
+  const m = bufs(ctx);
+  return Promise.all(names.filter((n) => SAMPLE_MAP[n]).map((n) => {
+    if (!m[n]) {
+      m[n] = fetch(new URL(base + n + '.mp3', document.baseURI)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((ab) => new Promise((ok, bad) => ctx.decodeAudioData(ab, ok, bad)))
+        .then((b) => { m[n] = b; return b; })
+        .catch((e) => { console.warn('instrument', n, e); m[n] = 'failed'; });
+    }
+    return m[n];
+  }));
+}
+export function playSample(ctx, dest, t, f, dur, vel, name, o = {}) {
+  const b = sampleReady(ctx, name); if (!b || b === 'failed') return null;
+  const { notes, slot } = SAMPLE_MAP[name];
+  const midi = 69 + 12 * Math.log2(f / 440);
+  let i = 0; for (let k = 1; k < notes.length; k++) if (Math.abs(notes[k] - midi) < Math.abs(notes[i] - midi)) i = k;
+  const rate = Math.pow(2, (midi - notes[i]) / 12);
+  const src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = rate;
+  const g = ctx.createGain(); src.connect(g).connect(dest);
+  const lvl = vel * (LEVEL[name] ?? 0.5) * (o.level ?? 1);
+  const maxReal = (slot - 0.05) / rate;
+  const plucked = PLUCKED.has(name);
+  const hold = plucked ? Math.min(maxReal, dur + (o.ring ?? (name === 'bass' ? 0.25 : 0.9))) : Math.min(maxReal, Math.max(0.08, dur));
+  const rel = plucked ? 0.12 : 0.09;
+  const a = plucked || o.hard ? 0.003 : (o.a ?? 0.012);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(lvl, t + a);
+  g.gain.setValueAtTime(lvl, t + Math.max(a, hold - rel)); g.gain.linearRampToValueAtTime(0.0001, t + hold);
+  src.start(t, i * slot, Math.min(slot, (hold + 0.05) * rate)); src.stop(t + hold + 0.05);
+  return t + hold;
+}
+for (const name of Object.keys(SAMPLE_MAP)) {
+  const code = INSTR[name];
+  INSTR[name] = (ctx, dest, t, f, dur, vel, o) => playSample(ctx, dest, t, f, dur, vel, name, o) ?? (code ? code(ctx, dest, t, f, dur, vel, o) : INSTR.guitar(ctx, dest, t, f, dur, vel, o));
+}
+// Drums: a recorded drum hit, pitched up for the hand-held frame drum.
+const codeBodhran = DRUM.bodhran, codeWar = DRUM.war;
+DRUM.war = (ctx, dest, t, vel = 0.8) => { if (!playSample(ctx, dest, t, 110, 1.2, vel, 'taiko', { hard: true })) codeWar(ctx, dest, t, vel); };
+DRUM.bodhran = (ctx, dest, t, vel = 0.7, o = {}) => {
+  if (!sampleReady(ctx, 'taiko')) return codeBodhran(ctx, dest, t, vel, o);
+  playSample(ctx, dest, t, 110 * (o.high ? 2.6 : 1.7), o.high ? 0.12 : 0.3, vel * (o.high ? 0.55 : 0.8), 'taiko', { hard: true });
+  const n = noise(ctx, t, 0.06); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = o.high ? 2200 : 1200; bp.Q.value = 0.8;
+  const ng = ctx.createGain(); ng.gain.setValueAtTime(vel * 0.12, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); n.connect(bp).connect(ng).connect(dest);
 };

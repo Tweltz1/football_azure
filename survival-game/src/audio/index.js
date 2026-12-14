@@ -1,8 +1,8 @@
 // Hearthreach audio: music that follows where you are and what is happening, plus sound effects.
 // Everything is generated in code (see synth.js), so there is nothing to download.
 // Browsers (iPhone Safari especially) only allow sound after a tap, so nothing plays until then.
-import { reverbIR } from './synth.js';
-import { buildTune, makeTuneBus, playEvent, swingBeat } from './sequencer.js';
+import { reverbIR, loadSamples } from './synth.js';
+import { buildTune, makeTuneBus, playEvent, swingBeat, tuneInstruments } from './sequencer.js';
 import { TUNES } from './tunes.js';
 import { SFX } from './sfx.js';
 
@@ -53,6 +53,8 @@ export class GameAudio {
       this.reverb = ctx.createConvolver(); this.reverb.buffer = reverbIR(ctx); this.reverb.connect(this.musicBus);
       this.sfxVerb = ctx.createGain(); this.sfxVerb.gain.value = 0.1; this.sfxVerb.connect(this.reverb);
       this.applyVolumes();
+      this.loaded = new Set();
+      loadSamples(ctx, ['harp', 'flute', 'fiddle', 'guitar', 'horn', 'bass', 'taiko']); // stings, and so the first fight starts at once
       this.timer = setInterval(() => this.tick(), 60);
     }
     this.resume();
@@ -98,6 +100,7 @@ export class GameAudio {
     if (!this.ready) return;
     const ctx = this.ctx, now = ctx.currentTime;
     const id = this.pickTune();
+    if ((!this.cur || this.cur.id !== id) && !this.ensure(id)) { if (this.cur && !this.cur.dead) this.schedule(this.cur, now + 0.35); return; }
     if (!this.cur || this.cur.id !== id) {
       const urgent = id === 'battle' || id === 'boss';
       if (this.cur) this.fadeOut(this.cur, urgent ? 0.6 : 2.5);
@@ -105,6 +108,17 @@ export class GameAudio {
     }
     this.schedule(this.cur, now + 0.35);
     this.ambient(0.06);
+  }
+
+  // Load a tune's instrument files first (a second or two the first time), then play.
+  ensure(id) {
+    if (this.loaded.has(id)) return true;
+    if (!this.loading?.[id]) {
+      (this.loading ||= {})[id] = performance.now();
+      loadSamples(this.ctx, tuneInstruments(TUNES[id])).then(() => this.loaded.add(id));
+    }
+    if (performance.now() - this.loading[id] > 6000) this.loaded.add(id); // slow network: play with the built-in voices
+    return this.loaded.has(id);
   }
 
   start(id, at, fadeIn) {
@@ -129,8 +143,8 @@ export class GameAudio {
         p.t0 += length * p.spb + rest;
         // after a rest, move to the area's other tune if it has one
         const list = AREA_TUNES[this.scene.region];
-        if (rest && list && list.length > 1 && list.includes(p.id)) {
-          const next = list[(list.indexOf(p.id) + 1) % list.length];
+        const next = list && list.length > 1 && list.includes(p.id) ? list[(list.indexOf(p.id) + 1) % list.length] : null;
+        if (rest && next && this.ensure(next)) {
           this.fadeOut(p, 0.1); this.cur = this.start(next, p.t0, 0.5); return;
         }
         continue;
