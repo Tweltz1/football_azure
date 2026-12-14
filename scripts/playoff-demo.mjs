@@ -67,7 +67,7 @@ const say = [
   if (!race) throw new Error(`No NFL standings for ${SEASON}: ${nflRace.lastError || ''}`);
   const field = projectedField(race);
   console.log('field', field.map((t) => `${t.conf}${t.seed} ${t.team}`).join(', '));
-  await call(OWNER, OWNER_NAME, 'POST', `${id}/settings`, { playoffTeams: field, pickSeconds: 90, buyIn: 20, venmo: 'Tyler-Weltzin' });
+  await call(OWNER, OWNER_NAME, 'POST', `${id}/settings`, { playoffTeams: field, pickSeconds: 90, buyIn: 20, venmo: '' });
 
   // Bowl games: ESPN's list, random draw, then draft order by bowl scores.
   let order = 'random';
