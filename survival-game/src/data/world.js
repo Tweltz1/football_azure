@@ -1,8 +1,8 @@
 // Hand-placed content for every region: towns, buildings, people, resources, creatures.
 // Positions are in meters (x east, z south). Clusters are scattered and snapped to good ground at load.
 
-export const SPAWN = { x: 300, z: 46 };      // Brookhollow green
-export const RESPAWN = { x: 300, z: 46 };
+export const SPAWN = { x: 324, z: 22 };      // Brookhollow green
+export const RESPAWN = { x: 324, z: 22 };
 
 export const TOWNS = [
   { id: 'brookhollow', name: 'Brookhollow', x: 330, z: 30, region: 'mirrormere' },

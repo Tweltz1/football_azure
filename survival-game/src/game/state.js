@@ -4,7 +4,7 @@ import { SPAWN } from '../data/world.js';
 
 export const PACK_SIZE = 28;
 export const SLOTS = ['head', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring', 'ammo'];
-const SAVE_KEY = 'lakebound-save-v1';
+export const SAVE_KEY = 'lakebound-save-v1';
 
 export function newSave(name = 'Wanderer') {
   const skills = {};
@@ -24,21 +24,28 @@ export class PlayerState {
   constructor(data, events) {
     this.d = data; this.events = events;
   }
-  static load(events) {
+  static load(events, key = SAVE_KEY) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(key);
       if (raw) {
         const d = JSON.parse(raw);
         const fresh = newSave();
         for (const k of Object.keys(fresh)) if (d[k] === undefined) d[k] = fresh[k];
         for (const s of SKILLS) if (d.skills[s.id] === undefined) d.skills[s.id] = 0;
-        return new PlayerState(d, events);
+        const ps = new PlayerState(d, events); ps.key = key; return ps;
       }
     } catch (e) { console.warn('save unreadable', e); }
-    return new PlayerState(newSave(), events);
+    const ps = new PlayerState(newSave(), events); ps.key = key; return ps;
   }
-  save() { this.d.savedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); }
-  reset() { localStorage.removeItem(SAVE_KEY); this.d = newSave(); }
+  static fix(d) {
+    const fresh = newSave();
+    for (const k of Object.keys(fresh)) if (d[k] === undefined) d[k] = fresh[k];
+    for (const s of SKILLS) if (d.skills[s.id] === undefined) d.skills[s.id] = 0;
+    return d;
+  }
+  static peek(key) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  save() { this.d.savedAt = Date.now(); localStorage.setItem(this.key || SAVE_KEY, JSON.stringify(this.d)); }
+  reset() { localStorage.removeItem(this.key || SAVE_KEY); this.d = newSave(this.d.name); }
 
   level(s) { return levelFor(this.d.skills[s]); }
   levels() { const o = {}; for (const s of SKILLS) o[s.id] = this.level(s.id); return o; }

@@ -366,17 +366,36 @@ export class UI {
     this.panel.append(h('div', { class: 'panel-head' }, h('span', {}, 'Map'), h('span', { class: 'muted' }, 'Yellow dot is you')), cv);
   }
 
+  ask(text, yes, run) {
+    this.dialog({ name: '', lines: [text], choices: [{ label: yes, run }, { label: 'Cancel', run: () => {} }] });
+  }
+
+  accountRows() {
+    const g = this.game, a = g.account;
+    if (!a?.user) return [];
+    const fail = (e) => this.message(e.message);
+    return [
+      h('button', { class: 'row', onclick: () => this.ask('Sign out on this device?', 'Sign out', async () => { g.save(true); await a.signOut(); location.reload(); }) }, h('span', {}, 'Sign out')),
+      h('button', { class: 'row', onclick: () => this.ask('Delete your Lakebound character and all its progress? Your Weltzcraft account for other apps stays.', 'Delete character', async () => { try { await a.deleteGameData(); localStorage.removeItem(g.player.key); await a.signOut(); location.reload(); } catch (e) { fail(e); } }) }, h('span', { class: 'bad' }, 'Delete my Lakebound data')),
+      h('button', { class: 'row', onclick: () => this.ask('Delete your whole Weltzcraft account? This removes your data in every Weltzcraft app and cannot be undone.', 'Delete everything', async () => { try { await a.deleteEverything(); localStorage.removeItem(g.player.key); location.reload(); } catch (e) { fail(e); } }) }, h('span', { class: 'bad' }, 'Delete everything')),
+    ];
+  }
+
   renderMenu() {
     const g = this.game, p = g.player;
     this.panel.innerHTML = '';
     const hours = Math.floor(p.d.playSeconds / 3600), mins = Math.floor((p.d.playSeconds % 3600) / 60);
     this.panel.append(h('div', { class: 'panel-head' }, h('span', {}, 'Menu')),
       h('div', { class: 'menu-list' },
+        g.account?.user
+          ? h('div', { class: 'row' }, h('span', {}, p.d.name), h('span', { class: 'muted' }, 'Saved to your account'))
+          : h('button', { class: 'row', onclick: () => this.ask('Sign in to keep your character on every device? Your progress here comes with you.', 'Sign in', () => { g.save(); location.reload(); }) }, h('span', {}, 'Sign in'), h('span', { class: 'muted' }, 'Playing on this device only')),
         g.net ? h('button', { class: 'row', onclick: () => g.net.openWorlds() }, h('span', {}, 'Worlds'), h('span', { class: 'muted' }, g.net.worldLabel())) : null,
         h('button', { class: 'row', onclick: () => { p.d.flags.autoRetaliate = p.d.flags.autoRetaliate === false; this.renderMenu(); } }, h('span', {}, 'Fight back when attacked'), h('span', { class: 'muted' }, p.d.flags.autoRetaliate === false ? 'Off' : 'On')),
         h('button', { class: 'row', onclick: () => { const q = this.stage.quality === 'high' ? 'balanced' : 'high'; localStorage.setItem('lakebound-quality', q); location.reload(); } }, h('span', {}, 'Graphics'), h('span', { class: 'muted' }, this.stage.quality === 'high' ? 'Best looking' : 'Longer battery')),
         h('button', { class: 'row', onclick: () => { g.save(); this.message('Saved.'); } }, h('span', {}, 'Save now'), h('span', { class: 'muted' }, `Played ${hours}h ${mins}m`)),
-        h('button', { class: 'row danger', onclick: () => this.confirm('Start over from scratch? Your character and items will be gone.', () => { p.reset(); location.reload(); }) }, h('span', {}, 'Start a new character'))));
+        h('button', { class: 'row danger', onclick: () => this.confirm('Start over from scratch? Your character and items will be gone.', () => { p.reset(); location.reload(); }) }, h('span', {}, 'Start a new character')),
+        ...this.accountRows()));
   }
 
   // ----- Dialogs and menus -----

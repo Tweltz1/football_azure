@@ -5,7 +5,7 @@ import { DepthMap } from '../world/depthmap.js';
 import { makeWaterNormals, makeDetailTexture } from '../world/textures.js';
 import { buildWaterfall } from '../world/waterfall.js';
 import { buildGrass } from '../world/grass.js';
-import { regionAt, regionWeights } from '../world/heightfield.js';
+import { regionAt, regionWeights, roadInfo } from '../world/heightfield.js';
 import { SEE_THROUGH } from '../world/trees.js';
 import { Grid, TILE } from './grid.js';
 import { Character } from './character.js';
@@ -17,7 +17,7 @@ import { QuestLog } from './quests.js';
 import { itemModel } from './models.js';
 import { item, TIERS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
-import { TOWNS, RESPAWN, SHOPS } from '../data/world.js';
+import { TOWNS, RESPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
 
 const TICK = 0.6;
@@ -43,7 +43,17 @@ export class Game {
     this.streamer.buildFar();
     progress(0.35, 'Filling the lakes');
     await frame();
-    this.grid = new Grid((x, z) => this.streamer.heightAt(x, z), (x, z) => this.streamer.slopeAt(x, z));
+    // Solid ground: cliffs and steep hillsides, and high mountain ridges away from
+    // roads and passes. Places with content (towns, rocks, camps) stay open.
+    const open = [...RESOURCES.map((r) => [r.x, r.z, (r.r || 10) + 25]), ...SPAWNS.map((s) => [s.x, s.z, (s.r || 10) + 25]), ...BUILDINGS.map((b) => [b.x, b.z, 40]), ...STATIONS.map((s) => [s.x, s.z, 20])];
+    const isOpen = (x, z) => open.some(([ox, oz, r]) => Math.abs(ox - x) < r && Math.abs(oz - z) < r && Math.hypot(ox - x, oz - z) < r);
+    const solidAt = (x, z, y) => {
+      const road = roadInfo(x, z).d < 7;
+      if (road) return false;
+      if (this.streamer.slopeAt(x, z) > 0.2) return true;
+      return y > 150 && !isOpen(x, z);
+    };
+    this.grid = new Grid((x, z) => this.streamer.heightAt(x, z), (x, z) => this.streamer.slopeAt(x, z), solidAt);
     this.groundAt = (x, z) => {
       const h = this.streamer.heightAt(x, z);
       for (const d of this.entities?.docks || []) {
@@ -106,8 +116,8 @@ export class Game {
     this.events.on('levelup', ({ skill, level }) => this.ui.levelUp(skill, level));
     this.events.on('xp', (e) => this.ui.xpDrop(e));
     setInterval(() => this.save(), 15000);
-    addEventListener('pagehide', () => this.save());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+    addEventListener('pagehide', () => this.save(true));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(true); });
     progress(1, 'Ready');
   }
 
@@ -121,7 +131,24 @@ export class Game {
     if (key !== this.gearKey) { this.gearKey = key; this.me.setGear(gear); }
   }
 
-  save() { this.player.d.pos = { x: this.pos.x, z: this.pos.z }; this.player.save(); }
+  save(force = false) {
+    this.player.d.pos = { x: this.pos.x, z: this.pos.z };
+    this.player.save();
+    this.account?.push(this.player.d, force);
+  }
+
+  // Switch to another save (after signing in): keeps the world, moves you to where you left off.
+  adopt(data, key) {
+    this.stopAll(); this.path = [];
+    this.player.d = PlayerState.fix(data);
+    this.player.key = key;
+    const p = data.pos || RESPAWN;
+    this.teleport(p.x, p.z);
+    this.gearKey = null; this.heldId = undefined;
+    this.updateHeldTool();
+    this.player.save();
+    this.ui.refreshHud?.();
+  }
 
   updateHeldTool() {
     this.updateGear();
@@ -560,8 +587,7 @@ export class Game {
 
   update(dt) {
     this.time += dt;
-    this.player.d.playSeconds += dt;
-    this.tickAcc += dt;
+    if (!this.paused) { this.player.d.playSeconds += dt; this.tickAcc += dt; }
     while (this.tickAcc >= TICK) { this.tickAcc -= TICK; this.tick(); }
     if (this.eatCd > 0 && this.ticks === 0) this.eatCd = 0;
 

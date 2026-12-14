@@ -6,8 +6,8 @@ const BS = 64;                       // tiles per block side
 const NB = GW / BS;
 
 export class Grid {
-  constructor(heightAt, slopeAt) {
-    this.heightAt = heightAt; this.slopeAt = slopeAt;
+  constructor(heightAt, slopeAt, solidAt = () => false) {
+    this.heightAt = heightAt; this.slopeAt = slopeAt; this.solidAt = solidAt;
     this.blocks = new Map();
     this.blockers = [];   // {x0,z0,x1,z1,test(x,z)->bool}
     this.openers = [];    // walkable overrides (docks)
@@ -26,7 +26,7 @@ export class Grid {
       const x = x0 + (i + 0.5) * TILE, z = z0 + (j + 0.5) * TILE;
       const y = this.heightAt(x, z);
       let v = 0;
-      if (y < 0.4) v = 1; else if (this.slopeAt(x, z) > 0.42) v = 2;
+      if (y < 0.4) v = 1; else if (this.solidAt(x, z, y)) v = 2;
       b[j * BS + i] = v;
     }
     const x1 = x0 + BS * TILE, z1 = z0 + BS * TILE;

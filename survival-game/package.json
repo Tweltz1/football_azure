@@ -11,6 +11,7 @@
     "build:site": "vite build && rm -rf ../weltzcraft-site/lakebound && cp -r dist ../weltzcraft-site/lakebound"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "simplex-noise": "^4.0.3",
     "three": "^0.187.0"
   },

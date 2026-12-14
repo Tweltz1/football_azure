@@ -1,0 +1,45 @@
+name: Lakebound database
+
+# Creates or updates the Lakebound account-save table in the shared hobby Supabase project and lets
+# sign-in come back to weltzcraft.com/lakebound. Runs when survival-game/supabase changes on main.
+on:
+  push:
+    branches: [main]
+    paths: ['survival-game/supabase/**', '.github/workflows/lakebound-db.yml']
+  workflow_dispatch:
+
+concurrency: { group: lakebound-db, cancel-in-progress: false }
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID || 'nkwedlskhnojseeroezm' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the table
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN secret missing"; exit 1; }
+          body=$(jq -n --rawfile q survival-game/supabase/lakebound.sql '{query: $q}')
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$body")
+          echo "HTTP $code"; [ "$code" -lt 300 ] || { jq -c '.message // .' /tmp/out.json | head -c 400; exit 1; }
+      - name: Allow sign-in to come back to the game
+        run: |
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          auth=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
+          allow=$(curl -fsS "${auth[@]}" "$api/config/auth" | jq -r '.uri_allow_list // ""')
+          changed=0
+          for url in "https://weltzcraft.com/lakebound/**" "lakebound://auth"; do
+            case ",$allow," in *",$url,"*) ;; *) allow="${allow:+$allow,}$url"; changed=1 ;; esac
+          done
+          if [ $changed = 1 ]; then
+            curl -fsS -o /dev/null -X PATCH "${auth[@]}" "$api/config/auth" -d "$(jq -n --arg a "$allow" '{uri_allow_list: $a}')"
+            echo "Added the game's return addresses."
+          else echo "Return addresses already there."; fi
+      - name: Check
+        run: |
+          q='select count(*) as saves from public.lakebound_saves'
+          curl -fsS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$(jq -n --arg q "$q" '{query:$q}')"
