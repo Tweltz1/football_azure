@@ -3,7 +3,28 @@ import { mat } from './models.js';
 import { Character } from './character.js';
 
 // Chunky animal + monster models with a tiny walk cycle.
-const B = (g, w, h, d, c, p, opts) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, opts)); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
+// Every part is a faceted lump (a box pulled most of the way toward an egg shape, flat shaded) so
+// animals read as low-poly models with planes that catch the light, not stacks of crates.
+const lumpCache = new Map();
+function lump(w, h, d) {
+  const thin = Math.min(w, h, d) < 0.09;
+  const key = `${w.toFixed(3)},${h.toFixed(3)},${d.toFixed(3)}`;
+  if (lumpCache.has(key)) return lumpCache.get(key);
+  let g = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
+  const P = g.attributes.position, v = new THREE.Vector3(), k = thin ? 0.25 : 0.62;
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i);
+    const n = new THREE.Vector3(v.x / (w / 2), v.y / (h / 2), v.z / (d / 2));
+    const len = n.length() || 1;
+    // pull corners and edges in toward an ellipsoid; faces stay where they are
+    const s = 1 + (1 / len - 1) * k;
+    P.setXYZ(i, v.x * s * (1 + (v.y < 0 ? -0.04 : 0.02)), v.y * s, v.z * s);
+  }
+  g = g.toNonIndexed(); g.computeVertexNormals();
+  lumpCache.set(key, g);
+  return g;
+}
+const B = (g, w, h, d, c, p, opts) => { const m = new THREE.Mesh(lump(w, h, d), mat(c, opts)); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
 
 export function creatureModel(def) {
   const c = def.color;
@@ -14,11 +35,25 @@ export function creatureModel(def) {
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const legs = [];
   const quad = (len, wid, hgt, legH, head) => {
+    const dark = new THREE.Color(c).multiplyScalar(0.78).getHex(), lite = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.22).getHex();
     B(body, wid, hgt, len, c, [0, legH + hgt / 2, 0]);
-    const h = B(body, head[0], head[1], head[2], c, [0, legH + hgt * 0.7, len / 2 + head[2] / 2 - 0.05]);
+    B(body, wid * 0.78, hgt * 0.5, len * 0.8, lite, [0, legH + hgt * 0.22, 0]);                      // paler belly
+    B(body, wid * 0.86, hgt * 0.9, len * 0.42, dark, [0, legH + hgt * 0.58, -len * 0.3]);            // haunches
+    const hy = legH + hgt * 0.78, hz = len / 2 + head[2] / 2 - 0.08;
+    B(body, head[0] * 0.75, head[1] * 0.8, head[2] * 0.9, c, [0, legH + hgt * 0.68, len / 2 - 0.02]); // neck
+    const h = B(body, head[0], head[1], head[2], c, [0, hy, hz]);
+    B(body, head[0] * 0.62, head[1] * 0.55, head[2] * 0.6, lite, [0, hy - head[1] * 0.16, hz + head[2] * 0.55]); // muzzle
+    B(body, head[0] * 0.3, head[1] * 0.18, head[2] * 0.12, 0x1c1614, [0, hy - head[1] * 0.1, hz + head[2] * 0.86]); // nose
+    for (const sx of [-1, 1]) {
+      B(body, head[0] * 0.14, head[1] * 0.16, head[2] * 0.1, 0x14100e, [sx * head[0] * 0.42, hy + head[1] * 0.12, hz + head[2] * 0.2]); // eye
+      const ear = B(body, head[0] * 0.24, head[1] * 0.42, head[2] * 0.16, dark, [sx * head[0] * 0.36, hy + head[1] * 0.55, hz - head[2] * 0.25]); ear.rotation.z = -sx * 0.35;
+    }
+    const tail = B(body, wid * 0.16, wid * 0.16, len * 0.3, dark, [0, legH + hgt * 0.8, -len / 2 - len * 0.1]); tail.rotation.x = 0.6;
     for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
       const p = new THREE.Group(); p.position.set(sx * wid * 0.32, legH, sz * len * 0.36); body.add(p);
-      B(p, wid * 0.22, legH, wid * 0.22, c, [0, -legH / 2, 0], {}).material = mat(new THREE.Color(c).multiplyScalar(0.8).getHex());
+      B(p, wid * 0.3, legH * 0.6, wid * 0.34, c, [0, -legH * 0.3, 0]);
+      B(p, wid * 0.2, legH * 0.5, wid * 0.2, dark, [0, -legH * 0.75, 0]);
+      B(p, wid * 0.24, legH * 0.12, wid * 0.28, 0x2a2420, [0, -legH * 0.95, wid * 0.03]);
       legs.push(p);
     }
     return h;

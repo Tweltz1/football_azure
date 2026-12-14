@@ -72,6 +72,23 @@ class Builder {
     g.computeBoundingSphere();
     return g;
   }
+  // A solid low-poly lump: any three.js geometry, flat shaded, one colour with a little per-face variation.
+  solid(geo, matrix, col, vary = 0.07, seed = 1) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.applyMatrix4(matrix); g.computeVertexNormals();
+    const P = g.attributes.position, N = g.attributes.normal;
+    const uv = [(ATLAS.white[0] + ATLAS.white[2]) / 2, (ATLAS.white[1] + ATLAS.white[3]) / 2];
+    let s = seed * 7919 + 13;
+    for (let i = 0; i < P.count; i += 3) {
+      s = (s * 9301 + 49297) % 233280;
+      // faces that look up are lighter, faces that look down darker, like a painted model
+      const k = 1 + (s / 233280 - 0.5) * 2 * vary + N.getY(i) * 0.16;
+      const base = this.p.length / 3;
+      for (let j = 0; j < 3; j++) this.vert([P.getX(i + j), P.getY(i + j), P.getZ(i + j)], [N.getX(i + j), N.getY(i + j), N.getZ(i + j)], uv, col.map((x) => x * k));
+      this.idx.push(base, base + 1, base + 2);
+    }
+    g.dispose();
+  }
   // A tapered trunk or limb from a to b, with bark UVs.
   limb(a, b, r0, r1, col, sides = 7, region = ATLAS.bark) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
@@ -122,63 +139,42 @@ const prng = (seed) => { let s = seed * 9301 + 49297; return () => ((s = (s * 93
 
 // Pine/spruce: straight trunk with whorls of drooping needle sprays, narrow at the top.
 // Height is 1 unit; instances scale it up. Normals point out from the crown so it lights softly.
-export function pineGeometry(seed = 1, whorls = 11, perWhorl = 6) {
-  const r = prng(seed), b = new Builder();
-  b.limb([0, -0.02, 0], [0, 0.98, 0], 0.016, 0.003, rgb(0x6a5848), 7);
-  const crownN = (P) => new THREE.Vector3(P.x, (P.y - 0.45) * 0.55 + 0.35, P.z).normalize();
-  for (let w = 0; w < whorls; w++) {
-    const t = w / (whorls - 1);
-    const y = 0.16 + t * 0.8 + (r() - 0.5) * 0.02;
-    const L = 0.05 + 0.27 * Math.pow(1 - t, 0.95);
-    const n = Math.max(3, Math.round(perWhorl * (1 - t * 0.4)));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + w * 0.9 + r() * 0.5;
-      const droop = -0.25 - (1 - t) * 0.25 + r() * 0.1;
-      const along = new THREE.Vector3(Math.cos(a), droop, Math.sin(a));
-      const across = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-      const dark = 0.55 + t * 0.25, lite = 0.95 + t * 0.2;
-      b.card([0, y, 0], along, across, L, L * 0.7, ATLAS.needle, crownN, rgb(0xffffff, dark), rgb(0xffffff, lite), k % 2 === 1);
-      // a second spray tipped up a little so the tree has body seen from the side
-      const along2 = along.clone(); along2.y += 0.35;
-      const across2 = new THREE.Vector3().crossVectors(along2, across).normalize();
-      b.card([0, y + 0.01, 0], along2, across2, L * 0.85, L * 0.45, ATLAS.needle, crownN, rgb(0xffffff, dark), rgb(0xffffff, lite));
-    }
+export function pineGeometry(seed = 1, tiers = 5, sides = 7) {
+  // Low-poly conifer: a short trunk and a stack of flat-shaded cones, each a little smaller and turned.
+  const r = prng(seed), b = new Builder(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  b.limb([0, -0.02, 0], [0, 0.3, 0], 0.03, 0.022, rgb(0x6b4a30), 6, ATLAS.white);
+  const green = [0x2c6238, 0x2f6b3c, 0x347442, 0x3a7d47, 0x418650];
+  for (let t = 0; t < tiers; t++) {
+    const f = t / (tiers - 1);
+    const rad = 0.2 * (1 - f * 0.68) * (0.94 + r() * 0.12), h = 0.3 - f * 0.08;
+    const y = 0.17 + f * 0.56;
+    E.set((r() - 0.5) * 0.06, r() * 6.28, (r() - 0.5) * 0.06); Q.setFromEuler(E);
+    M.compose(new THREE.Vector3(0, y + h / 2, 0), Q, new THREE.Vector3(1, 1, 1));
+    b.solid(new THREE.ConeGeometry(rad, h, sides, 1), M, rgb(green[Math.min(green.length - 1, Math.round(f * (green.length - 1)))]), 0.06, seed * 10 + t);
   }
-  // a leader spike at the top
-  b.card([0, 0.93, 0], new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), 0.08, 0.05, ATLAS.needle, crownN, rgb(0xffffff, 0.9), rgb(0xffffff, 1.1));
-  b.card([0, 0.93, 0], new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), 0.08, 0.05, ATLAS.needle, crownN, rgb(0xffffff, 0.9), rgb(0xffffff, 1.1));
   return b.geometry();
 }
 
 // Broadleaf: trunk that forks into limbs, each ending in clusters of leaf cards.
-function leafTree(seed, { trunkH = 0.42, crown = [0, 0.66, 0], R = 0.32, squash = 0.8, clusters = 38, size = 0.2, bark = 0x7a6450, hang = 0 }) {
-  const r = prng(seed), b = new Builder();
-  b.limb([0, -0.02, 0], [0, trunkH, 0], 0.045, 0.03, rgb(bark), 8);
-  const C = new THREE.Vector3(...crown);
-  const limbs = 5;
-  for (let i = 0; i < limbs; i++) {
-    const a = i / limbs * Math.PI * 2 + r();
-    const end = [Math.cos(a) * R * 0.6, C.y + (r() - 0.3) * R * 0.5, Math.sin(a) * R * 0.6];
-    b.limb([0, trunkH * 0.9, 0], end, 0.026, 0.008, rgb(bark), 5);
-  }
-  b.limb([0, trunkH * 0.9, 0], [0, C.y + R * 0.6, 0], 0.024, 0.006, rgb(bark), 5);
-  const nrm = (P) => new THREE.Vector3(P.x - C.x, (P.y - C.y) / squash + 0.2, P.z - C.z).normalize();
-  for (let i = 0; i < clusters; i++) {
-    // points spread through the crown volume, biased to the outside
-    const u = r() * 2 - 1, th = r() * Math.PI * 2, rad = R * (0.55 + 0.45 * Math.sqrt(r()));
-    const s = Math.sqrt(1 - u * u);
-    const P = [C.x + Math.cos(th) * s * rad, C.y + u * rad * squash - (hang ? Math.abs(Math.cos(th)) * hang * 0 : 0), C.z + Math.sin(th) * s * rad];
-    const out = new THREE.Vector3(P[0] - C.x, P[1] - C.y, P[2] - C.z).normalize();
-    const shade = 0.6 + 0.45 * ((u + 1) / 2);
-    const sz = size * (0.8 + r() * 0.5);
-    b.blob(P, sz, out, new THREE.Vector3(r() - 0.5, 1, r() - 0.5), ATLAS.leaf, nrm, rgb(0xffffff, shade));
-    // crossed partner so clusters have depth from any angle
-    const side = new THREE.Vector3().crossVectors(out, new THREE.Vector3(0, 1, 0)).normalize();
-    if (side.lengthSq() > 0.01) b.blob(P, sz * 0.9, side, new THREE.Vector3(0, 1, 0), ATLAS.leaf, nrm, rgb(0xffffff, shade * 0.95));
+function leafTree(seed, { trunkH = 0.42, crown = [0, 0.66, 0], R = 0.32, squash = 0.8, clusters = 5, bark = 0x6b4a30, hang = 0, leaf = 0x4f8a3a }) {
+  // Low-poly broadleaf: a stout trunk and a few faceted lumps of crown.
+  const r = prng(seed), b = new Builder(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  b.limb([0, -0.02, 0], [0, trunkH, 0], 0.05, 0.034, rgb(bark), 6, ATLAS.white);
+  b.limb([0, trunkH * 0.95, 0], [0.06, crown[1], 0.02], 0.03, 0.012, rgb(bark), 5, ATLAS.white);
+  b.limb([0, trunkH * 0.9, 0], [-0.08, crown[1] - 0.05, -0.05], 0.026, 0.01, rgb(bark), 5, ATLAS.white);
+  const n = Math.max(3, Math.min(6, clusters));
+  for (let i = 0; i < n; i++) {
+    const main = i === 0;
+    const a = i / (n - 1) * Math.PI * 2 + r(), d = main ? 0 : R * (0.5 + r() * 0.25);
+    const rad = main ? R * 0.8 : R * (0.45 + r() * 0.2);
+    const pos = new THREE.Vector3(crown[0] + Math.cos(a) * d, crown[1] + (main ? R * 0.18 : (r() - 0.55) * R * 0.5), crown[2] + Math.sin(a) * d);
+    E.set(r() * 3, r() * 6, r() * 3); Q.setFromEuler(E);
+    M.compose(pos, Q, new THREE.Vector3(rad, rad * squash * (hang ? 1.25 : 1), rad));
+    b.solid(new THREE.IcosahedronGeometry(1, hang ? 1 : 0), M, rgb(leaf, 0.9 + r() * 0.2), 0.07, seed * 10 + i);
     if (hang) {
-      // willow: trailing curtains of leaves
-      const top = [P[0] * 1.05, P[1], P[2] * 1.05];
-      b.card(top, new THREE.Vector3(0, -1, 0), new THREE.Vector3(-out.z, 0, out.x), hang * (0.6 + r() * 0.6), sz * 0.6, ATLAS.leaf, nrm, rgb(0xffffff, shade), rgb(0xffffff, shade * 0.8));
+      // willow: a skirt of drooping wedges under each lump
+      M.compose(new THREE.Vector3(pos.x * 1.15, pos.y - rad * 0.9, pos.z * 1.15), Q.setFromEuler(E.set(Math.PI, r() * 6, 0)), new THREE.Vector3(1, 1, 1));
+      b.solid(new THREE.ConeGeometry(rad * 0.75, hang * (0.8 + r() * 0.5), 5, 1, true), M, rgb(leaf, 0.8), 0.06, seed * 20 + i);
     }
   }
   return b.geometry();
@@ -231,7 +227,7 @@ export function deadGeometry(seed = 5) {
 }
 
 export function willowGeometry(seed = 9) {
-  return leafTree(seed, { trunkH: 0.4, crown: [0, 0.62, 0], R: 0.36, squash: 0.6, clusters: 30, size: 0.18, bark: 0x6a5a48, hang: 0.38 });
+  return leafTree(seed, { trunkH: 0.4, crown: [0, 0.64, 0], R: 0.34, squash: 0.62, clusters: 5, bark: 0x5e4a38, hang: 0.34, leaf: 0x7a9a4a });
 }
 
 export function cactusGeometry() {
@@ -245,29 +241,23 @@ export function cactusGeometry() {
 }
 
 export function bushGeometry(color = 0xffffff, seed = 4) {
-  // low leafy mound of crossed leaf cards (colour tints the leaves)
-  const r = prng(seed), b = new Builder(), C = new THREE.Vector3(0, 0.3, 0);
-  const tint = new THREE.Color(color === 0xffffff ? 0xffffff : color).multiplyScalar(color === 0xffffff ? 1 : 2.2);
-  const nrm = (P) => new THREE.Vector3(P.x, (P.y - 0.1) * 1.2, P.z).normalize();
-  for (let i = 0; i < 14; i++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.38, y = 0.18 + r() * 0.3;
-    const P = [Math.cos(a) * d, y, Math.sin(a) * d];
-    const out = new THREE.Vector3(P[0], 0.3, P[2]).normalize();
-    const k = 0.7 + y * 0.8;
-    const col = [Math.min(1.4, tint.r * k), Math.min(1.4, tint.g * k), Math.min(1.4, tint.b * k)];
-    b.blob(P, 0.34 + r() * 0.15, out, new THREE.Vector3(0, 1, 0), ATLAS.leaf, nrm, col);
-    b.blob(P, 0.3, new THREE.Vector3(-out.z, 0, out.x), new THREE.Vector3(0, 1, 0), ATLAS.leaf, nrm, col);
+  // low faceted mound (colour 0xffffff means ordinary leaf green)
+  const r = prng(seed), b = new Builder(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  const col = color === 0xffffff ? 0x4a8238 : new THREE.Color(color).multiplyScalar(1.5).getHex();
+  for (const [x, z, k] of [[0, 0, 1], [0.24, 0.1, 0.7], [-0.2, -0.14, 0.62]]) {
+    E.set(r() * 3, r() * 6, r() * 3); Q.setFromEuler(E);
+    M.compose(new THREE.Vector3(x, 0.2 * k + 0.04, z), Q, new THREE.Vector3(0.36 * k, 0.26 * k, 0.36 * k));
+    b.solid(new THREE.IcosahedronGeometry(1, 0), M, rgb(col, 0.92 + r() * 0.16), 0.08, seed * 10 + k * 7);
   }
-  void C;
   return b.geometry();
 }
 
 // Far-off pine: same look with far fewer sprays.
-export function farPineGeometry() { return pineGeometry(1, 6, 4); }
+export function farPineGeometry() { return pineGeometry(1, 3, 5); }
 
 export const FLORA = {
   pine: { geo: () => pineGeometry(1), far: farPineGeometry, size: [11, 24] },
-  oak: { geo: () => oakGeometry(3), far: () => leafTree(3, { clusters: 16, size: 0.28 }), size: [8, 13] },
+  oak: { geo: () => oakGeometry(3), far: () => leafTree(3, { clusters: 3 }), size: [8, 13] },
   dead: { geo: deadGeometry, far: deadGeometry, size: [5, 9] },
   willow: { geo: willowGeometry, far: willowGeometry, size: [7, 11] },
   cactus: { geo: cactusGeometry, far: cactusGeometry, size: [2.5, 5] },
