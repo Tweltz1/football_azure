@@ -181,7 +181,7 @@ export function cardReasonText(reason) {
 export async function showSampleDraftCard() {
   const c = Card();
   if (!c) return { started: false, reason: 'unavailable' };
-  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Weltzin Warriors', paused: false, done: false };
+  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Mahomes Alone', paused: false, done: false };
   try {
     const r = await c.start({ leagueId: 'sample-card', leagueName: 'Sample draft', myTeam: 'Your team', state });
     if (r?.started) setTimeout(() => { c.end({ leagueId: 'sample-card', state: { ...state, done: true } }).catch(() => {}); }, 2 * 60 * 1000);
