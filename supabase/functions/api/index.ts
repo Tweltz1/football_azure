@@ -11,6 +11,7 @@ import { dndRoute } from '../_shared/dnd.ts';
 import { askRoute } from '../_shared/footballAsk.ts';
 import { cardsRoute } from '../_shared/cards.ts';
 import { forgetPlayoffUser, playoffRoute } from '../_shared/playoff.ts';
+import { type FeedbackDeps, feedbackRoute } from '../_shared/playoffFeedback.ts';
 import { getPlayoffPlayers } from '../_shared/playoffPlayers.ts';
 import { makeNflRace } from '../_shared/nflRace.ts';
 import { junkRoute, type JunkDeps } from '../_shared/junk.ts';
@@ -266,6 +267,43 @@ const chatHistory: ChatHistory = {
 const chatSign = chatSigner(SERVICE_ROLE_KEY);
 
 // iPhone app alerts (same Apple key as Curbsy's, each app its own topic). Off without the APNs secrets.
+// Showdown "Send feedback" (playoffFeedback.ts): saved in playoff_feedback and emailed to support from weltzcraft.com
+// (WELTZCRAFT_RESEND_API_KEY, copied in by deploy-supabase.yml). SHOWDOWN_FEEDBACK_TO can point it elsewhere.
+const RESEND_KEY = Deno.env.get('WELTZCRAFT_RESEND_API_KEY');
+const FEEDBACK_TO = Deno.env.get('SHOWDOWN_FEEDBACK_TO') || 'support@weltzcraft.com';
+const feedback: FeedbackDeps = {
+  save: async (row) => {
+    const { data, error } = await db.from('playoff_feedback').insert(row).select('id').single();
+    if (error) throw error;
+    return String(data.id);
+  },
+  emailed: async (id) => { await must(db.from('playoff_feedback').update({ emailed_at: new Date().toISOString() }).eq('id', id)); },
+  mailedSince: async (iso) => {
+    const { count, error } = await db.from('playoff_feedback').select('id', { count: 'exact', head: true }).gte('emailed_at', iso);
+    if (error) throw error;
+    return count ?? 0;
+  },
+  leagueFor: async (leagueId, userId) => {
+    const { data, error } = await db.from('playoff_leagues').select('data, members').eq('id', leagueId).maybeSingle();
+    if (error || !data) return null;
+    const members = (data.members ?? []) as string[];
+    return members.includes(userId) ? String((data.data as { name?: string })?.name ?? '') || null : null;
+  },
+  send: RESEND_KEY ? async (mail) => {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: 'Fantasy Playoff Showdown <showdown@weltzcraft.com>', to: [FEEDBACK_TO], subject: mail.subject,
+        text: mail.text, html: mail.html, ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) log.warn(`playoff feedback email: Resend said ${res.status}`);
+    return res.ok;
+  } : undefined,
+};
+
 // Hood League ('league') and Fantasy Playoff Showdown ('playoffs') share league_push_tokens; the app column says which.
 const apnsKeys = { keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY') };
 const leaguePush = applePushSender({ ...apnsKeys, topic: 'com.hoodleague.draft' });
@@ -420,6 +458,7 @@ const appData = (ctx: Ctx): AppDataDeps => ({
     },
     playoffs: async (userId) => {
       await forgetPlayoffUser(ctx, playoff, userId);
+      await must(db.from('playoff_feedback').delete().eq('user_id', userId));
       await must(db.from('playoff_reactions').delete().eq('user_id', userId));
       await must(db.from('league_push_tokens').delete().eq('user_id', userId).eq('app', 'playoffs'));
     },
@@ -690,6 +729,7 @@ async function handleRequest(req: Request): Promise<Response> {
       ?? (await storkRoute(ctx.userId, req.method, parts, body))
       ?? (await shopRoute(ctx, shop, req.method, parts, body))
       ?? (await dndRoute(ctx, dnd, req.method, parts, body))
+      ?? (await feedbackRoute(ctx, feedback, req.method, parts, body))
       ?? (await playoffRoute(ctx, playoff, req.method, parts, body))
       ?? (await cardsRoute(ctx, cardGames, req.method, parts, body, url.searchParams))
       ?? (await junkRoute(ctx, junk, req.method, parts, body, url.searchParams))

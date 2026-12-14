@@ -115,6 +115,10 @@ export function tooMany(v: NonNullable<Verdict>, headers: Record<string, string>
 /** Which database-backed limit a request also needs (chat messages and reports), or null. */
 export function dbRule(method: string, path: string): { kind: string; seconds: number; max: number; message: string } | null {
   if (method !== 'POST') return null;
+  // Showdown "Send feedback": a few a day per person is plenty (each one emails support).
+  if (path === 'playoff/feedback') {
+    return { kind: 'feedback', seconds: 86_400, max: 6, message: "Thanks, that's plenty for today. Send more tomorrow." };
+  }
   const segs = path.split('/');
   if (segs.includes('report') || segs.includes('reports') || /(^|\/)report(-|$)/.test(path)) {
     return { kind: 'report', seconds: 3600, max: API_RULES.userReports.max, message: "That's a lot of reports. We'll look at the ones you sent. Try again later." };

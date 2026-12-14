@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run API tests
-        run: node --test supabase/tests/appData.test.ts supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts supabase/tests/photoVerdict.test.ts supabase/tests/rateLimit.test.ts
+        run: node --test supabase/tests/appData.test.ts supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts supabase/tests/photoVerdict.test.ts supabase/tests/rateLimit.test.ts supabase/tests/playoffFeedback.test.ts
 
   deploy:
     name: Deploy database and API
@@ -68,11 +68,14 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         env:
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+          # Showdown "Send feedback" emails support from showdown@weltzcraft.com with this key.
+          WELTZCRAFT_RESEND_API_KEY: ${{ secrets.WELTZCRAFT_RESEND_API_KEY }}
           PHOTO_CAP: ${{ vars.PLAYOFF_PHOTO_CHECKS_PER_MONTH }}
         run: |
           set -euo pipefail
           f="$RUNNER_TEMP/media.env"; : > "$f"
           [ -n "${GIPHY_API_KEY:-}" ] && echo "GIPHY_API_KEY=$GIPHY_API_KEY" >> "$f" && echo "GIF key: set"
+          [ -n "${WELTZCRAFT_RESEND_API_KEY:-}" ] && echo "WELTZCRAFT_RESEND_API_KEY=$WELTZCRAFT_RESEND_API_KEY" >> "$f" && echo "Feedback email key: set"
           [ -n "${PHOTO_CAP:-}" ] && echo "PLAYOFF_PHOTO_CHECKS_PER_MONTH=$PHOTO_CAP" >> "$f" && echo "Photo checks per month: $PHOTO_CAP"
           if [ -s "$f" ]; then supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$f" > /dev/null; else echo "No chat media keys yet."; fi
           rm -f "$f"
