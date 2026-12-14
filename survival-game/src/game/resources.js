@@ -21,6 +21,7 @@ export const RES = {
   emberite: { type: 'rock', name: 'Emberite rock', skill: 'mining', lvl: 70, xp: 95, item: 'emberite_ore', deplete: 1, respawn: 240, fleck: 0xe05a2a, glow: 0.8 },
   starmetal: { type: 'rock', name: 'Fallen star', skill: 'mining', lvl: 85, xp: 125, item: 'starmetal_ore', deplete: 1, respawn: 600, fleck: 0xfff0b0, glow: 1.0 },
   glimmer: { type: 'rock', name: 'Glimmerstone', skill: 'mining', lvl: 1, xp: 15, item: 'glimmer_shard', deplete: 1, respawn: 6, fleck: 0x9ad8e8, glow: 0.35 },
+  obsidian: { type: 'rock', name: 'Obsidian rock', skill: 'mining', lvl: 60, xp: 85, item: 'obsidian', deplete: 1, respawn: 90, fleck: 0x2a2236, glow: 0.15 },
   gem_rock: { type: 'rock', name: 'Gem rock', skill: 'mining', lvl: 40, xp: 65, item: 'gems', deplete: 1, respawn: 90, fleck: 0xa04ab0 },
 
   fish_net: { type: 'fish', name: 'Fishing spot', skill: 'fishing', tool: 'net', catches: ['minnow'], action: 'Net' },
@@ -37,6 +38,8 @@ export const RES = {
   wheat: { type: 'pick', name: 'Wheat', item: 'flour', respawn: 20, picks: 1, verb: 'Harvest' },
   herb: { type: 'pick', name: 'Mountain herbs', item: 'herbs', respawn: 40, picks: 1 },
   bog_lily: { type: 'pick', name: 'Bog lily', item: 'bog_lily', respawn: 40, picks: 1 },
+  salt_pan: { type: 'pick', name: 'Salt pan', item: 'sea_salt', respawn: 25, picks: 2, verb: 'Scrape' },
+  salvage: { type: 'pick', name: 'Barnacled crate', item: 'salvage', respawn: 90, picks: 1, verb: 'Search' },
 
   furnace: { type: 'station', name: 'Furnace', action: 'Smelt' },
   anvil: { type: 'station', name: 'Anvil', action: 'Smith' },
@@ -48,6 +51,7 @@ export const RES = {
   meteor: { type: 'station', name: 'Meteor crater', action: 'Search' },
   waystone: { type: 'station', name: 'Waystone', action: 'Touch' },
   deepway: { type: 'station', name: 'Deepway cart', action: 'Ride' },
+  cave_mouth: { type: 'station', name: 'Cave mouth', action: 'Enter' },
 };
 
 const geoCache = {};
@@ -148,6 +152,15 @@ function stationModel(kind) {
     add(new THREE.BoxGeometry(0.05, 0.3, 0.02), 0x5ff0e0, [0, 2.1, 0.47], { emissive: 2.4 });
     const glow = new THREE.PointLight(0x5ff0e0, 3, 7, 2); glow.position.set(0, 2.1, 0.9); g.add(glow);
     g.userData.rune = rune;
+  } else if (kind === 'cave_mouth') {
+    // A rough opening in the rock with a lantern hung on a post.
+    const arch = add(new THREE.TorusGeometry(1.9, 0.7, 5, 10, Math.PI), 0x5e5952, [0, 0.9, -1.0]);
+    for (const x of [-1.9, 1.9]) add(new THREE.DodecahedronGeometry(0.9, 0), 0x5e5952, [x, 0.6, -1.0]);
+    add(new THREE.BoxGeometry(3.4, 2.6, 2.2), 0x0c0b0a, [0, 1.2, -2.2]);
+    add(new THREE.DodecahedronGeometry(2.6, 0), 0x6a655d, [0, 2.0, -3.8]).scale.set(1.4, 1, 0.8);
+    add(new THREE.BoxGeometry(0.12, 2.4, 0.12), 0x5a3a22, [2.4, 1.2, 0.4]);
+    add(new THREE.OctahedronGeometry(0.16, 0), 0xffb04a, [2.4, 2.3, 0.6], { emissive: 2.5 });
+    const light = new THREE.PointLight(0xffb04a, 4, 10, 2); light.position.set(2.2, 2.2, 1.0); g.add(light);
   } else if (kind === 'deepway') {
     // Mouth of an old mine tunnel with rails running in, and a cart waiting.
     const arch = add(new THREE.TorusGeometry(1.7, 0.45, 6, 12, Math.PI), 0x6e6862, [0, 0.9, -1.2]);

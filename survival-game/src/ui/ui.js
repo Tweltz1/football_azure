@@ -6,8 +6,8 @@ import { guideFor, HOW } from '../data/guide.js';
 import { QUESTS, QUEST, DIFF } from '../data/quests.js';
 import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS } from '../data/world.js';
 import { MONSTERS } from '../data/monsters.js';
-import { WAYSTONES, DEEPWAY } from '../data/travel.js';
-import { REGIONS, ROADS } from '../world/heightfield.js';
+import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
+import { REGIONS, ROADS, SEA_ISLES } from '../world/heightfield.js';
 import { samplePatch, patchGeometry } from '../world/terrain.js';
 import { itemIcon } from '../game/models.js';
 import { canMake } from '../game/actions.js';
@@ -433,6 +433,8 @@ export class UI {
       for (const r of ROADS) { ctx.beginPath(); r.forEach(([x, z], i) => { const [u, v] = to(x, z); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.stroke(); }
       ctx.textAlign = 'center';
       const label = (text, u, v, font, color) => { ctx.font = font; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.strokeText(text, u, v); ctx.fillStyle = color; ctx.fillText(text, u, v); };
+      for (const p of PVP_ZONES) { const [u, v] = to(p.x, p.z); ctx.strokeStyle = 'rgba(200,50,50,0.9)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u, v, Math.max(5, p.r * k), 0, 7); ctx.stroke(); ctx.setLineDash([]); if (view.zoom >= 2) label(p.name, u, v - Math.max(5, p.r * k) - 6, '600 12px -apple-system, system-ui, sans-serif', '#ff9a8a'); }
+      if (view.zoom < 5) for (const r of SEA_ISLES) { const [u, v] = to(r.x, r.z + r.r * 0.9); label(r.name, u, v, '500 12px -apple-system, system-ui, sans-serif', 'rgba(255,255,255,0.8)'); }
       if (view.zoom < 5) for (const r of REGIONS) { const [u, v] = to(r.x, r.z + r.r0 * 0.55); label(r.name, u, v, '500 12px -apple-system, system-ui, sans-serif', 'rgba(255,255,255,0.8)'); }
       const size = Math.max(9, Math.min(15, 7 + view.zoom * 1.3));
       const detail = view.zoom >= 2;
@@ -657,7 +659,7 @@ export class UI {
 }
 
 // ----- Map icons -----
-const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['quest', 'Quest'], ['boss', 'Boss']];
+const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['cave', 'Cave'], ['quest', 'Quest'], ['boss', 'Boss']];
 
 function mapMarks() {
   const out = [];
@@ -668,11 +670,12 @@ function mapMarks() {
     if (b.type === 'dock') out.push({ kind: 'dock', x: b.x, z: b.z, name: 'Dock' });
   }
   for (const w of WAYSTONES) out.push({ kind: 'waystone', x: w.x, z: w.z, name: w.name + ' waystone' });
+  for (const c of CAVE_MOUTHS) if (!c.inside) out.push({ kind: 'cave', x: c.x, z: c.z, name: c.name });
   for (const d of DEEPWAY) out.push({ kind: 'cart', x: d.x, z: d.z, name: d.name + ' deepway' });
   const givers = new Set(QUESTS.map((q) => q.start || q.steps?.[0]?.npc).filter(Boolean));
   for (const n of NPCS) if (givers.has(n.id)) out.push({ kind: 'quest', x: n.x, z: n.z + 3, name: n.name });
   for (const sp of SPAWNS) { const d = MONSTERS[sp.m]; if (d?.boss) out.push({ kind: 'boss', x: sp.x, z: sp.z, name: d.name }); }
-  const order = { dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
+  const order = { cave: 0, dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
@@ -699,6 +702,9 @@ function mapIcon(c, kind, x, y, s) {
   } else if (kind === 'waystone') {
     c.fillStyle = '#8a857c'; c.beginPath(); c.moveTo(-s * 0.32, s * 0.7); c.lineTo(-s * 0.22, -s * 0.5); c.lineTo(0, -s * 0.8); c.lineTo(s * 0.22, -s * 0.5); c.lineTo(s * 0.32, s * 0.7); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#5ff0e0'; c.beginPath(); c.arc(0, -s * 0.1, s * 0.15, 0, 7); c.fill();
+  } else if (kind === 'cave') {
+    c.fillStyle = '#6a655d'; c.beginPath(); c.moveTo(-s * 0.75, s * 0.55); c.lineTo(-s * 0.35, -s * 0.55); c.lineTo(s * 0.35, -s * 0.55); c.lineTo(s * 0.75, s * 0.55); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#111'; c.beginPath(); c.moveTo(-s * 0.3, s * 0.55); c.arc(0, s * 0.1, s * 0.3, Math.PI, 0); c.lineTo(s * 0.3, s * 0.55); c.closePath(); c.fill();
   } else if (kind === 'cart') {
     disc('#3a3430'); c.fillStyle = '#c8955a'; c.fillRect(-s * 0.4, -s * 0.25, s * 0.8, s * 0.38); c.fillStyle = '#e8e2d6'; c.beginPath(); c.arc(-s * 0.22, s * 0.25, s * 0.12, 0, 7); c.arc(s * 0.22, s * 0.25, s * 0.12, 0, 7); c.fill();
   } else if (kind === 'goal') {

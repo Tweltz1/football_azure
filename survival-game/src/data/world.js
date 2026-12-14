@@ -20,6 +20,10 @@ export const TOWNS = [
 // Buildings: type decides model + what you can do there.
 // cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
 export const BUILDINGS = [
+  // Southern islands
+  { type: 'dock', x: 1150, z: 3084, rot: 0, len: 26 }, { type: 'hut', x: 1120, z: 3150, rot: 0.4, name: "Nessa's hut" }, { type: 'lighthouse', x: 1200, z: 3300, rot: 0 },
+  { type: 'dock', x: -750, z: 3114, rot: 0, len: 26 }, { type: 'tent', x: -760, z: 3175, rot: 0.8 }, { type: 'ruin', x: -790, z: 3330, rot: 1.2, name: 'Wreckers\' hall' },
+  { type: 'dock', x: 320, z: 3516, rot: 0, len: 26 }, { type: 'hut', x: 286, z: 3577, rot: 2.6, name: "Ottilie's glasshouse" },
   // Lantern Isle (training)
   { type: 'dock', x: -40, z: 30, rot: Math.PI, len: 18 },
   { type: 'hut', x: -22, z: -40, rot: 2.4, name: "Orla's hut" },
@@ -79,6 +83,12 @@ export const BUILDINGS = [
 
 // People. q = quest ids they hand out; shop = shop they run; talk = idle lines.
 export const NPCS = [
+  { id: 'boat_gull', name: 'Boatman Fenn', x: 1150, z: 3100, look: { shirt: 0x3a5a6a, hair: 0x8a6a3a }, talk: ['Wind is fair. It usually is, out here.'] },
+  { id: 'boat_wreck', name: 'Boatwoman Sal', x: -750, z: 3125, look: { shirt: 0x4a3a2a, hair: 0x2a1a10 }, talk: ['I row in, I row out. I do not stay after dark.'] },
+  { id: 'boat_cinder', name: 'Boatman Ivo', x: 320, z: 3530, look: { shirt: 0x5a2a1a, hair: 0x1a1a1a }, talk: ['Mind the steam. The ground here breathes.'] },
+  { id: 'nessa', name: 'Nessa the gull keeper', x: 1135, z: 3140, look: { shirt: 0xd8d0b8, hair: 0xc8c0b0 }, talk: ['The gulls know me. The salt knows me. Everyone else forgot.'] },
+  { id: 'marta', name: 'Salt-Eye Marta', x: -735, z: 3160, look: { shirt: 0x6a2a2a, hair: 0x3a2a1a }, talk: ['I sailed with Slate for nine years. Nine years too many.'] },
+  { id: 'ottilie', name: 'Ottilie the glassblower', x: 306, z: 3566, look: { shirt: 0x2a4a4a, hair: 0xe0d0b0 }, talk: ['Sand makes glass. Fire makes better glass.'] },
   { id: 'moll', name: 'Skipper Moll', x: 284, z: 42, look: { shirt: 0x2a4a5a, hair: 0x6a3a1a }, talk: ['Vane in Gullport sends the boat when there is a letter worth carrying.'] },
   { id: 'orla', name: 'Orla', x: -36, z: -8, look: { shirt: 0x3a5a6a, hair: 0x8a8a8a }, tutor: true },
   { id: 'teg', name: 'Teg the ferryman', x: -43, z: 27, look: { shirt: 0x5a4a3a, hair: 0x4a3a2a }, ferry: true },
@@ -118,6 +128,12 @@ export const NPCS = [
 
 // Resource clusters. kind ids match data in game/resources.js.
 export const RESOURCES = [
+  // Glimmer Deep
+  { kind: 'glimmer', x: 1060, z: -1040, n: 4, r: 14 }, { kind: 'silver', x: 1150, z: -1060, n: 4, r: 14 }, { kind: 'gold', x: 1040, z: -1120, n: 3, r: 12 }, { kind: 'gem_rock', x: 1160, z: -1150, n: 3, r: 12 }, { kind: 'coal', x: 1090, z: -1090, n: 4, r: 14 },
+  // Southern islands
+  { kind: 'salt_pan', x: 1180, z: 3140, n: 4, r: 10 }, { kind: 'fish_deep', x: 1100, z: 3070, n: 3, r: 30, water: true }, { kind: 'fish_sea', x: 1230, z: 3110, n: 3, r: 30, water: true }, { kind: 'oak', x: 1160, z: 3260, n: 5, r: 30 },
+  { kind: 'salvage', x: -720, z: 3300, n: 5, r: 25 }, { kind: 'iron', x: -780, z: 3270, n: 3, r: 12 }, { kind: 'coal', x: -700, z: 3260, n: 3, r: 12 }, { kind: 'fish_deep', x: -820, z: 3110, n: 3, r: 30, water: true },
+  { kind: 'obsidian', x: 330, z: 3640, n: 5, r: 14 }, { kind: 'emberite', x: 360, z: 3700, n: 2, r: 8 }, { kind: 'fish_deep', x: 380, z: 3530, n: 3, r: 30, water: true },
   // Lantern Isle
   { kind: 'pine', x: -66, z: -30, n: 5, r: 12 }, { kind: 'fish_net', x: -88, z: -8, n: 2, r: 8, water: true },
   { kind: 'copper', x: -12, z: -6, n: 2, r: 4 }, { kind: 'tin', x: -6, z: -14, n: 2, r: 4 },
@@ -168,6 +184,10 @@ export const STATIONS = [
 
 // Creature spawn areas.
 export const SPAWNS = [
+  { m: 'cave_bat', x: 1080, z: -1060, n: 5, r: 40 }, { m: 'cave_spider', x: 1130, z: -1130, n: 5, r: 40 }, { m: 'broodmother', x: 1100, z: -1180, n: 1, r: 4 },
+  { m: 'gull', x: 1170, z: 3200, n: 6, r: 60 }, { m: 'seal', x: 1210, z: 3150, n: 3, r: 40 }, { m: 'crab', x: 1100, z: 3330, n: 4, r: 40 },
+  { m: 'pirate', x: -740, z: 3360, n: 6, r: 60 }, { m: 'captain_slate', x: -700, z: 3400, n: 1, r: 4 },
+  { m: 'drake', x: 330, z: 3700, n: 3, r: 50 }, { m: 'thornback', x: 270, z: 3620, n: 4, r: 40 },
   { m: 'rabbit', x: -58, z: 14, n: 4, r: 12 },
   { m: 'rabbit', x: 120, z: 300, n: 5, r: 60 }, { m: 'toad', x: -150, z: 120, n: 5, r: 50 },
   { m: 'boar', x: 480, z: -120, n: 5, r: 70 }, { m: 'wolf', x: -380, z: -280, n: 5, r: 70 },

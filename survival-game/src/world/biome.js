@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { fbm, noise, smoothstep } from './noise.js';
-import { regionWeights, roadInfo, seaBlend } from './heightfield.js';
+import { regionWeights, roadInfo, seaBlend, seaIsleAt, caveAt } from './heightfield.js';
 import { TOWNS, BUILDINGS } from '../data/world.js';
 
 // Worn footpaths from each door to its town square, plus a trodden square.
@@ -77,9 +77,17 @@ export function groundColor(x, y, z, sl, out) {
     out.lerp(tmp, w.ashen);
   }
 
+  // Caves: dark wet stone with pale mineral streaks.
+  if (z < -900 && x > 900 && caveAt(x, z)) { out.copy(P.rockDark).lerp(P.basalt, smoothstep(-0.2, 0.5, n2) * 0.6).lerp(P.rock, smoothstep(0.5, 0.8, n1) * 0.5); return out; }
+  // Southern islands: each has its own ground.
+  const isle = z > 2900 ? seaIsleAt(x, z) : null;
+  if (isle?.id === 'gullrest') out.copy(P.seaGrass).lerp(P.grassDry, smoothstep(-0.2, 0.6, n1) * 0.6);
+  else if (isle?.id === 'thornwreck') out.copy(P.moss).lerp(P.forest, smoothstep(-0.1, 0.5, n2) * 0.7);
+  else if (isle?.id === 'cinder') out.copy(P.ash).lerp(P.basalt, smoothstep(-0.2, 0.4, n2)).lerp(P.ember, smoothstep(0.5, 0.8, n1) * 0.6 + smoothstep(30, 40, y) * 0.5);
+
   // Beaches and lake beds.
   const sea = seaBlend(x, z);
-  const beachTop = 1.6 + sea * 3 + (w.saltreach || 0) * 2;
+  const beachTop = isle ? 3.0 : 1.6 + sea * 3 + (w.saltreach || 0) * 2;
   if (!(w.mirefen > 0.5)) out.lerp(sea > 0.1 ? P.dune : P.sand, 1 - smoothstep(beachTop * 0.4, beachTop, y));
   if (y < 0.2) out.copy(P.wetSand).lerp(P.lakeBed, smoothstep(0.2, -6, y));
 
@@ -119,6 +127,14 @@ export function floraAt(x, y, z, sl) {
   if (y < 1.8 || sl > 0.42) return null;
   const w = regionWeights(x, z);
   const d0 = fbm(x * 0.008, z * 0.008, 3);
+  if (z < -900 && x > 900 && caveAt(x, z)) return null;
+  if (z > 2900) {
+    const isle = seaIsleAt(x, z);
+    if (!isle || y < 3) return null;
+    if (isle.id === 'cinder') return d0 > 0.35 && y < 20 ? { kind: 'dead', density: 0.08 } : null;
+    if (isle.id === 'thornwreck') return d0 > -0.05 ? { kind: d0 > 0.35 ? 'dead' : 'oak', density: 0.4 } : { kind: 'bush', density: 0.06 };
+    return d0 > 0.2 ? { kind: 'pine', density: 0.3 } : { kind: 'bush', density: 0.05 };
+  }
   if (w.ashen > 0.5) return d0 > 0.25 ? { kind: 'dead', density: 0.12 } : null;
   if (w.redrock > 0.5) return d0 > 0.1 ? { kind: 'cactus', density: 0.08 } : { kind: 'scrub', density: 0.05 };
   if (w.mirefen > 0.5) return d0 > -0.1 ? { kind: d0 > 0.3 ? 'dead' : 'willow', density: 0.35 } : null;

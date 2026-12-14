@@ -25,3 +25,16 @@ export const DEEPWAY = [
   { id: 'gullport', name: 'Gullport', x: 283, z: 2395 },
   { id: 'dustwell', name: 'Dustwell', x: 2268, z: 2171 },
 ];
+
+// Cave mouths: each pair links the outside to the inside of a cave.
+export const CAVE_MOUTHS = [
+  { id: 'glimmerdeep_out', cave: 'glimmerdeep', name: 'Glimmer Deep', x: 350, z: -1850, to: { x: 1100, z: -1015 }, inside: false },
+  { id: 'glimmerdeep_in', cave: 'glimmerdeep', name: 'Way out', x: 1100, z: -1004, to: { x: 350, z: -1842 }, inside: true },
+];
+
+// Places where players may fight each other (only matters once online play is on).
+// Ringed with red banners; you get a warning when you step in or out.
+export const PVP_ZONES = [
+  { id: 'proving', name: 'The Proving Ring', x: -1840, z: -2040, r: 75 },
+];
+export const pvpAt = (x, z) => PVP_ZONES.find((p) => Math.hypot(x - p.x, z - p.z) < p.r) || null;

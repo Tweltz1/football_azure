@@ -1,5 +1,5 @@
 import { EXTRA, XP_SCALE } from './questRewards.js';
-// 30 quests. Each step is one of:
+// 33 quests. Each step is one of:
 //  talk:  { npc, say }                         talk to npc to continue
 //  bring: { npc, need: {item: n}, say, keep? } have the items when you talk (taken unless keep)
 //  kill:  { kill: monster, n }                 defeat n after this step starts
@@ -203,6 +203,27 @@ export const QUESTS = [
       { kill: 'tyrant', n: 1, hint: 'Defeat the Tyrant of Ash at his throne in the far south west of the Reach.' },
       { npc: 'commander', need: { ember_crown: 1 }, say: ['The Ember Crown. It is over. The valley will tell stories about you for a long, long time.'], hint: 'Bring the Ember Crown to Commander Thane.' },
     ], reward: { xp: { attack: 150000, strength: 150000, defence: 150000, hitpoints: 100000 }, coins: 100000, items: { starmetal_greatsword: 1 } } },
+  // Southern islands
+  { id: 'salt_feathers', name: 'Salt and Feathers', diff: 1, start: 'nessa', region: 'Gullrest Isle',
+    steps: [
+      { npc: 'nessa', say: ['The gulls eat better than I do. Salt fish, that is what I miss.', 'Scrape me ten salt from the pans and cook me five cod. Harpoon them off the docks.'], hint: 'Talk to Nessa the gull keeper on Gullrest Isle.' },
+      { npc: 'nessa', need: { sea_salt: 10, cod: 5 }, say: ['Salt cod. Now that is a supper. Take these, the gulls keep dropping them.'], hint: 'Bring Nessa 10 sea salt and 5 cooked cod.' },
+    ], reward: { xp: { fishing: 900, cooking: 900 }, coins: 600, items: { feathers: 250 } } },
+  { id: 'captains_compass', name: "The Captain's Compass", diff: 2, start: 'marta', region: 'Thornwreck',
+    req: { skills: { attack: 40 } },
+    steps: [
+      { npc: 'marta', say: ['Slate still holds the old wreck with what is left of his crew.', 'He keeps a brass compass on a chain. Bring it to me and his crew will scatter.'], hint: 'Talk to Salt-Eye Marta at the Thornwreck landing.' },
+      { drop: 'captain_slate', item: 'captain_compass', chance: 1, hint: 'Defeat Captain Slate in the south of Thornwreck and take his compass.' },
+      { npc: 'marta', need: { captain_compass: 1 }, say: ['That needle never pointed at treasure. It pointed home. Thank you.'], hint: 'Bring Marta the compass.' },
+    ], reward: { xp: { attack: 2500, strength: 2500, defence: 1200 }, coins: 2500, items: { duskite_sword: 1 } } },
+  { id: 'glass_from_fire', name: 'Glass from Fire', diff: 3, start: 'ottilie', region: 'Cinder Atoll',
+    req: { skills: { mining: 60 } },
+    steps: [
+      { npc: 'ottilie', say: ['Sand glass cracks. Volcano glass sings.', 'Mine me eight obsidian, then climb to the crater and tell me if the vent still glows.'], hint: 'Talk to Ottilie the glassblower on Cinder Atoll.' },
+      { npc: 'ottilie', need: { obsidian: 8 }, keep: true, say: ['Good, clean pieces. Now the crater.'], hint: 'Mine 8 obsidian on the slopes of Cinder Atoll.' },
+      { reach: { x: 320, z: 3720, r: 16 }, say: ['The vent glows a deep orange. Heat rolls up the rock.'], hint: 'Climb to the crater at the top of Cinder Atoll.' },
+      { npc: 'ottilie', need: { obsidian: 8 }, say: ['Still glowing? Then the furnace will hold. Here, for your trouble.'], hint: 'Bring Ottilie the 8 obsidian and news of the vent.' },
+    ], reward: { xp: { mining: 5000, crafting: 3000, smithing: 2000 }, coins: 6000, items: { emberite_bar: 3 } } },
 ];
 // Fold in the extra rewards and scale quest XP by difficulty.
 for (const q of QUESTS) {

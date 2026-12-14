@@ -3,6 +3,27 @@
 // "tell me more" lines in ABOUT so you know what you're signing up for.
 
 export const PEOPLE = {
+  nessa: {
+    greet: ['Mind the gulls. They take anything shiny.', 'Back again? The kettle is always on.'],
+    topics: [
+      { q: 'What is there to do here?', a: ['Scrape salt from the pans, harpoon cod off the docks, and leave the seals alone.', 'Fenn at the dock will row you to the other islands for forty coins.'] },
+      { q: 'Who lives on the other islands?', a: ['Pirates on Thornwreck. Marta left them, ask her about it.', 'Ottilie works glass on Cinder Atoll. The whole island is warm to touch.'] },
+    ],
+  },
+  marta: {
+    greet: ['Keep your voice down. Slate has ears on this beach.', 'Still breathing? Good.'],
+    topics: [
+      { q: 'Who is Captain Slate?', a: ['My old captain. He wrecked ships on purpose and sold what washed up.', 'His crew camps in the south. They hit hard, so bring food.'] },
+      { q: 'What can I find here?', a: ['Crates wash up on the north beach. Search them for salvage a shop will pay for.', 'There is iron and coal in the rocks behind the old hall.'] },
+    ],
+  },
+  ottilie: {
+    greet: ['Careful where you step. Some rocks are hotter than they look.', 'Ah, the miner. Come in, mind the glass.'],
+    topics: [
+      { q: 'What is obsidian for?', a: ['Floats, lamps, lenses. And it sells well to any shop on the mainland.'] },
+      { q: 'Is it safe up top?', a: ['The drakes nest near the crater. The spiky beetles bite. Otherwise it is lovely.'] },
+    ],
+  },
   ada: {
     greet: ['Morning. Or evening. Out here by the water I lose track.', 'Pull up a log. The fire is the best seat in the valley.', 'You again! Good. I was running out of people to talk to.'],
     topics: [
@@ -155,6 +176,9 @@ export const INNKEEPER = {
 
 // Extra detail when a quest is offered, so you can ask before you accept.
 export const ABOUT = {
+  salt_feathers: ['I came out here to mind the lighthouse. Now I mind the gulls too.', 'The salt pans are by my hut. Cod you harpoon off the docks, then cook them anywhere with a fire.'],
+  captains_compass: ['Slate ran the Thornwreck crew for twenty years. He sank more ships than storms did.', 'He holds the south end of the island with his last few men. He will not hand that compass over kindly.'],
+  glass_from_fire: ['I make the floats and lamps every harbor on the coast uses. The best glass comes from this rock.', 'Obsidian sits in black seams on the slopes. You need a good pickaxe and a steady hand.'],
   first_light: ['The nights get cold by the water, and my woodpile is gone.', 'Three pine logs. Any axe will do, and you\'ve got one.'],
   hesters_supper: ['A boatload of travellers turned up and I\'ve nothing to feed them.', 'Minnows are easy. Net them on the south shore, cook them on a fire, bring me five good ones.'],
   lost_ring: ['Forty years married and I lose the ring the week before our anniversary.', 'Toads on the west shore. One of them has it. Don\'t ask me how I know.'],

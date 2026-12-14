@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS } from '../data/world.js';
-import { WAYSTONES, DEEPWAY } from '../data/travel.js';
+import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RES, buildResourceModel } from './resources.js';
 import { buildingModel } from './buildings.js';
@@ -95,6 +95,19 @@ export class Entities {
     }
     // Creatures
     for (const w of WAYSTONES) { const e = this.#station('waystone', w.x, w.z); e.travel = w; e.name = `${w.name} waystone`; }
+    // Banner posts around each fighting ground.
+    for (const p of PVP_ZONES) {
+      const pole = new THREE.CylinderGeometry(0.09, 0.11, 4, 6), flag = new THREE.PlaneGeometry(0.9, 1.4);
+      const poleM = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 }), flagM = new THREE.MeshStandardMaterial({ color: 0xa8262a, roughness: 0.8, side: THREE.DoubleSide });
+      for (let k = 0; k < 20; k++) {
+        const a = (k / 20) * Math.PI * 2, x = p.x + Math.cos(a) * p.r, z = p.z + Math.sin(a) * p.r;
+        const g = new THREE.Group(); g.position.set(x, height(x, z), z); g.rotation.y = -a;
+        const m = new THREE.Mesh(pole, poleM); m.position.y = 2; m.castShadow = true; g.add(m);
+        const f = new THREE.Mesh(flag, flagM); f.position.set(0, 3.1, 0.48); f.rotation.y = Math.PI / 2; f.castShadow = true; g.add(f);
+        this.root.add(g);
+      }
+    }
+    for (const c of CAVE_MOUTHS) { const e = this.#station('cave_mouth', c.x, c.z); e.travel = c; e.name = c.inside ? 'Way out' : c.name; e.obj.rotation.y = c.inside ? Math.PI : 0; }
     for (const d of DEEPWAY) { const e = this.#station('deepway', d.x, d.z); e.travel = d; e.name = `${d.name} deepway`; }
     for (const sp of SPAWNS) {
       const def = MONSTERS[sp.m];

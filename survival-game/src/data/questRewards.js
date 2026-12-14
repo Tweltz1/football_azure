@@ -52,4 +52,11 @@ export const SMITH_QUEST = { duskite: 'iron_quota', emberite: 'hold_the_wall', s
 // Boat routes opened by quests: which people sail where.
 export const TRAVEL = {
   gullport_boat: { quest: 'harbor_letter', stops: [{ npc: 'harbormaster', to: 'Brookhollow', x: 290, z: 40 }, { npc: 'moll', to: 'Gullport', x: 255, z: 2425 }] },
+  // Island boats: open to everyone, a fare each way.
+  islands: { fare: 40, stops: [
+    { npc: 'harbormaster', to: 'Gullrest Isle', x: 1150, z: 3104 }, { npc: 'harbormaster', to: 'Thornwreck', x: -750, z: 3130 }, { npc: 'harbormaster', to: 'Cinder Atoll', x: 320, z: 3534 },
+    { npc: 'boat_gull', to: 'Gullport', x: 255, z: 2425 }, { npc: 'boat_gull', to: 'Thornwreck', x: -750, z: 3130 }, { npc: 'boat_gull', to: 'Cinder Atoll', x: 320, z: 3534 },
+    { npc: 'boat_wreck', to: 'Gullport', x: 255, z: 2425 }, { npc: 'boat_wreck', to: 'Gullrest Isle', x: 1150, z: 3104 }, { npc: 'boat_wreck', to: 'Cinder Atoll', x: 320, z: 3534 },
+    { npc: 'boat_cinder', to: 'Gullport', x: 255, z: 2425 }, { npc: 'boat_cinder', to: 'Gullrest Isle', x: 1150, z: 3104 }, { npc: 'boat_cinder', to: 'Thornwreck', x: -750, z: 3130 },
+  ] },
 };
