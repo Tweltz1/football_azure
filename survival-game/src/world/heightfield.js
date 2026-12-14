@@ -127,7 +127,7 @@ function ashen(x, z) {
 const RF = { mirrormere, harlow, cragholt, saltreach, mirefen, redrock, ashen };
 
 function mountains(x, z) {
-  return 170 + ridged(x * 0.0016, z * 0.0016) * 460 + fbm(x * 0.0007, z * 0.0007, 3) * 90;
+  return 55 + ridged(x * 0.0009, z * 0.0009) * 140 + fbm(x * 0.0006, z * 0.0006, 3) * 45;
 }
 
 function segDist(px, pz, ax, az, bx, bz) {

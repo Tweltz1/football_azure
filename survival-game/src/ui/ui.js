@@ -215,9 +215,10 @@ export class UI {
     for (const b of this.tabs.children) b.classList.toggle('on', b.dataset.tab === id);
     this.panel.classList.remove('hidden');
     this.panel.className = 'panel panel-' + id;
+    document.body.classList.toggle('mapping', id === 'map');
     ({ pack: () => this.renderPack(), skills: () => this.renderSkills(), gear: () => this.renderGear(), quests: () => this.renderQuests(), map: () => this.renderMap(), menu: () => this.renderMenu() })[id]();
   }
-  closePanel() { this.tab = null; this.panel.classList.add('hidden'); for (const b of this.tabs.children) b.classList.remove('on'); }
+  closePanel() { this.tab = null; document.body.classList.remove('mapping'); this.panel.classList.add('hidden'); for (const b of this.tabs.children) b.classList.remove('on'); }
 
   icon(id, n) {
     const wrap = h('div', { class: 'icon' }, h('img', { src: itemIcon(this.stage.renderer, id), alt: item(id).name, draggable: 'false' }));
@@ -730,7 +731,7 @@ function paintRelief(N, H, C, step) {
     const k = j * N + i, t = k * 4, y = H[k];
     let r = Math.pow(C[k * 3], 1 / 2.2), g = Math.pow(C[k * 3 + 1], 1 / 2.2), b = Math.pow(C[k * 3 + 2], 1 / 2.2);
     if (y < 0) { const w = Math.min(1, -y / 18); r = 0.28 - w * 0.1; g = 0.55 - w * 0.12; b = 0.62 - w * 0.08; }
-    else { const m = Math.min(1, Math.max(0, (y - 70) / 70)); r = r * (1 - m) + 0.6 * m; g = g * (1 - m) + 0.58 * m; b = b * (1 - m) + 0.53 * m; }
+    else { const m = Math.min(1, Math.max(0, (y - 150) / 90)); r = r * (1 - m) + 0.6 * m; g = g * (1 - m) + 0.58 * m; b = b * (1 - m) + 0.53 * m; }
     const shade = y < 0 ? 1 : Math.max(0.78, Math.min(1.18, 1 + (at(i - d, j - d) - at(i + d, j + d)) * lit));
     img.data[t] = Math.min(255, r * 255 * shade); img.data[t + 1] = Math.min(255, g * 255 * shade); img.data[t + 2] = Math.min(255, b * 255 * shade); img.data[t + 3] = 255;
   }
