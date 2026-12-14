@@ -59,6 +59,7 @@ jobs:
           jq -n '{query:"select bucket_id, name from storage.objects o join storage.buckets b on b.id=o.bucket_id where b.public"}' \
             | curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
               -X POST "https://api.supabase.com/v1/projects/$HOBBY/database/query" -d @- > /tmp/objs.json
+          echo "public files listed: $(jq 'if type=="array" then length else "error: \(tostring|.[0:120])" end' /tmp/objs.json)"
           jq -r '.[] | "\(.bucket_id)\t\(.name)"' /tmp/objs.json | while IFS=$'\t' read -r b n; do
             f=/tmp/p.bin; curl -sS -o $f "https://$HOBBY.supabase.co/storage/v1/object/public/$b/$n"
             gps=$(exiftool -s -s -s -GPSLatitude $f 2>/dev/null); cam=$(exiftool -s -s -s -Model $f 2>/dev/null)
