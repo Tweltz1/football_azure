@@ -129,6 +129,14 @@ export const SFX = {
   spider(ctx, d, t) { burst(ctx, d, t, { dur: 0.5, type: 'highpass', f: 5000, v: 0.25, a: 0.08 }); },
   bat(ctx, d, t) { for (let i = 0; i < 8; i++) burst(ctx, d, t + i * 0.045, { dur: 0.03, f: 800, q: 1, v: 0.2 }); tone(ctx, d, t + 0.1, { f: 6000, f2: 7000, dur: 0.05, v: 0.04 }); },
   slime(ctx, d, t) { tone(ctx, d, t, { f: 200, f2: 500, dur: 0.15, v: 0.3 }); burst(ctx, d, t, { dur: 0.25, type: 'lowpass', f: 900, f2: 300, v: 0.3 }); },
+  seal(ctx, d, t) { for (let i = 0; i < 3; i++) voice(ctx, d, t + i * 0.22, { pts: [[0, 380], [1, 300]], dur: 0.14, formants: [[700, 1300]], v: 0.35, breath: 0.3 }); },
+  deer(ctx, d, t) { voice(ctx, d, t, { pts: [[0, 700], [0.3, 900], [1, 600]], dur: 0.3, formants: [[1000, 2200], [900, 2000]], v: 0.25, breath: 0.4 }); },
+  goat(ctx, d, t) {
+    const tg = ctx.createGain(); tg.gain.value = 0.7; tg.connect(d);
+    const l = ctx.createOscillator(); l.frequency.value = 28; const lg = ctx.createGain(); lg.gain.value = 0.35; l.connect(lg).connect(tg.gain); l.start(t); l.stop(t + 0.7);
+    voice(ctx, tg, t, { pts: [[0, 420], [0.3, 470], [1, 380]], dur: 0.6, formants: [[600, 1700], [800, 1900], [700, 1600]], v: 0.4, a: 0.03 });
+  },
+  wisp(ctx, d, t) { for (let i = 0; i < 4; i++) INSTR.bell(ctx, d, t + i * 0.09, 1400 * Math.pow(2, (i % 3) / 5), 0.3, 0.25); },
   dragon(ctx, d, t) {
     voice(ctx, d, t, { pts: [[0, 55], [0.2, 95], [0.6, 80], [1, 40]], dur: 2.4, formants: [[300, 700], [600, 1100], [500, 900], [250, 500]], v: 0.8, breath: 1.5, vib: 10, vibRate: 22, a: 0.2 });
     burst(ctx, d, t, { dur: 2.2, type: 'lowpass', f: 600, f2: 200, v: 0.5, a: 0.3 });

@@ -1,0 +1,4 @@
+Hearthreach music: original compositions by Weltzcraft Studios.
+Instrument notes in this folder are single recorded notes taken from the
+FluidR3_GM soundfont by Frank Wen, licensed Creative Commons Attribution 3.0
+(https://creativecommons.org/licenses/by/3.0/). Built with tools/build_instruments.py.
