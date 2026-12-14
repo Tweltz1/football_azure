@@ -1,7 +1,7 @@
 name: Lakebound database
 
 # Creates or updates the Lakebound account-save table in the shared hobby Supabase project and lets
-# sign-in come back to weltzcraft.com/lakebound. Runs when survival-game/supabase changes on main.
+# sign-in come back to weltzcraft.com/hearthreach (the game was called Lakebound at first). Runs when survival-game/supabase changes on main.
 on:
   push:
     branches: [main]
@@ -31,7 +31,7 @@ jobs:
           auth=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
           allow=$(curl -fsS "${auth[@]}" "$api/config/auth" | jq -r '.uri_allow_list // ""')
           changed=0
-          for url in "https://weltzcraft.com/lakebound/**" "lakebound://auth"; do
+          for url in "https://weltzcraft.com/lakebound/**" "lakebound://auth" "https://weltzcraft.com/hearthreach/**" "hearthreach://auth"; do
             case ",$allow," in *",$url,"*) ;; *) allow="${allow:+$allow,}$url"; changed=1 ;; esac
           done
           if [ $changed = 1 ]; then

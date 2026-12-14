@@ -1,3 +1,4 @@
+import { QUEST_SPELLS } from './questRewards.js';
 // Every item in the game. shape + colors drive both the 3D model and the pack icon.
 export const TIERS = [
   { id: 'bronze', name: 'Bronze', color: 0xb8793a, lvl: 1 },
@@ -206,6 +207,7 @@ export const SPELLS = [
   { id: 'mirror_lance', name: 'Mirror lance', lvl: 70, cost: 4, max: 19, xp: 44, color: 0x6ae8d8 },
   { id: 'starfall', name: 'Starfall', lvl: 85, cost: 5, max: 24, xp: 56, color: 0xfff0b0 },
 ];
+SPELLS.push(...QUEST_SPELLS); SPELLS.sort((a, b) => a.lvl - b.lvl);
 export const STAVES = [
   { id: 'pine', lvl: 1, logs: 'pine_logs', mag: 4 }, { id: 'oak', lvl: 15, logs: 'oak_logs', mag: 10 },
   { id: 'willow', lvl: 30, logs: 'willow_logs', mag: 18 }, { id: 'maple', lvl: 45, logs: 'maple_logs', mag: 27 },

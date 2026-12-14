@@ -1,7 +1,10 @@
 // Hand-placed content for every region: towns, buildings, people, resources, creatures.
 // Positions are in meters (x east, z south). Clusters are scattered and snapped to good ground at load.
 
-export const SPAWN = { x: 324, z: 22 };      // Brookhollow green
+export { ISLE } from '../world/heightfield.js';
+// New characters start on Lantern Isle for training; the ferry lands at the lakeside camp.
+export const SPAWN = { x: -40, z: -12 };
+export const FERRY_LANDING = { x: 14, z: 194 };
 export const RESPAWN = { x: 324, z: 22 };
 
 export const TOWNS = [
@@ -17,6 +20,9 @@ export const TOWNS = [
 // Buildings: type decides model + what you can do there.
 // cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
 export const BUILDINGS = [
+  // Lantern Isle (training)
+  { type: 'dock', x: -40, z: 30, rot: Math.PI, len: 18 },
+  { type: 'hut', x: -22, z: -40, rot: 2.4, name: "Orla's hut" },
   // Brookhollow
   { type: 'inn', x: 312, z: 8, rot: 0.2, name: 'The Still Water Inn', range: true },
   { type: 'shop', x: 334, z: -4, rot: -0.1, shop: 'brook_store', name: "Tobin's Supplies" },
@@ -73,6 +79,9 @@ export const BUILDINGS = [
 
 // People. q = quest ids they hand out; shop = shop they run; talk = idle lines.
 export const NPCS = [
+  { id: 'moll', name: 'Skipper Moll', x: 284, z: 42, look: { shirt: 0x2a4a5a, hair: 0x6a3a1a }, talk: ['Vane in Gullport sends the boat when there is a letter worth carrying.'] },
+  { id: 'orla', name: 'Orla', x: -36, z: -8, look: { shirt: 0x3a5a6a, hair: 0x8a8a8a }, tutor: true },
+  { id: 'teg', name: 'Teg the ferryman', x: -43, z: 27, look: { shirt: 0x5a4a3a, hair: 0x4a3a2a }, ferry: true },
   { id: 'ada', name: 'Ada', x: 14, z: 200, look: { shirt: 0x8a4a2a, hair: 0xb08a4a }, talk: ['Welcome to Mirrormere. Walk anywhere by tapping the ground.', 'Tap a tree to chop it, the lake to fish. Hold your finger down for more options.'] },
   { id: 'maren', name: 'Elder Maren', x: 340, z: 22, look: { shirt: 0x5a3a6a, hair: 0xd8d8d0 }, talk: ['Brookhollow has stood by this lake for three hundred years.'] },
   { id: 'pell', name: 'Old Pell', x: 268, z: 36, look: { shirt: 0x3a5a6a, hair: 0x9a9a9a }, talk: ['Perch bite best off the end of the dock.'] },
@@ -109,6 +118,9 @@ export const NPCS = [
 
 // Resource clusters. kind ids match data in game/resources.js.
 export const RESOURCES = [
+  // Lantern Isle
+  { kind: 'pine', x: -66, z: -30, n: 5, r: 12 }, { kind: 'fish_net', x: -88, z: -8, n: 2, r: 8, water: true },
+  { kind: 'copper', x: -12, z: -6, n: 2, r: 4 }, { kind: 'tin', x: -6, z: -14, n: 2, r: 4 },
   // Mirrormere
   { kind: 'pine', x: 140, z: 250, n: 12, r: 60 }, { kind: 'pine', x: -120, z: 240, n: 10, r: 50 }, { kind: 'pine', x: 260, z: 120, n: 8, r: 40 },
   { kind: 'oak', x: 420, z: -60, n: 8, r: 50 }, { kind: 'oak', x: 260, z: -60, n: 5, r: 30 },
@@ -142,6 +154,7 @@ export const RESOURCES = [
 
 // Fixed stations (not clusters).
 export const STATIONS = [
+  { kind: 'furnace', x: -26, z: 6 }, { kind: 'anvil', x: -32, z: 8 }, { kind: 'hearth_chest', x: -50, z: 4 },
   { kind: 'furnace', x: 376, z: 14 }, { kind: 'anvil', x: 368, z: 14 },
   { kind: 'furnace', x: 1919, z: 110 }, { kind: 'anvil', x: 1911, z: 112 },
   { kind: 'furnace', x: 134, z: -2078 }, { kind: 'anvil', x: 126, z: -2076 },
@@ -155,6 +168,7 @@ export const STATIONS = [
 
 // Creature spawn areas.
 export const SPAWNS = [
+  { m: 'rabbit', x: -58, z: 14, n: 4, r: 12 },
   { m: 'rabbit', x: 120, z: 300, n: 5, r: 60 }, { m: 'toad', x: -150, z: 120, n: 5, r: 50 },
   { m: 'boar', x: 480, z: -120, n: 5, r: 70 }, { m: 'wolf', x: -380, z: -280, n: 5, r: 70 },
   { m: 'bandit', x: 1100, z: 230, n: 4, r: 60 }, { m: 'boar', x: 1700, z: 420, n: 4, r: 70 }, { m: 'bandit', x: 1950, z: 800, n: 4, r: 70 },

@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, API_URL } from './config.js';
 
 // Accounts: shared Weltzcraft sign-in (Apple, Google, email). Each account has one
-// Lakebound save in the lakebound_saves table. Saves also stay on the device, so the
+// Hearthreach (first called Lakebound) save in the lakebound_saves table. Saves also stay on the device, so the
 // game keeps working offline and syncs the newer copy when it can.
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

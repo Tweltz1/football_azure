@@ -18,7 +18,7 @@ export function newSave(name = 'Wanderer') {
     v: 1, name, look: null,
     skills, inv, equip: {}, bank: {},
     hp: 10, pos: { ...SPAWN }, run: true, style: 'attack',
-    quests: {}, kills: {}, flags: {}, playSeconds: 0, created: Date.now(),
+    quests: {}, kills: {}, flags: {}, playSeconds: 0, created: Date.now(), tut: 0,
   };
 }
 
@@ -31,6 +31,7 @@ export class PlayerState {
       const raw = localStorage.getItem(key);
       if (raw) {
         const d = JSON.parse(raw);
+        if (d.tut === undefined) d.tut = 'done';   // saves from before the training island
         const fresh = newSave();
         for (const k of Object.keys(fresh)) if (d[k] === undefined) d[k] = fresh[k];
         for (const s of SKILLS) if (d.skills[s.id] === undefined) d.skills[s.id] = 0;
@@ -40,6 +41,7 @@ export class PlayerState {
     const ps = new PlayerState(newSave(), events); ps.key = key; return ps;
   }
   static fix(d) {
+    if (d.tut === undefined) d.tut = 'done';
     const fresh = newSave();
     for (const k of Object.keys(fresh)) if (d[k] === undefined) d[k] = fresh[k];
     for (const s of SKILLS) if (d.skills[s.id] === undefined) d.skills[s.id] = 0;
@@ -168,8 +170,8 @@ export class PlayerState {
 
   // Hearth chest: one store shared by every inn's chest. Holds a set number of
   // different items; innkeepers make it bigger for coins.
-  chestSize() { return this.d.chestSize || CHEST_SIZES[0].size; }
-  chestUpgrade() { return CHEST_SIZES.find((c) => c.size > this.chestSize()) || null; }
+  chestSize() { return (this.d.chestSize || CHEST_SIZES[0].size) + (this.d.quests?.cartographer === 'done' ? 60 : 0); }
+  chestUpgrade() { return CHEST_SIZES.find((c) => c.size > (this.d.chestSize || CHEST_SIZES[0].size)) || null; }
   buyChestUpgrade() {
     const up = this.chestUpgrade(); if (!up) return 'Your chest is as big as they come.';
     if (this.count('coins') < up.cost) return `That will be ${up.cost.toLocaleString()} coins, and you have ${this.count('coins').toLocaleString()}.`;

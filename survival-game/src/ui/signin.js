@@ -1,4 +1,5 @@
 import { NAME_RULE } from '../net/account.js';
+import { GAME_NAME } from '../config.js';
 import { PlayerState, SAVE_KEY, newSave } from '../game/state.js';
 
 // Title screen: sign in (Apple, Google, email) or play on this device only.
@@ -16,7 +17,7 @@ export async function titleScreen(game, account) {
   const box = el('div', { class: 'card' });
   const wrap = el('div', { id: 'title' }, box);
   document.body.append(wrap);
-  const show = (...kids) => { box.innerHTML = ''; box.append(el('h1', {}, 'Lakebound'), ...kids); };
+  const show = (...kids) => { box.innerHTML = ''; box.append(el('h1', {}, GAME_NAME), ...kids); };
   const note = (t, bad) => el('p', { class: bad ? 'note bad' : 'note' }, t);
   const busy = (btn, on) => { btn.disabled = on; btn.style.opacity = on ? 0.6 : 1; };
 
