@@ -1,0 +1,40 @@
+# Read-only privacy check of both Supabase projects. Prints only table, view, function and bucket NAMES
+# with their access settings, never any row contents (this repo is public).
+name: privacy-live-check
+on:
+  push:
+    branches: [claude/project-thread-jboj0t]
+    paths: [.github/workflows/privacy-live-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Who can read what
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
+          TS: ${{ secrets.TALKSHOPS_SUPABASE_PROJECT_ID }}
+        run: |
+          q() {
+            jq -n --arg q "$2" '{query:$q}' | curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              -X POST "https://api.supabase.com/v1/projects/$1/database/query" -d @- | jq -r '.[]? | [.[]|tostring] | join(" | ")' 
+          }
+          for p in "hobby:$HOBBY" "talkshops:$TS"; do
+            name=${p%%:*}; ref=${p#*:}
+            echo "################ $name"
+            echo "== tables with RLS OFF that anon/authenticated can touch"
+            q "$ref" "select n.nspname||'.'||c.relname, c.relrowsecurity, has_table_privilege('anon', c.oid, 'select'), has_table_privilege('authenticated', c.oid, 'select') from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p') and n.nspname in ('public','storage') and not c.relrowsecurity and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select'))"
+            echo "== tables with RLS on that have SELECT policies for anon/authenticated/public"
+            q "$ref" "select schemaname||'.'||tablename, policyname, array_to_string(roles, ','), cmd, left(coalesce(qual,''), 160) from pg_policies where schemaname in ('public','storage') and cmd in ('SELECT','ALL') order by 1"
+            echo "== tables anon or authenticated hold SELECT grant on (RLS on)"
+            q "$ref" "select n.nspname||'.'||c.relname, has_table_privilege('anon', c.oid, 'select') as anon, has_table_privilege('authenticated', c.oid, 'select') as authd, (select count(*) from pg_policies p where p.schemaname=n.nspname and p.tablename=c.relname) as policies from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p') and n.nspname='public' and c.relrowsecurity and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select')) order by 1"
+            echo "== views/materialized views anon/authenticated can read (views skip RLS unless security_invoker)"
+            q "$ref" "select n.nspname||'.'||c.relname, c.relkind, coalesce(array_to_string(c.reloptions, ','), ''), has_table_privilege('anon', c.oid, 'select'), has_table_privilege('authenticated', c.oid, 'select') from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('v','m') and n.nspname='public' and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select'))"
+            echo "== security definer functions anon/authenticated can call"
+            q "$ref" "select p.proname, pg_get_function_identity_arguments(p.oid), has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute') from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')) order by 1"
+            echo "== storage buckets (public = anyone with the file path can download)"
+            q "$ref" "select id, public, coalesce(file_size_limit::text,''), (select count(*) from storage.objects o where o.bucket_id=b.id) as files from storage.buckets b order by 1"
+          done
