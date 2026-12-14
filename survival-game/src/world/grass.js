@@ -12,7 +12,7 @@ function tuftGeometry() {
   for (let i = 0; i < blades; i++) {
     const a = (i / blades) * Math.PI * 2 + Math.random() * 0.5;
     const lean = 0.15 + Math.random() * 0.25;
-    const h = 0.55 + Math.random() * 0.5;
+    const h = 0.32 + Math.random() * 0.28;
     const w = 0.06;
     const bx = Math.cos(a) * 0.08, bz = Math.sin(a) * 0.08;
     const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
@@ -36,18 +36,22 @@ function flowerGeometry() {
   return g;
 }
 
-export function buildGrass(windUniform) {
+export function buildGrass(windUniform, playerUniform = { value: new THREE.Vector3(1e6, 0, 1e6) }) {
   const geo = tuftGeometry();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.time = windUniform;
+    sh.uniforms.player = playerUniform;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float time;')
+      .replace('#include <common>', '#include <common>\nuniform float time;\nuniform vec3 player;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
         float sway = sin(time * 1.6 + ip.x * 0.15 + ip.z * 0.11) * 0.12 + sin(time * 3.1 + ip.x * 0.7) * 0.04;
         transformed.x += sway * position.y;
-        transformed.z += sway * 0.6 * position.y;`);
+        transformed.z += sway * 0.6 * position.y;
+        // Trodden flat where you stand, so your feet stay visible.
+        float pd = length(ip.xz - player.xz);
+        transformed.y *= mix(0.15, 1.0, smoothstep(0.6, 1.8, pd));`);
   };
   const spots = [];
   for (let i = 0; i < 400000 && spots.length < 60000; i++) {
@@ -65,8 +69,8 @@ export function buildGrass(windUniform) {
   const col = new THREE.Color();
   spots.forEach(([x, y, z], i) => {
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28);
-    const k = 0.7 + rand() * 0.8;
-    s.set(k, k * (0.8 + rand() * 0.5), k);
+    const k = 0.6 + rand() * 0.5;
+    s.set(k, k * (0.8 + rand() * 0.3), k);
     p.set(x, y - 0.05, z);
     inst.setMatrixAt(i, m.compose(p, q, s));
     const v = 0.85 + rand() * 0.3;

@@ -25,6 +25,7 @@ export function smithOptions() {
     const lvl = Math.min(100, (BARS.find((b) => b.id === t.id)?.lvl || t.lvl) + off);
     out.push({ id, qty: qty || 1, lvl, xp: (12 + (BARS.find((b) => b.id === t.id)?.lvl || t.lvl) * 0.9) * bars, needs: { [`${t.id}_bar`]: bars }, skill: 'smithing', tool: 'hammer', quest: SMITH_QUEST[t.id] });
   }
+  out.push({ id: 'dragonscale_shield', lvl: 88, xp: 500, needs: { starmetal_bar: 2, dragon_scale: 3 }, skill: 'smithing', tool: 'hammer', quest: 'star_fell' });
   return out;
 }
 export function craftOptions(p, withItem) {

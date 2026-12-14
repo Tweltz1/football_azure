@@ -8,19 +8,24 @@ export class FollowCamera {
     this.yaw = 0.6;       // radians around the player
     this.pitch = 0.86;    // radians above horizon
     // Closer on phones, especially held upright, so your character is easy to see.
-    const portrait = innerHeight > innerWidth, small = Math.min(innerWidth, innerHeight) < 600;
-    this.dist = portrait ? 13 : small ? 16 : 22;
-    if (portrait) this.pitch = 0.78;
+    this.fitScreen();
+    // Some in-app browsers report the screen size late: refit until the player zooms by hand.
+    addEventListener('resize', () => { if (!this.userZoomed) this.fitScreen(); });
     this.minDist = 7; this.maxDist = 70;
     this.target = new THREE.Vector3();
     this.smoothTarget = new THREE.Vector3();
     this.first = true;
   }
+  fitScreen() {
+    const portrait = innerHeight > innerWidth, small = Math.min(innerWidth, innerHeight) < 600;
+    this.dist = portrait ? 12 : small ? 15 : 22;
+    this.pitch = portrait ? 0.78 : 0.86;
+  }
   rotate(dx, dy) {
     this.yaw -= dx * 0.006;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.18, 1.35);
   }
-  zoom(f) { this.dist = THREE.MathUtils.clamp(this.dist * f, this.minDist, this.maxDist); }
+  zoom(f) { this.userZoomed = true; this.dist = THREE.MathUtils.clamp(this.dist * f, this.minDist, this.maxDist); }
   update(focus, dt) {
     this.target.set(focus.x, focus.y + 1.4, focus.z);
     if (this.first) { this.smoothTarget.copy(this.target); this.first = false; }

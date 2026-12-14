@@ -49,6 +49,77 @@ export function creatureModel(def) {
       const l = new THREE.PointLight(0xff5a2a, 20, 25, 2); l.position.y = 5; root.add(l);
       height = 6.5; break;
     }
+    case 'bird': {
+      B(body, 0.45, 0.35, 0.6, c, [0, 0.45, 0]); B(body, 0.25, 0.25, 0.25, c, [0, 0.7, 0.32]); B(body, 0.08, 0.06, 0.14, 0xc8a040, [0, 0.68, 0.5]);
+      B(body, 0.02, 0.08, 0.02, 0xc81a1a, [0, 0.86, 0.34]); B(body, 0.4, 0.06, 0.3, new THREE.Color(c).multiplyScalar(0.7).getHex(), [0, 0.55, -0.4]);
+      for (const sx of [-1, 1]) { const p = new THREE.Group(); p.position.set(sx * 0.1, 0.3, 0); body.add(p); B(p, 0.04, 0.3, 0.04, 0xc8a040, [0, -0.15, 0]); legs.push(p); }
+      height = 0.9; break;
+    }
+    case 'deer': case 'goat': {
+      const deer = def.look === 'deer';
+      quad(deer ? 1.3 : 1.0, deer ? 0.5 : 0.55, deer ? 0.6 : 0.6, deer ? 0.95 : 0.6, deer ? [0.3, 0.35, 0.5] : [0.32, 0.35, 0.45]);
+      const top = (deer ? 0.95 + 0.6 : 0.6 + 0.6) + 0.15, front = deer ? 0.8 : 0.65;
+      const horn = deer ? 0xd8c8a0 : 0x5a5048;
+      for (const sx of [-1, 1]) {
+        if (deer) { const a = B(body, 0.05, 0.55, 0.05, horn, [sx * 0.15, top + 0.25, front]); a.rotation.z = sx * 0.35; B(body, 0.04, 0.25, 0.04, horn, [sx * 0.3, top + 0.35, front + 0.08]).rotation.x = 0.5; }
+        else { const h2 = B(body, 0.07, 0.35, 0.07, horn, [sx * 0.12, top + 0.1, front - 0.1]); h2.rotation.x = -0.6; }
+      }
+      B(body, 0.12, 0.12, 0.08, deer ? 0xf0e8d8 : c, [0, deer ? 1.4 : 1.1, -0.66]);
+      height = deer ? 2.0 : 1.5; break;
+    }
+    case 'seal': {
+      const b2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.0, 4, 8), mat(c)); b2.rotation.x = Math.PI / 2; b2.position.set(0, 0.35, 0); b2.castShadow = true; body.add(b2);
+      B(body, 0.4, 0.35, 0.4, c, [0, 0.55, 0.75]); for (const sx of [-1, 1]) B(body, 0.07, 0.07, 0.03, 0x111111, [sx * 0.1, 0.62, 0.96]);
+      for (const sx of [-1, 1]) { const p = new THREE.Group(); p.position.set(sx * 0.35, 0.2, 0.3); body.add(p); B(p, 0.3, 0.06, 0.2, c, [sx * 0.1, 0, 0]); legs.push(p); }
+      B(body, 0.5, 0.05, 0.25, c, [0, 0.2, -0.85]);
+      height = 1.0; break;
+    }
+    case 'bear': {
+      quad(1.7, 1.0, 0.95, 0.65, [0.6, 0.55, 0.55]);
+      for (const sx of [-1, 1]) B(body, 0.16, 0.16, 0.08, c, [sx * 0.22, 1.55, 1.12]);
+      B(body, 0.25, 0.18, 0.2, 0x3a2414, [0, 1.15, 1.42]);
+      height = 1.9; break;
+    }
+    case 'cat': {
+      quad(1.2, 0.42, 0.42, 0.55, [0.36, 0.32, 0.34]);
+      for (const sx of [-1, 1]) B(body, 0.08, 0.16, 0.05, c, [sx * 0.12, 1.12, 0.78]);
+      const t = B(body, 0.08, 0.08, 0.9, c, [0, 0.95, -1.0]); t.rotation.x = -0.4;
+      height = 1.2; break;
+    }
+    case 'beetle': {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(c, { metal: 0.4, rough: 0.35 })); sh.scale.set(1, 0.7, 1.3); sh.position.y = 0.35; sh.castShadow = true; body.add(sh);
+      B(body, 0.5, 0.3, 0.35, 0x1a2a22, [0, 0.4, 0.95]); for (const sx of [-1, 1]) B(body, 0.06, 0.06, 0.5, 0x1a2a22, [sx * 0.2, 0.45, 1.3]).rotation.y = sx * 0.4;
+      for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const p = new THREE.Group(); p.position.set(sx * 0.6, 0.35, -0.4 + i * 0.4); body.add(p); B(p, 0.5, 0.06, 0.06, 0x1a2a22, [sx * 0.2, -0.15, 0]).rotation.z = sx * 0.5; legs.push(p); }
+      for (let i = 0; i < 5; i++) B(body, 0.08, 0.25, 0.08, 0x6a8a3a, [0, 0.85, -0.6 + i * 0.3]);
+      height = 1.1; break;
+    }
+    case 'wisp': {
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), mat(c, { emissive: 2.5 })); core.position.y = 1.4; body.add(core);
+      const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 1), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.25, depthWrite: false })); halo.position.y = 1.4; body.add(halo);
+      const l = new THREE.PointLight(c, 4, 8, 2); l.position.y = 1.4; root.add(l);
+      root.userData.float = body;
+      height = 1.9; break;
+    }
+    case 'dragon': {
+      const dark = new THREE.Color(c).multiplyScalar(0.65).getHex();
+      B(body, 1.3, 1.1, 2.6, c, [0, 1.6, 0], { rough: 0.6 });
+      for (let i = 0; i < 6; i++) B(body, 0.12, 0.35, 0.25, dark, [0, 2.3, -1.0 + i * 0.4]);
+      const neck = B(body, 0.55, 0.55, 1.3, c, [0, 2.3, 1.6]); neck.rotation.x = -0.6;
+      B(body, 0.7, 0.55, 1.0, c, [0, 2.85, 2.35]); B(body, 0.5, 0.2, 0.5, dark, [0, 2.6, 2.9]);
+      for (const sx of [-1, 1]) {
+        B(body, 0.12, 0.12, 0.05, 0xffc040, [sx * 0.25, 3.0, 2.86], { emissive: 3 });
+        const hrn = B(body, 0.1, 0.1, 0.6, 0xd8d0b0, [sx * 0.22, 3.2, 1.95]); hrn.rotation.x = 0.5;
+        const w = new THREE.Group(); w.position.set(sx * 0.6, 2.2, 0.3); body.add(w);
+        const wing = B(w, 2.6, 0.06, 1.8, dark, [sx * 1.3, 0, -0.3]); wing.material = mat(dark, { rough: 0.9 });
+        B(w, 2.6, 0.12, 0.12, c, [sx * 1.3, 0.05, 0.6]);
+        (root.userData.wings ||= []).push({ g: w, s: sx });
+        const p = new THREE.Group(); p.position.set(sx * 0.5, 1.1, 0.8); body.add(p); B(p, 0.35, 1.1, 0.35, c, [0, -0.55, 0]); legs.push(p);
+        const p2 = new THREE.Group(); p2.position.set(sx * 0.5, 1.1, -0.9); body.add(p2); B(p2, 0.4, 1.1, 0.45, c, [0, -0.55, 0]); legs.push(p2);
+      }
+      for (let i = 0; i < 4; i++) B(body, 0.45 - i * 0.09, 0.4 - i * 0.07, 0.8, c, [0, 1.5 - i * 0.12, -1.6 - i * 0.7]);
+      if (def.boss || def.level > 80) { const l = new THREE.PointLight(0xff7a2a, 10, 18, 2); l.position.set(0, 3, 2.6); root.add(l); }
+      height = 3.6; break;
+    }
     default: B(body, 0.6, 0.6, 0.6, c, [0, 0.3, 0]);
   }
   if (def.scale) root.scale.setScalar(def.scale);
@@ -62,6 +133,9 @@ export function animateCreature(model, state, t) {
     return;
   }
   const moving = state === 'walk';
+  const root = model.root;
+  if (root?.userData.wings) for (const w of root.userData.wings) w.g.rotation.z = w.s * (Math.sin(t * (moving || state === 'attack' ? 4 : 1.2)) * (moving || state === 'attack' ? 0.5 : 0.12) + 0.15);
+  if (root?.userData.float && state !== 'dead') root.userData.float.position.y = Math.sin(t * 2.2) * 0.25;
   model.legs?.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 9 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.5 : 0; });
   if (model.body) {
     model.body.position.y = moving ? Math.abs(Math.sin(t * 9)) * 0.05 : 0;

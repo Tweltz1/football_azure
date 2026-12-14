@@ -111,22 +111,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 .guide-row { grid-template-columns: 46px 1fr 36px; }
 .guide-lvl { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; padding-right: 4px; }
 .guide-lvl-only { width: 44px; height: 44px; }
-#title { font: 15px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif; position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 16, 0.35); z-index: 50; transition: opacity 0.5s; padding: 16px; }
+#title { font: 15px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif; position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; z-index: 50; transition: opacity 0.6s; padding: max(56px, 12vh) 18px max(24px, env(safe-area-inset-bottom)); box-sizing: border-box; color: #fbf6ea; }
 #title.out { opacity: 0; pointer-events: none; }
-#title .card { background: var(--panel); color: var(--text); border-radius: 16px; padding: 22px 20px 16px; width: min(340px, 100%); display: flex; flex-direction: column; gap: 10px; }
-#title h1 { margin: 0 0 2px; font-size: 30px; font-weight: 700; text-align: center; }
+body.titling #ui, body.titling .tut { visibility: hidden; }
+#title .brand { text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5); }
+#title .mark { width: 54px; height: 54px; margin: 0 auto 10px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 60V30a24 24 0 0 1 48 0v30' fill='none' stroke='%23fbf6ea' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M32 58c-9 0-14-6-14-13 0-8 7-11 8-20 5 4 7 8 7 12 2-3 3-6 3-9 6 5 10 11 10 17 0 7-5 13-14 13z' fill='%23f2a23a'/%3E%3Cpath d='M32 58c-4 0-7-3-7-7 0-4 4-6 5-10 3 3 9 6 9 10 0 4-3 7-7 7z' fill='%23ffe08a'/%3E%3C/svg%3E"); filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4)); }
+#title h1 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: 0.5px; }
+#title .tag { margin: 6px auto 0; font-size: 16px; max-width: 280px; opacity: 0.95; }
+#title .card { background: rgba(22, 20, 17, 0.82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text); border-radius: 18px; padding: 18px 18px 14px; width: min(360px, 100%); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); }
 #title p { margin: 0; line-height: 1.4; }
-#title .sub { color: var(--muted); text-align: center; margin-bottom: 4px; }
-#title .tbtn { width: 100%; padding: 12px; border-radius: 10px; background: var(--panel2); color: var(--text); font-size: 16px; font-weight: 600; border: 0; }
+#title .sub { color: var(--muted); text-align: center; font-size: 13px; }
+#title .tbtn { width: 100%; padding: 13px; border-radius: 12px; background: #f3ede1; color: #1c1a16; font-size: 16px; font-weight: 600; border: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 #title .tbtn.primary { background: var(--accent); color: #1c1a16; }
 #title .tbtn.apple { background: #000; color: #fff; }
-#title .link { background: none; border: 0; color: var(--muted); font-size: 15px; padding: 6px; }
+#title .alogo { width: 16px; height: 19px; margin-top: -3px; }
+#title .link { background: none; border: 0; color: #f3ede1; font-size: 15px; font-weight: 500; padding: 8px; }
 #title input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 0; background: #f3ede1; color: #1c1a16; font-size: 16px; }
 #title .note { color: var(--muted); font-size: 14px; }
 #title .note.bad { color: var(--bad); }
-#title .fine { color: var(--muted); font-size: 12px; text-align: center; margin-top: 4px; }
+#title .fine { color: var(--muted); font-size: 12px; text-align: center; margin-top: 2px; }
 #title .fine a { color: var(--muted); }
-.bad { color: var(--bad); }
+@media (min-width: 700px) and (min-height: 500px) { #title { justify-content: center; gap: 36px; } #title h1 { font-size: 56px; } }
 #title input { -webkit-user-select: text; user-select: text; touch-action: auto; }
 #title button { cursor: pointer; font: inherit; }
 .make-row.spell { grid-template-columns: 22px 1fr; text-align: left; width: 100%; }
@@ -142,3 +147,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 .tut-text { font-size: 14px; line-height: 1.35; color: #f2ede4; }
 .fade-black { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 0.7s; z-index: 50; pointer-events: none; }
 .fade-black.on { opacity: 1; }
+.mapwrap { position: relative; }
+.worldmap { touch-action: none; cursor: grab; height: auto; }
+.maptools { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+#ui .mapbtn, .mapbtn { background: var(--panel); color: var(--text); border: 0; border-radius: 8px; min-width: 36px; height: 36px; padding: 0 10px; font: 600 16px -apple-system, system-ui, sans-serif; }
+.mapbtn:last-child { font-size: 13px; }
+.mapkey { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.mapkey-item { display: inline-flex; align-items: center; gap: 6px; }
+.mapkey-item canvas { width: 18px; height: 18px; }
