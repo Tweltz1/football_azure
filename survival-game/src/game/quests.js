@@ -64,7 +64,7 @@ export class QuestLog {
     this.g.ui.message(this.hint(q.id), 'quest');
     this.#autoCheck(q);
   }
-  #bankIt(k, n) { const b = this.g.player.d.bank; b[k] = (b[k] || 0) + n; this.g.ui.message(`Your pack was full, so ${item(k).name.toLowerCase()} went to your bank.`); }
+  #bankIt(k, n) { const b = this.g.player.d.bank; b[k] = (b[k] || 0) + n; this.g.ui.message(`Your pack was full, so ${item(k).name.toLowerCase()} went to your hearth chest.`); }
   #complete(q) {
     this.q[q.id] = 'done';
     const p = this.g.player;

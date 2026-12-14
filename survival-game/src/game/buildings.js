@@ -56,12 +56,7 @@ function house({ w = 6, d = 8, h = 3.2, wall = 0x6b4a32, roof = 0x3d3936, trim =
 export function buildingModel(b) {
   switch (b.type) {
     case 'cabin': return house({ wall: b.wall, roof: b.roof, shutter: [0x3a5a4a, 0x7a3a2a, 0x2e4a6a, 0x5a4a2a][Math.abs(Math.round(b.x + b.z)) % 4] });
-    case 'inn': return house({ w: 10, d: 12, h: 4.4, wall: 0x7a5236, roof: 0x5b2b25, sign: 0xc8a040 });
-    case 'bank': {
-      const r = house({ w: 8, d: 9, h: 4.2, wall: 0xd8d0c0, roof: 0x2f3a4a, logs: false, sign: 0xe8c040 });
-      for (const sx of [-1, 1]) r.group.add(M(new THREE.CylinderGeometry(0.28, 0.32, 4.2, 8), 0xe8e0d0, [sx * 2.8, 2.5, 4.9]));
-      shadowAll(r.group); return r;
-    }
+    case 'inn': return b.small ? house({ w: 8, d: 9, h: 4, wall: 0x6a4a30, roof: 0x4a2a22, sign: 0xc8a040 }) : house({ w: 10, d: 12, h: 4.4, wall: 0x7a5236, roof: 0x5b2b25, sign: 0xc8a040 });
     case 'shop': return house({ w: 6, d: 7, wall: 0x8a6a42, roof: 0x3a5a3a, sign: 0x4a8a4a });
     case 'smithy': {
       const g = new THREE.Group();

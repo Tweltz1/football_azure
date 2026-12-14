@@ -10,7 +10,7 @@ for (const b of BUILDINGS) {
   let t = null, bd = 1e9;
   for (const tw of TOWNS) { const d = Math.hypot(tw.x - b.x, tw.z - b.z); if (d < bd) { bd = d; t = tw; } }
   if (!t || bd > 140) continue;
-  const r = b.rot || 0, off = ({ inn: 7, chapel: 7, bank: 6, mill: 5, tower: 4, lighthouse: 4 })[b.type] || 5.5;
+  const r = b.rot || 0, off = b.small ? 5.5 : ({ inn: 7, chapel: 7, bank: 6, mill: 5, tower: 4, lighthouse: 4 })[b.type] || 5.5;
   PATHS.push([b.x + Math.sin(r) * off, b.z + Math.cos(r) * off, t.x, t.z]);
 }
 function pathDist(x, z) {

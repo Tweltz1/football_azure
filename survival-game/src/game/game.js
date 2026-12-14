@@ -16,6 +16,8 @@ import { Entities, animateCreature } from './entities.js';
 import { QuestLog } from './quests.js';
 import { itemModel } from './models.js';
 import { item, TIERS, SPELLS } from '../data/items.js';
+import { PEOPLE, INNKEEPER, ABOUT, pick } from '../data/dialogue.js';
+import { QUESTS } from '../data/quests.js';
 import { MONSTERS } from '../data/monsters.js';
 import { TOWNS, RESPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
@@ -223,10 +225,10 @@ export class Game {
         const d = ent.def;
         const verb = d.type === 'tree' ? 'Chop' : d.type === 'rock' ? 'Mine' : d.type === 'fish' ? d.action : (d.verb || 'Pick');
         o.push({ label: `${verb} ${d.type === 'fish' ? '' : n}`.trim(), run: () => this.goDo(ent) });
-      } else if (ent.kind === 'station') o.push({ label: `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
+      } else if (ent.kind === 'station') o.push({ label: ent.res === 'hearth_chest' ? 'Open hearth chest' : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
       else if (ent.kind === 'npc') {
         o.push({ label: `Talk to ${n}`, run: () => this.goDo(ent, { talk: true }) });
-        if (ent.def.bank) o.push({ label: 'Bank', run: () => this.goDo(ent, { bank: true }) });
+        if (ent.def.inn) o.push({ label: 'Hearth chest', run: () => this.goDo(ent, { bank: true }) });
         if (ent.def.shop) o.push({ label: 'Trade', run: () => this.goDo(ent, { trade: true }) });
       } else if (ent.kind === 'monster' && !ent.dead) o.push({ label: `Attack ${n} (level ${ent.def.level})`, run: () => this.attack(ent) });
       else if (ent.kind === 'ground') o.push({ label: `Take ${item(ent.id).name}`, run: () => this.goDo(ent, { take: true }) });
@@ -276,23 +278,46 @@ export class Game {
     if (opt.use) return this.useOn(opt.use, ent);
     if (opt.take) return this.takeGround(ent);
     if (ent.kind === 'npc') {
-      if (opt.bank || (ent.def.bank && !opt.talk)) return this.ui.openBank();
+      if (opt.bank) return this.ui.openBank();
       if (opt.trade) return this.ui.openShop(SHOPS[ent.def.shop]);
       ent.talking = true; this.talkingTo = ent;
       ent.obj.rotation.y = Math.atan2(this.pos.x - ent.x, this.pos.z - ent.z);
       const q = this.quests.talk(ent.def.id);
       const done = () => { ent.talking = false; this.talkingTo = null; };
+      const name = ent.name;
       if (q?.offer) {
-        return this.ui.dialog({ name: ent.name, lines: q.lines, choices: [
-          { label: `Start "${q.offer.name}"`, run: () => { const more = this.quests.accept(q.offer); if (more.length) this.ui.dialog({ name: ent.name, lines: more, onClose: done }); else done(); } },
-          { label: 'Not right now', run: done },
-        ] });
+        const offer = q.offer;
+        const accept = { label: `Start "${offer.name}"`, run: () => { const more = this.quests.accept(offer); if (more.length) this.ui.dialog({ name, lines: more, onClose: done }); else done(); } };
+        const later = { label: 'Not right now', run: done };
+        const more = ABOUT[offer.id] ? { label: 'Tell me more first', run: () => this.ui.dialog({ name, lines: ABOUT[offer.id], choices: [accept, later] }) } : null;
+        return this.ui.dialog({ name, lines: q.lines, choices: [accept, more, later].filter(Boolean) });
       }
-      if (q) return this.ui.dialog({ name: ent.name, lines: q.lines, onClose: done });
-      const extra = [];
-      if (ent.def.bank) extra.push({ label: 'Open my bank', run: () => { done(); this.ui.openBank(); } });
-      if (ent.def.shop) extra.push({ label: 'Show me your wares', run: () => { done(); this.ui.openShop(SHOPS[ent.def.shop]); } });
-      return this.ui.dialog({ name: ent.name, lines: ent.def.talk ? [ent.def.talk[Math.floor(Math.random() * ent.def.talk.length)]] : ['Good day.'], choices: extra.length ? [...extra, { label: 'Goodbye', run: done }] : null, onClose: done });
+      if (q) return this.ui.dialog({ name, lines: q.lines, onClose: done });
+      // Ordinary conversation: a greeting, then questions you can ask.
+      const who = PEOPLE[ent.def.id] || (ent.def.inn ? INNKEEPER : null);
+      let hello = who ? pick(who.greet) : null;
+      for (const [qid, lines] of Object.entries(who?.after || {})) if (this.quests.status(qid) === 'done' && Math.random() < 0.6) hello = pick(lines);
+      if (!hello) hello = ent.def.talk ? pick(ent.def.talk) : 'Good day.';
+      for (const qq of QUESTS) if (qq.start === ent.def.id && this.quests.status(qq.id) === 'active') {
+        const st = this.quests.step(qq.id);
+        if (st?.hint) hello = `${pick(['Any luck?', 'How is it going?', 'Still at it?'])} ${st.hint}`;
+      }
+      const menu = () => {
+        const c = (who?.topics || []).map((t) => ({ label: t.q, run: () => this.ui.dialog({ name, lines: t.a, choices: menu() }) }));
+        if (ent.def.inn) {
+          c.push({ label: 'Open my hearth chest', run: () => { done(); this.ui.openBank(); } });
+          const up = P.chestUpgrade();
+          if (up) c.push({ label: `Make my chest bigger (${up.cost.toLocaleString()} coins)`, run: () => {
+            const err = P.buyChestUpgrade();
+            this.ui.dialog({ name, lines: [err || pick(INNKEEPER.upgraded).replace('{n}', P.chestSize())], choices: menu() });
+          } });
+        }
+        if (ent.def.shop) c.push({ label: 'Show me your wares', run: () => { done(); this.ui.openShop(SHOPS[ent.def.shop]); } });
+        c.push({ label: 'Goodbye', run: done });
+        return c;
+      };
+      const choices = menu();
+      return this.ui.dialog({ name, lines: [hello], choices: choices.length > 1 ? choices : null, onClose: done });
     }
     if (ent.kind === 'station' || ent.kind === 'fire') return this.station(ent);
     if (ent.kind === 'building' && ent.locked) {
@@ -326,6 +351,7 @@ export class Game {
   station(ent) {
     const P = this.player;
     const kind = ent.kind === 'fire' ? 'campfire' : ent.res;
+    if (kind === 'hearth_chest') return this.ui.openBank();
     let opts = [];
     if (kind === 'campfire' || kind === 'range') opts = cookOptions(P);
     else if (kind === 'furnace') opts = smeltOptions(P);
@@ -384,7 +410,7 @@ export class Game {
     this.activity = { anim: 'cook', every: 3, count: 0, tick: () => {
       if (Math.random() < Math.min(0.95, 0.5 + (P.level('firemaking') - L) * 0.03)) {
         P.remove(logs, 1); P.addXp('firemaking', xp);
-        this.spawnFire(this.pos.x, this.pos.z, 60 + L);
+        this.spawnFire(this.pos.x, this.pos.z, 120 + L * 2);
         this.ui.message('The fire catches and the logs begin to burn.');
         // Step aside like you would.
         for (const [di, dj] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) if (this.grid.walkable(i + di, j + dj)) { const c = this.grid.center(i + di, j + dj); this.path = [c]; break; }

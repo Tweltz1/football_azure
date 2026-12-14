@@ -2,6 +2,8 @@ import { SKILLS, levelFor, xpFor, combatLevel } from '../data/skills.js';
 import { item } from '../data/items.js';
 import { SPAWN } from '../data/world.js';
 
+export const CHEST_SIZES = [{ size: 40, cost: 0 }, { size: 80, cost: 2500 }, { size: 150, cost: 25000 }, { size: 300, cost: 150000 }, { size: 500, cost: 750000 }];
+
 export const PACK_SIZE = 28;
 export const SLOTS = ['head', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring', 'ammo'];
 export const SAVE_KEY = 'lakebound-save-v1';
@@ -164,16 +166,27 @@ export class PlayerState {
   }
   hasTool(id) { return this.has(id) || this.d.equip.weapon?.id === id; }
 
-  // Bank
+  // Hearth chest: one store shared by every inn's chest. Holds a set number of
+  // different items; innkeepers make it bigger for coins.
+  chestSize() { return this.d.chestSize || CHEST_SIZES[0].size; }
+  chestUpgrade() { return CHEST_SIZES.find((c) => c.size > this.chestSize()) || null; }
+  buyChestUpgrade() {
+    const up = this.chestUpgrade(); if (!up) return 'Your chest is as big as they come.';
+    if (this.count('coins') < up.cost) return `That will be ${up.cost.toLocaleString()} coins, and you have ${this.count('coins').toLocaleString()}.`;
+    this.remove('coins', up.cost); this.d.chestSize = up.size; this.events.emit('bank'); return null;
+  }
   deposit(i, all = false) {
     const s = this.d.inv[i]; if (!s) return;
+    if (!this.d.bank[s.id] && Object.keys(this.d.bank).length >= this.chestSize()) return 'Your hearth chest is full. An innkeeper can make it bigger.';
     const n = all ? this.count(s.id) : s.n;
     this.remove(s.id, n);
     this.d.bank[s.id] = (this.d.bank[s.id] || 0) + n;
     this.events.emit('bank');
   }
   depositAll() {
-    for (let i = 0; i < this.d.inv.length; i++) if (this.d.inv[i]) this.deposit(i, true);
+    let err = null;
+    for (let i = 0; i < this.d.inv.length; i++) if (this.d.inv[i]) err = this.deposit(i, true) || err;
+    return err;
   }
   withdraw(id, n = 1) {
     const have = this.d.bank[id] || 0;
