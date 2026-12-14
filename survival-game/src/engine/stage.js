@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { buildSky, sunVector } from '../world/sky.js';
+
+// Renderer, camera, sky, sun, fog and post effects. Time of day drives the light.
+export class Stage {
+  constructor(canvas, { shot = false, quality = 'high' } = {}) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: shot });
+    this.renderer = r;
+    this.quality = quality;
+    r.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.5));
+    r.setSize(innerWidth, innerHeight);
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 0.55;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 12000);
+    this.camera.layers.enable(1);
+
+    this.sunDir = new THREE.Vector3();
+    this.sky = buildSky();
+    this.scene.add(this.sky);
+    this.fog = new THREE.FogExp2(0xa9c2d2, 0.00035);
+    this.scene.fog = this.fog;
+
+    this.sun = new THREE.DirectionalLight(0xfff0d8, 3.2);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 10; sc.far = 1600;
+    this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.normalBias = 0.35;
+    this.scene.add(this.sun, this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0xbfd8ec, 0x4b5634, 0.7);
+    this.scene.add(this.hemi);
+    this.stars = buildStars();
+    this.scene.add(this.stars);
+    this.nightSky = new THREE.Color(0x0d1830);
+
+    this.pmrem = new THREE.PMREMGenerator(r);
+    this.envScene = new THREE.Scene();
+    this.envSky = buildSky();
+    this.envScene.add(this.envSky);
+
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(r, rt);
+    this.composer.setPixelRatio(r.getPixelRatio());
+    this.composer.setSize(innerWidth, innerHeight);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.14, 0.4, 1.6);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    addEventListener('resize', () => this.resize());
+    this.setTime(10.5);
+  }
+
+  resize() {
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.composer.setSize(innerWidth, innerHeight);
+  }
+
+  // hour 0..24. Sun arcs from east (5.5) to west (19.5); the moon lights the night.
+  setTime(hour, weather = 0) {
+    this.hour = hour;
+    const day = (hour - 5.5) / 14; // 0 sunrise .. 1 sunset
+    const elev = Math.sin(Math.PI * day) * 54 - 3;
+    const az = 105 + day * 150;
+    const dayAmt = THREE.MathUtils.smoothstep(elev, -5, 8);
+    const night = 1 - dayAmt;
+    const warm = 1 - THREE.MathUtils.smoothstep(elev, 3, 26);
+    this.sunDir.copy(sunVector(Math.max(elev, -10), az));
+    const u = this.sky.material.uniforms;
+    u.sunPosition.value.copy(this.sunDir);
+    u.turbidity.value = 4.5 + weather * 8;
+    u.rayleigh.value = 1.4 + weather * 1.5;
+    // Moon: opposite side of the sky, cool and soft.
+    this.lightDir = night > 0.5 ? sunVector(38, az + 180) : this.sunDir;
+    const moon = THREE.MathUtils.smoothstep(night, 0.5, 0.9);
+    const sunI = 3.2 * dayAmt * (1 - weather * 0.75);
+    this.sun.intensity = night > 0.5 ? 0.9 * moon * (1 - weather * 0.6) : sunI;
+    if (night > 0.5) this.sun.color.setRGB(0.62, 0.74, 1.0);
+    else this.sun.color.setRGB(1, 0.94 - warm * 0.28, 0.85 - warm * 0.5);
+    this.hemi.intensity = 0.34 + 0.2 * dayAmt;
+    this.hemi.color.setRGB(lerp(0.36, 0.75, dayAmt), lerp(0.46, 0.85, dayAmt), lerp(0.72, 0.93, dayAmt));
+    this.hemi.groundColor.setRGB(lerp(0.1, 0.3, dayAmt), lerp(0.12, 0.34, dayAmt), lerp(0.16, 0.2, dayAmt));
+    const fogDay = new THREE.Color(0xa9c2d2).lerp(new THREE.Color(0xe0a878), warm * 0.7).lerp(new THREE.Color(0x9aa3a8), weather);
+    this.fog.color.copy(fogDay).lerp(new THREE.Color(0x1a2a46), night);
+    this.fog.density = 0.00035 + weather * 0.0012 + night * 0.00015;
+    this.renderer.toneMappingExposure = 0.5 + night * 0.35;
+    this.sky.visible = night < 0.97;
+    this.scene.background = this.nightSky;
+    this.stars.material.opacity = THREE.MathUtils.smoothstep(night, 0.55, 1) * (1 - weather);
+    this.stars.visible = this.stars.material.opacity > 0.01;
+    this.nightAmt = night;
+    this.envDirty = true;
+  }
+
+  refreshEnv() {
+    if (!this.envDirty) return;
+    this.envDirty = false;
+    const u = this.envSky.material.uniforms, s = this.sky.material.uniforms;
+    for (const k of ['sunPosition', 'turbidity', 'rayleigh']) u[k].value = s[k].value.clone ? s[k].value.clone() : s[k].value;
+    this.envRT?.dispose();
+    this.envRT = this.pmrem.fromScene(this.envScene, 0, 1, 20000);
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = 0.15 + 0.25 * (1 - this.nightAmt);
+  }
+
+  followShadow(target) {
+    // Snap to texel grid to keep shadow edges stable while walking.
+    const snap = 140 / 2048 * 2;
+    const tx = Math.round(target.x / snap) * snap, tz = Math.round(target.z / snap) * snap;
+    this.sun.target.position.set(tx, target.y, tz);
+    this.sun.position.set(tx, target.y, tz).addScaledVector(this.lightDir || this.sunDir, 800);
+    this.stars.position.copy(this.camera.position);
+  }
+
+  render() {
+    this.refreshEnv();
+    this.composer.render();
+  }
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function buildStars() {
+  const n = 1800, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  let seed = 7;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < n; i++) {
+    const y = 0.05 + r() * 0.95, a = r() * Math.PI * 2, h = Math.sqrt(1 - y * y);
+    pos.set([Math.cos(a) * h * 9000, y * 9000, Math.sin(a) * h * 9000], i * 3);
+    const b = 0.5 + r() * 0.5, t = r();
+    col.set([b * (t < 0.2 ? 1 : 0.85), b * 0.9, b * (t > 0.8 ? 0.8 : 1)], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, fog: false });
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false; p.renderOrder = -1;
+  return p;
+}
