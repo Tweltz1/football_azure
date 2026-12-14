@@ -67,6 +67,13 @@ export class Game {
       }
       return h;
     };
+    // Where feet rest: the highest point under the footprint, so on a slope the uphill foot
+    // is on the surface instead of the body sinking into the hill.
+    this.standAt = (x, z, r = 0.45) => {
+      let y = this.groundAt(x, z);
+      for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) y = Math.max(y, this.groundAt(x + dx, z + dz));
+      return y;
+    };
     this.entities = new Entities(this);
     this.entities.build();
     this.streamer.isReserved = (x, z) => this.entities.isReserved(x, z);
@@ -90,7 +97,8 @@ export class Game {
     this.falls = buildWaterfall();
     st.scene.add(this.falls.group);
     this.wind = { value: 0 };
-    for (const g of buildGrass(this.wind)) st.scene.add(g);
+    this.grassPlayer = { value: new THREE.Vector3(1e6, 0, 1e6) };
+    for (const g of buildGrass(this.wind, this.grassPlayer)) st.scene.add(g);
 
     // Player
     this.me = new Character(this.player.d.look || {});
@@ -99,7 +107,7 @@ export class Game {
     this.streamer.setFocus(this.pos.x, this.pos.z, { immediate: true });
     progress(0.85, 'Lighting the lanterns');
     await frame();
-    this.pos.y = this.groundAt(this.pos.x, this.pos.z);
+    this.pos.y = this.standAt(this.pos.x, this.pos.z);
     this.me.root.position.copy(this.pos);
     this.updateHeldTool();
     this.events.on('equip', () => this.updateHeldTool());
@@ -137,7 +145,35 @@ export class Game {
     if (key !== this.gearKey) { this.gearKey = key; this.me.setGear(gear); }
   }
 
+  // New character: fresh save on Lantern Isle, written everywhere before the page reloads
+  // (otherwise the save-on-close would carry the old position into the new character).
+  async startOver() {
+    const name = this.player.d.name;
+    this.player.reset(); this.player.d.name = name;
+    this.stopAll(); this.path = [];
+    this.pos.set(SPAWN.x, this.groundAt(SPAWN.x, SPAWN.z), SPAWN.z);
+    this.player.d.pos = { ...SPAWN };
+    this.player.save();
+    this.startingOver = true;
+    try { if (this.account) { this.account.lastCloud = 0; await this.account.push(this.player.d, true); } } catch (e) { /* the newer local copy wins next time */ }
+    location.reload();
+  }
+
+  // Where the player should head next: the training target, else the next person in a quest you are on.
+  goal() {
+    if (this.tutorial?.active) { const t = this.tutorial.target(); if (t) return { x: t.x, z: t.z, label: this.tutorial.step?.title }; }
+    for (const q of QUESTS) {
+      if (this.quests.status(q.id) !== 'active') continue;
+      const st = this.quests.step(q.id);
+      const id = st?.npc || (st?.reach ? null : null);
+      if (st?.reach) return { x: st.reach.x, z: st.reach.z, label: q.name };
+      if (id) { const n = this.entities.npcs.find((e) => e.def.id === id); if (n) return { x: n.x, z: n.z, label: q.name }; }
+    }
+    return null;
+  }
+
   save(force = false) {
+    if (this.startingOver) return;
     this.player.d.pos = { x: this.pos.x, z: this.pos.z };
     this.player.save();
     this.account?.push(this.player.d, force);
@@ -618,7 +654,7 @@ export class Game {
     spot ||= { x, z };
     this.pos.set(spot.x, 0, spot.z);
     this.streamer.setFocus(spot.x, spot.z, { immediate: true });
-    this.pos.y = this.groundAt(spot.x, spot.z);
+    this.pos.y = this.standAt(spot.x, spot.z);
     this.cam.first = true;
     this.depth.update(spot.x, spot.z, true);
   }
@@ -673,12 +709,13 @@ export class Game {
         else { this.pos.x += dx / d * left; this.pos.z += dz / d * left; left = 0; this.me.root.rotation.y = lerpAngle(this.me.root.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 14)); }
       }
       this.me.state = this.player.d.run ? 'run' : 'walk';
+      this.me.moveSpeed = this.player.d.run ? RUN : WALK;
       if (!this.path.length) {
         this.me.state = this.combat ? 'attack' : 'idle';
         if (this.pending) { const p = this.pending; this.pending = null; p(); }
       }
     }
-    this.pos.y = this.groundAt(this.pos.x, this.pos.z);
+    this.pos.y = this.standAt(this.pos.x, this.pos.z);
     this.me.root.position.copy(this.pos);
     this.me.update(dt);
 
@@ -709,7 +746,7 @@ export class Game {
         }
       } else if (m.target) { m.obj.rotation.y = lerpAngle(m.obj.rotation.y, Math.atan2(this.pos.x - m.x, this.pos.z - m.z), Math.min(1, dt * 8)); if (m.state === 'walk') m.state = 'idle'; }
       if (m.attackT > 0) { m.attackT -= dt; if (m.attackT <= 0 && m.state === 'attack') m.state = 'idle'; }
-      m.obj.position.set(m.x, this.groundAt(m.x, m.z), m.z);
+      m.obj.position.set(m.x, this.standAt(m.x, m.z, 0.6), m.z);
       animateCreature(m.model, m.state, this.time);
     }
 
@@ -735,8 +772,17 @@ export class Game {
     this.water.material.uniforms.time.value = this.time;
     this.falls.update(this.time);
     this.wind.value = this.time;
+    this.grassPlayer.value.copy(this.pos);
     this.#environment(dt);
     this.cam.update(this.pos, dt);
+    if (this.titleView) {
+      // Title screen: a slow drift around Lantern Isle at golden hour.
+      const tv = this.titleView; tv.t = (tv.t || 0) + dt;
+      const ang = 2.2 + tv.t * 0.035, cx = -40, cz = -20;
+      const c = this.stage.camera;
+      c.position.set(cx + Math.sin(ang) * 95, 30, cz + Math.cos(ang) * 95);
+      c.lookAt(cx - Math.sin(ang) * 20, 8, cz - Math.cos(ang) * 20);
+    }
     SEE_THROUGH.cam.value.copy(this.stage.camera.position);
     SEE_THROUGH.target.value.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
     this.stage.followShadow(this.pos);
@@ -752,9 +798,10 @@ export class Game {
     if (Math.random() < dt / 240) this.weatherTarget = Math.random() < 0.65 ? 0 : Math.random() * 0.8;
     const regionFog = (w.mirefen || 0) * 0.5 + (w.ashen || 0) * 0.35;
     this.weather += (Math.max(this.weatherTarget, regionFog) - this.weather) * Math.min(1, dt * 0.05);
-    if (!this.envT || this.time - this.envT > 1.5) {
+    if (!this.envT || this.time - this.envT > 1.5 || this.titleView?.fresh) {
+      if (this.titleView) this.titleView.fresh = false;
       this.envT = this.time;
-      this.stage.setTime(this.hour, this.weather);
+      this.stage.setTime(this.titleView ? 17.4 : this.hour, this.titleView ? 0 : this.weather);
       const u = this.water.material.uniforms;
       const sw = (w.mirefen || 0), sea = Math.min(1, (w.saltreach || 0) * 1.2);
       u.shallow.value.setHex(0x4fc4bf).lerp(new THREE.Color(0x5a6a3a), sw).lerp(new THREE.Color(0x3aa8b0), sea * (1 - sw));

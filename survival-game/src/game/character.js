@@ -16,6 +16,13 @@ const cached = (key, make) => { if (!geoCache.has(key)) geoCache.set(key, make()
 const cap = (r, len) => cached(`c${r}|${len}`, () => new THREE.CapsuleGeometry(r, len, 4, 10));
 const sph = (r, ws = 14, hs = 10) => cached(`s${r}|${ws}`, () => new THREE.SphereGeometry(r, ws, hs));
 const cyl = (r0, r1, h, n = 14) => cached(`y${r0}|${r1}|${h}|${n}`, () => new THREE.CylinderGeometry(r0, r1, h, n));
+// Turned shapes for a body with real contours: [radius, y] pairs, bottom to top.
+const lathe = (key, pts, seg = 18) => cached(key, () => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg));
+const TORSO = [[0, -0.05], [0.168, -0.04], [0.166, 0.05], [0.152, 0.14], [0.158, 0.22], [0.186, 0.32], [0.203, 0.4], [0.2, 0.46], [0.17, 0.51], [0.1, 0.55], [0.055, 0.565], [0, 0.57]];
+const UPPER_ARM = [[0, -0.31], [0.048, -0.3], [0.054, -0.26], [0.064, -0.14], [0.072, -0.04], [0.06, 0.03], [0, 0.05]];
+const FOREARM = [[0, -0.285], [0.038, -0.275], [0.042, -0.23], [0.058, -0.09], [0.056, -0.01], [0, 0.03]];
+const THIGH = [[0, -0.445], [0.062, -0.435], [0.068, -0.38], [0.086, -0.22], [0.1, -0.08], [0.094, 0.01], [0, 0.05]];
+const SHIN = [[0, -0.4], [0.044, -0.39], [0.047, -0.33], [0.07, -0.17], [0.074, -0.1], [0.064, -0.02], [0, 0.02]];
 
 function hashLook(seed) {
   let h = 2166136261;
@@ -47,13 +54,13 @@ export class Character {
     mesh(cached('buckle', () => new THREE.BoxGeometry(0.07, 0.06, 0.02)), std(0xc8a050, 0.3), this.hips, 0, 0.1, 0.14);
     // Spine: chest leans and twists separately from the hips.
     this.spine = new THREE.Group(); this.spine.position.y = 0.1; this.hips.add(this.spine);
-    const torso = mesh(cyl(0.21, 0.17, 0.42), shirtM, this.spine, 0, 0.23, 0); torso.scale.z = 0.68;
-    const chest = mesh(sph(0.2), shirtM, this.spine, 0, 0.4, 0.0); chest.scale.set(1.08, 0.62, 0.72);
-    const hem = mesh(cyl(0.19, 0.22, 0.14), shirtM, this.hips, 0, 0.0, 0); hem.scale.z = 0.75;
-    this.torso = torso; this.shirtParts = [torso, chest, hem];
+    const torso = mesh(lathe('torso', TORSO, 22), shirtM, this.spine, 0, 0, 0); torso.scale.z = 0.64;
+    const collar = mesh(cached('collar', () => new THREE.TorusGeometry(0.068, 0.018, 6, 16).rotateX(Math.PI / 2)), shirtM, this.spine, 0, 0.555, 0.005); collar.scale.z = 0.85;
+    const hem = mesh(cyl(0.172, 0.182, 0.1, 18), shirtM, this.hips, 0, 0.02, 0); hem.scale.z = 0.7;
+    this.torso = torso; this.shirtParts = [torso, collar, hem];
     // Neck and head
     mesh(cyl(0.055, 0.065, 0.12, 10), skinM, this.spine, 0, 0.56, 0.0);
-    this.neck = new THREE.Group(); this.neck.position.y = 0.6; this.spine.add(this.neck); this.neck.scale.setScalar(1.12);
+    this.neck = new THREE.Group(); this.neck.position.y = 0.6; this.spine.add(this.neck); this.neck.scale.setScalar(1.02);
     const head = mesh(sph(0.135, 18, 14), skinM, this.neck, 0, 0.14, 0.0); head.scale.set(0.98, 1.12, 1.02);
     const jaw = mesh(sph(0.1, 14, 10), skinM, this.neck, 0, 0.065, 0.035); jaw.scale.set(0.95, 0.7, 0.9);
     mesh(cached('nose', () => new THREE.ConeGeometry(0.022, 0.06, 6).rotateX(Math.PI / 2)), skinM, this.neck, 0, 0.13, 0.145);
@@ -81,25 +88,27 @@ export class Character {
     this.arms = [];
     for (const sx of [-1, 1]) {
       const sh = new THREE.Group(); sh.position.set(sx * 0.235, 0.48, 0); this.spine.add(sh);
-      mesh(sph(0.088), shirtM, sh, 0, -0.01, 0);
-      const upper = mesh(cap(0.07, 0.19), shirtM, sh, 0, -0.15, 0);
-      const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
-      const lower = mesh(cap(0.06, 0.17), skinM, el, 0, -0.13, 0);
-      const cuff = mesh(cyl(0.07, 0.07, 0.06, 10), shirtM, el, 0, -0.02, 0);
-      const hand = mesh(sph(0.055, 10, 8), skinM, el, 0, -0.3, 0.01); hand.scale.set(0.75, 1.15, 0.95);
-      mesh(cap(0.017, 0.04), skinM, el, -sx * 0.035, -0.28, 0.04).rotation.z = sx * 0.6;
-      const grip = new THREE.Group(); grip.position.y = -0.32; el.add(grip);
+      mesh(sph(0.078), shirtM, sh, 0, -0.01, 0).scale.set(1.05, 0.95, 1);
+      const upper = mesh(lathe('uarm', UPPER_ARM), shirtM, sh, 0, 0, 0); upper.scale.z = 0.92;
+      const el = new THREE.Group(); el.position.y = -0.3; sh.add(el);
+      const lower = mesh(lathe('farm', FOREARM), skinM, el, 0, 0, 0); lower.scale.x = 0.9;
+      const cuff = mesh(cyl(0.062, 0.064, 0.07, 12), shirtM, el, 0, -0.03, 0);
+      // Hand: flat palm facing the body, fingers together, thumb forward.
+      const hand = mesh(sph(0.05, 12, 8), skinM, el, 0, -0.315, 0.005); hand.scale.set(0.55, 1.05, 0.95);
+      mesh(sph(0.045, 10, 8), skinM, el, 0, -0.37, 0.008).scale.set(0.45, 0.95, 0.85);
+      const thumb = mesh(cap(0.016, 0.045), skinM, el, -sx * 0.012, -0.315, 0.045); thumb.rotation.x = 0.5;
+      const grip = new THREE.Group(); grip.position.y = -0.35; el.add(grip);
       this.arms.push({ sh, el, grip, upper, lower, hand, cuff });
     }
     // Legs
     this.legs = [];
     for (const sx of [-1, 1]) {
       const hp = new THREE.Group(); hp.position.set(sx * 0.1, -0.02, 0); this.hips.add(hp);
-      const thigh = mesh(cap(0.092, 0.23), pantsM, hp, 0, -0.2, 0);
+      const thigh = mesh(lathe('thigh', THIGH), pantsM, hp, 0, 0, 0); thigh.scale.z = 0.95;
       const kn = new THREE.Group(); kn.position.y = -0.42; hp.add(kn);
-      const shin = mesh(cap(0.075, 0.23), pantsM, kn, 0, -0.18, 0);
-      const boot = mesh(cap(0.07, 0.14), bootM, kn, 0, -0.43, 0.05); boot.rotation.x = Math.PI / 2; boot.scale.set(1, 1, 0.75);
-      mesh(cyl(0.074, 0.07, 0.12, 10), bootM, kn, 0, -0.36, 0);
+      const shin = mesh(lathe('shin', SHIN), pantsM, kn, 0, 0, 0); shin.scale.z = 0.95;
+      const boot = mesh(cap(0.058, 0.15), bootM, kn, 0, -0.45, 0.045); boot.rotation.x = Math.PI / 2; boot.scale.set(1.05, 1, 0.68);
+      mesh(cyl(0.062, 0.058, 0.13, 12), bootM, kn, 0, -0.37, 0);
       this.legs.push({ hp, kn, thigh, shin, boot });
     }
     this.toolSlot = this.arms[1].grip;
@@ -166,7 +175,11 @@ export class Character {
   // state: idle | walk | run | chop | mine | fish | attack | cook | dead
   update(dt) {
     const s = this.state;
-    const speed = s === 'run' ? 11 : s === 'walk' ? 7.5 : 5;
+    // Legs cycle in step with ground speed so feet don't slide: one cycle = two steps.
+    const v = this.moveSpeed ?? (s === 'run' ? 6.2 : 3.4);
+    const run = s === 'run', moving = s === 'walk' || run;
+    const stride = run ? 2.7 : 0.95 + 0.28 * v;
+    const speed = moving ? (v / stride) * Math.PI * 2 : 5;
     this.phase += dt * speed;
     const p = this.phase;
     const [la, ra] = this.arms, [ll, rl] = this.legs;
@@ -174,19 +187,29 @@ export class Character {
     [la.sh, ra.sh, la.el, ra.el, ll.hp, rl.hp, ll.kn, rl.kn, this.hips, this.spine, this.neck].forEach(reset);
     this.hips.position.y = 0.95;
     this.body.rotation.set(0, 0, 0);
-    if (s === 'walk' || s === 'run') {
-      const run = s === 'run', a = run ? 0.9 : 0.55;
-      ll.hp.rotation.x = Math.sin(p) * a; rl.hp.rotation.x = -Math.sin(p) * a;
-      // Knee bends while the leg swings forward, straight at contact.
-      ll.kn.rotation.x = Math.max(0, Math.sin(p + 1.4)) * a * (run ? 1.9 : 1.3);
-      rl.kn.rotation.x = Math.max(0, -Math.sin(p + 1.4)) * a * (run ? 1.9 : 1.3);
-      la.sh.rotation.x = -Math.sin(p) * a * 0.75; ra.sh.rotation.x = Math.sin(p) * a * 0.75;
-      la.el.rotation.x = run ? -1.3 : -0.25 - Math.max(0, Math.sin(p)) * 0.3; ra.el.rotation.x = run ? -1.3 : -0.25 - Math.max(0, -Math.sin(p)) * 0.3;
-      this.hips.position.y = 0.95 - (run ? 0.05 : 0.02) + Math.abs(Math.cos(p)) * (run ? 0.07 : 0.035);
-      this.hips.rotation.y = Math.sin(p) * 0.12; this.spine.rotation.y = -Math.sin(p) * 0.2;
-      this.hips.rotation.z = Math.cos(p) * 0.04;
-      this.spine.rotation.x = run ? 0.18 : 0.04;
-      this.neck.rotation.x = run ? -0.12 : 0;
+    if (moving) {
+      // Hip swing sized to the stride; the leg is ~0.9 m long.
+      const a = run ? 0.78 : Math.asin(Math.min(0.8, stride / 3.6));
+      const sw = Math.sin(p);
+      ll.hp.rotation.x = sw * a; rl.hp.rotation.x = -sw * a;
+      // The knee folds while that leg swings forward (hip moving front), and
+      // stays nearly straight while the foot is planted and pushing back.
+      const kneeMax = run ? 1.75 : 1.0, plant = run ? 0.25 : 0.08;
+      const bendL = Math.max(0, Math.sin(p - 1.25)), bendR = Math.max(0, Math.sin(p + Math.PI - 1.25));
+      ll.kn.rotation.x = plant + bendL * bendL * kneeMax; rl.kn.rotation.x = plant + bendR * bendR * kneeMax;
+      // Arms swing opposite the legs, from the shoulder, elbows soft.
+      const arm = run ? 0.7 : a * 0.8;
+      la.sh.rotation.x = -sw * arm; ra.sh.rotation.x = sw * arm;
+      la.el.rotation.x = run ? -1.35 - sw * 0.2 : -0.18 - Math.max(0, -sw) * 0.35;
+      ra.el.rotation.x = run ? -1.35 + sw * 0.2 : -0.18 - Math.max(0, sw) * 0.35;
+      // Body is lowest when the feet are apart, highest passing over the planted foot.
+      const up = Math.abs(Math.cos(p));
+      this.hips.position.y = 0.95 - (run ? 0.06 : 0.025) + up * (run ? 0.06 : 0.03);
+      this.hips.rotation.y = sw * (run ? 0.1 : 0.14); this.spine.rotation.y = -sw * (run ? 0.18 : 0.12);
+      this.hips.rotation.z = -Math.cos(p) * (run ? 0.03 : 0.05);
+      this.spine.rotation.z = Math.cos(p) * 0.02;
+      this.spine.rotation.x = run ? 0.2 : 0.05;
+      this.neck.rotation.x = run ? -0.14 : -0.03;
     } else if (s === 'chop' || s === 'mine' || s === 'attack') {
       // Slow wind-up with a twist, fast strike, short recovery.
       const T = s === 'attack' ? 1.2 : 1.8;

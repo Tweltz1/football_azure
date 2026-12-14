@@ -84,7 +84,7 @@ export class Entities {
     // People
     for (const n of NPCS) {
       const ch = new Character({ seed: n.id || n.name, ...(n.look || {}) });
-      const y = height(n.x, n.z);
+      const y = this.g.standAt ? this.g.standAt(n.x, n.z) : height(n.x, n.z);
       ch.root.position.set(n.x, y, n.z);
       ch.root.rotation.y = r() * 6.28;
       this.root.add(ch.root);
@@ -100,8 +100,10 @@ export class Entities {
         for (let t = 0; t < 30; t++) {
           const a = r() * 6.28, d = Math.sqrt(r()) * sp.r;
           x = sp.x + Math.cos(a) * d; z = sp.z + Math.sin(a) * d;
-          if (height(x, z) > 0.8 && slope(x, z) < 0.35) break;
+          if (standable(x, z)) break;
         }
+        // Never leave a monster in the sea or on a cliff the player can't walk to.
+        if (!standable(x, z)) [x, z] = nearestStandable(sp.x, sp.z);
         const model = creatureModel(def);
         this.root.add(model.root);
         const ent = { kind: 'monster', id: sp.m, def, model, obj: model.root, x, z, home: { x, z }, hp: def.hp, state: 'idle', t: r() * 5, name: def.name, dead: 0, target: null, cool: 0 };
@@ -189,11 +191,23 @@ export class Entities {
     if (e.goal) {
       const dx = e.goal.x - e.x, dz = e.goal.z - e.z, d = Math.hypot(dx, dz);
       if (d < 0.2) { e.goal = null; e.ch.state = 'idle'; }
-      else { const s = Math.min(d, 1.6 * dt); e.x += dx / d * s; e.z += dz / d * s; e.obj.rotation.y = Math.atan2(dx, dz); e.ch.state = 'walk'; }
-      e.obj.position.set(e.x, this.g.groundAt(e.x, e.z), e.z);
+      else { const s = Math.min(d, 1.6 * dt); e.x += dx / d * s; e.z += dz / d * s; e.obj.rotation.y = Math.atan2(dx, dz); e.ch.state = 'walk'; e.ch.moveSpeed = 1.6; }
+      e.obj.position.set(e.x, this.g.standAt(e.x, e.z), e.z);
     }
     e.ch.update(dt);
   }
 }
 
 export { animateCreature };
+
+// Same rule as the walk grid: dry land, gentle enough to walk on.
+function standable(x, z) { return height(x, z) > 0.8 && slope(x, z) < 0.17; }
+function nearestStandable(x0, z0) {
+  for (let d = 6; d < 600; d += 6) {
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d;
+      if (standable(x, z)) return [x, z];
+    }
+  }
+  return [x0, z0];
+}

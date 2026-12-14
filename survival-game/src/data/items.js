@@ -106,6 +106,8 @@ for (const g of GEMS) {
 add('cowhide', { name: 'Hide', shape: 'hide', color: 0x8a6a4a, value: 5, examine: 'Tan it into leather.' });
 add('leather', { name: 'Leather', shape: 'hide', color: 0xa0784a, value: 12, examine: 'Soft, tough leather.' });
 add('bones', { name: 'Bones', shape: 'bones', color: 0xe8e0d0, value: 1, examine: 'Bones of something.' });
+add('dragon_scale', { name: 'Dragon scale', shape: 'gem', color: 0x4a8a5a, value: 900, examine: 'Harder than any metal. A smith could use it.' });
+add('dragonscale_shield', { name: 'Dragonscale shield', shape: 'shield', color: 0x3a7a4a, value: 40000, req: { defence: 85 }, equip: { slot: 'shield', def: 120, atk: 4 }, examine: 'Fire slides right off it.' });
 add('feathers', { name: 'Feathers', shape: 'bait', color: 0xf0f0f0, stack: true, value: 1, examine: 'For fletching arrows.' });
 add('bowstring', { name: 'Bowstring', shape: 'bait', color: 0xe0d8c0, value: 10, examine: 'Made from flax.' });
 add('flax', { name: 'Flax', shape: 'bait', color: 0x6a8a4a, value: 4, examine: 'Spin it into bowstring.' });
