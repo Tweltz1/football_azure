@@ -209,3 +209,9 @@ body:has(.modal.side:not(.hidden)) .tut { display: none; }
   .modal.side .sheet { width: 100%; max-height: calc(100dvh - 36dvh - 150px - var(--safe-t) - var(--safe-b)); background: rgba(22, 20, 17, 0.95); }
   body:has(.modal.side:not(.hidden)) .panel { background: rgba(22, 20, 17, 0.95); }
 }
+
+/* People calling out as you pass. */
+.calls { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.call { position: absolute; left: 0; top: 0; max-width: 190px; background: rgba(250, 245, 232, 0.94); color: #1c1a16; font: 600 12.5px/1.25 -apple-system, system-ui, sans-serif; padding: 6px 9px; border-radius: 10px; text-align: center; }
+.levelup.found { background: #1f3326; }
+body.panel-open .calls, body.creating .calls { display: none; }

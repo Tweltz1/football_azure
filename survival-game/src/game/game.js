@@ -7,6 +7,8 @@ import { buildWaterfall } from '../world/waterfall.js';
 import { buildGrass } from '../world/grass.js';
 import { regionAt, regionWeights, roadInfo, seaIsleAt, caveAt } from '../world/heightfield.js';
 import { SEE_THROUGH } from '../world/trees.js';
+import { Guide } from './guide.js';
+import { Ambient } from '../world/ambient.js';
 import { FIRE, campfireModel } from '../world/fire.js';
 import { Grid, TILE } from './grid.js';
 import { Character, DEFAULT_LOOK } from './character.js';
@@ -119,6 +121,8 @@ export class Game {
     this.quests = new QuestLog(this);
     this.tutorial = new Tutorial(this);
     this.tutorial.start();
+    this.guide = new Guide(this);
+    this.ambient = new Ambient(st.scene);
     this.input = new Input(st.renderer.domElement, {
       onTap: (x, y) => this.tap(x, y, false),
       onLongPress: (x, y) => this.tap(x, y, true),
@@ -953,6 +957,8 @@ export class Game {
     }
     SEE_THROUGH.cam.value.copy(this.stage.camera.position);
     this.ghostBlockers();
+    this.guide.update(dt);
+    this.ambient.update(dt, this.time, this.pos, this.hour, (x, z) => this.groundAt(x, z), this.weather, !!this.inCave || !!this.titleView);
     SEE_THROUGH.target.value.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
     this.stage.followShadow(this.pos);
     this.ui.frame(dt);
@@ -973,8 +979,10 @@ export class Game {
     if (this.inCave && !this.lantern) { this.lantern = new THREE.PointLight(0xffc48a, 40, 28, 1.6); this.stage.scene.add(this.lantern); }
     if (this.lantern) { this.lantern.visible = this.inCave; if (this.inCave) this.lantern.position.set(this.pos.x + 0.6, this.pos.y + 2.4, this.pos.z + 0.4); }
     // A day lasts about 45 minutes; the dark hours pass three times faster. Training is always in daylight.
-    const h0 = this.player.d.flags.hour ?? 9, dark = h0 > 20.5 || h0 < 5;
-    this.hour = this.tutorial?.active ? 10.5 : h0 + dt * (24 / 3600) * (dark ? 3 : 1);
+    // Always daytime (Tyler: no night). The light drifts slowly from morning to late afternoon and back.
+    const ph = ((this.player.d.flags.dayPhase ?? 0.25) + dt / 2400) % 2;
+    this.player.d.flags.dayPhase = ph;
+    this.hour = this.tutorial?.active ? 10.5 : 8.2 + 8.3 * (ph < 1 ? ph : 2 - ph);
     if (this.hour >= 24) this.hour -= 24;
     this.player.d.flags.hour = this.hour;
     if (Math.random() < dt / 420) this.weatherTarget = Math.random() < 0.7 ? 0 : Math.random() * 0.7;

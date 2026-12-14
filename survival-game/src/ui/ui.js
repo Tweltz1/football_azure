@@ -4,7 +4,7 @@ import { item, ITEMS, SPELLS } from '../data/items.js';
 import { SKILLS, xpFor, levelFor, MAX_LEVEL } from '../data/skills.js';
 import { guideFor, HOW } from '../data/guide.js';
 import { QUESTS, QUEST, DIFF } from '../data/quests.js';
-import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS, COACHES } from '../data/world.js';
+import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS, COACHES, PLACES } from '../data/world.js';
 import { MONSTERS } from '../data/monsters.js';
 import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
 import { REGIONS, ROADS, SEA_ISLES } from '../world/heightfield.js';
@@ -110,6 +110,13 @@ export class UI {
     setTimeout(() => el.remove(), 3200);
     this.refreshHud();
   }
+  // A big line across the top for moments worth noticing (a place found, a reward).
+  banner(title, sub, kind = '') {
+    const el = h('div', { class: 'levelup ' + kind }, h('div', { class: 'lu-title' }, title), h('div', { class: 'lu-sub' }, sub));
+    this.hud.append(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+  modalOpen() { return !this.modal.classList.contains('hidden'); }
   questComplete(q) {
     const el = h('div', { class: 'levelup quest' }, h('div', { class: 'lu-title' }, 'Quest complete'), h('div', { class: 'lu-sub' }, q.name));
     this.hud.append(el);
@@ -378,7 +385,8 @@ export class UI {
         h('span', { class: 'q-name' }, qq.name), h('span', { class: 'q-diff' }, DIFF[qq.diff]));
       list.append(row);
     }
-    this.panel.append(h('div', { class: 'panel-head' }, h('span', {}, 'Quests'), h('span', { class: 'muted' }, `${q.doneCount()} of ${QUESTS.length} done`)), list);
+    this.panel.append(h('div', { class: 'panel-head' }, h('span', {}, 'Quests'), h('span', { class: 'muted' }, `${q.doneCount()} of ${QUESTS.length} done`)),
+      h('div', { class: 'muted small pad' }, `Places found: ${this.game.guide ? this.game.guide.foundCount() : 0} of ${PLACES.length}. Old stones, ruins, wells and shrines are out there off the roads.`), list);
   }
 
   // A gold chevron on the edge of the screen that points to where training wants you,
@@ -596,7 +604,7 @@ export class UI {
     if (!st) { this.tutBox.className = 'tut hidden'; return; }
     this.tutBox.innerHTML = '';
     this.tutBox.append(
-      h('div', { class: 'tut-head' }, h('span', { class: 'tut-title' }, st.title), h('span', { class: 'tut-n' }, `${st.n} of ${st.of}`)),
+      h('div', { class: 'tut-head' }, h('span', { class: 'tut-title' }, st.title), h('span', { class: 'tut-n' }, st.tag || `${st.n} of ${st.of}`)),
       h('div', { class: 'tut-text' }, st.text));
     this.tutBox.className = 'tut';
   }
