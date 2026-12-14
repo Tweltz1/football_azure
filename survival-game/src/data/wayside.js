@@ -3,7 +3,7 @@
 // the roads, peddlers, carriage posts, herds, packs of monsters, resource
 // patches and landmarks, plus creatures and resources scattered through the wilds.
 
-import { ROADS, REGIONS, height, slope, seaBlend, caveAt, lakeR } from '../world/heightfield.js';
+import { ROADS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad } from '../world/heightfield.js';
 import { mulberry32 } from '../world/noise.js';
 
 const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, 'Cragholt'], [250, 2420, 'Gullport'], [-2050, 450, 'Mirewatch'], [2250, 2200, 'Dustwell'], [-2150, -2150, 'Emberwatch Fort']];
@@ -218,5 +218,61 @@ export function buildWayside(MONSTERS, taken = []) {
   out.shops.peddler = { name: "Peddler's cart", stock: ['bread', 'stew', 'berry_pie', 'tinderbox', 'bait', 'sparks', 'jug', 'thread', 'needle', 'bronze_arrows', 'iron_arrows', 'knife', 'net'] };
   // Give kill errands a monster that really exists.
   for (const p of out.npcs) if (p.errand?.kind === 'kill' && !MONSTERS[p.errand.m]) p.errand = null;
+  // ----- Town life: each town gets a low stone wall with gates on the roads, banners in its own colour,
+  // people going about their day, and hens scratching about the edge.
+  const TOWN_COL = [0x2f5fa8, 0xb8902a, 0x8a2f2f, 0x2a8a8a, 0x5a7a2a, 0xb85a22, 0x6a3a8a, 0x8a8a8a];
+  const TOWN_TALK = ['Morning. Mind the hens.', 'Market is busy today.', 'Have you been up to the old stones?', 'They say the carriage is quicker than it looks.', 'My knees say rain. My knees are usually wrong.', 'If you fish, the inn buys. If you chop, the smith buys.', 'New here? The inn keeps a hearth chest for travellers.', 'I heard something big was seen off the road.', 'Keep your coin close and your axe closer.', 'Lovely day for it. Whatever it is.'];
+  TOWN_AT.forEach(([tx, tz, tname], ti) => {
+    const R = 92, seg = 12, nSeg = Math.floor(Math.PI * 2 * R / (seg + 0.6));
+    const gates = [];
+    for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, x = tx + Math.sin(a) * R, z = tz + Math.cos(a) * R; if (isRoad(x, z) && !gates.some((g) => Math.hypot(g.x - x, g.z - z) < 26)) gates.push({ x, z, a }); }
+    if (!gates.length) {
+      // No road runs through the wall: open a gate on the side facing the nearest road, and one opposite.
+      let bd = 1e9, ba = 0;
+      for (const road of ROADS) for (const [px, pz] of road) { const d = Math.hypot(px - tx, pz - tz); if (d < bd) { bd = d; ba = Math.atan2(px - tx, pz - tz); } }
+      for (const a of [ba, ba + Math.PI]) gates.push({ x: tx + Math.sin(a) * R, z: tz + Math.cos(a) * R, a });
+    }
+    for (const g of gates) {
+      for (const sd of [-1, 1]) {
+        const x = g.x + Math.cos(g.a) * sd * 7.5, z = g.z - Math.sin(g.a) * sd * 7.5;
+        if (ok(x, z)) out.buildings.push({ type: 'gatepost', x, z, rot: g.a, color: TOWN_COL[ti % TOWN_COL.length], prop: true });
+      }
+    }
+    for (let k = 0; k < nSeg; k++) {
+      const a = k / nSeg * Math.PI * 2, x = tx + Math.sin(a) * R, z = tz + Math.cos(a) * R;
+      if (gates.some((g) => Math.hypot(g.x - x, g.z - z) < 15) || !ok(x, z) || slope(x, z) > 0.16 || isRoad(x, z) || !clear(x, z, 7)) continue;
+      // leave the odd gap so the wall looks old and you can slip through
+      if ((k + ti) % 5 === 0) continue;
+      out.buildings.push({ type: 'wall', x, z, rot: a + Math.PI / 2, prop: true });
+      taken.push({ x, z });
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = k / 5 * Math.PI * 2 + ti, c = settle(tx + Math.sin(a) * 34, tz + Math.cos(a) * 34, 14);
+      if (c) { out.buildings.push({ type: 'banner', x: c[0], z: c[1], rot: a, color: TOWN_COL[ti % TOWN_COL.length], prop: true }); taken.push({ x: c[0], z: c[1] }); }
+    }
+    // More homes around the edge, each with a bit of fence, so the town reads as a town.
+    const WALLS = [0x8a6a48, 0x7a5236, 0x9a8a6a, 0xb8a888, 0x6f5a44], ROOFS = [0x7a2f2a, 0x3f5a3a, 0x3a3f4a, 0x5b2b25, 0x6a5a2a];
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2 + ti * 0.7 + r() * 0.3, d = 48 + r() * 28;
+      const x = tx + Math.sin(a) * d, z = tz + Math.cos(a) * d;
+      if (!ok(x, z) || slope(x, z) > 0.1 || !clear(x, z, 15) || isRoad(x, z)) continue;
+      const rot = a + Math.PI + (r() - 0.5) * 0.5;
+      out.buildings.push({ type: 'cabin', x, z, rot, wall: pick(WALLS), roof: pick(ROOFS) });
+      taken.push({ x, z });
+      const fx = x + Math.sin(a) * 9, fz = z + Math.cos(a) * 9;
+      if (ok(fx, fz) && clear(fx, fz, 5)) { out.buildings.push({ type: 'fence', x: fx, z: fz, rot: a + Math.PI / 2, prop: true }); taken.push({ x: fx, z: fz }); }
+      const gx = x + Math.cos(a) * 8, gz = z - Math.sin(a) * 8;
+      if (ok(gx, gz) && clear(gx, gz, 5)) { out.buildings.push({ type: pick(['hay', 'logpile', 'flowers', 'flowers']), x: gx, z: gz, rot: r() * 6, prop: true }); taken.push({ x: gx, z: gz }); }
+    }
+    for (let k = 0; k < 9; k++) {
+      const a = r() * Math.PI * 2, d = 22 + r() * 48, c = settle(tx + Math.sin(a) * d, tz + Math.cos(a) * d, 12);
+      if (c) person(c[0], c[1], { talk: [pick(TOWN_TALK), pick(TOWN_TALK), `${tname} is home. I would not live anywhere else.`], townsfolk: true });
+    }
+    for (let k = 0; k < 2; k++) {
+      const a = r() * Math.PI * 2, c = settle(tx + Math.sin(a) * 70, tz + Math.cos(a) * 70, 16);
+      if (c) out.spawns.push({ m: 'grouse', x: c[0], z: c[1], n: 4, r: 9 });
+    }
+  });
+
   return out;
 }

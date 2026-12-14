@@ -5,7 +5,7 @@ import { DepthMap } from '../world/depthmap.js';
 import { makeWaterNormals, makeDetailTexture } from '../world/textures.js';
 import { buildWaterfall } from '../world/waterfall.js';
 import { buildGrass } from '../world/grass.js';
-import { regionAt, regionWeights, roadInfo, seaIsleAt, caveAt } from '../world/heightfield.js';
+import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt } from '../world/heightfield.js';
 import { SEE_THROUGH } from '../world/trees.js';
 import { Guide } from './guide.js';
 import { Ambient } from '../world/ambient.js';
@@ -263,7 +263,7 @@ export class Game {
           if (!h || (gh && gh.distance < h.distance - 1) || h.distance > hitDist) continue;
           const [x, y, z] = f.list[h.instanceId];
           // Only the trunk and low branches count, so tapping the ground beyond a tree still walks there.
-          if (h.point.y - y > 4.5 || h.distance > 45) continue;
+          if (h.point.y - y > 3 || h.distance > 30 || Math.hypot(h.point.x - x, h.point.z - z) > 1.3) continue;
           // Skip trees that are faded out because they stand between the camera and you.
           if (Math.hypot(x - cam.x, z - cam.z) < toMe - 2 && h.distance < toMe - 3 && Math.hypot(x - this.pos.x, z - this.pos.z) < 9) continue;
           ent = this.entities.wildTree(f, h.instanceId, WILD_TREES[f.kind], x, y, z); hitDist = h.distance;
@@ -493,7 +493,7 @@ export class Game {
       const fare = fareTo(c);
       if (P.count('coins') < fare) return this.ui.message(`The ride to ${c.name} is ${fare} coins and you have ${P.count('coins')}. Selling logs, fish or ore to any shop is the quickest way to earn it.`);
       P.remove('coins', fare);
-      this.ui.fade(() => { this.teleport(c.x + 2, c.z + 2); this.ui.message(`The carriage rolls into ${c.name}.`, 'good'); this.save(); });
+      this.ui.fade(() => { this.teleport(c.x + 2, c.z + 2); const tw = TOWNS.reduce((b, t) => (Math.hypot(t.x - c.x, t.z - c.z) < Math.hypot(b.x - c.x, b.z - c.z) ? t : b)); this.cam.yaw = Math.atan2(c.x - tw.x, c.z - tw.z); this.ui.message(`The carriage rolls into ${c.name}.`, 'good'); this.save(); });
     } }));
     choices.push({ label: 'I will walk', run: done });
     this.ui.dialog({ name, lines: [pick(['Where to? The horse knows every road.', 'Climb up if you have the coin. Beats walking.', 'Long way on foot. I can have you there before your boots are dry.']), `You have ${P.count('coins')} coins.`], choices });
@@ -641,6 +641,7 @@ export class Game {
     this.stopAll();
     this.combat = { m, ranged, magic, cd: 0 };
     m.target = this;
+    if (m.def.level > this.player.combat + 8 && this.warnedOf !== m) { this.warnedOf = m; this.ui.message(`The ${m.def.name.toLowerCase()} is level ${m.def.level} and you are level ${this.player.combat}. This will hurt. Tap the ground to back off.`); }
   }
 
   playerStats() {
@@ -749,7 +750,12 @@ export class Game {
     if (m.dead) return;
     const d = Math.hypot(m.x - this.pos.x, m.z - this.pos.z);
     const alive = this.player.d.hp > 0;
-    if (!m.target && m.def.aggro && alive && d < 7 && this.player.combat < m.def.level * 2 + 2 && Math.hypot(m.x - m.home.x, m.z - m.home.z) < 30) m.target = this;
+    // Roads are safe: nothing picks a fight with a traveller who keeps to the road.
+    if (!m.target && m.def.aggro && alive && d < 7 && this.player.combat < m.def.level * 2 + 2 && Math.hypot(m.x - m.home.x, m.z - m.home.z) < 30 && !isRoad(this.pos.x, this.pos.z)) {
+      m.target = this;
+      this.ui.message(`A ${m.def.name.toLowerCase()} (level ${m.def.level}) is coming for you. Fight, eat, or run for the road.`);
+    }
+    if (m.target && this.combat?.m !== m && this.combat !== m && isRoad(this.pos.x, this.pos.z)) { m.target = null; m.goal = { ...m.home }; return; }
     if (m.target && (!alive || Math.hypot(m.x - m.home.x, m.z - m.home.z) > 40 || d > 30)) { m.target = null; m.goal = { ...m.home }; }
     if (!m.target) return;
     const reach = 1.8 + (m.def.scale || 1) * 0.6;
@@ -764,8 +770,9 @@ export class Game {
     this.player.d.hp -= dmg;
     if (dmg && this.player.d.style === 'defence') { /* xp only from your hits */ }
     this.ui.hitsplat({ obj: this.me.root, model: { height: 2 } }, dmg, true);
+    if (dmg && this.player.d.hp > 0 && this.player.d.hp <= this.player.maxHp * 0.35 && !m.warned) { m.warned = true; this.ui.message('You are badly hurt. Eat something or get away.'); }
     if (dmg) this.me.hit?.();
-    if (!this.combat && this.player.d.flags.autoRetaliate !== false && alive && !this.path.length && !this.activity) this.attack(m);
+    if (!this.combat && this.player.d.flags.autoRetaliate !== false && alive && !this.path.length && !this.activity && m.def.level <= this.player.combat + 8) this.attack(m);
     if (this.player.d.hp <= 0) this.die();
   }
 
@@ -831,16 +838,19 @@ export class Game {
 
   // Solid things standing between the camera and you (a furnace, a wall, a boulder) turn to a faint
   // outline so you can always see and tap your character and the ground around them.
+  onRoad(x = this.pos.x, z = this.pos.z) { return isRoad(x, z); }
+
   ghostBlockers() {
+    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['dock', 'wall', 'fence', 'bridge', 'gatepost', 'banner', 'flowers', 'hay']));
     if ((this.ghostAt || 0) > this.time) return;
     this.ghostAt = this.time + 0.15;
-    if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.16, depthWrite: false }); this.ghosts = new Set(); }
+    if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.1, depthWrite: false }); this.ghosts = new Set(); }
     const cam = this.stage.camera.position, px = this.pos.x, pz = this.pos.z;
     const dx = px - cam.x, dz = pz - cam.z, len2 = dx * dx + dz * dz || 1;
     const now = new Set();
     for (const e of this.entities.list) {
       if (e.kind !== 'station' && e.kind !== 'building' && !(e.kind === 'node' && e.def.type !== 'fish')) continue;
-      if (Math.abs(e.x - px) > 30 || Math.abs(e.z - pz) > 30 || !e.obj.visible || e.wild) continue;
+      if (Math.abs(e.x - px) > 30 || Math.abs(e.z - pz) > 30 || !e.obj.visible || e.wild || FLAT_THINGS.has(e.def?.type)) continue;
       const t = ((e.x - cam.x) * dx + (e.z - cam.z) * dz) / len2;
       if (t < 0.05 || t > 0.97) continue;
       const off = Math.hypot(cam.x + dx * t - e.x, cam.z + dz * t - e.z);

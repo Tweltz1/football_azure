@@ -196,11 +196,11 @@ export function addSeeThrough(mat) {
           vec3 seg = stTarget - stCam; float L2 = dot(seg, seg);
           float t = clamp(dot(vStW - stCam, seg) / L2, 0.0, 1.0);
           float dl = length(vStW - (stCam + seg * t));
-          float fade = (1.0 - smoothstep(2.5, 6.0, dl)) * step(t, 0.93) * smoothstep(0.0, 0.05, t);
+          float fade = (1.0 - smoothstep(2.0, 4.5, dl)) * step(t, 0.93) * smoothstep(0.0, 0.05, t);
           fade = max(fade, 1.0 - smoothstep(4.0, 12.0, length(vStW - stCam)));
           vec2 q = floor(gl_FragCoord.xy);
           float dith = fract(q.x * 0.5 + q.y * 0.25 + fract(q.y * 0.5) * 0.5) ;
-          if (fade > 0.0 && dith < fade * 0.85) discard;
+          if (fade > 0.0 && dith < fade * 1.2) discard;
         }`);
   };
   mat.customProgramCacheKey = () => 'seethrough';

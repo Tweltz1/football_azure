@@ -87,7 +87,7 @@ export class Stage {
     // Moon: opposite side of the sky, cool and soft.
     this.lightDir = night > 0.5 ? sunVector(38, az + 180) : this.sunDir;
     const moon = THREE.MathUtils.smoothstep(night, 0.5, 0.9);
-    const sunI = 3.2 * dayAmt * (1 - weather * 0.45);
+    const sunI = 3.2 * dayAmt * (1 - weather * 0.2);
     this.sun.intensity = night > 0.5 ? 0.9 * moon * (1 - weather * 0.6) : sunI;
     if (night > 0.5) this.sun.color.setRGB(0.62, 0.74, 1.0);
     else this.sun.color.setRGB(1, 0.94 - warm * 0.28, 0.85 - warm * 0.5);
@@ -96,7 +96,7 @@ export class Stage {
     this.hemi.groundColor.setRGB(lerp(0.1, 0.3, dayAmt), lerp(0.12, 0.34, dayAmt), lerp(0.16, 0.2, dayAmt));
     const fogDay = new THREE.Color(0xa9c2d2).lerp(new THREE.Color(0xe0a878), warm * 0.7).lerp(new THREE.Color(0x9aa3a8), weather);
     this.fog.color.copy(fogDay).lerp(new THREE.Color(0x1a2a46), night);
-    this.fog.density = 0.00035 + weather * 0.0012 + night * 0.00015;
+    this.fog.density = 0.00035 + weather * 0.0006 + night * 0.00015;
     this.renderer.toneMappingExposure = 0.5 + night * 0.35;
     this.sky.visible = night < 0.97;
     this.scene.background = this.nightSky;

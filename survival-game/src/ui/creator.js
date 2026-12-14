@@ -39,14 +39,14 @@ export function openCreator(game, opts) {
     document.body.classList.add('creating');
 
     const input = el('input', { type: 'text', maxlength: '16', placeholder: 'User name', autocomplete: 'off', autocapitalize: 'words', value: opts.name || '' });
-    const state = el('p', { class: 'c-note' }, '3 to 16 letters or numbers. Other players will see it.');
+    const state = el('p', { class: 'c-note' }, '3 to 16 letters, numbers or spaces. Other players will see it.');
     let checked = null, timer = null, seq = 0;
     const say = (t, kind) => { state.textContent = t; state.className = 'c-note' + (kind ? ' ' + kind : ''); };
     const verify = async () => {
       const name = input.value.trim().replace(/\s+/g, ' ');
       checked = null;
       const bad = nameProblem(name);
-      if (bad) return say(name.length ? bad : '3 to 16 letters or numbers. Other players will see it.', name.length >= 3 ? 'bad' : '');
+      if (bad) return say(name.length ? bad : '3 to 16 letters, numbers or spaces. Other players will see it.', name.length >= 3 ? 'bad' : '');
       if (name.toLowerCase() === (opts.name || '').toLowerCase()) { checked = name; return say('This is your name now.', 'good'); }
       say('Checking...');
       const mine = ++seq;

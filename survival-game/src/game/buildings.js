@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mat } from './models.js';
+import { mulberry32 } from '../world/noise.js';
 import { surface, rockGeometry } from '../world/surfaces.js';
 
 function roofGeo(w, d, h) {
@@ -52,6 +53,24 @@ function house({ w = 6, d = 8, h = 3.2, wall = 0x6b4a32, roof = 0x3d3936, trim =
   }
   shadowAll(g);
   return { group: g, w: w + 0.6, d: d + 0.6 };
+}
+
+// Faceted block: a box with its corners and edges pulled in, flat shaded.
+const lumpCache = new Map();
+function lumpGeo(w, h, d) {
+  const key = `${w.toFixed(2)},${h.toFixed(2)},${d.toFixed(2)}`;
+  if (lumpCache.has(key)) return lumpCache.get(key);
+  let g = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
+  const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    const len = Math.hypot(x / (w / 2), y / (h / 2), z / (d / 2)) || 1;
+    const s2 = 1 + (1 / len - 1) * 0.3;
+    P.setXYZ(i, x * s2, y * s2, z * s2);
+  }
+  g = g.toNonIndexed(); g.computeVertexNormals();
+  lumpCache.set(key, g);
+  return g;
 }
 
 export function buildingModel(b) {
@@ -127,6 +146,39 @@ export function buildingModel(b) {
       for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const h = 2 + (i * 37 % 5); g.add(M(new THREE.BoxGeometry(1.2, h, 1.2), b.name ? 0x2a2220 : 0xb07a4a, [Math.cos(a) * 9, h / 2, Math.sin(a) * 9])); }
       g.add(M(new THREE.CylinderGeometry(4, 4.4, 0.6, 8), b.name ? 0x2a2220 : 0xb88a5a, [0, 0.3, 0]));
       shadowAll(g); return { group: g, w: 0, d: 0 };
+    }
+    case 'wall': {
+      // A length of low dry-stone wall: a few big faceted blocks, no two quite alike.
+      const g = new THREE.Group();
+      const rnd = mulberry32(Math.round((b.x * 13 + b.z * 7) * 10) >>> 0);
+      const cols = [0x8c8a84, 0x7e7c78, 0x99968e, 0x858078];
+      let z = -6;
+      while (z < 6) {
+        const L = 1.8 + rnd() * 1.6, h = 1.75 + rnd() * 0.45;
+        const m = new THREE.Mesh(lumpGeo(1.35, h, Math.min(L, 6 - z) + 0.12), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95 }));
+        m.position.set((rnd() - 0.5) * 0.1, h / 2 - 0.05, z + Math.min(L, 6 - z) / 2); m.rotation.y = (rnd() - 0.5) * 0.06; g.add(m);
+        if (rnd() < 0.55) { const c2 = new THREE.Mesh(lumpGeo(1.0, 0.45, 1.0 + rnd() * 0.6), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95 })); c2.position.set(0, h + 0.1, z + L / 2); g.add(c2); }
+        z += L;
+      }
+      shadowAll(g); return { group: g, w: 1.5, d: 12 };
+    }
+    case 'gatepost': {
+      const g = new THREE.Group();
+      const st = mat(0x8a8780, { rough: 0.95 }), cap = mat(0x6f6c66, { rough: 0.95 });
+      const p1 = new THREE.Mesh(lumpGeo(2.2, 4.4, 2.2), st); p1.position.y = 2.2; g.add(p1);
+      const p2 = new THREE.Mesh(lumpGeo(2.6, 0.6, 2.6), cap); p2.position.y = 4.5; g.add(p2);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.4, 5), mat(0x4a3828)); pole.position.y = 6; g.add(pole);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 1.5), mat(b.color || 0x2f5fa8)); flag.position.set(0, 6.6, 0.8); g.add(flag);
+      shadowAll(g); return { group: g, w: 2.4, d: 2.4 };
+    }
+    case 'banner': {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6), mat(0x4a3828)); pole.position.y = 2.6; g.add(pole);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.07), mat(0x4a3828)); arm.position.set(0.55, 4.9, 0); g.add(arm);
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.9, 0.04), mat(b.color || 0x2f5fa8)); cloth.position.set(0.6, 3.9, 0); g.add(cloth);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.5, 3), mat(b.color || 0x2f5fa8)); tip.rotation.set(Math.PI, 0, 0); tip.scale.set(1.05, 1, 0.08); tip.position.set(0.6, 2.72, 0); g.add(tip);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.22, 0.05), mat(0xe8d8a0)); band.position.set(0.6, 4.3, 0); g.add(band);
+      shadowAll(g); return { group: g, w: 0.4, d: 0.4 };
     }
     case 'fence': {
       const g = new THREE.Group(), wood = surface('bark', 0x5a4632);
