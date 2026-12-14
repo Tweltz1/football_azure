@@ -181,7 +181,7 @@ export class UI {
     const dot = (x, z, c, r2 = 3) => { const [u, w] = toMini(x, z); if (u < 0 || w < 0 || u > 192 || w > 192) return; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(u, w, r2, 0, 7); ctx.fill(); };
     for (const e of g.entities.list) {
       if (Math.abs(e.x - g.pos.x) > 75 || Math.abs(e.z - g.pos.z) > 75) continue;
-      if (e.kind === 'npc') dot(e.x, e.z, e.def.bank ? '#f0d060' : '#f2f2f2', 3);
+      if (e.kind === 'npc') dot(e.x, e.z, e.def.inn ? '#f0d060' : '#f2f2f2', 3);
       else if (e.kind === 'monster' && !e.dead) dot(e.x, e.z, '#e05040', 2.5);
     }
     for (const gi of g.groundItems) dot(gi.x, gi.z, '#ff4fd8', 2);
@@ -233,7 +233,7 @@ export class UI {
       if (i !== this.useItem?.slot) return this.game.combine(a, s.id);
       return;
     }
-    if (this.bankOpen) return p.deposit(i, true);
+    if (this.bankOpen) { const err = p.deposit(i, true); if (err) this.message(err); return; }
     if (this.shopOpen) return this.sell(i);
     const it = item(s.id);
     if (it.food) return this.game.eat(i);
@@ -473,9 +473,9 @@ export class UI {
       cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.contextMenu(e.clientX, e.clientY, [1, 5, 10, 'All'].map((n) => ({ label: `Take ${n}`, run: () => p.withdraw(id, n === 'All' ? p.d.bank[id] : n) }))); });
       grid.append(cell);
     }
-    if (!ids.length) grid.append(h('div', { class: 'muted pad' }, 'Your bank is empty. Tap items in your pack to store them.'));
-    this.modal.append(h('div', { class: 'sheet' }, h('div', { class: 'sheet-head' }, h('span', {}, 'Bank'), h('span', {},
-      h('button', { class: 'chip', onclick: () => p.depositAll() }, 'Store all'), h('button', { class: 'chip', onclick: () => this.closeModal() }, 'Close'))),
+    if (!ids.length) grid.append(h('div', { class: 'muted pad' }, 'Your hearth chest is empty. Tap items in your pack to put them in. Every inn\'s chest opens onto the same store.'));
+    this.modal.append(h('div', { class: 'sheet' }, h('div', { class: 'sheet-head' }, h('span', {}, `Hearth chest  ${ids.length}/${p.chestSize()}`), h('span', {},
+      h('button', { class: 'chip', onclick: () => { const err = p.depositAll(); if (err) this.message(err); } }, 'Store all'), h('button', { class: 'chip', onclick: () => this.closeModal() }, 'Close'))),
     h('div', { class: 'muted small pad' }, 'Tap to take one. Hold for more. Tap your pack to store.'), grid));
     this.modal.className = 'modal side';
   }

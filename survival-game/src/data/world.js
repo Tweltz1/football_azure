@@ -15,11 +15,10 @@ export const TOWNS = [
 ];
 
 // Buildings: type decides model + what you can do there.
-// cabin | inn | chapel | bank | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
+// cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
 export const BUILDINGS = [
   // Brookhollow
   { type: 'inn', x: 312, z: 8, rot: 0.2, name: 'The Still Water Inn', range: true },
-  { type: 'bank', x: 350, z: 0, rot: -0.1 },
   { type: 'shop', x: 334, z: -4, rot: -0.1, shop: 'brook_store', name: "Tobin's Supplies" },
   { type: 'chapel', x: 338, z: 32, rot: -Math.PI / 2 + 0.1 },
   { type: 'cabin', x: 350, z: 46, rot: 1.4 },
@@ -31,7 +30,6 @@ export const BUILDINGS = [
   { type: 'dock', x: 8, z: 192, rot: 0, len: 22 },
   { type: 'tent', x: 18, z: 206, rot: 0.4 },
   // Harlow
-  { type: 'bank', x: 1960, z: 130, rot: 0 },
   { type: 'inn', x: 1925, z: 160, rot: Math.PI, name: 'The Golden Sheaf', range: true },
   { type: 'shop', x: 1985, z: 165, rot: Math.PI, shop: 'harlow_arms', name: 'Harlow Arms' },
   { type: 'shop', x: 2005, z: 135, rot: -Math.PI / 2, shop: 'harlow_general', name: 'Market Stall' },
@@ -41,14 +39,12 @@ export const BUILDINGS = [
   { type: 'cabin', x: 1890, z: 190, rot: 0.5 }, { type: 'cabin', x: 2025, z: 95, rot: 2.2 }, { type: 'cabin', x: 2040, z: 180, rot: 1.6 },
   { type: 'cabin', x: 1880, z: 140, rot: 1.2 }, { type: 'cabin', x: 1990, z: 90, rot: 2.9 },
   // Cragholt
-  { type: 'bank', x: 160, z: -2035, rot: 0 },
   { type: 'smithy', x: 130, z: -2070, rot: 0.6 },
   { type: 'inn', x: 175, z: -2075, rot: Math.PI, name: 'The Cold Anvil', range: true },
   { type: 'shop', x: 120, z: -2030, rot: 0.3, shop: 'crag_mining', name: 'Pick and Lamp' },
   { type: 'cabin', x: 190, z: -2030, rot: 2.0, roof: 0x2f3a3d }, { type: 'cabin', x: 100, z: -2060, rot: 1.0, roof: 0x2f3a3d },
   { type: 'tower', x: 210, z: -2100, rot: 0 },
   // Gullport
-  { type: 'bank', x: 270, z: 2400, rot: Math.PI },
   { type: 'inn', x: 230, z: 2395, rot: Math.PI, name: 'The Gull and Anchor', range: true },
   { type: 'shop', x: 295, z: 2410, rot: -Math.PI / 2, shop: 'gull_fish', name: 'Nets and Hooks' },
   { type: 'shop', x: 210, z: 2420, rot: Math.PI / 2, shop: 'gull_craft', name: 'Sailmaker' },
@@ -59,18 +55,18 @@ export const BUILDINGS = [
   { type: 'cabin', x: 190, z: 2380, rot: 0.2 }, { type: 'cabin', x: 320, z: 2420, rot: 1.7 },
   // Mirewatch
   { type: 'hut', x: -2040, z: 440, rot: 0.3 }, { type: 'hut', x: -2070, z: 470, rot: 2.1 }, { type: 'hut', x: -2020, z: 475, rot: 4.0 },
-  { type: 'bank', x: -2060, z: 425, rot: 0.5 },
+  { type: 'inn', x: -2060, z: 425, rot: 0.5, small: true, name: 'The Sunken Lantern' },
   { type: 'shop', x: -2080, z: 445, rot: 1.2, shop: 'mire_herbs', name: 'Root and Reed' },
   { type: 'hut', x: -2350, z: 650, rot: 1.0, name: "Witch's hut", locked: 'witch_key' },
   // Dustwell
   { type: 'tent', x: 2240, z: 2190, rot: 0.2 }, { type: 'tent', x: 2265, z: 2210, rot: 2.2 }, { type: 'tent', x: 2230, z: 2225, rot: 4.0 },
-  { type: 'bank', x: 2275, z: 2180, rot: 3.6 },
+  { type: 'inn', x: 2275, z: 2180, rot: 3.6, small: true, name: 'The Last Well' },
   { type: 'shop', x: 2215, z: 2195, rot: 1.0, shop: 'dust_trader', name: 'Dustwell Trader' },
   { type: 'smithy', x: 2290, z: 2220, rot: 3.0 },
   { type: 'ruin', x: 2450, z: 2050, rot: 0.4 },
   // Emberwatch
   { type: 'fort', x: -2150, z: -2150, rot: 0.2 },
-  { type: 'bank', x: -2135, z: -2135, rot: 0.2 },
+  { type: 'inn', x: -2135, z: -2135, rot: 0.2, small: true, name: 'The Cinder Bunk' },
   { type: 'smithy', x: -2170, z: -2130, rot: 0.2 },
   { type: 'ruin', x: -2450, z: -2420, rot: 1.0, name: 'Throne of Ash' },
 ];
@@ -84,31 +80,31 @@ export const NPCS = [
   { id: 'tobin', name: 'Tobin', x: 334, z: 2, look: { shirt: 0x4a6a3a }, shop: 'brook_store', talk: ['Tools, food and odds and ends.'] },
   { id: 'bram', name: 'Bram', x: 250, z: -60, look: { shirt: 0x6a2a2a, hair: 0x3a2a1a }, talk: ['Oaks grow thick up on the east ridge.'] },
   { id: 'wren', name: 'Wren', x: 372, z: 26, look: { shirt: 0x3a3a3a, hair: 0x2a1a10 }, talk: ['Bring me copper and tin and I will show you the anvil.'] },
-  { id: 'banker_b', name: 'Banker', x: 350, z: 6, bank: true, look: { shirt: 0x2a3a5a }, talk: ['Your things are safe with us.'] },
+  { id: 'inn_b', name: 'Hal', x: 311.2, z: 16.1, inn: true, chest: [308.8, 15.5, 0.2], look: { shirt: 0x7a3a2a } },
   { id: 'cyrus', name: 'Mayor Cyrus', x: 1950, z: 160, look: { shirt: 0x6a2a4a, hair: 0x9a9a9a }, talk: ['Harlow feeds the whole valley.'] },
   { id: 'nell', name: 'Farmer Nell', x: 2050, z: 250, look: { shirt: 0x8a7a3a, hair: 0xc08040 }, talk: ['The mill has not turned all season.'] },
   { id: 'dorran', name: 'Dorran', x: 1985, z: 172, shop: 'harlow_arms', look: { shirt: 0x5a5a5a }, talk: ['Steel and leather, fairly priced.'] },
   { id: 'lise', name: 'Lise', x: 2005, z: 142, shop: 'harlow_general', look: { shirt: 0x3a7a6a }, talk: ['Fresh bread, fresh rumors.'] },
   { id: 'captain_roe', name: 'Captain Roe', x: 1900, z: 120, look: { shirt: 0x2a3a6a, hair: 0x3a2a1a }, talk: ['The roads are not safe since the bandits came.'] },
-  { id: 'banker_h', name: 'Banker', x: 1960, z: 136, bank: true, look: { shirt: 0x2a3a5a } },
+  { id: 'inn_h', name: 'Mabel', x: 1927.4, z: 152.2, inn: true, chest: [1929.6, 153.3, Math.PI], look: { shirt: 0x5a6a3a } },
   { id: 'greta', name: 'Foreman Greta', x: 140, z: -2045, look: { shirt: 0x7a5a2a, hair: 0x8a3a1a }, talk: ['Mind the trolls in the lower quarry.'] },
   { id: 'osk', name: 'Osk', x: 120, z: -2024, shop: 'crag_mining', look: { shirt: 0x4a4a3a } },
   { id: 'ivo', name: 'Ivo the Sick', x: 102, z: -2054, look: { shirt: 0x6a6a5a, hair: 0x5a4a3a }, talk: ['*cough* ... the mine air ... *cough*'] },
   { id: 'sage_tamsin', name: 'Sage Tamsin', x: 212, z: -2092, look: { shirt: 0x3a4a7a, hair: 0xe0e0e0 }, talk: ['The stars fall where they please.'] },
-  { id: 'banker_c', name: 'Banker', x: 160, z: -2029, bank: true, look: { shirt: 0x2a3a5a } },
+  { id: 'inn_c', name: 'Brannoc', x: 177.4, z: -2082.8, inn: true, chest: [179.6, -2081.7, Math.PI], look: { shirt: 0x4a4a5a } },
   { id: 'harbormaster', name: 'Harbormaster Vane', x: 255, z: 2440, look: { shirt: 0x1a2a4a, hair: 0x5a5a5a }, talk: ['Ships come and go. Mostly go.'] },
   { id: 'maeve', name: 'Maeve', x: 295, z: 2416, shop: 'gull_fish', look: { shirt: 0x3a6a8a } },
   { id: 'jory', name: 'Jory', x: 210, z: 2426, shop: 'gull_craft', look: { shirt: 0x8a6a4a } },
   { id: 'keeper_ash', name: 'Keeper Lund', x: 415, z: 2512, look: { shirt: 0x4a4a4a, hair: 0xc0c0c0 }, talk: ['The light has never gone out. Not once.'] },
-  { id: 'banker_g', name: 'Banker', x: 270, z: 2394, bank: true, look: { shirt: 0x2a3a5a } },
+  { id: 'inn_g', name: 'Odette', x: 232.4, z: 2387.2, inn: true, chest: [234.6, 2388.3, Math.PI], look: { shirt: 0x2a4a6a } },
   { id: 'fen', name: 'Fen', x: -2045, z: 455, look: { shirt: 0x3a4a2a, hair: 0x2a2a1a }, talk: ['Keep to the boardwalks if you value your boots.'] },
   { id: 'old_moss', name: 'Old Moss', x: -2080, z: 452, shop: 'mire_herbs', look: { shirt: 0x5a6a3a, hair: 0xb0b0a0 } },
-  { id: 'banker_m', name: 'Banker', x: -2060, z: 431, bank: true, look: { shirt: 0x2a3a5a } },
+  { id: 'inn_m', name: 'Tilly', x: -2059.1, z: 431.7, inn: true, chest: [-2060.5, 431.2, 0.5], look: { shirt: 0x4a5a3a } },
   { id: 'sela', name: 'Sela', x: 2245, z: 2200, look: { shirt: 0xb07a4a, hair: 0x1a1a1a }, talk: ['The canyons hide old things.'] },
   { id: 'hakim', name: 'Hakim', x: 2215, z: 2201, shop: 'dust_trader', look: { shirt: 0x8a4a2a } },
-  { id: 'banker_d', name: 'Banker', x: 2275, z: 2186, bank: true, look: { shirt: 0x2a3a5a } },
+  { id: 'inn_d', name: 'Rasa', x: 2274.4, z: 2173.3, inn: true, chest: [2275.7, 2173.8, 3.6], look: { shirt: 0x9a5a2a } },
   { id: 'commander', name: 'Commander Thane', x: -2145, z: -2145, look: { shirt: 0x5a1a1a, hair: 0x4a4a4a }, talk: ['Hold the wall. Always hold the wall.'] },
-  { id: 'banker_e', name: 'Banker', x: -2135, z: -2129, bank: true, look: { shirt: 0x2a3a5a } },
+  { id: 'inn_e', name: 'Quartermaster Ide', x: -2136.1, z: -2128.3, inn: true, chest: [-2137.3, -2129.2, 0.2], look: { shirt: 0x5a2a2a } },
 ];
 
 // Resource clusters. kind ids match data in game/resources.js.

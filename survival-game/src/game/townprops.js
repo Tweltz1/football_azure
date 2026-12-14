@@ -119,7 +119,7 @@ function fence(L, w, d) {
   }
 }
 
-const FOOT = { cabin: 6, inn: 8.5, bank: 7, shop: 5.5, smithy: 6.5, chapel: 8.5, mill: 5.5, tower: 4, lighthouse: 4, hut: 4, tent: 3.5, fort: 0, ruin: 10 };
+const FOOT = { cabin: 6, inn: 8.5, small: 7, shop: 5.5, smithy: 6.5, chapel: 8.5, mill: 5.5, tower: 4, lighthouse: 4, hut: 4, tent: 3.5, fort: 0, ruin: 10 };
 
 const TOWN_KIT = {
   brookhollow: { extra: ['barrel', 'crate', 'woodpile', 'flowers', 'bench'], stalls: 2, gardens: 3 },
@@ -137,7 +137,7 @@ export function dressTowns(ent, towns, buildings) {
     const kit = TOWN_KIT[t.id] || TOWN_KIT.brookhollow;
     const r = mulberry32(Math.round(t.x * 7 + t.z * 13));
     const parts = [];
-    const occ = buildings.filter((b) => Math.hypot(b.x - t.x, b.z - t.z) < 160 && b.type !== 'dock').map((b) => ({ x: b.x, z: b.z, r: FOOT[b.type] || 6 }));
+    const occ = buildings.filter((b) => Math.hypot(b.x - t.x, b.z - t.z) < 160 && b.type !== 'dock').map((b) => ({ x: b.x, z: b.z, r: (b.small ? FOOT.small : FOOT[b.type]) || 6 }));
     for (const n of ent.list) if (n.kind !== 'building' && Math.hypot(n.x - t.x, n.z - t.z) < 160) occ.push({ x: n.x, z: n.z, r: 2.5 });
     const free = (x, z, r) => occ.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r);
     const place = (kind, x, z, ry, block = 1.2, extra) => {

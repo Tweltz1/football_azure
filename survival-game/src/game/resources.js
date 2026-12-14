@@ -43,6 +43,7 @@ export const RES = {
   campfire: { type: 'station', name: 'Campfire', action: 'Cook' },
   range: { type: 'station', name: 'Cooking range', action: 'Cook' },
   spinning_wheel: { type: 'station', name: 'Spinning wheel', action: 'Spin' },
+  hearth_chest: { type: 'station', name: 'Hearth chest', action: 'Open' },
   tanner: { type: 'station', name: 'Tanning rack', action: 'Tan' },
   meteor: { type: 'station', name: 'Meteor crater', action: 'Search' },
 };
@@ -121,6 +122,17 @@ function stationModel(kind) {
   } else if (kind === 'spinning_wheel') {
     add(new THREE.BoxGeometry(1.2, 0.15, 0.4), 0x6a4a2a, [0, 0.5, 0]);
     add(new THREE.TorusGeometry(0.5, 0.05, 5, 16), 0x6a4a2a, [0.2, 1.05, 0]);
+  } else if (kind === 'hearth_chest') {
+    // A heavy oak chest with iron bands and a warm ember set in the lid: every one in the land opens onto the same store.
+    add(new THREE.BoxGeometry(1.5, 0.75, 0.9), 0x6a4426, [0, 0.42, 0]);
+    add(new THREE.CylinderGeometry(0.45, 0.45, 1.5, 10, 1, false, 0, Math.PI), 0x5e3b20, [0, 0.8, 0]).rotation.z = Math.PI / 2;
+    for (const x of [-0.55, 0.55]) {
+      add(new THREE.BoxGeometry(0.1, 0.78, 0.94), 0x2e2e32, [x, 0.42, 0], { metal: 0.7, rough: 0.45 });
+      add(new THREE.CylinderGeometry(0.47, 0.47, 0.1, 10, 1, false, 0, Math.PI), 0x2e2e32, [x, 0.8, 0], { metal: 0.7, rough: 0.45 }).rotation.z = Math.PI / 2;
+    }
+    add(new THREE.BoxGeometry(0.22, 0.26, 0.06), 0x2e2e32, [0, 0.62, 0.47], { metal: 0.7, rough: 0.45 });
+    add(new THREE.OctahedronGeometry(0.13, 0), 0xff8a3a, [0, 1.3, 0], { emissive: 2.2 });
+    const glow = new THREE.PointLight(0xff8a3a, 2.5, 5, 2); glow.position.set(0, 1.5, 0.3); g.add(glow);
   } else if (kind === 'tanner') {
     add(new THREE.BoxGeometry(0.1, 1.8, 0.1), 0x5a3a22, [-0.8, 0.9, 0]); add(new THREE.BoxGeometry(0.1, 1.8, 0.1), 0x5a3a22, [0.8, 0.9, 0]);
     add(new THREE.BoxGeometry(1.5, 1.2, 0.05), 0xa0784a, [0, 1.0, 0]);
