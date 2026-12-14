@@ -3,6 +3,7 @@ import { UI } from './ui/ui.js';
 import { Game } from './game/game.js';
 import { Account } from './net/account.js';
 import { titleScreen } from './ui/signin.js';
+import { attachAudio } from './audio/hooks.js';
 
 const params = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -18,6 +19,7 @@ async function start() {
   window.game = game;
   await game.init(progress);
   ui.attach(game);
+  if (!params.has('shot')) attachAudio(game);
   if (params.has('at')) { const [x, z] = params.get('at').split(',').map(Number); game.teleport(x, z); }
   if (params.has('hour')) game.player.d.flags.hour = +params.get('hour');
   if (params.has('yaw')) game.cam.yaw = +params.get('yaw');
