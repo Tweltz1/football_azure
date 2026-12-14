@@ -63,6 +63,8 @@ try {
   await page.locator('#pa-feedback-text').waitFor({ state: 'visible', timeout: 5000 });
   await page.locator('button[role=radio]', { hasText: 'Problem' }).click();
   await page.fill('#pa-feedback-text', `[Live check] Test problem from the feedback live check ${stamp}. Safe to ignore.`);
+  // The league list arrives a moment after the page opens.
+  await page.locator(`#pa-feedback-league option[value="${leagueId}"]`).waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
   const options = await page.locator('#pa-feedback-league option').allTextContents();
   check('league list has the test league', options.some((o) => o.includes(`QA feedback check ${stamp}`)), `${options.length} options`);
   await page.selectOption('#pa-feedback-league', leagueId);
