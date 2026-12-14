@@ -38,3 +38,15 @@ jobs:
             echo "== storage buckets (public = anyone with the file path can download)"
             q "$ref" "select id, public, coalesce(file_size_limit::text,''), (select count(*) from storage.objects o where o.bucket_id=b.id) as files from storage.buckets b order by 1"
           done
+      - name: What a stranger sees on the demo playoff league (field names and yes/no only)
+        env:
+          HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          body=$(curl -sS "https://$HOBBY.supabase.co/functions/v1/api/playoff/rcd9bwnzbd28" -H 'Origin: https://hood-league.com')
+          echo "$body" | jq -r '"guest view: \(.guest)", "top-level fields: \(keys|join(","))",
+            "venmo set: \((.venmo // "") != "")", "venmo has Weltzin: \((.venmo // "")|test("eltzin"))",
+            "joinCode shown: \((.joinCode // "") != "")",
+            "organizer name set: \((.commissionerName // "") != ""), has Weltzin: \((.commissionerName // "")|test("eltzin"))",
+            "teams: \(.teams|length), with owner names: \([.teams[]|select((.ownerName // "") != "")]|length), names with a space (first+last?): \([.teams[]|select((.ownerName // "")|test(" "))]|length), owner names with Weltzin: \([.teams[]|select((.ownerName // "")|test("eltzin"))]|length), team names with Weltzin: \([.teams[]|select(.name|test("eltzin"))]|length)",
+            "chat lines: \(.chat|length), distinct chat names: \([.chat[].name]|unique|length), chat names with a space: \([.chat[].name|select(test(" "))]|unique|length)",
+            "any @ anywhere: \(tostring|test("[A-Za-z0-9._-]+@[A-Za-z0-9-]+\\."))"'
