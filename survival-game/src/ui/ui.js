@@ -6,6 +6,7 @@ import { guideFor, HOW } from '../data/guide.js';
 import { QUESTS, QUEST, DIFF } from '../data/quests.js';
 import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS } from '../data/world.js';
 import { MONSTERS } from '../data/monsters.js';
+import { WAYSTONES, DEEPWAY } from '../data/travel.js';
 import { REGIONS, ROADS } from '../world/heightfield.js';
 import { samplePatch, patchGeometry } from '../world/terrain.js';
 import { itemIcon } from '../game/models.js';
@@ -656,7 +657,7 @@ export class UI {
 }
 
 // ----- Map icons -----
-const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['quest', 'Quest'], ['boss', 'Boss']];
+const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['quest', 'Quest'], ['boss', 'Boss']];
 
 function mapMarks() {
   const out = [];
@@ -666,10 +667,12 @@ function mapMarks() {
     if (b.type === 'shop') out.push({ kind: 'shop', x: b.x, z: b.z, name: b.name });
     if (b.type === 'dock') out.push({ kind: 'dock', x: b.x, z: b.z, name: 'Dock' });
   }
+  for (const w of WAYSTONES) out.push({ kind: 'waystone', x: w.x, z: w.z, name: w.name + ' waystone' });
+  for (const d of DEEPWAY) out.push({ kind: 'cart', x: d.x, z: d.z, name: d.name + ' deepway' });
   const givers = new Set(QUESTS.map((q) => q.start || q.steps?.[0]?.npc).filter(Boolean));
   for (const n of NPCS) if (givers.has(n.id)) out.push({ kind: 'quest', x: n.x, z: n.z + 3, name: n.name });
   for (const sp of SPAWNS) { const d = MONSTERS[sp.m]; if (d?.boss) out.push({ kind: 'boss', x: sp.x, z: sp.z, name: d.name }); }
-  const order = { dock: 0, shop: 1, chest: 2, quest: 3, boss: 4, town: 5 };
+  const order = { dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
@@ -693,6 +696,11 @@ function mapIcon(c, kind, x, y, s) {
   } else if (kind === 'boss') {
     disc('#b8402e'); c.fillStyle = '#f6efe0'; c.beginPath(); c.arc(0, -s * 0.08, s * 0.36, 0, 7); c.fill(); c.fillRect(-s * 0.2, s * 0.12, s * 0.4, s * 0.25);
     c.fillStyle = '#b8402e'; c.beginPath(); c.arc(-s * 0.14, -s * 0.08, s * 0.1, 0, 7); c.arc(s * 0.14, -s * 0.08, s * 0.1, 0, 7); c.fill();
+  } else if (kind === 'waystone') {
+    c.fillStyle = '#8a857c'; c.beginPath(); c.moveTo(-s * 0.32, s * 0.7); c.lineTo(-s * 0.22, -s * 0.5); c.lineTo(0, -s * 0.8); c.lineTo(s * 0.22, -s * 0.5); c.lineTo(s * 0.32, s * 0.7); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#5ff0e0'; c.beginPath(); c.arc(0, -s * 0.1, s * 0.15, 0, 7); c.fill();
+  } else if (kind === 'cart') {
+    disc('#3a3430'); c.fillStyle = '#c8955a'; c.fillRect(-s * 0.4, -s * 0.25, s * 0.8, s * 0.38); c.fillStyle = '#e8e2d6'; c.beginPath(); c.arc(-s * 0.22, s * 0.25, s * 0.12, 0, 7); c.arc(s * 0.22, s * 0.25, s * 0.12, 0, 7); c.fill();
   } else if (kind === 'goal') {
     c.rotate(Math.PI / 4); c.fillStyle = '#ffc640'; c.lineWidth = 2; c.fillRect(-s * 0.5, -s * 0.5, s, s); c.strokeRect(-s * 0.5, -s * 0.5, s, s);
   } else if (kind === 'you') {

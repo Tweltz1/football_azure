@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS } from '../data/world.js';
+import { WAYSTONES, DEEPWAY } from '../data/travel.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RES, buildResourceModel } from './resources.js';
 import { buildingModel } from './buildings.js';
@@ -93,6 +94,8 @@ export class Entities {
       if (n.chest) this.#station('hearth_chest', n.chest[0], n.chest[1]).obj.rotation.y = n.chest[2] || 0;
     }
     // Creatures
+    for (const w of WAYSTONES) { const e = this.#station('waystone', w.x, w.z); e.travel = w; e.name = `${w.name} waystone`; }
+    for (const d of DEEPWAY) { const e = this.#station('deepway', d.x, d.z); e.travel = d; e.name = `${d.name} deepway`; }
     for (const sp of SPAWNS) {
       const def = MONSTERS[sp.m];
       for (let k = 0; k < sp.n; k++) {

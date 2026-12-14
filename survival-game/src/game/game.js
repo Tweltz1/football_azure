@@ -19,6 +19,7 @@ import { item, TIERS, SPELLS } from '../data/items.js';
 import { PEOPLE, INNKEEPER, ABOUT, pick } from '../data/dialogue.js';
 import { Tutorial } from './tutorial.js';
 import { TRAVEL } from '../data/questRewards.js';
+import { WAYSTONES, DEEPWAY, WAYSTONE_SPARKS, DEEPWAY_FARE } from '../data/travel.js';
 import { QUESTS } from '../data/quests.js';
 import { MONSTERS } from '../data/monsters.js';
 import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
@@ -266,7 +267,7 @@ export class Game {
         const d = ent.def;
         const verb = d.type === 'tree' ? 'Chop' : d.type === 'rock' ? 'Mine' : d.type === 'fish' ? d.action : (d.verb || 'Pick');
         o.push({ label: `${verb} ${d.type === 'fish' ? '' : n}`.trim(), run: () => this.goDo(ent) });
-      } else if (ent.kind === 'station') o.push({ label: ent.res === 'hearth_chest' ? 'Open hearth chest' : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
+      } else if (ent.kind === 'station') o.push({ label: ent.res === 'hearth_chest' ? 'Open hearth chest' : ent.res === 'waystone' ? `Touch the ${n.toLowerCase()}` : ent.res === 'deepway' ? `Ride the ${n.toLowerCase()}` : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
       else if (ent.kind === 'npc') {
         o.push({ label: `Talk to ${n}`, run: () => this.goDo(ent, { talk: true }) });
         if (ent.def.inn) o.push({ label: 'Hearth chest', run: () => this.goDo(ent, { bank: true }) });
@@ -398,6 +399,8 @@ export class Game {
     const P = this.player;
     const kind = ent.kind === 'fire' ? 'campfire' : ent.res;
     if (kind === 'hearth_chest') return this.ui.openBank();
+    if (kind === 'waystone') return this.waystone(ent);
+    if (kind === 'deepway') return this.deepway(ent);
     let opts = [];
     if (kind === 'campfire' || kind === 'range') opts = cookOptions(P);
     else if (kind === 'furnace') opts = smeltOptions(P);
@@ -410,6 +413,41 @@ export class Game {
       const act = makeActivity(this, ent, { recipe: r, count: n });
       if (act) this.startActivity(act, ent);
     });
+  }
+
+  // Waystones: touch to attune; step between attuned stones for sparks.
+  waystone(ent) {
+    const P = this.player, f = P.d.flags, here = ent.travel;
+    f.waystones ||= [];
+    if (!f.waystones.includes(here.id)) {
+      f.waystones.push(here.id);
+      P.addXp('magic', 40);
+      this.ui.message(`The rune flares as you touch it. You can now step to ${here.name} from any waystone you know.`, 'good');
+      this.save();
+    }
+    const known = WAYSTONES.filter((w) => w.id !== here.id && f.waystones.includes(w.id));
+    const sparks = P.count('sparks');
+    const lines = [known.length ? `Step to another stone you know. Each step costs ${WAYSTONE_SPARKS} sparks, and you have ${sparks}.` : 'This is the only waystone you know. Touch others on your travels and you can step between them.'];
+    const choices = known.map((w) => ({ label: `Step to ${w.name}`, run: () => {
+      if (P.count('sparks') < WAYSTONE_SPARKS) return this.ui.message(`You need ${WAYSTONE_SPARKS} sparks to step through. Chisel glimmer shards or buy them from a shop.`);
+      P.remove('sparks', WAYSTONE_SPARKS); P.addXp('magic', 15);
+      this.ui.fade(() => { this.teleport(w.x + 2.5, w.z + 2.5); this.ui.message(`You step through to ${w.name}.`, 'good'); this.sfx?.('teleport'); });
+    } }));
+    choices.push({ label: 'Leave it', run: () => {} });
+    this.ui.dialog({ name: ent.name, lines, choices });
+  }
+
+  // Deepway carts: ride the old mine tunnels between the big towns.
+  deepway(ent) {
+    const P = this.player, here = ent.travel;
+    const coins = P.count('coins');
+    const choices = DEEPWAY.filter((d) => d.id !== here.id).map((d) => ({ label: `Ride to ${d.name} (${DEEPWAY_FARE} coins)`, run: () => {
+      if (P.count('coins') < DEEPWAY_FARE) return this.ui.message(`The cart warden wants ${DEEPWAY_FARE} coins for the ride.`);
+      P.remove('coins', DEEPWAY_FARE);
+      this.ui.fade(() => { this.teleport(d.x, d.z + 3.5); this.ui.message(`The cart rattles through the dark and comes out at ${d.name}.`, 'good'); });
+    } }));
+    choices.push({ label: 'Not now', run: () => {} });
+    this.ui.dialog({ name: ent.name, lines: [`The cart runs under the hills to the other towns. A ride is ${DEEPWAY_FARE} coins, and you have ${coins}.`], choices });
   }
 
   useOn(use, ent) {
