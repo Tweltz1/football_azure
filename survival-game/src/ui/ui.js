@@ -4,10 +4,10 @@ import { item, ITEMS, SPELLS } from '../data/items.js';
 import { SKILLS, xpFor, levelFor, MAX_LEVEL } from '../data/skills.js';
 import { guideFor, HOW } from '../data/guide.js';
 import { QUESTS, QUEST, DIFF } from '../data/quests.js';
-import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS, COACHES, PLACES } from '../data/world.js';
+import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS, COACHES, PLACES, RESOURCES, STATIONS, SPAWN } from '../data/world.js';
 import { MONSTERS } from '../data/monsters.js';
 import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
-import { REGIONS, ROADS, SEA_ISLES } from '../world/heightfield.js';
+import { REGIONS, ROADS, SPURS, SEA_ISLES } from '../world/heightfield.js';
 import { samplePatch, patchGeometry } from '../world/terrain.js';
 import { itemIcon } from '../game/models.js';
 import { canMake } from '../game/actions.js';
@@ -402,7 +402,8 @@ export class UI {
     const behind = v.z > 1, W = innerWidth, H = innerHeight;
     let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
     if (behind) { sx = W - sx; sy = H * 2; }
-    const m = 46, top = 120, bottom = H - 150;
+    if (!(this.edgeTopAt > g.time)) { const c = document.querySelector('.tut'); this.edgeTop = c && c.offsetParent ? c.getBoundingClientRect().bottom + 34 : 120; this.edgeTopAt = g.time + 0.5; }
+    const m = 46, top = this.edgeTop, bottom = H - 150;
     const on = !behind && sx > m && sx < W - m && sy > top && sy < bottom;
     const dist = Math.hypot(t.x - g.pos.x, t.z - g.pos.z);
     if (on && dist < 28) { this.edge.style.display = 'none'; return; }
@@ -492,21 +493,42 @@ export class UI {
       const [x0, y0] = to(-HALF, -HALF);
       ctx.drawImage(this.mapImage, x0, y0, W * k, W * k);
       ctx.strokeStyle = 'rgba(226,204,156,0.95)'; ctx.lineWidth = Math.max(1.5, Math.min(4, k * 4)); ctx.lineJoin = 'round';
-      for (const r of ROADS) { ctx.beginPath(); r.forEach(([x, z], i) => { const [u, v] = to(x, z); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.stroke(); }
+      for (const r of [...ROADS, ...SPURS]) { ctx.beginPath(); r.forEach(([x, z], i) => { const [u, v] = to(x, z); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.stroke(); }
+      // Footpaths off the roads, and each town's wall.
+      if (view.zoom >= 1.6) {
+        ctx.strokeStyle = 'rgba(226,204,156,0.8)'; ctx.lineWidth = Math.max(1, Math.min(2.2, k * 2)); ctx.setLineDash([4, 3]);
+        for (const [a, m, b] of mapPaths()) { const [u0, v0] = to(a[0], a[1]), [u1, v1] = to(m[0], m[1]), [u2, v2] = to(b[0], b[1]); ctx.beginPath(); ctx.moveTo(u0, v0); ctx.quadraticCurveTo(u1, v1, u2, v2); ctx.stroke(); }
+        ctx.setLineDash([]);
+      }
+      if (view.zoom >= 3) { ctx.strokeStyle = 'rgba(70,66,62,0.85)'; ctx.lineWidth = Math.max(1.5, k * 3); ctx.setLineDash([k * 24, k * 6]); for (const t of TOWNS) { const [u, v] = to(t.x, t.z); ctx.beginPath(); ctx.arc(u, v, 92 * k, 0, 7); ctx.stroke(); } ctx.setLineDash([]); }
       ctx.textAlign = 'center';
       const label = (text, u, v, font, color) => { ctx.font = font; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.strokeText(text, u, v); ctx.fillStyle = color; ctx.fillText(text, u, v); };
       for (const p of PVP_ZONES) { const [u, v] = to(p.x, p.z); ctx.strokeStyle = 'rgba(200,50,50,0.9)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(u, v, Math.max(5, p.r * k), 0, 7); ctx.stroke(); ctx.setLineDash([]); if (view.zoom >= 2) label(p.name, u, v - Math.max(5, p.r * k) - 6, '600 12px -apple-system, system-ui, sans-serif', '#ff9a8a'); }
       if (view.zoom < 5) for (const r of SEA_ISLES) { const [u, v] = to(r.x, r.z + r.r * 0.9); label(r.name, u, v, '500 12px -apple-system, system-ui, sans-serif', 'rgba(255,255,255,0.8)'); }
       if (view.zoom < 5) for (const r of REGIONS) { const [u, v] = to(r.x, r.z + r.r0 * 0.55); label(r.name, u, v, '500 12px -apple-system, system-ui, sans-serif', 'rgba(255,255,255,0.8)'); }
       const size = Math.max(9, Math.min(15, 7 + view.zoom * 1.3));
+      const found = g.player.d.flags.found || {};
+      if (view.zoom >= 3) { const [u, v] = to(SPAWN.x, SPAWN.z + 60); label('Lantern Isle', u, v, '500 11px -apple-system, system-ui, sans-serif', 'rgba(255,255,255,0.85)'); }
       const detail = view.zoom >= 2;
+      const labels = [];
       for (const m of marks) {
         if (!detail && m.kind !== 'town' && m.kind !== 'boss') continue;
+        if (m.fine && view.zoom < 4.5) continue;
         const [u, v] = to(m.x, m.z);
         if (u < -20 || v < -20 || u > css + 20 || v > hgt + 20) continue;
-        mapIcon(ctx, m.kind, u, v, m.kind === 'town' ? size + 2 : size);
-        if (m.kind === 'town') label(m.name, u, v - size - 4, '600 13px -apple-system, system-ui, sans-serif', '#fff');
-        else if (view.zoom >= 10 && m.kind !== 'quest' && m.name) label(m.name, u, v + size + 10, '500 11px -apple-system, system-ui, sans-serif', '#f3ede1');
+        const unfound = m.place && !found[m.place];
+        mapIcon(ctx, unfound ? 'unfound' : m.kind, u, v, m.kind === 'town' ? size + 2 : m.fine ? size * 0.8 : size);
+        if (m.place && !unfound && view.zoom >= 5) labels.push([2, m.name, u, v + size + 10, '500 11px -apple-system, system-ui, sans-serif', '#ffe2a8']);
+        if (m.place) continue;
+        if (m.kind === 'town') labels.push([3, m.name, u, v - size - 4, '600 13px -apple-system, system-ui, sans-serif', '#fff']);
+        else if (view.zoom >= 10 && m.kind !== 'quest' && m.name) labels.push([m.fine ? 0 : 1, m.name.replace(/^Carriage: /, ''), u, v + size + 10, '500 11px -apple-system, system-ui, sans-serif', '#f3ede1']);
+      }
+      // Names never sit on top of each other: towns first, then places, then the rest.
+      const boxes = [];
+      for (const [, text, u, v, font, color] of labels.sort((a, b) => b[0] - a[0])) {
+        ctx.font = font; const w = ctx.measureText(text).width / 2 + 3, box = [u - w, v - 12, u + w, v + 4];
+        if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        boxes.push(box); label(text, u, v, font, color);
       }
       const goal = g.goal?.();
       if (goal) { const [gu, gv] = to(goal.x, goal.z); mapIcon(ctx, 'goal', gu, gv, 13); label(goal.label || 'Go here', gu, gv + 24, '600 12px -apple-system, system-ui, sans-serif', '#ffd27a'); }
@@ -722,7 +744,7 @@ export class UI {
 }
 
 // ----- Map icons -----
-const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['coach', 'Carriage'], ['camp', 'Camp with an errand'], ['cave', 'Cave'], ['quest', 'Quest'], ['boss', 'Boss']];
+const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['coach', 'Carriage'], ['camp', 'Camp with an errand'], ['place', 'Place you found'], ['unfound', 'Place to discover'], ['wood', 'Trees'], ['ore', 'Rocks and ore'], ['fish', 'Fishing'], ['plant', 'Plants'], ['forge', 'Furnace or anvil'], ['danger', 'Dangerous ground'], ['cave', 'Cave'], ['quest', 'Quest'], ['boss', 'Boss']];
 
 function mapMarks() {
   const out = [];
@@ -740,8 +762,31 @@ function mapMarks() {
   const givers = new Set(QUESTS.map((q) => q.start || q.steps?.[0]?.npc).filter(Boolean));
   for (const n of NPCS) if (givers.has(n.id)) out.push({ kind: 'quest', x: n.x, z: n.z + 3, name: n.name });
   for (const sp of SPAWNS) { const d = MONSTERS[sp.m]; if (d?.boss) out.push({ kind: 'boss', x: sp.x, z: sp.z, name: d.name }); }
-  const order = { camp: 0, coach: 1, cave: 0, dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
+  // What you can gather where, one small mark per patch (only when zoomed in).
+  const RES_KIND = (k) => (k.startsWith('fish') ? 'fish' : ['berry', 'herb', 'flax', 'wheat', 'bog_lily'].includes(k) ? 'plant' : ['oak', 'pine', 'maple', 'willow', 'ironwood', 'emberbark'].includes(k) ? 'wood' : 'ore');
+  for (const r of RESOURCES) out.push({ kind: RES_KIND(r.kind), x: r.x, z: r.z, name: r.kind.startsWith('fish') ? 'Fishing' : ((n) => n[0].toUpperCase() + n.slice(1))(r.kind.replace(/_/g, ' ')), fine: true });
+  for (const st of STATIONS) if (st.kind === 'furnace' || st.kind === 'anvil') out.push({ kind: 'forge', x: st.x, z: st.z, name: st.kind === 'furnace' ? 'Furnace' : 'Anvil', fine: true });
+  // Dangerous ground: one mark per pack of things that attack first.
+  const seen = [];
+  for (const sp of SPAWNS) { const d = MONSTERS[sp.m]; if (!d?.aggro || d.boss || seen.some((q) => Math.hypot(q.x - sp.x, q.z - sp.z) < 220)) continue; seen.push(sp); out.push({ kind: 'danger', x: sp.x, z: sp.z, name: d.name + 's', fine: true }); }
+  for (const pl of PLACES) if (pl.kind !== 'town' && !TOWNS.some((t) => t.name === pl.name)) out.push({ kind: 'place', x: pl.x, z: pl.z, name: pl.name, place: pl.id });
+  const order = { wood: -2, ore: -2, fish: -2, plant: -2, forge: -1, danger: -1, place: 0, camp: 0, coach: 1, cave: 0, dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
+// Footpaths: a worn track from every camp, carriage post, landmark and town to the nearest road.
+let _paths = null;
+function mapPaths() {
+  if (_paths) return _paths;
+  _paths = [];
+  const nearestRoad = (x, z) => { let bd = 1e9, b = null; for (const r of [...ROADS, ...SPURS]) for (let i = 1; i < r.length; i++) { const [ax, az] = r[i - 1], [bx, bz] = r[i]; const dx = bx - ax, dz = bz - az; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; b = [px, pz]; } } return { d: bd, p: b }; };
+  const link = (x, z, max) => { const n = nearestRoad(x, z); if (n.d < 14 || n.d > max) return; const mx = (x + n.p[0]) / 2 + (n.p[1] - z) * 0.12, mz = (z + n.p[1]) / 2 - (n.p[0] - x) * 0.12; _paths.push([[x, z], [mx, mz], n.p]); };
+  for (const t of TOWNS) link(t.x, t.z, 600);
+  for (const c of COACHES) link(c.x, c.z, 300);
+  for (const n of NPCS) if (n.errand && !n.patrol) link(n.x, n.z, 320);
+  for (const pl of PLACES) if (pl.kind !== 'town') link(pl.x, pl.z, 380);
+  for (const c of CAVE_MOUTHS) if (!c.inside) link(c.x, c.z, 500);
+  return _paths;
 }
 
 function mapIcon(c, kind, x, y, s) {
@@ -778,6 +823,20 @@ function mapIcon(c, kind, x, y, s) {
   } else if (kind === 'camp') {
     c.fillStyle = '#c8b48a'; c.beginPath(); c.moveTo(0, -s * 0.6); c.lineTo(s * 0.65, s * 0.5); c.lineTo(-s * 0.65, s * 0.5); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#3a2a1a'; c.beginPath(); c.moveTo(0, -s * 0.05); c.lineTo(s * 0.18, s * 0.5); c.lineTo(-s * 0.18, s * 0.5); c.closePath(); c.fill();
+  } else if (kind === 'wood') {
+    c.fillStyle = '#2f7a3a'; c.beginPath(); c.moveTo(0, -s * 0.75); c.lineTo(s * 0.55, s * 0.3); c.lineTo(-s * 0.55, s * 0.3); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#6a4a2a'; c.fillRect(-s * 0.12, s * 0.3, s * 0.24, s * 0.35);
+  } else if (kind === 'ore') {
+    c.fillStyle = '#8f8a84'; c.beginPath(); c.moveTo(-s * 0.6, s * 0.45); c.lineTo(-s * 0.3, -s * 0.4); c.lineTo(s * 0.25, -s * 0.55); c.lineTo(s * 0.62, s * 0.45); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#e8b84a'; c.fillRect(-s * 0.12, -s * 0.08, s * 0.26, s * 0.24);
+  } else if (kind === 'fish') {
+    c.fillStyle = '#7fc4e8'; c.beginPath(); c.ellipse(-s * 0.1, 0, s * 0.5, s * 0.3, 0, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(s * 0.35, 0); c.lineTo(s * 0.72, -s * 0.3); c.lineTo(s * 0.72, s * 0.3); c.closePath(); c.fill(); c.stroke();
+  } else if (kind === 'plant') {
+    c.fillStyle = '#c8457a'; for (const [u, v] of [[-0.3, 0.1], [0.3, 0.1], [0, -0.3]]) { c.beginPath(); c.arc(u * s, v * s, s * 0.27, 0, 7); c.fill(); c.stroke(); }
+  } else if (kind === 'forge') {
+    c.fillStyle = '#4a4744'; c.beginPath(); c.moveTo(-s * 0.65, -s * 0.3); c.lineTo(s * 0.65, -s * 0.3); c.lineTo(s * 0.3, s * 0.05); c.lineTo(s * 0.4, s * 0.45); c.lineTo(-s * 0.4, s * 0.45); c.lineTo(-s * 0.3, s * 0.05); c.closePath(); c.fill(); c.stroke();
+  } else if (kind === 'danger') {
+    c.fillStyle = '#b8322a'; c.beginPath(); c.moveTo(0, -s * 0.7); c.lineTo(s * 0.7, s * 0.5); c.lineTo(-s * 0.7, s * 0.5); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillRect(-s * 0.07, -s * 0.25, s * 0.14, s * 0.4); c.fillRect(-s * 0.07, s * 0.24, s * 0.14, s * 0.13);
+  } else if (kind === 'place' || kind === 'unfound') {
+    c.fillStyle = kind === 'place' ? '#ffd27a' : '#b9b2a4'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 ? 0.34 : 0.78) * s; i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke();
   } else if (kind === 'goal') {
     c.rotate(Math.PI / 4); c.fillStyle = '#ffc640'; c.lineWidth = 2; c.fillRect(-s * 0.5, -s * 0.5, s, s); c.strokeRect(-s * 0.5, -s * 0.5, s, s);
   } else if (kind === 'you') {

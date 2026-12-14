@@ -19,8 +19,19 @@ const metal = { metal: 0.6, rough: 0.35 };
 export function itemModel(id) {
   const it = item(id); const c = it.color; const g = new THREE.Group();
   switch (it.shape) {
-    case 'axe': g.add(M(new THREE.BoxGeometry(0.07, 0.9, 0.07), WOOD, {}, [0, 0.35, 0]), M(new THREE.BoxGeometry(0.06, 0.22, 0.28), c, metal, [0, 0.72, 0.12])); break;
-    case 'pickaxe': g.add(M(new THREE.BoxGeometry(0.07, 0.9, 0.07), WOOD, {}, [0, 0.35, 0]), M(new THREE.BoxGeometry(0.06, 0.08, 0.7), c, metal, [0, 0.76, 0], [0.25, 0, 0])); break;
+    case 'axe': {
+      // A bearded head that flares to the cutting edge, on a shaped haft.
+      const sh = new THREE.Shape(); sh.moveTo(-0.05, 0.07); sh.lineTo(0.1, 0.09); sh.lineTo(0.3, 0.2); sh.lineTo(0.34, 0); sh.lineTo(0.3, -0.24); sh.lineTo(0.1, -0.08); sh.lineTo(-0.05, -0.07); sh.closePath();
+      const head = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }); head.translate(0, 0, -0.03); head.rotateY(-Math.PI / 2);
+      g.add(M(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 6), WOOD, {}, [0, 0.36, 0]), M(head, c, metal, [0, 0.72, 0]), M(new THREE.BoxGeometry(0.075, 0.035, 0.06), 0xe8e4dc, metal, [0, 0.7, 0.325]));
+      break;
+    }
+    case 'pickaxe': {
+      // Two curved picks meeting at a collar.
+      g.add(M(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 6), WOOD, {}, [0, 0.36, 0]), M(new THREE.BoxGeometry(0.1, 0.12, 0.14), c, metal, [0, 0.78, 0]));
+      for (const sd of [-1, 1]) g.add(M(new THREE.ConeGeometry(0.055, 0.4, 4), c, metal, [0, 0.75, sd * 0.24], [sd * (Math.PI / 2 + 0.28), 0, 0]));
+      break;
+    }
     case 'sword': g.add(M(new THREE.BoxGeometry(0.06, 0.18, 0.06), 0x3a2a1a, {}, [0, 0.05, 0]), M(new THREE.BoxGeometry(0.06, 0.06, 0.28), 0x5a4a3a, metal, [0, 0.16, 0]), M(new THREE.BoxGeometry(0.03, 0.85, 0.11), c, metal, [0, 0.62, 0])); break;
     case 'greatsword': g.add(M(new THREE.BoxGeometry(0.07, 0.32, 0.07), 0x3a2a1a, {}, [0, 0.1, 0]), M(new THREE.BoxGeometry(0.07, 0.07, 0.4), 0x5a4a3a, metal, [0, 0.28, 0]), M(new THREE.BoxGeometry(0.04, 1.3, 0.16), c, metal, [0, 0.95, 0])); break;
     case 'dagger': g.add(M(new THREE.BoxGeometry(0.05, 0.14, 0.05), 0x3a2a1a, {}, [0, 0.04, 0]), M(new THREE.BoxGeometry(0.03, 0.4, 0.09), c, metal, [0, 0.32, 0])); break;
@@ -83,9 +94,13 @@ export function itemIcon(renderer, id) {
     iconRig = { scene, cam, rt, buf: new Uint8Array(96 * 96 * 4) };
   }
   const { scene, cam, rt, buf } = iconRig;
-  const m = itemModel(id);
+  let m = itemModel(id);
   const it = item(id);
-  if (['axe', 'pickaxe', 'sword', 'greatsword', 'dagger', 'knife', 'hammer', 'rod', 'harpoon', 'net', 'bow', 'arrows', 'staff'].includes(it.shape)) m.rotation.z = -0.75;
+  if (['axe', 'pickaxe', 'sword', 'greatsword', 'dagger', 'knife', 'hammer'].includes(it.shape)) {
+    // These are thin and made edge-on: turn the blade to face you and fatten it so it reads at pack size.
+    m.rotation.y = -Math.PI / 2; m.scale.set(1, 1, it.shape === 'pickaxe' ? 1.25 : 1.9);
+    const wrap = new THREE.Group(); wrap.add(m); wrap.rotation.z = -0.75; m = wrap;
+  } else if (['rod', 'harpoon', 'net', 'bow', 'arrows', 'staff'].includes(it.shape)) { m.scale.set(1.7, 1, 1.7); const wrap = new THREE.Group(); wrap.add(m); wrap.rotation.z = -0.75; m = wrap; }
   else if (['fish', 'logs', 'bar', 'meat', 'bread', 'paper', 'hide'].includes(it.shape)) m.rotation.set(0.5, -0.5, 0);
   else m.rotation.set(0.3, -0.4, 0);
   scene.add(m);
@@ -113,6 +128,13 @@ export function itemIcon(renderer, id) {
     // linear -> sRGB-ish
     for (let k = 0; k < 3; k++) img.data[t + k] = Math.round(255 * Math.pow(buf[s + k] / 255, 1 / 2.2));
     img.data[t + 3] = buf[s + 3];
+  }
+  // A dark edge around each picture, so pale and thin things stand out on the pack.
+  const al = (x, y) => (x < 0 || y < 0 || x > 95 || y > 95 ? 0 : buf[((95 - y) * 96 + x) * 4 + 3]);
+  for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+    if (al(x, y) > 90) continue;
+    let near = 0; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (al(x + dx, y + dy) > 140) { near = 1; break; }
+    if (near) { const t = (y * 96 + x) * 4; img.data[t] = 26; img.data[t + 1] = 22; img.data[t + 2] = 18; img.data[t + 3] = 235; }
   }
   ctx.putImageData(img, 0, 0);
   const url = cv.toDataURL();

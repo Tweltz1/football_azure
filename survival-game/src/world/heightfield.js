@@ -26,6 +26,22 @@ export const ROADS = [
   [[-1950, -50], [-2050, -700], [-2100, -1350], [-2120, -1800]],             // Mirefen -> Ashen
 ];
 
+// Town lanes: each main road carries on to the town gate. Kept apart from ROADS so the roadside
+// camps and carriage posts are only laid out along the main roads.
+export const SPURS = [
+  [[420, 330], [380, 200], [352, 116], [338, 66]],              // Brookhollow
+  [[1750, 160], [1850, 150], [1920, 150]],                      // Harlow, west gate
+  [[1950, 500], [1960, 330], [1955, 215]],                      // Harlow, south gate
+  [[120, -1800], [140, -1930], [150, -2015]],                   // Cragholt
+  [[260, 1900], [240, 2150], [250, 2385]],                      // Gullport, north
+  [[700, 2300], [450, 2380], [330, 2412]],                      // Gullport, east
+  [[-1750, 430], [-1900, 440], [-2015, 450]],                   // Mirewatch
+  [[2200, 1750], [2240, 1980], [2250, 2165]],                   // Dustwell, north
+  [[1850, 2200], [2050, 2200], [2175, 2200]],                   // Dustwell, west
+  [[-2120, -1800], [-2140, -1980], [-2150, -2115]],             // Emberwatch Fort
+];
+const ALL_ROADS = [...ROADS, ...SPURS];
+
 // Mirrormere lake (start).
 const LAKE = { x: 0, z: 0, a: 300, b: 175 };
 export function lakeR(x, z) {
@@ -141,7 +157,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 // Nearest road: distance and the road's base height there.
 export function roadInfo(x, z) {
   let best = 1e9, bh = 0;
-  for (const road of ROADS) for (let i = 0; i < road.length - 1; i++) {
+  for (const road of ALL_ROADS) for (let i = 0; i < road.length - 1; i++) {
     const [a, b] = [road[i], road[i + 1]];
     // Quick reject
     if (x < Math.min(a[0], b[0]) - 120 || x > Math.max(a[0], b[0]) + 120 || z < Math.min(a[1], b[1]) - 120 || z > Math.max(a[1], b[1]) + 120) continue;

@@ -10,7 +10,7 @@ import { creatureModel, animateCreature } from './creatures.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, slope, isRoad } from '../world/heightfield.js';
 
-const SMALL = new Set(['carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
+const SMALL = new Set(['wall', 'banner', 'carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
 // Everything you can see and tap in the world, besides the ground.
 export class Entities {
   constructor(game) {
