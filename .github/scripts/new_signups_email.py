@@ -82,6 +82,7 @@ select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_
   exists(select 1 from public.junk_members m where m.user_id = u.id) as curbsy,
   exists(select 1 from public.stork_backups s where s.user_id = u.id) as stork,
   exists(select 1 from public.totetrack_totes t where t.user_id = u.id) as totetrack,
+  exists(select 1 from public.lakebound_saves h where h.user_id = u.id) as hearthreach,
   (select count(*) from public.totetrack_totes t where t.user_id = u.id) as totes,
   (select to_char(max((to_jsonb(t)->>'created_at')::timestamptz) at time zone 'America/Chicago', 'Mon DD') from public.totetrack_totes t where t.user_id = u.id) as tote_last,
   (select count(*) from public.junk_items i where i.owner_id = u.id) as curbsy_items
@@ -126,6 +127,8 @@ def apps(a):
         out.append("Stork View")
     if a.get("totetrack"):
         out.append(f"ToteTrack ({plural(a.get('totes') or 0, 'tote')}" + (f", newest {a['tote_last']}" if a.get("tote_last") else "") + ")")
+    if a.get("hearthreach"):
+        out.append("Hearthreach (saved game)")
     return "; ".join(out) or "nothing yet"
 
 
@@ -248,5 +251,5 @@ page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color
 sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],
     "subject": f"New leagues and accounts, {STAMP}: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
-print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues),
+print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues), "hearthreach_players": sum(1 for a in everyone if a.get("hearthreach")),
                                               "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone), "totetrack": TOTES_COUNTS}))
