@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { pineGeometry, oakGeometry, willowGeometry, deadGeometry, treeMaterial, bushGeometry, addSeeThrough } from '../world/trees.js';
+import { pineGeometry, oakGeometry, willowGeometry, deadGeometry, treeMaterial, treeAtlas, bushGeometry, addSeeThrough } from '../world/trees.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mat } from './models.js';
+import { surface, boxUV, rockGeometry } from '../world/surfaces.js';
+import { makeFlame, campfireModel } from '../world/fire.js';
 
 // type: tree | rock | fish | pick | station
 export const RES = {
@@ -57,34 +60,66 @@ export const RES = {
 const geoCache = {};
 const treeGeo = (k) => (geoCache[k] ||= ({ pine: () => pineGeometry(3), oak: oakGeometry, willow: willowGeometry, dead: deadGeometry })[k]());
 
+const tintMats = new Map();
+const tintedTreeMat = (d) => {
+  const k = `${d.tint}|${d.glow || 0}`;
+  if (!tintMats.has(k)) {
+    const m = addSeeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: d.tint, map: treeAtlas(), alphaTest: 0.45, side: THREE.DoubleSide, emissive: d.glow ? 0x5a1a08 : 0, emissiveIntensity: d.glow || 0 }));
+    m.customProgramCacheKey = () => 'seethrough-tint';
+    tintMats.set(k, m);
+  }
+  return tintMats.get(k);
+};
+const rockGeos = [];
+const rockGeo = (i) => (rockGeos[i] ||= rockGeometry(i * 2.7 + 1, 3, 0.26));
+let _vein = null;
+const veinGeo = () => (_vein ||= (() => { const v = new THREE.IcosahedronGeometry(0.2, 1); v.scale(1.6, 0.4, 0.2); return v; })());
+
 export function buildResourceModel(kind) {
   const d = RES[kind];
   const g = new THREE.Group();
   if (d.type === 'tree') {
-    const m = new THREE.Mesh(treeGeo(d.geo), d.tint === 0xffffff ? treeMaterial() : addSeeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, color: d.tint, emissive: d.glow ? 0x5a1a08 : 0, emissiveIntensity: d.glow || 0 })));
+    const m = new THREE.Mesh(treeGeo(d.geo), d.tint === 0xffffff ? treeMaterial() : tintedTreeMat(d));
     m.scale.setScalar(d.size); m.castShadow = true; m.receiveShadow = true;
     g.add(m);
-    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.5, 7), mat(0x5a4330));
+    const stumpG = new THREE.CylinderGeometry(0.35, 0.45, 0.5, 12); boxUV(stumpG, 1.6);
+    const stump = new THREE.Mesh(stumpG, [surface('bark', 0x4a3524), surface('planks', 0x9a7a54), surface('planks', 0x9a7a54)]);
     stump.position.y = 0.25; stump.visible = false; stump.castShadow = true;
     g.add(stump);
     g.userData.full = m; g.userData.empty = stump;
   } else if (d.type === 'rock') {
-    const base = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), mat(0x6e6862));
-    base.scale.set(1.3, 0.8, 1.1); base.position.y = 0.5; base.castShadow = true; base.receiveShadow = true;
+    // A weathered boulder with the ore showing as glinting veins and crystals half sunk into it.
+    const seed = [...kind].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const base = new THREE.Mesh(rockGeo(seed % 5), surface('stone', d.stone || 0x948a7c, { tri: 0.9, bump: 0.04 }));
+    base.scale.set(1.35, 0.85, 1.15); base.position.y = 0.45; base.rotation.y = seed; base.castShadow = true; base.receiveShadow = true;
     const flecks = new THREE.Group();
-    for (let i = 0; i < 7; i++) {
-      const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), mat(d.fleck, { metal: 0.3, rough: 0.35, emissive: d.glow || 0 }));
-      const a = i * 2.4, y = 0.4 + (i % 3) * 0.25;
-      f.position.set(Math.cos(a) * 1.05, y, Math.sin(a) * 0.9); f.rotation.set(a, a * 0.7, 0);
+    const oreMat = mat(d.fleck, { metal: 0.55, rough: 0.3, emissive: d.glow || 0 });
+    oreMat.flatShading = true;
+    // seat each vein on the boulder's real surface, facing out
+    base.updateMatrix();
+    const rp = base.geometry.attributes.position, rn = base.geometry.attributes.normal;
+    const nm = new THREE.Matrix3().getNormalMatrix(base.matrix);
+    for (let i = 0; i < 10; i++) {
+      let vi = (seed * 31 + i * 977) % rp.count;
+      for (let k = 0; k < 20 && rn.getY(vi) < -0.2; k++) vi = (vi + 53) % rp.count;
+      const pos = new THREE.Vector3(rp.getX(vi), rp.getY(vi), rp.getZ(vi)).applyMatrix4(base.matrix);
+      const n = new THREE.Vector3(rn.getX(vi), rn.getY(vi), rn.getZ(vi)).applyMatrix3(nm).normalize();
+      const f = new THREE.Mesh(veinGeo(), oreMat);
+      f.position.copy(pos).addScaledVector(n, -0.045);
+      f.lookAt(pos.clone().add(n)); f.rotateZ(i * 1.3);
+      f.scale.setScalar(0.7 + (i % 4) * 0.18);
       flecks.add(f);
     }
     g.add(base, flecks);
     g.userData.full = flecks; g.userData.empty = null;
   } else if (d.type === 'fish') {
-    const ringMat = new THREE.MeshBasicMaterial({ color: d.tool === 'harpoon' && kind === 'fish_lava' ? 0xffa040 : 0xe8f4f4, transparent: true, opacity: 0.5, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: d.tool === 'harpoon' && kind === 'fish_lava' ? 0xffa040 : 0xe8f4f4, transparent: true, opacity: 0.85, depthWrite: false });
     const rings = [];
+    // A wide unseen disc so a tap anywhere on the ripples counts.
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(2.8, 16), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+    pad.rotation.x = -Math.PI / 2; pad.position.y = 0.12; pad.layers.set(1); g.add(pad);
     for (let i = 0; i < 3; i++) {
-      const r = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.75, 24), ringMat.clone());
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), ringMat.clone());
       r.rotation.x = -Math.PI / 2; r.position.y = 0.05; r.layers.set(1);
       g.add(r); rings.push(r);
     }
@@ -105,26 +140,84 @@ export function buildResourceModel(kind) {
   return g;
 }
 
+const rng = (seed) => { let x = seed * 9301 + 49297; return () => ((x = (x * 9301 + 49297) % 233280) / 233280); };
+
 function stationModel(kind) {
   const g = new THREE.Group();
   const add = (geo, c, p, opts) => { const m = new THREE.Mesh(geo, mat(c, opts)); m.position.set(...p); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   if (kind === 'furnace') {
-    add(new THREE.BoxGeometry(2.4, 2.2, 2.2), 0x6a625a, [0, 1.1, 0]);
-    add(new THREE.BoxGeometry(1.2, 1.2, 0.1), 0x1a1210, [0, 0.9, 1.11]);
-    add(new THREE.BoxGeometry(0.9, 0.7, 0.12), 0xff7a2a, [0, 0.7, 1.12], { emissive: 2.5 });
-    add(new THREE.CylinderGeometry(0.4, 0.5, 2, 6), 0x5a524a, [0, 3, -0.4]);
-    const light = new THREE.PointLight(0xff8a3a, 6, 9, 2); light.position.set(0, 0.9, 1.6); g.add(light);
+    // Dry-stacked stone furnace with an arched mouth, glowing coals and a tapering chimney.
+    const blocks = [];
+    const R = rng(7);
+    const W = 2.4, D = 2.2, rowH = 0.32;
+    for (let row = 0; row < 7; row++) {
+      const y = row * rowH + rowH / 2;
+      for (const side of [0, 1, 2, 3]) {
+        const len = side % 2 ? D : W;
+        let u = -len / 2 + (row % 2 ? 0.2 : 0);
+        while (u < len / 2 - 0.05) {
+          const bl = Math.min(0.42 + R() * 0.3, len / 2 - u);
+          const c = u + bl / 2;
+          if (side === 0 && Math.abs(c) < 0.62 && y < 1.3) { u += bl; continue; }
+          const box = new THREE.BoxGeometry(bl - 0.03, rowH - 0.025 - R() * 0.02, 0.34 + R() * 0.06, 1, 1, 1);
+          box.rotateY((R() - 0.5) * 0.05);
+          const [x, z, ry] = [[c, D / 2 - 0.17, 0], [W / 2 - 0.17, c, Math.PI / 2], [-c, -D / 2 + 0.17, 0], [-W / 2 + 0.17, -c, Math.PI / 2]][side];
+          box.rotateY(ry); box.translate(x + (R() - 0.5) * 0.03, y, z + (R() - 0.5) * 0.03);
+          blocks.push(box);
+          u += bl;
+        }
+      }
+    }
+    // arch over the mouth
+    for (let k = 0; k <= 6; k++) {
+      const a = Math.PI * k / 6;
+      const box = new THREE.BoxGeometry(0.22, 0.34, 0.42).rotateZ(a - Math.PI / 2);
+      box.translate(Math.cos(a) * 0.62, 1.12 + Math.sin(a) * 0.5, D / 2 - 0.17);
+      blocks.push(box);
+    }
+    // top slab and chimney
+    blocks.push(new THREE.BoxGeometry(W + 0.12, 0.18, D + 0.12).translate(0, 7 * rowH + 0.09, 0));
+    for (let row = 0; row < 7; row++) {
+      const w = 1.0 - row * 0.06, y = 7 * rowH + 0.18 + row * 0.3 + 0.15;
+      for (const [dx, dz, ww, dd] of [[0, w / 2 - 0.1, w, 0.2], [0, -w / 2 + 0.1, w, 0.2], [w / 2 - 0.1, 0, 0.2, w - 0.4], [-w / 2 + 0.1, 0, 0.2, w - 0.4]])
+        blocks.push(new THREE.BoxGeometry(ww - 0.02, 0.28, dd).translate(dx, y, dz - 0.35));
+    }
+    const geo = mergeGeometries(blocks.map((b) => b.toNonIndexed()));
+    geo.deleteAttribute('uv'); geo.deleteAttribute('normal'); geo.computeVertexNormals(); boxUV(geo, 1.4);
+    const walls = new THREE.Mesh(geo, surface('stone', 0x8a8178, { tri: 1.6, bump: 0.02 })); walls.castShadow = true; walls.receiveShadow = true; g.add(walls);
+    // mortar behind the stones fills the joints
+    const mortar = mat(0x4a443e, { rough: 1 });
+    for (const [w, d, x, z] of [[W - 0.14, 0.2, 0, D / 2 - 0.27], [W - 0.14, 0.2, 0, -D / 2 + 0.27], [0.2, D - 0.14, W / 2 - 0.27, 0], [0.2, D - 0.14, -W / 2 + 0.27, 0]]) {
+      const front = z > 0.5;
+      if (front) { for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 7 * rowH, d), mortar); m.position.set(sx * 0.92, 7 * rowH / 2, z); g.add(m); } const t = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, 7 * rowH - 1.62, d), mortar); t.position.set(0, 1.62 + (7 * rowH - 1.62) / 2, z); g.add(t); continue; }
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 7 * rowH, d), mortar); m.position.set(x, 7 * rowH / 2, z); g.add(m);
+    }
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.4), new THREE.MeshStandardMaterial({ color: 0x120a06, roughness: 1, side: THREE.BackSide }));
+    inner.position.set(0, 0.68, 0.2); g.add(inner);
+    const coals = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 0.8), new THREE.MeshStandardMaterial({ color: 0x220c04, emissive: 0xff4a10, emissiveIntensity: 2.2, roughness: 1 }));
+    coals.position.set(0, 0.1, 0.2); g.add(coals);
+    const f = makeFlame(0.75, { smoke: false }); f.position.set(0, 0.12, 0.45); g.add(f);
+    const smoke = makeFlame(0.01); smoke.children.forEach((c, i) => { if (i !== 2) c.visible = false; }); smoke.position.set(0, 4.0, -0.35); g.add(smoke);
+    const light = new THREE.PointLight(0xff7a2a, 7, 9, 2); light.position.set(0, 0.8, 1.7); g.add(light);
   } else if (kind === 'anvil') {
-    add(new THREE.BoxGeometry(0.6, 0.6, 0.5), 0x4a3a2a, [0, 0.3, 0]);
-    add(new THREE.BoxGeometry(1.1, 0.3, 0.45), 0x3a3a3e, [0, 0.75, 0], { metal: 0.7, rough: 0.4 });
-    add(new THREE.ConeGeometry(0.2, 0.45, 4), 0x3a3a3e, [0.72, 0.75, 0], { metal: 0.7, rough: 0.4 }).rotation.z = -Math.PI / 2;
+    // Forged anvil (horn, face, waist and feet) bolted to an oak stump, with a hammer resting on top.
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.62, 0.0); sh.lineTo(0.42, 0.0); sh.lineTo(0.42, 0.06); sh.lineTo(0.28, 0.1); sh.quadraticCurveTo(0.16, 0.16, 0.18, 0.28);
+    sh.lineTo(0.36, 0.34); sh.lineTo(0.36, 0.46); sh.lineTo(-0.36, 0.46); sh.quadraticCurveTo(-0.62, 0.45, -0.86, 0.38);
+    sh.quadraticCurveTo(-0.6, 0.33, -0.3, 0.3); sh.quadraticCurveTo(-0.16, 0.18, -0.36, 0.1); sh.lineTo(-0.62, 0.06); sh.lineTo(-0.62, 0.0);
+    const ag = new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 8 });
+    ag.translate(0, 0, -0.12);
+    const iron = surface('metal', 0x46474c, { metal: 0.45 });
+    const anvil = new THREE.Mesh(ag, iron); anvil.position.y = 0.62; anvil.castShadow = true; anvil.receiveShadow = true; g.add(anvil);
+    const stumpG = new THREE.CylinderGeometry(0.36, 0.42, 0.62, 14, 1); boxUV(stumpG, 1.6);
+    const stump = new THREE.Mesh(stumpG, [surface('bark', 0x4a3524), surface('planks', 0x9a7a54), surface('planks', 0x9a7a54)]);
+    stump.position.y = 0.31; stump.castShadow = true; stump.receiveShadow = true; g.add(stump);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.5, 8), surface('planks', 0x8a6a44));
+    handle.rotation.set(Math.PI / 2, 0, 0.3); handle.position.set(0.05, 1.12, 0.12); g.add(handle);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.07), iron); head.position.set(-0.02, 1.12, 0.36); head.rotation.y = 0.3; g.add(head);
   } else if (kind === 'campfire' || kind === 'range') {
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(new THREE.DodecahedronGeometry(0.22, 0), 0x6a6460, [Math.cos(a) * 0.7, 0.12, Math.sin(a) * 0.7]); }
-    for (let i = 0; i < 4; i++) { const l = add(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), 0x5a3a22, [0, 0.25, 0]); l.rotation.set(Math.PI / 2 - 0.5, i * Math.PI / 2, 0); }
-    const flame = add(new THREE.ConeGeometry(0.35, 0.9, 6), 0xffa040, [0, 0.6, 0], { emissive: 3 });
-    g.userData.flame = flame;
-    const light = new THREE.PointLight(0xff8a3a, 8, 12, 2); light.position.set(0, 1.2, 0); g.add(light);
-    g.userData.light = light;
+    const f = campfireModel();
+    g.add(f); g.userData.flame = f.userData.flame; g.userData.light = f.userData.light;
   } else if (kind === 'spinning_wheel') {
     add(new THREE.BoxGeometry(1.2, 0.15, 0.4), 0x6a4a2a, [0, 0.5, 0]);
     add(new THREE.TorusGeometry(0.5, 0.05, 5, 16), 0x6a4a2a, [0.2, 1.05, 0]);

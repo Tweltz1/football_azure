@@ -4,7 +4,7 @@ import { item, ITEMS, SPELLS } from '../data/items.js';
 import { SKILLS, xpFor, levelFor, MAX_LEVEL } from '../data/skills.js';
 import { guideFor, HOW } from '../data/guide.js';
 import { QUESTS, QUEST, DIFF } from '../data/quests.js';
-import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS } from '../data/world.js';
+import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS, COACHES } from '../data/world.js';
 import { MONSTERS } from '../data/monsters.js';
 import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
 import { REGIONS, ROADS, SEA_ISLES } from '../world/heightfield.js';
@@ -124,6 +124,7 @@ export class UI {
   }
 
   frame(dt) {
+    this.#edgePointer();
     // Hitsplats + monster health bars follow their target.
     const cam = this.stage.camera, v = new THREE.Vector3();
     for (const s of [...this.splatList]) {
@@ -216,9 +217,10 @@ export class UI {
     this.panel.classList.remove('hidden');
     this.panel.className = 'panel panel-' + id;
     document.body.classList.toggle('mapping', id === 'map');
+    document.body.classList.add('panel-open');
     ({ pack: () => this.renderPack(), skills: () => this.renderSkills(), gear: () => this.renderGear(), quests: () => this.renderQuests(), map: () => this.renderMap(), menu: () => this.renderMenu() })[id]();
   }
-  closePanel() { this.tab = null; document.body.classList.remove('mapping'); this.panel.classList.add('hidden'); for (const b of this.tabs.children) b.classList.remove('on'); }
+  closePanel() { this.tab = null; document.body.classList.remove('mapping', 'panel-open'); this.panel.classList.add('hidden'); for (const b of this.tabs.children) b.classList.remove('on'); }
 
   icon(id, n) {
     const wrap = h('div', { class: 'icon' }, h('img', { src: itemIcon(this.stage.renderer, id), alt: item(id).name, draggable: 'false' }));
@@ -263,7 +265,7 @@ export class UI {
     const it = item(s.id);
     const o = [];
     if (it.food) o.push({ label: `Eat ${it.name}`, run: () => this.game.eat(i) });
-    if (it.equip) o.push({ label: `Wear ${it.name}`, run: () => { const err = p.equipSlot(i); if (err) this.message(err); } });
+    if (it.equip) o.push({ label: `${['weapon', 'shield', 'ammo'].includes(it.equip.slot) ? 'Wield' : 'Wear'} ${it.name}`, run: () => { const err = p.equipSlot(i); this.message(err || `You ${['weapon', 'shield', 'ammo'].includes(it.equip.slot) ? 'wield' : 'put on'} the ${it.name.toLowerCase()}.`); } });
     o.push({ label: `Use ${it.name}`, run: () => this.startUse(i) });
     o.push({ label: `Drop ${it.name}`, run: () => { const n = s.n; p.d.inv[i] = null; p.events.emit('inv'); this.game.dropToGround(s.id, n, this.game.pos.x, this.game.pos.z); } });
     o.push({ label: `Examine ${it.name}`, run: () => this.message(it.examine || it.name) });
@@ -362,6 +364,14 @@ export class UI {
     const q = this.game.quests;
     this.panel.innerHTML = '';
     const list = h('div', { class: 'quests' });
+    const g = this.game, active = g.entities.npcs.filter((n) => n.def.errand && g.player.d.flags.errands?.[n.def.errand.id]);
+    for (const n of active) {
+      const e = n.def.errand, a = g.player.d.flags.errands[e.id];
+      const got = Math.max(0, Math.min(e.n, e.kind === 'bring' ? g.player.count(e.item) : (g.player.d.kills[e.m] || 0) - a.k));
+      const pay = g.errandPay(e);
+      list.append(h('button', { class: 'quest-row active', onclick: () => { this.goal = { x: n.x, z: n.z, name: n.name }; this.dialog({ name: `Errand for ${n.name}`, lines: [`${e.kind === 'bring' ? 'Bring' : 'Defeat'} ${g.errandText(e)}. You have ${got} of ${e.n}.`, `Pays ${pay.coins} coins and ${pay.xp} xp. Go back to ${n.name} to be paid.`] }); } },
+        h('span', { class: 'q-name' }, `Errand: ${g.errandText(e)}`), h('span', { class: 'q-diff' }, `${got} of ${e.n}`)));
+    }
     for (const qq of QUESTS) {
       const d = q.describe(qq);
       const row = h('button', { class: 'quest-row ' + d.st, onclick: () => this.dialog({ name: qq.name, lines: [`${DIFF[qq.diff]} quest in ${qq.region}.`, d.text + (d.progress ? ` (${d.progress})` : ''), ...(d.miss?.length ? ['You still need: ' + d.miss.join(', ') + '.'] : []), this.rewardText(qq)] }) },
@@ -369,6 +379,49 @@ export class UI {
       list.append(row);
     }
     this.panel.append(h('div', { class: 'panel-head' }, h('span', {}, 'Quests'), h('span', { class: 'muted' }, `${q.doneCount()} of ${QUESTS.length} done`)), list);
+  }
+
+  // A gold chevron on the edge of the screen that points to where training wants you,
+  // shown whenever that place is off screen or far away.
+  #edgePointer() {
+    const t = this.pointAt, g = this.game;
+    if (!this.edge) {
+      this.edge = h('div', { class: 'edge-pointer' }, h('div', { class: 'ep-arrow' }), h('span', {}));
+      (document.getElementById('ui') || document.body).append(this.edge);
+    }
+    if (!t || !g || g.titleView || this.tab) { this.edge.style.display = 'none'; return; }
+    const v = new THREE.Vector3(t.x, t.y, t.z).project(this.stage.camera);
+    const behind = v.z > 1, W = innerWidth, H = innerHeight;
+    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+    if (behind) { sx = W - sx; sy = H * 2; }
+    const m = 46, top = 120, bottom = H - 150;
+    const on = !behind && sx > m && sx < W - m && sy > top && sy < bottom;
+    const dist = Math.hypot(t.x - g.pos.x, t.z - g.pos.z);
+    if (on && dist < 28) { this.edge.style.display = 'none'; return; }
+    const cx = W / 2, cy = (top + bottom) / 2;
+    let dx = sx - cx, dy = sy - cy;
+    const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), ((bottom - top) / 2) / Math.abs(dy || 1e-6), on ? 1 : 1e9);
+    const px = on ? sx : cx + dx * k, py = on ? sy - 40 : cy + dy * k;
+    this.edge.style.display = 'flex';
+    this.edge.style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%)`;
+    this.edge.firstChild.style.transform = `rotate(${on ? Math.PI : Math.atan2(dy, dx) + Math.PI / 2}rad)`;
+    this.edge.lastChild.textContent = `${Math.round(dist)} m`;
+  }
+
+  // Reopen the character creator for the character you already have.
+  async changeLook() {
+    const g = this.game, a = g.account, cur = g.player.d.name;
+    this.closePanel(); g.stopAll?.(); g.paused = true;
+    const { openCreator } = await import('./creator.js');
+    await openCreator(g, {
+      title: 'Your character', done: 'Save', cancel: true, askName: true, name: cur === 'Wanderer' ? '' : cur,
+      check: async (name) => (a ? a.nameFree(name) : (await import('../net/account.js')).Account.prototype.nameFree(name)),
+      submit: async ({ name, look }) => {
+        if (a?.user && name !== cur) await a.rename(name);
+        g.player.d.name = name; g.player.d.look = look; g.save(true);
+      },
+    });
+    g.paused = false;
   }
 
   buildMapImage() {
@@ -529,6 +582,7 @@ export class UI {
         h('button', { class: 'row', onclick: () => { p.d.flags.autoRetaliate = p.d.flags.autoRetaliate === false; this.renderMenu(); } }, h('span', {}, 'Fight back when attacked'), h('span', { class: 'muted' }, p.d.flags.autoRetaliate === false ? 'Off' : 'On')),
         h('button', { class: 'row', onclick: () => { const q = this.stage.quality === 'high' ? 'balanced' : 'high'; localStorage.setItem('lakebound-quality', q); location.reload(); } }, h('span', {}, 'Graphics'), h('span', { class: 'muted' }, this.stage.quality === 'high' ? 'Best looking' : 'Longer battery')),
         h('button', { class: 'row', onclick: () => { g.save(); this.message('Saved.'); } }, h('span', {}, 'Save now'), h('span', { class: 'muted' }, `Played ${hours}h ${mins}m`)),
+        h('button', { class: 'row', onclick: () => this.changeLook() }, h('span', {}, 'Change my name or look')),
         h('button', { class: 'row danger', onclick: () => this.confirm('Start over from scratch? Your character and items will be gone.', () => g.startOver()) }, h('span', {}, 'Start a new character')),
         ...this.accountRows()));
   }
@@ -660,7 +714,7 @@ export class UI {
 }
 
 // ----- Map icons -----
-const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['cave', 'Cave'], ['quest', 'Quest'], ['boss', 'Boss']];
+const MAP_KEY = [['you', 'You'], ['goal', 'Where to go'], ['town', 'Town'], ['chest', 'Inn and hearth chest'], ['shop', 'Shop'], ['dock', 'Boat'], ['waystone', 'Waystone'], ['cart', 'Deepway cart'], ['coach', 'Carriage'], ['camp', 'Camp with an errand'], ['cave', 'Cave'], ['quest', 'Quest'], ['boss', 'Boss']];
 
 function mapMarks() {
   const out = [];
@@ -673,10 +727,12 @@ function mapMarks() {
   for (const w of WAYSTONES) out.push({ kind: 'waystone', x: w.x, z: w.z, name: w.name + ' waystone' });
   for (const c of CAVE_MOUTHS) if (!c.inside) out.push({ kind: 'cave', x: c.x, z: c.z, name: c.name });
   for (const d of DEEPWAY) out.push({ kind: 'cart', x: d.x, z: d.z, name: d.name + ' deepway' });
+  for (const c of COACHES) out.push({ kind: 'coach', x: c.x, z: c.z, name: 'Carriage: ' + c.name });
+  for (const n of NPCS) if (n.errand && !n.patrol) out.push({ kind: 'camp', x: n.x, z: n.z, name: n.name });
   const givers = new Set(QUESTS.map((q) => q.start || q.steps?.[0]?.npc).filter(Boolean));
   for (const n of NPCS) if (givers.has(n.id)) out.push({ kind: 'quest', x: n.x, z: n.z + 3, name: n.name });
   for (const sp of SPAWNS) { const d = MONSTERS[sp.m]; if (d?.boss) out.push({ kind: 'boss', x: sp.x, z: sp.z, name: d.name }); }
-  const order = { cave: 0, dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
+  const order = { camp: 0, coach: 1, cave: 0, dock: 0, cart: 0, shop: 1, waystone: 1, chest: 2, quest: 3, boss: 4, town: 5 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
@@ -708,6 +764,12 @@ function mapIcon(c, kind, x, y, s) {
     c.fillStyle = '#111'; c.beginPath(); c.moveTo(-s * 0.3, s * 0.55); c.arc(0, s * 0.1, s * 0.3, Math.PI, 0); c.lineTo(s * 0.3, s * 0.55); c.closePath(); c.fill();
   } else if (kind === 'cart') {
     disc('#3a3430'); c.fillStyle = '#c8955a'; c.fillRect(-s * 0.4, -s * 0.25, s * 0.8, s * 0.38); c.fillStyle = '#e8e2d6'; c.beginPath(); c.arc(-s * 0.22, s * 0.25, s * 0.12, 0, 7); c.arc(s * 0.22, s * 0.25, s * 0.12, 0, 7); c.fill();
+  } else if (kind === 'coach') {
+    disc('#f0e6d0'); c.strokeStyle = '#4a3420'; c.lineWidth = 1.4; c.beginPath(); c.arc(0, 0, s * 0.42, 0, 7);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; c.moveTo(-Math.cos(a) * s * 0.42, -Math.sin(a) * s * 0.42); c.lineTo(Math.cos(a) * s * 0.42, Math.sin(a) * s * 0.42); } c.stroke();
+  } else if (kind === 'camp') {
+    c.fillStyle = '#c8b48a'; c.beginPath(); c.moveTo(0, -s * 0.6); c.lineTo(s * 0.65, s * 0.5); c.lineTo(-s * 0.65, s * 0.5); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#3a2a1a'; c.beginPath(); c.moveTo(0, -s * 0.05); c.lineTo(s * 0.18, s * 0.5); c.lineTo(-s * 0.18, s * 0.5); c.closePath(); c.fill();
   } else if (kind === 'goal') {
     c.rotate(Math.PI / 4); c.fillStyle = '#ffc640'; c.lineWidth = 2; c.fillRect(-s * 0.5, -s * 0.5, s, s); c.strokeRect(-s * 0.5, -s * 0.5, s, s);
   } else if (kind === 'you') {

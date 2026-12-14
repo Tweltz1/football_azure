@@ -1,3 +1,4 @@
+import { loadCharacters } from './game/character.js';
 import { Stage } from './engine/stage.js';
 import { UI } from './ui/ui.js';
 import { Game } from './game/game.js';
@@ -15,6 +16,7 @@ async function start() {
   const quality = params.get('quality') || localStorage.getItem('lakebound-quality') || 'high';
   const stage = new Stage(document.getElementById('view'), { shot: params.has('shot'), quality });
   const ui = new UI(document.getElementById('ui'), stage);
+  await loadCharacters();
   const game = new Game(stage, ui);
   window.game = game;
   await game.init(progress);

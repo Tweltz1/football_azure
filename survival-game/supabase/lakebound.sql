@@ -29,6 +29,9 @@ begin
   if octet_length(new.data::text) > 262144 then
     raise exception 'save too large';
   end if;
+  if new.name is not null and regexp_replace(lower(new.name), '[^a-z]', '', 'g') ~ '(admin|moderator|hearthreach|weltzcraft|support|system|official|fuck|shit|bitch|cunt|nigg|fagg|rape|nazi|hitler|penis|vagina|whore|slut|dick|cock|pussy|porn)' then
+    raise exception 'bad name';
+  end if;
   if new.name is not null and (char_length(new.name) < 3 or char_length(new.name) > 16 or new.name !~ '^[A-Za-z0-9 ]+$') then
     raise exception 'bad name';
   end if;
@@ -42,3 +45,14 @@ revoke all on function public.lakebound_saves_guard() from public, anon, authent
 drop trigger if exists lakebound_saves_guard on public.lakebound_saves;
 create trigger lakebound_saves_guard before insert or update on public.lakebound_saves
   for each row execute function public.lakebound_saves_guard();
+
+-- User names are unique across all players (see lakebound_saves_name_key). This lets the
+-- character creator say whether a name is free before the player commits to it. It answers
+-- only yes or no for one exact name, and names are public in the game anyway.
+create or replace function public.lakebound_name_free(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select char_length(p_name) between 3 and 16
+    and not exists (select 1 from public.lakebound_saves s where lower(s.name) = lower(trim(p_name)));
+$$;
+revoke all on function public.lakebound_name_free(text) from public;
+grant execute on function public.lakebound_name_free(text) to anon, authenticated;

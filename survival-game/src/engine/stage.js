@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildSky, sunVector } from '../world/sky.js';
+import { FIRE } from '../world/fire.js';
 
 // Renderer, camera, sky, sun, fog and post effects. Time of day drives the light.
 export class Stage {
@@ -56,11 +57,13 @@ export class Stage {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
+    FIRE.viewH.value = innerHeight * r.getPixelRatio();
     addEventListener('resize', () => this.resize());
     this.setTime(10.5);
   }
 
   resize() {
+    FIRE.viewH.value = innerHeight * this.renderer.getPixelRatio();
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(innerWidth, innerHeight);
@@ -84,7 +87,7 @@ export class Stage {
     // Moon: opposite side of the sky, cool and soft.
     this.lightDir = night > 0.5 ? sunVector(38, az + 180) : this.sunDir;
     const moon = THREE.MathUtils.smoothstep(night, 0.5, 0.9);
-    const sunI = 3.2 * dayAmt * (1 - weather * 0.75);
+    const sunI = 3.2 * dayAmt * (1 - weather * 0.45);
     this.sun.intensity = night > 0.5 ? 0.9 * moon * (1 - weather * 0.6) : sunI;
     if (night > 0.5) this.sun.color.setRGB(0.62, 0.74, 1.0);
     else this.sun.color.setRGB(1, 0.94 - warm * 0.28, 0.85 - warm * 0.5);

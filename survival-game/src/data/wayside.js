@@ -1,0 +1,211 @@
+// Life between the towns. Everything here is generated from the roads and the
+// lay of the land, the same way every time: roadside camps, travellers walking
+// the roads, peddlers, carriage posts, herds, packs of monsters, resource
+// patches and landmarks, plus creatures and resources scattered through the wilds.
+
+import { ROADS, REGIONS, height, slope, seaBlend, caveAt, lakeR } from '../world/heightfield.js';
+import { mulberry32 } from '../world/noise.js';
+
+const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, 'Cragholt'], [250, 2420, 'Gullport'], [-2050, 450, 'Mirewatch'], [2250, 2200, 'Dustwell'], [-2150, -2150, 'Emberwatch Fort']];
+
+// What lives and grows in each region. Animals are calm, monsters are not.
+const LAND = {
+  mirrormere: { animals: ['rabbit', 'grouse', 'deer', 'toad', 'boar'], monsters: ['boar', 'wolf'], res: ['pine', 'oak', 'berry', 'herb', 'copper', 'tin', 'flax'], bring: [['pine_logs', 8], ['raw_perch', 5], ['berries', 6], ['copper_ore', 6], ['meat', 4]] },
+  harlow: { animals: ['grouse', 'deer', 'rabbit', 'boar'], monsters: ['bandit', 'thornback', 'wolf'], res: ['oak', 'wheat', 'flax', 'berry', 'herb', 'iron', 'maple'], bring: [['oak_logs', 8], ['flour', 6], ['flax', 10], ['iron_ore', 5], ['bread', 4]] },
+  saltreach: { animals: ['deer', 'seal', 'gull', 'crab', 'rabbit'], monsters: ['pirate', 'wolf', 'bandit'], res: ['pine', 'maple', 'herb', 'berry', 'iron', 'coal'], bring: [['raw_cod', 5], ['sea_salt', 6], ['maple_logs', 6], ['cod', 4]] },
+  cragholt: { animals: ['goat', 'grouse', 'deer'], monsters: ['wolf', 'bear', 'ridgecat', 'troll', 'golem'], res: ['pine', 'iron', 'coal', 'silver', 'gold', 'gem_rock'], bring: [['iron_ore', 8], ['coal_ore', 6], ['iron_bar', 4], ['silver_ore', 4]] },
+  mirefen: { animals: ['toad', 'deer'], monsters: ['wisp', 'lurker', 'wolf'], res: ['willow', 'bog_lily', 'herb', 'ironwood'], bring: [['willow_logs', 8], ['raw_eel', 5], ['bog_scales', 3]] },
+  redrock: { animals: ['goat', 'thornback'], monsters: ['scorpion', 'raider'], res: ['gold', 'duskite', 'coal', 'iron'], bring: [['gold_ore', 5], ['duskite_ore', 4], ['stew', 3]] },
+  ashen: { animals: ['goat'], monsters: ['hound', 'knight', 'drake'], res: ['emberbark', 'obsidian', 'coal', 'emberite'], bring: [['obsidian', 4], ['emberbark_logs', 6], ['ash_pelt', 3]] },
+};
+const WILD = { animals: ['deer', 'goat', 'grouse', 'rabbit', 'boar'], monsters: ['wolf', 'bear', 'bandit', 'ridgecat'], res: ['pine', 'oak', 'maple', 'iron', 'coal', 'copper', 'tin', 'berry', 'herb'] };
+
+const NAMES = ['Alder', 'Bess', 'Corin', 'Dalla', 'Edrick', 'Fenna', 'Garrow', 'Hilde', 'Ives', 'Jory', 'Kessa', 'Lorn', 'Mabry', 'Nell', 'Osric', 'Petra', 'Quill', 'Runa', 'Sten', 'Tamsin', 'Ulric', 'Vesna', 'Wend', 'Yara', 'Brannoc', 'Cade', 'Doreth', 'Ansel', 'Mirin', 'Hob', 'Sorrel', 'Tolly', 'Gwen', 'Harl', 'Isolde', 'Jessa', 'Kell', 'Merrit', 'Odo', 'Perrin'];
+const SHIRTS = [0x6a4a3a, 0x3a5a6a, 0x5a6a3a, 0x7a3a3a, 0x4a4a6a, 0x8a7a4a, 0x3a6a5a, 0x6a3a5a, 0x505050, 0x9a6a3a];
+const HAIR = [0x2a1a10, 0x6a3a1a, 0xb08a4a, 0x8a8a8a, 0x1a1a1a, 0x9a4a2a, 0xd8d0c0];
+const TRADES = ['the tinker', 'the drover', 'the woodcutter', 'the pilgrim', 'the trapper', 'the shepherd', 'the prospector', 'the herbalist', 'the carter', 'the hunter'];
+
+const RUMOURS = {
+  mirrormere: ['The lake road is safe by day. Keep to it until you can handle a wolf.', 'Old Tusk roots about east of Brookhollow. Hunters go after him in pairs.', 'There is good copper and tin close to the water if you look.'],
+  harlow: ['Harlow buys all the flax and wheat anyone can carry.', 'Bandits watch the hill road. They leave you be if you look poor enough.', 'Red Rourke has a camp south of the Harlow road. Bring friends or bring armour.'],
+  saltreach: ['Gullport boats go out to three islands, if the skipper trusts you.', 'Pirates come ashore east of the port when the fog is in.', 'Cod run deep off the point. You want a harpoon for the big ones.'],
+  cragholt: ['Cragholt pays well for coal. The furnaces never go out.', 'There is a cave mouth in the hills east of town. It glitters inside.', 'Trolls keep to the old quarry. Mostly.'],
+  mirefen: ['Do not follow the lights in the fen. They are not lanterns.', 'Willow from the Mirefen makes the best bows this side of the hills.', 'The witch has a hut past Mirewatch. Nobody visits twice.'],
+  redrock: ['Carry water in the Badlands, and watch where you put your feet.', 'Raiders hold the mesas south of Dustwell.', 'Something big moves under the sand east of here.'],
+  ashen: ['The ground is warm in the Reach. That is not a comfort.', 'The Proving Ring is where fighters settle things. Banners mark the edge.', 'Ember dragons nest west of the fort. You will smell them first.'],
+  wild: ['Long way between towns out here. The carriage drivers will take you for a few coins.', 'Wolves hunt these hills. Bears too, if you are unlucky.', 'There is ore in these hills nobody has claimed.'],
+};
+
+function nearestRegion(x, z) {
+  let best = null, bd = 1e9;
+  for (const r of REGIONS) { const d = Math.hypot(x - r.x, z - r.z) / r.r1; if (d < bd) { bd = d; best = r; } }
+  return bd < 1 ? best.id : null;
+}
+const nearTown = (x, z, r) => TOWN_AT.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < r);
+function ok(x, z) {
+  if (height(x, z) < 1.4 || slope(x, z) > 0.13) return false;
+  if (seaBlend(x, z) > 0 || caveAt(x, z) || z > 2650) return false;
+  if (lakeR(x, z) < 1.08) return false;
+  return true;
+}
+function settle(x, z, reach = 40) {
+  if (ok(x, z)) return [x, z];
+  for (let d = 5; d <= reach; d += 5) for (let k = 0; k < 12; k++) {
+    const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    if (ok(px, pz)) return [px, pz];
+  }
+  return null;
+}
+function roadDist(x, z) {
+  let best = 1e9;
+  for (const road of ROADS) for (let i = 0; i < road.length - 1; i++) {
+    const [ax, az] = road[i], [bx, bz] = road[i + 1];
+    const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
+  }
+  return best;
+}
+
+// A point a given distance along a road, with the direction the road runs there.
+function along(road, s) {
+  for (let i = 0; i < road.length - 1; i++) {
+    const [ax, az] = road[i], [bx, bz] = road[i + 1], L = Math.hypot(bx - ax, bz - az);
+    if (s <= L || i === road.length - 2) { const t = Math.min(1, s / L); return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, tx: (bx - ax) / L, tz: (bz - az) / L }; }
+    s -= L;
+  }
+}
+const roadLen = (road) => road.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - road[i][0], p[1] - road[i][1]), 0);
+
+export function buildWayside(MONSTERS, taken = []) {
+  const clear = (x, z, d) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > d);
+  const r = mulberry32(4711);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const out = { npcs: [], spawns: [], resources: [], buildings: [], stations: [], coaches: [], shops: {} };
+  let n = 0;
+  const person = (x, z, extra = {}) => {
+    const name = extra.name || `${NAMES[n % NAMES.length]} ${TRADES[(n * 7) % TRADES.length]}`;
+    const npc = { id: `way_${n++}`, x, z, look: { shirt: pick(SHIRTS), hair: pick(HAIR) }, ...extra, name };
+    out.npcs.push(npc); taken.push({ x, z });
+    return npc;
+  };
+  const errand = (land, x, z, reg) => {
+    const id = `errand_${n}`;
+    if (r() < 0.5 && land.bring) {
+      const [item, count] = pick(land.bring);
+      return { id, kind: 'bring', item, n: count };
+    }
+    const m = pick(land.monsters.concat(land.animals));
+    return { id, kind: 'kill', m, n: 3 + Math.floor(r() * 4), near: { x, z } };
+  };
+  const rumour = (reg) => RUMOURS[reg || 'wild'];
+
+  // Carriage posts: one by every town and the lakeside camp, and more along the long roads.
+  const coach = (x, z, rot, name, town) => {
+    let spot = null;
+    for (let d = 0; d <= 70 && !spot; d += 6) for (let k = 0; k < 10 && !spot; k++) {
+      const q = k / 10 * Math.PI * 2, px = x + Math.cos(q) * d, pz = z + Math.sin(q) * d;
+      if (ok(px, pz) && clear(px, pz, 13) && roadDist(px, pz) > 7) spot = [px, pz];
+    }
+    if (!spot) return;
+    taken.push({ x: spot[0], z: spot[1] });
+    out.buildings.push({ type: 'carriage', x: spot[0], z: spot[1], rot });
+    const d = person(spot[0] + Math.sin(rot) * 3.6 + Math.cos(rot) * 2.4, spot[1] + Math.cos(rot) * 3.6 - Math.sin(rot) * 2.4, { name: `Coachman ${NAMES[(n * 3 + 5) % NAMES.length]}`, coach: name, stay: true });
+    out.coaches.push({ id: d.id, name, town: !!town, x: d.x, z: d.z });
+  };
+  for (const [tx, tz, tname] of TOWN_AT) coach(tx - 22, tz + 26, 0.6, tname, true);
+  coach(44, 214, 1.2, 'Lakeside camp', true);
+
+  ROADS.forEach((road, ri) => {
+    const L = roadLen(road);
+    const a = TOWN_AT.reduce((b, t) => (Math.hypot(t[0] - road[0][0], t[1] - road[0][1]) < Math.hypot(b[0] - road[0][0], b[1] - road[0][1]) ? t : b));
+    const e = road[road.length - 1];
+    const b = TOWN_AT.reduce((c, t) => (Math.hypot(t[0] - e[0], t[1] - e[1]) < Math.hypot(c[0] - e[0], c[1] - e[1]) ? t : c));
+    const stops = Math.floor(L / 85);
+    const coachAt = L > 1300 ? [Math.round(stops / 3), Math.round(stops * 2 / 3)] : [Math.round(stops / 2)];
+    const kinds = ['camp', 'herd', 'patch', 'traveller', 'pack', 'landmark', 'peddler', 'herd', 'patch', 'camp', 'pack', 'traveller'];
+    for (let k = 1; k < stops; k++) {
+      const p = along(road, k * L / stops + (r() - 0.5) * 30);
+      const side = (k + ri) % 2 ? 1 : -1;
+      const off = (d, fwd = 0) => [p.x - p.tz * side * d + p.tx * fwd, p.z + p.tx * side * d + p.tz * fwd];
+      if (nearTown(p.x, p.z, 150)) continue;
+      const reg = nearestRegion(p.x, p.z), land = LAND[reg] || WILD;
+      const rot = Math.atan2(p.tx, p.tz);
+      if (coachAt.includes(k)) {
+        const [cx, cz] = off(9);
+        coach(cx, cz, rot, `${a[2]} to ${b[2]} road`, false);
+        out.buildings.push({ type: 'signpost', x: off(6, 8)[0], z: off(6, 8)[1], rot });
+        continue;
+      }
+      const kind = kinds[(k * 5 + ri * 3) % kinds.length];
+      if (kind === 'camp') {
+        const t = settle(...off(17)); const f = settle(...off(10, 2)); const s = settle(...off(9, -3));
+        if (!t || !f || !s) continue;
+        out.buildings.push({ type: 'tent', x: t[0], z: t[1], rot: rot + (side > 0 ? -Math.PI / 2 : Math.PI / 2), color: pick([0xc8b89a, 0x9aa08a, 0xb89a7a, 0x8a9aa8]) });
+        out.stations.push({ kind: 'campfire', x: f[0], z: f[1] });
+        person(s[0], s[1], { errand: errand(land, p.x, p.z, reg), talk: rumour(reg), stay: true });
+        if (r() < 0.5) { const s2 = settle(...off(12, 5)); if (s2) person(s2[0], s2[1], { talk: rumour(reg) }); }
+      } else if (kind === 'traveller') {
+        // Someone walking this stretch of road, there and back.
+        const s0 = Math.max(20, k * L / stops - 90), s1 = Math.min(L - 20, k * L / stops + 90), pts = [];
+        for (let s = s0; s <= s1; s += 15) { const q = along(road, s); pts.push([q.x + q.tz * 1.5, q.z - q.tx * 1.5]); }
+        person(pts[0][0], pts[0][1], { patrol: pts, talk: rumour(reg), errand: r() < 0.35 ? errand(land, p.x, p.z, reg) : null });
+      } else if (kind === 'peddler') {
+        const c = settle(...off(9)); const s = settle(...off(7, 3.5));
+        if (!c || !s) continue;
+        out.buildings.push({ type: 'cart', x: c[0], z: c[1], rot });
+        person(s[0], s[1], { name: `${NAMES[(n * 5 + 2) % NAMES.length]} the peddler`, shop: 'peddler', talk: ['Cheaper than walking back to town, friend.', 'I buy as well as sell. Lighten your pack.'], stay: true });
+      } else if (kind === 'herd') {
+        const c = settle(...off(26), 60); if (c) out.spawns.push({ m: pick(land.animals), x: c[0], z: c[1], n: 4 + Math.floor(r() * 3), r: 20 });
+      } else if (kind === 'pack') {
+        const c = settle(...off(42), 60); if (c) out.spawns.push({ m: pick(land.monsters), x: c[0], z: c[1], n: 3 + Math.floor(r() * 2), r: 20 });
+      } else if (kind === 'patch') {
+        const c = settle(...off(17), 30); if (c) out.resources.push({ kind: pick(land.res), x: c[0], z: c[1], n: 4 + Math.floor(r() * 3), r: 15 });
+      } else {
+        const c = settle(...off(13)); if (!c) continue;
+        out.buildings.push({ type: pick(['stones', 'well', 'signpost', 'shrine']), x: c[0], z: c[1], rot });
+      }
+    }
+    // Small things all along the verge so no stretch of road is empty.
+    const DRESS = { harlow: ['fence', 'hay', 'fence', 'lamp', 'flowers', 'logpile'], cragholt: ['boulder', 'milestone', 'lamp', 'logpile', 'boulder'], redrock: ['boulder', 'milestone', 'bones', 'boulder'], ashen: ['boulder', 'bones', 'milestone', 'boulder'], mirefen: ['lamp', 'logpile', 'milestone', 'fence'], saltreach: ['fence', 'lamp', 'flowers', 'milestone', 'boulder'] };
+    for (let s = 30; s < L - 30; s += 19 + r() * 9) {
+      const q = along(road, s), side = r() < 0.5 ? 1 : -1, d = 6.2 + r() * 2.5;
+      const x = q.x - q.tz * side * d, z = q.z + q.tx * side * d;
+      if (nearTown(x, z, 120) || !ok(x, z) || !clear(x, z, 5)) continue;
+      const reg = nearestRegion(x, z);
+      const type = pick(DRESS[reg] || ['fence', 'milestone', 'lamp', 'logpile', 'flowers', 'boulder', 'fence']);
+      out.buildings.push({ type, x, z, rot: Math.atan2(q.tx, q.tz) + (type === 'fence' ? 0 : r() * 0.6), prop: true });
+      taken.push({ x, z });
+    }
+    // A signpost where each road sets out.
+    for (const s of [18, L - 18]) { const q = along(road, s); const c = settle(q.x - q.tz * 6, q.z + q.tx * 6, 20); if (c && !nearTown(c[0], c[1], 60)) out.buildings.push({ type: 'signpost', x: c[0], z: c[1], rot: Math.atan2(q.tx, q.tz) }); }
+  });
+
+  // The wilds: something to find every few hundred paces off the roads.
+  const STEP = 300;
+  for (let gz = -3300; gz <= 2600; gz += STEP) for (let gx = -3300; gx <= 3300; gx += STEP) {
+    const x0 = gx + (r() - 0.5) * STEP * 0.7, z0 = gz + (r() - 0.5) * STEP * 0.7, roll = r(), roll2 = r();
+    if (nearTown(x0, z0, 170) || roadDist(x0, z0) < 100) continue;
+    const c = settle(x0, z0, 80); if (!c) continue;
+    const reg = nearestRegion(c[0], c[1]), land = LAND[reg] || WILD;
+    if (roll < 0.3) out.spawns.push({ m: pick(land.animals), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 3), r: 40 });
+    else if (roll < 0.55) out.spawns.push({ m: pick(land.monsters), x: c[0], z: c[1], n: 3 + Math.floor(roll2 * 3), r: 36 });
+    else if (roll < 0.83) out.resources.push({ kind: pick(land.res), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 4), r: 18 });
+    else if (roll < 0.93) {
+      // A lone camp: someone living rough who could use a hand.
+      const f = settle(c[0] + 5, c[1] + 2, 20), t = settle(c[0] - 6, c[1] - 5, 20);
+      if (!f || !t) continue;
+      out.buildings.push({ type: 'tent', x: t[0], z: t[1], rot: roll2 * 6, color: 0x9aa08a });
+      out.stations.push({ kind: 'campfire', x: f[0], z: f[1] });
+      person(c[0], c[1], { errand: errand(land, c[0], c[1], reg), talk: rumour(reg), stay: true });
+    } else {
+      // Old stones with something guarding them and something worth digging nearby.
+      out.buildings.push({ type: roll2 < 0.5 ? 'stones' : 'ruin', x: c[0], z: c[1], rot: roll2 * 6 });
+      out.spawns.push({ m: pick(land.monsters), x: c[0] + 14, z: c[1] + 8, n: 3, r: 22 });
+      out.resources.push({ kind: pick(land.res), x: c[0] - 16, z: c[1] + 10, n: 4, r: 12 });
+    }
+  }
+  out.shops.peddler = { name: "Peddler's cart", stock: ['bread', 'stew', 'berry_pie', 'tinderbox', 'bait', 'sparks', 'jug', 'thread', 'needle', 'bronze_arrows', 'iron_arrows', 'knife', 'net'] };
+  // Give kill errands a monster that really exists.
+  for (const p of out.npcs) if (p.errand?.kind === 'kill' && !MONSTERS[p.errand.m]) p.errand = null;
+  return out;
+}

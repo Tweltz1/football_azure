@@ -132,7 +132,7 @@ export function makeActivity(game, target, opt) {
   }
   if (target?.kind === 'node' && d.type === 'pick') {
     if (target.depleted) return msg('Nothing left to pick right now.');
-    return { anim: 'cook', every: 2, tick() {
+    return { anim: 'pick', every: 2, tick() {
       if (!p.canAdd(d.item)) { msg('Your pack is full.'); return 'stop'; }
       p.add(d.item); game.quests.onGather(d.item);
       msg(`You pick some ${item(d.item).name.toLowerCase()}.`);
@@ -144,7 +144,7 @@ export function makeActivity(game, target, opt) {
   // Making things from a recipe: opt.recipe, opt.count
   if (opt?.recipe) {
     const r = opt.recipe; let left = opt.count || 1;
-    return { anim: r.skill === 'cooking' ? 'cook' : r.skill === 'smithing' ? 'chop' : 'cook', every: r.skill === 'smithing' ? 5 : 4, tick() {
+    return { anim: r.skill === 'cooking' ? 'cook' : target?.res === 'furnace' || r.id.endsWith('_bar') ? 'smelt' : r.skill === 'smithing' ? 'smith' : 'craft', every: r.skill === 'smithing' ? 5 : 4, tick() {
       if (left <= 0) return 'stop';
       if (!canMake(p, r)) { if (p.level(r.skill) < r.lvl) msg(`You need ${cap(r.skill)} level ${r.lvl}.`); return 'stop'; }
       for (const [k, n] of Object.entries(r.needs)) p.remove(k, n);

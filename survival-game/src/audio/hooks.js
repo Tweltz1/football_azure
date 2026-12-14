@@ -51,7 +51,7 @@ export function attachAudio(game) {
   });
 
   // ---- actions ----
-  const ACT = { chop: 'chop', mine: 'mine', fish: 'reel' };
+  const ACT = { chop: 'chop', mine: 'mine', fish: 'reel', pick: 'pickup' };
   wrap(game, 'startActivity', (r, act, ent) => {
     const a = game.activity; if (!a) return;
     const res = ent?.res || (ent?.kind === 'fire' ? 'campfire' : null);

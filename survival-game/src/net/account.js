@@ -51,6 +51,18 @@ export class Account {
   }
   async signOut() { await supabase.auth.signOut(); this.user = null; }
 
+  // true = free, false = taken, null = could not check (offline, or not signed in to a reachable server).
+  async nameFree(name) {
+    try {
+      const { data, error } = await supabase.rpc('lakebound_name_free', { p_name: name });
+      return error ? null : !!data;
+    } catch (e) { return null; }
+  }
+  async rename(name) {
+    const { error } = await supabase.from('lakebound_saves').update({ name }).eq('user_id', this.user.id);
+    if (error) throw new Error(error.code === '23505' ? 'That name is taken. Try another.' : 'Could not change your name. Try again in a moment.');
+  }
+
   // Cloud save: returns { name, data, updated_at } or null.
   async load() {
     if (!this.user) return null;
