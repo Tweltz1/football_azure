@@ -230,6 +230,23 @@ def downloads_block():
     return f"<h3>App Store downloads</h3>{table(heads, cells)}"
 
 
+FEEDBACK = """
+select left(id::text, 8) as ref, to_char(created_at at time zone 'America/Chicago', 'Mon DD, HH12:MI AM') as made, kind, coalesce(name, '') as name,
+  coalesce(league_name, '') as league, source || coalesce(' ' || app_version, '') as source, message, emailed_at is not null as emailed
+from public.playoff_feedback where status = 'new' order by created_at desc limit 50
+"""
+
+
+def feedback_block():
+    """Showdown "Send feedback" messages not handled yet (status new). The daily review marks them done."""
+    rows = query(FEEDBACK)
+    if not isinstance(rows, list):
+        return "", {"error": "query"}
+    cells = [[r["ref"], r["made"], r["kind"].capitalize(), mask(r["name"]), r["league"], r["source"], r["message"], "yes" if r["emailed"] else "no"] for r in rows]
+    block = f"<h3>Showdown feedback not handled yet ({len(cells)})</h3>" + table(["Ref", "Sent (Central)", "Kind", "From", "League", "From where", "Message", "Emailed"], cells)
+    return block, {"open": len(cells), "problems": sum(1 for r in rows if r["kind"] == "problem")}
+
+
 new_leagues = [l for l in leagues if l.get("is_new")]
 league_rows = lambda ls: [[l["name"], mask(l["starter"]), l["made"], l["teams"], l["members"], l["draft"], "yes" if l["featured"] else ""] for l in ls]
 heads = ["League", "Started by", "Created (Central)", "Teams", "Members", "Draft", "Featured"]
@@ -238,8 +255,13 @@ try:
     TOTES_HTML, TOTES_COUNTS = totes_block()
 except Exception as error:  # never lets the tote section stop the email; no values in the log
     TOTES_HTML, TOTES_COUNTS = "", {"error": type(error).__name__}
+try:
+    FEEDBACK_HTML, FEEDBACK_COUNTS = feedback_block()
+except Exception as error:  # same: the feedback section never stops the email
+    FEEDBACK_HTML, FEEDBACK_COUNTS = "", {"error": type(error).__name__}
 page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111">
 <h2>New leagues and accounts, last {span}</h2>
+{FEEDBACK_HTML}
 <h3>New playoff leagues ({len(new_leagues)})</h3>{table(heads, league_rows(new_leagues))}
 <h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Last used", "Where", "Has data in"], [[who(a), how(a), a["made"], a["last_used"], a["used_apps"], apps(a)] for a in accounts])}
 {TOTES_HTML}
@@ -252,4 +274,4 @@ sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],
     "subject": f"New leagues and accounts, {STAMP}: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
 print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues), "hearthreach_players": sum(1 for a in everyone if a.get("hearthreach")),
-                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone), "totetrack": TOTES_COUNTS}))
+                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone), "totetrack": TOTES_COUNTS, "showdown_feedback": FEEDBACK_COUNTS}))

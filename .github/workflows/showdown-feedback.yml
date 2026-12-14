@@ -1,0 +1,45 @@
+name: Showdown feedback
+
+# Marks Fantasy Playoff Showdown "Send feedback" messages as handled, so they drop off the private morning email's
+# "Showdown feedback not handled yet" table. The messages themselves are only in that email, the support inbox and
+# the playoff_feedback table: this log shows counts only (this repo's logs are public).
+on:
+  workflow_dispatch:
+    inputs:
+      refs:
+        description: Ref codes from the email (first 8 characters of the id), comma separated. Empty = just count.
+        default: ''
+      status:
+        description: done (fixed or answered) or skip (not doing it)
+        default: done
+
+permissions:
+  contents: read
+
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark and count
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          REFS: ${{ inputs.refs }}
+          STATUS: ${{ inputs.status }}
+        run: |
+          set -euo pipefail
+          q() {
+            curl --fail --silent --show-error --max-time 60 \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              -d "$(jq -n --arg q "$1" '{query: $q}')" \
+              "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query"
+          }
+          case "$STATUS" in done|skip|new) ;; *) echo "::error::status must be done, skip or new"; exit 1;; esac
+          # Only hex refs of 4-36 characters get through, so nothing typed here can change the query.
+          list=$(echo "$REFS" | tr ',' '\n' | tr -d ' ' | grep -E '^[0-9a-f-]{4,36}$' | sed "s/.*/'&%'/" | paste -sd, - || true)
+          changed=0
+          if [ -n "$list" ]; then
+            changed=$(q "with u as (update public.playoff_feedback set status = '$STATUS' where id::text like any (array[$list]) returning 1) select count(*) as n from u" | jq '.[0].n')
+          fi
+          counts=$(q "select count(*) filter (where status = 'new') as open, count(*) filter (where status = 'new' and kind = 'problem') as open_problems, count(*) filter (where created_at > now() - interval '24 hours') as new_24h, count(*) as total from public.playoff_feedback" | jq -c '.[0]')
+          echo "SHOWDOWN_FEEDBACK_JSON $(echo "$counts" | jq -c --argjson changed "${changed:-0}" --arg status "$STATUS" '. + {changed: $changed, status: $status}')"
