@@ -56,7 +56,7 @@ jobs:
           HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: |
           sudo apt-get install -y -qq libimage-exiftool-perl > /dev/null
-          jq -n '{query:"select bucket_id, name from storage.objects o join storage.buckets b on b.id=o.bucket_id where b.public"}' \
+          jq -n '{query:"select o.bucket_id, o.name from storage.objects o join storage.buckets b on b.id=o.bucket_id where b.public"}' \
             | curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
               -X POST "https://api.supabase.com/v1/projects/$HOBBY/database/query" -d @- > /tmp/objs.json
           echo "public files listed: $(jq 'if type=="array" then length else "error: \(tostring|.[0:120])" end' /tmp/objs.json)"
