@@ -83,7 +83,7 @@ export class Entities {
     }
     // People
     for (const n of NPCS) {
-      const ch = new Character(n.look || {});
+      const ch = new Character({ seed: n.id || n.name, ...(n.look || {}) });
       const y = height(n.x, n.z);
       ch.root.position.set(n.x, y, n.z);
       ch.root.rotation.y = r() * 6.28;

@@ -1,6 +1,8 @@
 import { Stage } from './engine/stage.js';
 import { UI } from './ui/ui.js';
 import { Game } from './game/game.js';
+import { Account } from './net/account.js';
+import { titleScreen } from './ui/signin.js';
 
 const params = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -41,6 +43,9 @@ async function start() {
     window.__step = (n = 1, dt = 0.05) => { for (let i = 0; i < n; i++) game.update(dt); stage.render(); };
   } else {
     stage.renderer.setAnimationLoop(loop);
+    game.paused = true;
+    await titleScreen(game, new Account());
+    game.paused = false;
   }
 }
 start().catch((e) => { step.textContent = 'Something went wrong: ' + e.message; console.error(e); });

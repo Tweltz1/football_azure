@@ -1,4 +1,4 @@
-import { item, FISH, LOGS, BARS, TIERS, GEMS, BOWS, HIDES, HIDE_PIECES } from '../data/items.js';
+import { item, FISH, LOGS, BARS, TIERS, GEMS, BOWS, HIDES, HIDE_PIECES, STAVES, ROBES, ROBE_PIECES } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RES } from './resources.js';
 import { cap } from './state.js';
@@ -30,6 +30,7 @@ export function craftOptions(p, withItem) {
   const out = [];
   if (withItem === 'knife') {
     out.push({ id: 'arrow_shafts', qty: 15, lvl: 1, xp: 5, needs: { pine_logs: 1 }, skill: 'crafting' });
+    for (const st of STAVES) out.push({ id: st.id + '_staff', lvl: st.lvl, xp: 30 + st.lvl * 2.2, needs: { [st.logs]: 1, sparks: 5 + Math.floor(st.lvl / 5) }, skill: 'crafting' });
     for (const b of BOWS) out.push({ id: b.id + '_bow', lvl: b.lvl, xp: 25 + b.lvl * 2, needs: { [b.logs]: 1, bowstring: 1 }, skill: 'crafting' });
   }
   if (withItem === 'needle') {
@@ -39,6 +40,11 @@ export function craftOptions(p, withItem) {
       out.push({ id: `${hd.id}_${pc}`, lvl: hd.lvl + off, xp: Math.round((14 + hd.lvl * 1.6) * n), needs, skill: 'crafting' });
     }
   }
+  if (withItem === 'needle') for (const r of ROBES) for (const [pc, , , n, off] of ROBE_PIECES) {
+    const needs = { cloth: n, thread: 1 }; if (r.extra) needs[r.extra] = 1;
+    out.push({ id: `${r.id}_${pc}`, lvl: r.lvl + off, xp: Math.round((16 + r.lvl * 1.5) * n), needs, skill: 'crafting' });
+  }
+  if (withItem === 'chisel') out.push({ id: 'sparks', qty: 8, lvl: 1, xp: 8, needs: { glimmer_shard: 1 }, skill: 'crafting' });
   if (withItem === 'chisel') for (const g of GEMS) out.push({ id: g.id, lvl: g.lvl, xp: g.xp, needs: { ['uncut_' + g.id]: 1 }, skill: 'crafting' });
   if (withItem === 'arrows') for (const t of TIERS.slice(0, 5)) out.push({ id: t.id + '_arrows', qty: 15, lvl: t.lvl, xp: 15 + t.lvl, needs: { arrow_shafts: 15, feathers: 15, [t.id + '_arrowheads']: 15 }, skill: 'crafting' });
   return out;
@@ -61,8 +67,8 @@ export function canMake(p, r) {
 export function makeActivity(game, target, opt) {
   const p = game.player;
   const msg = (t) => game.ui.message(t);
-  const d = target.def;
-  if (target.kind === 'node' && d.type === 'tree') {
+  const d = target?.def;
+  if (target?.kind === 'node' && d.type === 'tree') {
     const power = p.toolPower('wc');
     if (!power) return msg('You need an axe to chop this tree.');
     if (p.level('woodcutting') < d.lvl) return msg(`You need Woodcutting level ${d.lvl} to chop a ${d.name.toLowerCase()}.`);
@@ -80,7 +86,7 @@ export function makeActivity(game, target, opt) {
       return 'continue';
     } };
   }
-  if (target.kind === 'node' && d.type === 'rock') {
+  if (target?.kind === 'node' && d.type === 'rock') {
     const power = p.toolPower('mine');
     if (!power) return msg('You need a pickaxe to mine this rock.');
     if (p.level('mining') < d.lvl) return msg(`You need Mining level ${d.lvl} to mine this rock.`);
@@ -99,7 +105,7 @@ export function makeActivity(game, target, opt) {
       return 'continue';
     } };
   }
-  if (target.kind === 'node' && d.type === 'fish') {
+  if (target?.kind === 'node' && d.type === 'fish') {
     if (!p.hasTool(d.tool)) return msg(`You need a ${item(d.tool).name.toLowerCase()} to fish here.`);
     const catches = FISH.filter((f) => d.catches.includes(f.id));
     const minLvl = Math.min(...catches.map((f) => f.lvl));
@@ -121,7 +127,7 @@ export function makeActivity(game, target, opt) {
       return 'continue';
     } };
   }
-  if (target.kind === 'node' && d.type === 'pick') {
+  if (target?.kind === 'node' && d.type === 'pick') {
     if (target.depleted) return msg('Nothing left to pick right now.');
     return { anim: 'cook', every: 2, tick() {
       if (!p.canAdd(d.item)) { msg('Your pack is full.'); return 'stop'; }

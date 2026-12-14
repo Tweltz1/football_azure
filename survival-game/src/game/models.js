@@ -29,6 +29,7 @@ export function itemModel(id) {
     case 'rod': g.add(M(new THREE.CylinderGeometry(0.015, 0.03, 1.6, 5), c, {}, [0, 0.75, 0]), M(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8), 0x444444, metal, [0.05, 0.2, 0], [0, 0, Math.PI / 2])); break;
     case 'harpoon': g.add(M(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 5), WOOD, {}, [0, 0.55, 0]), M(new THREE.ConeGeometry(0.06, 0.25, 4), c, metal, [0, 1.3, 0])); break;
     case 'net': g.add(M(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5), WOOD, {}, [0, 0.3, 0]), M(new THREE.TorusGeometry(0.2, 0.02, 4, 10), c, {}, [0, 0.85, 0], [Math.PI / 2, 0, 0])); break;
+    case 'staff': g.add(M(new THREE.CylinderGeometry(0.035, 0.045, 1.7, 6), c, {}, [0, 0.55, 0]), M(new THREE.OctahedronGeometry(0.11), 0x9ad8e8, { emissive: 0.8 }, [0, 1.48, 0])); break;
     case 'bow': {
       const curve = new THREE.TorusGeometry(0.55, 0.03, 4, 12, Math.PI * 0.8); curve.rotateZ(Math.PI * 0.1);
       g.add(M(curve, c, {}, [-0.45, 0.35, 0])); g.add(M(new THREE.BoxGeometry(0.01, 0.95, 0.01), 0xe8e0c8, {}, [0.0, 0.35, 0])); break;
@@ -84,7 +85,7 @@ export function itemIcon(renderer, id) {
   const { scene, cam, rt, buf } = iconRig;
   const m = itemModel(id);
   const it = item(id);
-  if (['axe', 'pickaxe', 'sword', 'greatsword', 'dagger', 'knife', 'hammer', 'rod', 'harpoon', 'net', 'bow', 'arrows'].includes(it.shape)) m.rotation.z = -0.75;
+  if (['axe', 'pickaxe', 'sword', 'greatsword', 'dagger', 'knife', 'hammer', 'rod', 'harpoon', 'net', 'bow', 'arrows', 'staff'].includes(it.shape)) m.rotation.z = -0.75;
   else if (['fish', 'logs', 'bar', 'meat', 'bread', 'paper', 'hide'].includes(it.shape)) m.rotation.set(0.5, -0.5, 0);
   else m.rotation.set(0.3, -0.4, 0);
   scene.add(m);

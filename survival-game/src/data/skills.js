@@ -4,6 +4,7 @@ export const SKILLS = [
   { id: 'defence', name: 'Defence', color: 0x4a6ab0 },
   { id: 'hitpoints', name: 'Hitpoints', color: 0xc03a3a },
   { id: 'archery', name: 'Archery', color: 0x5a8a3a },
+  { id: 'magic', name: 'Magic', color: 0x6a5ac8 },
   { id: 'woodcutting', name: 'Woodcutting', color: 0x6a8a3a },
   { id: 'firemaking', name: 'Firemaking', color: 0xd07a2a },
   { id: 'fishing', name: 'Fishing', color: 0x4a8ab0 },
@@ -42,6 +43,6 @@ export function levelFor(xp) {
 }
 export function combatLevel(lv) {
   const melee = (lv.attack + lv.strength) * 0.325;
-  const rng = lv.archery * 0.49;
-  return Math.floor((lv.defence + lv.hitpoints) * 0.25 + Math.max(melee, rng));
+  const rng = lv.archery * 0.49, mag = (lv.magic || 1) * 0.49;
+  return Math.floor((lv.defence + lv.hitpoints) * 0.25 + Math.max(melee, rng, mag));
 }

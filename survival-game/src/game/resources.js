@@ -20,6 +20,7 @@ export const RES = {
   duskite: { type: 'rock', name: 'Duskite rock', skill: 'mining', lvl: 55, xp: 80, item: 'duskite_ore', deplete: 1, respawn: 120, fleck: 0x4a5fb0 },
   emberite: { type: 'rock', name: 'Emberite rock', skill: 'mining', lvl: 70, xp: 95, item: 'emberite_ore', deplete: 1, respawn: 240, fleck: 0xe05a2a, glow: 0.8 },
   starmetal: { type: 'rock', name: 'Fallen star', skill: 'mining', lvl: 85, xp: 125, item: 'starmetal_ore', deplete: 1, respawn: 600, fleck: 0xfff0b0, glow: 1.0 },
+  glimmer: { type: 'rock', name: 'Glimmerstone', skill: 'mining', lvl: 1, xp: 15, item: 'glimmer_shard', deplete: 1, respawn: 6, fleck: 0x9ad8e8, glow: 0.35 },
   gem_rock: { type: 'rock', name: 'Gem rock', skill: 'mining', lvl: 40, xp: 65, item: 'gems', deplete: 1, respawn: 90, fleck: 0xa04ab0 },
 
   fish_net: { type: 'fish', name: 'Fishing spot', skill: 'fishing', tool: 'net', catches: ['minnow'], action: 'Net' },

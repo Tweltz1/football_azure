@@ -7,7 +7,10 @@ export class FollowCamera {
     this.heightAt = heightAt;
     this.yaw = 0.6;       // radians around the player
     this.pitch = 0.86;    // radians above horizon
-    this.dist = 24;
+    // Closer on phones, especially held upright, so your character is easy to see.
+    const portrait = innerHeight > innerWidth, small = Math.min(innerWidth, innerHeight) < 600;
+    this.dist = portrait ? 13 : small ? 16 : 22;
+    if (portrait) this.pitch = 0.78;
     this.minDist = 7; this.maxDist = 70;
     this.target = new THREE.Vector3();
     this.smoothTarget = new THREE.Vector3();

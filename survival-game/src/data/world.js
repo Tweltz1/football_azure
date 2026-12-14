@@ -1,8 +1,8 @@
 // Hand-placed content for every region: towns, buildings, people, resources, creatures.
 // Positions are in meters (x east, z south). Clusters are scattered and snapped to good ground at load.
 
-export const SPAWN = { x: 300, z: 46 };      // Brookhollow green
-export const RESPAWN = { x: 300, z: 46 };
+export const SPAWN = { x: 324, z: 22 };      // Brookhollow green
+export const RESPAWN = { x: 324, z: 22 };
 
 export const TOWNS = [
   { id: 'brookhollow', name: 'Brookhollow', x: 330, z: 30, region: 'mirrormere' },
@@ -118,7 +118,8 @@ export const RESOURCES = [
   { kind: 'oak', x: 420, z: -60, n: 8, r: 50 }, { kind: 'oak', x: 260, z: -60, n: 5, r: 30 },
   { kind: 'fish_net', x: 20, z: 168, n: 3, r: 25, water: true }, { kind: 'fish_rod', x: 252, z: 36, n: 2, r: 10, water: true },
   { kind: 'fish_trout', x: -20, z: -170, n: 2, r: 20, water: true },
-  { kind: 'copper', x: -360, z: 60, n: 5, r: 18 }, { kind: 'tin', x: -350, z: 90, n: 5, r: 18 },
+  { kind: 'copper', x: -360, z: 60, n: 5, r: 18 }, { kind: 'tin', x: -350, z: 90, n: 5, r: 18 }, { kind: 'glimmer', x: -320, z: 120, n: 4, r: 14 },
+  { kind: 'glimmer', x: 1700, z: -180, n: 3, r: 12 }, { kind: 'glimmer', x: -2000, z: 380, n: 4, r: 16 },
   { kind: 'berry', x: 200, z: 260, n: 6, r: 40 },
   // Harlow
   { kind: 'oak', x: 1700, z: 300, n: 10, r: 80 }, { kind: 'maple', x: 2350, z: -150, n: 8, r: 70 },
@@ -170,12 +171,12 @@ export const SPAWNS = [
 
 // Shops: item id -> price (0 = use item value). Shops buy anything at 40% value.
 export const SHOPS = {
-  brook_store: { name: "Tobin's Supplies", stock: ['bronze_axe', 'bronze_pickaxe', 'net', 'rod', 'bait', 'tinderbox', 'hammer', 'knife', 'jug', 'bread', 'bronze_dagger'] },
+  brook_store: { name: "Tobin's Supplies", stock: ['bronze_axe', 'bronze_pickaxe', 'net', 'rod', 'bait', 'tinderbox', 'hammer', 'knife', 'chisel', 'jug', 'bread', 'bronze_dagger', 'sparks'] },
   harlow_arms: { name: 'Harlow Arms', stock: ['bronze_sword', 'iron_sword', 'iron_helm', 'iron_shield', 'iron_body', 'iron_legs', 'pine_bow', 'oak_bow', 'bronze_arrows', 'iron_arrows', 'iron_axe', 'iron_pickaxe'] },
-  harlow_general: { name: 'Market Stall', stock: ['bread', 'flour', 'jug', 'thread', 'needle', 'feathers', 'berry_pie', 'tinderbox'] },
+  harlow_general: { name: 'Market Stall', stock: ['bread', 'flour', 'jug', 'thread', 'needle', 'feathers', 'berry_pie', 'tinderbox', 'sparks', 'cloth'] },
   crag_mining: { name: 'Pick and Lamp', stock: ['iron_pickaxe', 'steel_pickaxe', 'hammer', 'chisel', 'bread', 'stew'] },
   gull_fish: { name: 'Nets and Hooks', stock: ['net', 'rod', 'harpoon', 'bait', 'feathers'] },
   gull_craft: { name: 'Sailmaker', stock: ['needle', 'thread', 'leather', 'chisel', 'leather_gloves', 'leather_boots', 'ferry_rope'] },
-  mire_herbs: { name: 'Root and Reed', stock: ['stew', 'berry_pie', 'bait', 'steel_axe', 'willow_logs'] },
+  mire_herbs: { name: 'Root and Reed', stock: ['stew', 'berry_pie', 'bait', 'steel_axe', 'willow_logs', 'sparks', 'pine_staff', 'oak_staff', 'linen_hat', 'linen_robe', 'linen_skirt'] },
   dust_trader: { name: 'Dustwell Trader', stock: ['steel_sword', 'steel_body', 'steel_legs', 'steel_helm', 'steel_shield', 'willow_bow', 'steel_arrows', 'stew', 'duskite_pickaxe'] },
 };

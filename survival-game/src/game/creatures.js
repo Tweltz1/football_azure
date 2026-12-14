@@ -8,7 +8,7 @@ const B = (g, w, h, d, c, p, opts) => { const m = new THREE.Mesh(new THREE.BoxGe
 export function creatureModel(def) {
   const c = def.color;
   if (def.look === 'human' || def.look === 'knight') {
-    const ch = new Character({ shirt: c, pants: def.look === 'knight' ? 0x2a2220 : 0x3a3028, hair: 0x2a1a10, skin: def.look === 'knight' ? 0x3a3434 : 0xd8a882 });
+    const ch = new Character({ seed: def.name + Math.random(), shirt: c, pants: def.look === 'knight' ? 0x2a2220 : 0x3a3028, hair: 0x2a1a10, skin: def.look === 'knight' ? 0x3a3434 : 0xd8a882 });
     return { root: ch.root, character: ch, height: 2.1 };
   }
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
