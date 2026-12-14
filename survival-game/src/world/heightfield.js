@@ -127,7 +127,9 @@ function ashen(x, z) {
 const RF = { mirrormere, harlow, cragholt, saltreach, mirefen, redrock, ashen };
 
 function mountains(x, z) {
-  return 55 + ridged(x * 0.0009, z * 0.0009) * 140 + fbm(x * 0.0006, z * 0.0006, 3) * 45;
+  // Rolling hill country between the regions, with a few real ridges standing out of it.
+  const ridge = Math.pow(Math.max(0, ridged(x * 0.0009, z * 0.0009) - 0.66) / 0.34, 1.6);
+  return 24 + fbm(x * 0.0012, z * 0.0012, 4) * 15 + fbm(x * 0.006, z * 0.006, 2) * 2.2 + ridge * 150;
 }
 
 function segDist(px, pz, ax, az, bx, bz) {

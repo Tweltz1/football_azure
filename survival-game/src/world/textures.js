@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mulberry32 } from './noise.js';
 
 // Tileable value noise drawn into canvases: no image files to ship.
-function tileNoise(size, cells, seed) {
+export function tileNoise(size, cells, seed) {
   const r = mulberry32(seed);
   const g = new Float32Array(cells * cells);
   for (let i = 0; i < g.length; i++) g[i] = r();
@@ -19,7 +19,7 @@ function tileNoise(size, cells, seed) {
   return out;
 }
 
-function fractal(size, seed, octaves = 5, base = 4) {
+export function fractal(size, seed, octaves = 5, base = 4) {
   const acc = new Float32Array(size * size);
   let amp = 0.5, norm = 0;
   for (let o = 0; o < octaves; o++) {

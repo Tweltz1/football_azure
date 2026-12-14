@@ -10,6 +10,7 @@ import { creatureModel, animateCreature } from './creatures.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, slope, isRoad } from '../world/heightfield.js';
 
+const SMALL = new Set(['carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
 // Everything you can see and tap in the world, besides the ground.
 export class Entities {
   constructor(game) {
@@ -89,7 +90,7 @@ export class Entities {
       ch.root.position.set(n.x, y, n.z);
       ch.root.rotation.y = r() * 6.28;
       this.root.add(ch.root);
-      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.inn || n.shop || n.tutor || n.ferry ? 0 : 5, t: r() * 5 };
+      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.inn || n.shop || n.tutor || n.ferry || n.stay || n.patrol ? 0 : 5, patrolAt: 0, patrolDir: 1, t: r() * 5 };
       this.list.push(ent); this.npcs.push(ent);
       if (n.chest) this.#station('hearth_chest', n.chest[0], n.chest[1]).obj.rotation.y = n.chest[2] || 0;
     }
@@ -162,17 +163,50 @@ export class Entities {
     return ent;
   }
 
+  // A forest tree becomes a real, choppable tree the first time you tap it.
+  wildTree(flora, i, res, x, y, z) {
+    this.wild ||= new Map();
+    const key = `${Math.round(x * 10)},${Math.round(z * 10)}`;
+    let e = this.wild.get(key);
+    if (e && e.flora.near === flora.near) return e;
+    const obj = new THREE.Object3D(); obj.position.set(x, y, z);
+    e = { kind: 'node', res, def: RES[res], obj, x, z, name: RES[res].name, depleted: 0, picks: 0, water: false, wild: true, flora, i, key };
+    this.wild.set(key, e);
+    return e;
+  }
+  #wildDeplete(e) {
+    const m = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    e.flora.near.getMatrixAt(e.i, m); e.saved = m;
+    for (const mesh of [e.flora.near, e.flora.far]) { zero.setPosition(e.x, e.obj.position.y, e.z); mesh.setMatrixAt(e.i, zero); mesh.instanceMatrix.needsUpdate = true; }
+    const stump = buildResourceModel(e.res); if (stump.userData.full) stump.userData.full.visible = false; if (stump.userData.empty) stump.userData.empty.visible = true;
+    stump.position.set(e.x, e.obj.position.y, e.z); this.root.add(stump); e.stump = stump;
+  }
+  #wildTick(dt) {
+    if (!this.wild) return;
+    for (const e of this.wild.values()) {
+      if (e.depleted <= 0) continue;
+      e.depleted -= dt;
+      if (e.depleted > 0) continue;
+      e.depleted = 0;
+      if (e.flora.near.parent) for (const mesh of [e.flora.near, e.flora.far]) { mesh.setMatrixAt(e.i, e.saved); mesh.instanceMatrix.needsUpdate = true; }
+      if (e.stump) { this.root.remove(e.stump); e.stump = null; }
+    }
+  }
+
   isReserved(x, z) { return this.reserved.some((a) => Math.abs(a.x - x) < a.r && Math.abs(a.z - z) < a.r && Math.hypot(a.x - x, a.z - z) < a.r); }
 
   deplete(e) {
     e.depleted = e.def.respawn;
+    if (e.wild) return this.#wildDeplete(e);
     if (e.obj.userData.full) e.obj.userData.full.visible = false;
     if (e.obj.userData.empty) e.obj.userData.empty.visible = true;
   }
 
   update(dt, t, px, pz) {
+    this.#wildTick(dt);
     for (const e of this.list) {
-      const near = Math.abs(e.x - px) < 700 && Math.abs(e.z - pz) < 700;
+      const far = e.kind === 'building' && !SMALL.has(e.def.type) ? 700 : 300;
+      const near = Math.abs(e.x - px) < far && Math.abs(e.z - pz) < far;
       e.obj.visible = near && !(e.kind === 'monster' && e.dead > 0 && e.def.respawn > 0 && e.state === 'gone');
       if (!near) continue;
       if (e.kind === 'node') {
@@ -186,16 +220,13 @@ export class Entities {
         }
         if (e.obj.userData.rings) e.obj.userData.rings.forEach((r, i) => { const p = (t * 0.5 + i / 3) % 1; r.scale.setScalar(0.4 + p * 1.6); r.material.opacity = 0.55 * (1 - p); });
       }
-      if (e.kind === 'station' && e.obj.children[0]?.userData.flame) {
-        const f = e.obj.children[0].userData.flame; f.scale.set(1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9.3) * 0.15, 1);
-      }
       if (e.kind === 'npc') this.#npc(e, dt, t);
     }
     this.spinners?.forEach((s) => (s.rotation.z += dt * 0.4));
   }
 
   #npc(e, dt, t) {
-    if (e.talking) { e.ch.state = 'idle'; e.ch.update(dt); return; }
+    if (e.talking) { e.ch.state = 'talk'; e.ch.update(dt); return; }
     e.t -= dt;
     if (e.wander && e.t <= 0 && !e.goal) {
       e.t = 4 + Math.random() * 6;
@@ -203,6 +234,12 @@ export class Entities {
       const x = e.home.x + Math.cos(a) * d, z = e.home.z + Math.sin(a) * d;
       const [i, j] = this.g.grid.toTile(x, z);
       if (this.g.grid.walkable(i, j)) e.goal = { x, z };
+    }
+    const pt = e.def.patrol;
+    if (pt && !e.goal && e.t <= 0) {
+      // Walk the road to the far end and back, stopping now and then.
+      if (e.patrolAt + e.patrolDir < 0 || e.patrolAt + e.patrolDir >= pt.length) { e.patrolDir = -e.patrolDir; e.t = 6 + Math.random() * 10; }
+      else { e.patrolAt += e.patrolDir; e.goal = { x: pt[e.patrolAt][0], z: pt[e.patrolAt][1] }; if (Math.random() < 0.08) e.t = 3 + Math.random() * 5; }
     }
     if (e.goal) {
       const dx = e.goal.x - e.x, dz = e.goal.z - e.z, d = Math.hypot(dx, dz);

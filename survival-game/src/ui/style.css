@@ -43,7 +43,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 .splat.hit { background: #b8352a; color: #fff; } .splat.miss { background: #2f5a8a; color: #fff; }
 .mbar { position: absolute; left: 0; top: 0; width: 44px; height: 6px; background: #5a1a14; border-radius: 3px; overflow: hidden; }
 .mbar-fill { height: 100%; background: #6ac04a; }
-.use-bar { position: absolute; left: 50%; top: calc(64px + var(--safe-t)); transform: translateX(-50%); background: var(--panel); border-radius: var(--r); padding: 6px 6px 6px 12px; display: flex; gap: 10px; align-items: center; }
+.use-bar { position: absolute; left: 50%; bottom: calc(74px + var(--safe-b, 0px)); max-width: calc(100vw - 24px); white-space: nowrap; transform: translateX(-50%); background: var(--panel); border-radius: var(--r); padding: 6px 6px 6px 12px; display: flex; gap: 10px; align-items: center; }
 
 .tabs { position: absolute; right: calc(8px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); display: flex; gap: 4px; background: var(--panel); border-radius: 12px; padding: 4px; }
 .tab { padding: 9px 11px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--muted) !important; }
@@ -155,3 +155,57 @@ body.mapping .tut { display: none; }
 .mapkey { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .mapkey-item { display: inline-flex; align-items: center; gap: 6px; }
 .mapkey-item canvas { width: 18px; height: 18px; }
+
+/* Phones: panels are a compact strip above the tab bar so the world stays in view and tappable. */
+@media (max-width: 560px) {
+  .panel { left: calc(6px + var(--safe-l)); right: calc(6px + var(--safe-r)); width: auto; max-height: 36vh; max-height: 36dvh; padding: 8px; border-radius: 12px; }
+  .panel-head, .sheet-head { padding: 0 2px 6px; font-size: 14px; }
+  .grid { grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cell { border-radius: 6px; }
+  .qty { font-size: 11px; left: 1px; top: -3px; }
+  .gear { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .gear .cell { aspect-ratio: 1.25; }
+  .slot-name { font-size: 11px; }
+  .stats { margin: 6px 2px; font-size: 12px; }
+  .skills { grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .skill { padding: 6px 7px 7px; grid-template-columns: 8px 1fr auto; gap: 5px; }
+  .sk-name { font-size: 12px; } .sk-dot { width: 8px; height: 8px; }
+  .panel-map { max-height: 56vh; max-height: 56dvh; }
+  body.panel-open .log { display: none; }
+}
+
+/* Character creator: your character stands above a sheet of choices. */
+body.creating #ui, body.creating .tut { visibility: hidden; }
+#creator { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; font: 15px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif; padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
+#creator .c-card { pointer-events: auto; width: min(430px, 100%); max-height: 52dvh; overflow-y: auto; background: rgba(22, 20, 17, 0.9); color: var(--text); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+#creator h2 { margin: 0; font-size: 18px; font-weight: 700; }
+#creator input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px; border: 0; background: #f3ede1; color: #1c1a16; font-size: 16px; -webkit-user-select: text; user-select: text; touch-action: auto; }
+#creator .c-note { margin: 5px 2px 0; font-size: 13px; color: var(--muted); }
+#creator .c-note.bad { color: var(--bad); }
+#creator .c-note.good { color: #9ccf7a; }
+#creator .c-rows { display: flex; flex-direction: column; gap: 8px; }
+#creator .c-row { display: flex; align-items: center; gap: 10px; }
+#creator .c-label { width: 82px; flex: none; font-size: 13px; color: var(--muted); }
+#creator .c-set { display: flex; gap: 7px; overflow-x: auto; padding: 3px 2px; scrollbar-width: none; }
+#creator .c-opt { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; padding: 0; }
+#creator .c-opt.text { width: auto; height: 30px; border-radius: 8px; padding: 0 11px; background: rgba(255, 255, 255, 0.1); color: var(--text); font-size: 14px; }
+#creator .c-opt.on { border-color: #fff; }
+#creator .c-opt.text.on { background: #f3ede1; color: #1c1a16; border-color: #f3ede1; }
+#creator .c-actions { display: flex; gap: 8px; position: sticky; bottom: -14px; background: rgba(22, 20, 17, 0.96); padding: 8px 0 2px; margin-top: 2px; }
+#creator .c-btn { flex: 1; padding: 12px 8px; border-radius: 11px; border: 0; background: rgba(255, 255, 255, 0.12); color: var(--text); font-size: 15px; font-weight: 600; }
+#creator .c-btn.primary { background: var(--accent); color: #1c1a16; flex: 1.4; }
+@media (min-width: 800px) { #creator { align-items: center; justify-content: flex-end; padding-right: 6vw; } #creator .c-card { max-height: 86dvh; } }
+
+/* Points to the training target when it is off screen. */
+.edge-pointer { position: fixed; left: 0; top: 0; z-index: 6; display: none; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; color: #ffd27a; font: 600 12px -apple-system, system-ui, sans-serif; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.edge-pointer .ep-arrow { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-bottom: 20px solid #ffc640; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
+
+/* Hearth chest and shop on a phone: a solid sheet in the top half, the pack strip below it, nothing stacked on top of either. */
+.bank-grid > .muted { grid-column: 1 / -1; }
+body:has(.modal.side:not(.hidden)) .tut { display: none; }
+@media (max-width: 560px) {
+  .modal:not(.side):not(.dialog-wrap) .sheet { max-height: 46dvh; }
+  .modal.side { padding: calc(64px + var(--safe-t)) calc(6px + var(--safe-r)) 0 calc(6px + var(--safe-l)); }
+  .modal.side .sheet { width: 100%; max-height: calc(100dvh - 36dvh - 150px - var(--safe-t) - var(--safe-b)); background: rgba(22, 20, 17, 0.95); }
+  body:has(.modal.side:not(.hidden)) .panel { background: rgba(22, 20, 17, 0.95); }
+}

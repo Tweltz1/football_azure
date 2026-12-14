@@ -7,8 +7,9 @@ import { buildWaterfall } from '../world/waterfall.js';
 import { buildGrass } from '../world/grass.js';
 import { regionAt, regionWeights, roadInfo, seaIsleAt, caveAt } from '../world/heightfield.js';
 import { SEE_THROUGH } from '../world/trees.js';
+import { FIRE, campfireModel } from '../world/fire.js';
 import { Grid, TILE } from './grid.js';
-import { Character } from './character.js';
+import { Character, DEFAULT_LOOK } from './character.js';
 import { FollowCamera } from './camera.js';
 import { Input } from './input.js';
 import { PlayerState, Events, cap } from './state.js';
@@ -22,9 +23,10 @@ import { TRAVEL } from '../data/questRewards.js';
 import { WAYSTONES, DEEPWAY, WAYSTONE_SPARKS, DEEPWAY_FARE, pvpAt } from '../data/travel.js';
 import { QUESTS } from '../data/quests.js';
 import { MONSTERS } from '../data/monsters.js';
-import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
+import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS, COACHES } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
 
+const WILD_TREES = { pine: 'pine', oak: 'oak', willow: 'willow' };
 const TICK = 0.6;
 const WALK = 3.4, RUN = 6.2;
 
@@ -187,6 +189,7 @@ export class Game {
     this.player.key = key;
     const p = data.pos || RESPAWN;
     this.teleport(p.x, p.z);
+    this.me.setLook({ ...DEFAULT_LOOK, ...(this.player.d.look || {}) });
     this.gearKey = null; this.heldId = undefined;
     this.updateHeldTool();
     this.player.save();
@@ -204,9 +207,11 @@ export class Game {
     this.heldId = id;
     if (!id) return this.me.setTool(null);
     const m = itemModel(id);
-    if (item(id)?.shape === 'bow') { m.rotation.set(0, -Math.PI / 2, Math.PI); m.position.y = 0.35; }
+    const shape = item(id)?.shape;
+    if (shape === 'bow') { m.rotation.set(Math.PI / 2, 0, Math.PI / 2); m.position.set(0, -0.02, 0.0); }
+    else if (shape === 'harpoon' && this.activity) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
     else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
-    this.me.setTool(m);
+    this.me.setTool(m, shape);
   }
 
   // ----- Input -----
@@ -214,7 +219,7 @@ export class Game {
     const ndc = new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.stage.camera);
     this.raycaster.layers.enableAll();
-    const objs = this.entities.list.filter((e) => e.obj.visible && Math.abs(e.x - this.pos.x) < 160 && Math.abs(e.z - this.pos.z) < 160 && e.kind !== 'building').map((e) => e.obj);
+    const objs = this.entities.list.filter((e) => e.obj.visible && Math.abs(e.x - this.pos.x) < 160 && Math.abs(e.z - this.pos.z) < 160 && e.kind !== 'building' && !e.ghost && !(e.kind === 'node' && e.depleted)).map((e) => e.obj);
     for (const gi of this.groundItems) objs.push(gi.obj);
     const hits = this.raycaster.intersectObjects(objs, true);
     let ent = null, hitDist = Infinity;
@@ -228,17 +233,39 @@ export class Game {
       const t = -this.raycaster.ray.origin.y / this.raycaster.ray.direction.y;
       if (t > 0 && (!gh || gh.point.y < 0)) ground = this.raycaster.ray.at(t, new THREE.Vector3());
     }
-    // Snap taps near a creature/NPC to it (fat fingers).
+    // Fat fingers: a tap that lands just beside something still counts as tapping it.
     if (!ent && ground) {
-      let best = null, bd = 2.2;
+      let best = null, bs = 1;
       for (const e of this.entities.list) {
-        if ((e.kind !== 'monster' && e.kind !== 'npc') || !e.obj.visible || (e.kind === 'monster' && e.dead)) continue;
-        const d = Math.hypot(e.x - ground.x, e.z - ground.z);
-        if (d < bd) { bd = d; best = e; }
+        if (!e.obj.visible || (e.kind === 'monster' && e.dead) || e.depleted || e.ghost || Math.abs(e.x - ground.x) > 4 || Math.abs(e.z - ground.z) > 4) continue;
+        const reach = e.kind === 'monster' || e.kind === 'npc' ? 2.2 : e.kind === 'node' ? (e.water ? 3.2 : e.def.type === 'tree' ? 0 : 1.5) : e.kind === 'fire' ? 1.9 : e.kind === 'station' ? 1.7 : 0;
+        if (!reach) continue;
+        const sc = Math.hypot(e.x - ground.x, e.z - ground.z) / reach;
+        if (sc < bs) { bs = sc; best = e; }
       }
       ent = best;
+      if (best) hitDist = gh ? gh.distance : 0;
     }
     if (ent && gh && gh.distance < hitDist - 3 && ent.kind !== 'monster' && ent.kind !== 'npc') ent = null;
+    // Any tree in the forest can be chopped, not only the marked groves.
+    if (!ent) {
+      const cam = this.stage.camera.position, toMe = cam.distanceTo(this.pos);
+      for (const c of this.streamer.chunks.values()) {
+        if (Math.max(Math.abs(c.cx - this.streamer.focus.x), Math.abs(c.cz - this.streamer.focus.y)) > 1) continue;
+        for (const f of c.flora) {
+          if (!WILD_TREES[f.kind]) continue;
+          const mesh = f.near.visible ? f.near : f.far;
+          const h = this.raycaster.intersectObject(mesh, false)[0];
+          if (!h || (gh && gh.distance < h.distance - 1) || h.distance > hitDist) continue;
+          const [x, y, z] = f.list[h.instanceId];
+          // Only the trunk and low branches count, so tapping the ground beyond a tree still walks there.
+          if (h.point.y - y > 4.5 || h.distance > 45) continue;
+          // Skip trees that are faded out because they stand between the camera and you.
+          if (Math.hypot(x - cam.x, z - cam.z) < toMe - 2 && h.distance < toMe - 3 && Math.hypot(x - this.pos.x, z - this.pos.z) < 9) continue;
+          ent = this.entities.wildTree(f, h.instanceId, WILD_TREES[f.kind], x, y, z); hitDist = h.distance;
+        }
+      }
+    }
     return { ent, ground };
   }
 
@@ -337,6 +364,7 @@ export class Game {
         return this.ui.dialog({ name, lines: q.lines, choices: [accept, more, later].filter(Boolean) });
       }
       if (q) return this.ui.dialog({ name, lines: q.lines, onClose: done });
+      if (ent.def.coach) return this.coach(ent, done);
       // Ordinary conversation: a greeting, then questions you can ask.
       const who = PEOPLE[ent.def.id] || (ent.def.inn ? INNKEEPER : null);
       let hello = who ? pick(who.greet) : null;
@@ -366,6 +394,7 @@ export class Game {
             this.ui.fade(() => { this.teleport(st.x, st.z); this.ui.message(`You sail to ${st.to}.`, 'good'); });
           } });
         }
+        if (ent.def.errand) c.push(...this.errandChoices(ent, done, menu));
         if (ent.def.shop) c.push({ label: 'Show me your wares', run: () => { done(); this.ui.openShop(SHOPS[ent.def.shop]); } });
         c.push({ label: 'Goodbye', run: done });
         return c;
@@ -390,6 +419,8 @@ export class Game {
       const best = this.bestToolId(tools[act.anim]);
       this.activity.toolShown = best;
     } else if (act.anim === 'fish' && ent?.def?.tool) this.activity.toolShown = ent.def.tool;
+    else if (act.anim === 'smith') this.activity.toolShown = this.player.has('hammer') ? 'hammer' : null;
+    if (ent && ent.x !== undefined) this.face(ent.x, ent.z);
     this.updateHeldTool();
     this.me.state = act.anim;
   }
@@ -448,6 +479,56 @@ export class Game {
     this.ui.dialog({ name: ent.name, lines, choices });
   }
 
+  // Carriages: a driver takes you to any town's carriage post for a fare that grows with the distance.
+  coach(ent, done) {
+    const P = this.player, name = ent.name;
+    const fareTo = (c) => Math.max(10, Math.round(Math.hypot(c.x - ent.x, c.z - ent.z) / 35 / 5) * 5);
+    const stops = COACHES.filter((c) => c.town && Math.hypot(c.x - ent.x, c.z - ent.z) > 120).sort((a, b) => fareTo(a) - fareTo(b));
+    const choices = stops.map((c) => ({ label: `${c.name} (${fareTo(c)} coins)`, run: () => {
+      done();
+      const fare = fareTo(c);
+      if (P.count('coins') < fare) return this.ui.message(`The ride to ${c.name} is ${fare} coins and you have ${P.count('coins')}. Selling logs, fish or ore to any shop is the quickest way to earn it.`);
+      P.remove('coins', fare);
+      this.ui.fade(() => { this.teleport(c.x + 2, c.z + 2); this.ui.message(`The carriage rolls into ${c.name}.`, 'good'); this.save(); });
+    } }));
+    choices.push({ label: 'I will walk', run: done });
+    this.ui.dialog({ name, lines: [pick(['Where to? The horse knows every road.', 'Climb up if you have the coin. Beats walking.', 'Long way on foot. I can have you there before your boots are dry.']), `You have ${P.count('coins')} coins.`], choices });
+  }
+
+  // Errands: small paid jobs from people on the road. Each can be done again after a while.
+  errandState(e) {
+    const f = this.player.d.flags; f.errands ||= {}; f.errandDone ||= {};
+    return { active: f.errands[e.id], wait: Math.max(0, 900 - (this.player.d.playSeconds - (f.errandDone[e.id] ?? -1e9))) };
+  }
+  errandPay(e) {
+    if (e.kind === 'bring') { const v = item(e.item).value || 5; return { coins: Math.round(v * e.n * 1.6 + 20), xp: Math.round(v * e.n * 2.2 + 60) }; }
+    const L = MONSTERS[e.m].level; return { coins: Math.round(L * e.n * 5 + 25), xp: Math.round(L * e.n * 14 + 80) };
+  }
+  errandText(e) { return e.kind === 'bring' ? `${e.n} ${item(e.item).name.toLowerCase()}` : `${e.n} ${MONSTERS[e.m].name.toLowerCase()}${e.n > 1 ? 's' : ''}`; }
+  errandChoices(ent, done, menu) {
+    const P = this.player, e = ent.def.errand, name = ent.name, st = this.errandState(e), pay = this.errandPay(e), f = P.d.flags;
+    const say = (lines) => this.ui.dialog({ name, lines, onClose: done });
+    if (!st.active) {
+      if (st.wait > 0) return [{ label: 'Anything else you need?', run: () => this.ui.dialog({ name, lines: ['Not just now. Come by again later and I might.'], choices: menu() }) }];
+      const ask = e.kind === 'bring' ? `I am short of supplies. Bring me ${this.errandText(e)} and I will pay ${pay.coins} coins.` : `There are ${MONSTERS[e.m].name.toLowerCase()}s about and they are a trouble to me. Deal with ${e.n} of them and I will pay ${pay.coins} coins.`;
+      return [{ label: 'Need a hand with anything?', run: () => this.ui.dialog({ name, lines: [ask], choices: [
+        { label: 'I will do it', run: () => { f.errands[e.id] = { k: P.d.kills[e.m] || 0, who: name, x: Math.round(ent.x), z: Math.round(ent.z) }; this.events.emit('quests'); this.save(); say([e.kind === 'bring' ? 'Good. I will be right here.' : 'Good hunting. I will be right here.']); } },
+        { label: 'Not right now', run: done }] }) }];
+    }
+    const got = e.kind === 'bring' ? P.count(e.item) : (P.d.kills[e.m] || 0) - st.active.k;
+    if (got < e.n) return [{ label: 'About that errand', run: () => this.ui.dialog({ name, lines: [`You have ${Math.max(0, got)} of ${this.errandText(e)} so far.`], choices: menu() }) }];
+    return [{ label: e.kind === 'bring' ? `Here are your ${this.errandText(e)}` : 'It is done', run: () => {
+      if (e.kind === 'bring') P.remove(e.item, e.n);
+      delete f.errands[e.id]; f.errandDone[e.id] = P.d.playSeconds; f.errandCount = (f.errandCount || 0) + 1;
+      P.add('coins', pay.coins);
+      const skill = e.kind === 'kill' ? 'hitpoints' : ({ logs: 'woodcutting', ore: 'mining', bar: 'smithing' })[e.item.split('_').pop()] || (/raw_/.test(e.item) ? 'fishing' : 'cooking');
+      P.addXp(skill, pay.xp);
+      this.ui.message(`Errand done: ${pay.coins} coins and ${pay.xp} ${cap(skill)} xp.`, 'good');
+      this.events.emit('quests'); this.save();
+      say([pick(['You are a good sort. Here, as promised.', 'That is a weight off. Take this, with thanks.', 'Done already? Well earned.'])]);
+    } }];
+  }
+
   // Deepway carts: ride the old mine tunnels between the big towns.
   deepway(ent) {
     const P = this.player, here = ent.travel;
@@ -501,11 +582,11 @@ export class Game {
     const [i, j] = this.grid.toTile(this.pos.x, this.pos.z);
     if (this.fires.some((f) => f.i === i && f.j === j)) return this.ui.message("You can't light a fire here.");
     this.stopAll();
-    this.me.state = 'cook';
-    this.activity = { anim: 'cook', every: 3, count: 0, tick: () => {
+    this.me.state = 'light';
+    this.activity = { anim: 'light', every: 3, count: 0, tick: () => {
       if (Math.random() < Math.min(0.95, 0.5 + (P.level('firemaking') - L) * 0.03)) {
         P.remove(logs, 1); P.addXp('firemaking', xp);
-        this.spawnFire(this.pos.x, this.pos.z, 120 + L * 2);
+        this.spawnFire(this.pos.x, this.pos.z, this.tutorial?.active ? 1200 : 120 + L * 2); // the training fire lasts until you have cooked on it
         this.ui.message('The fire catches and the logs begin to burn.');
         // Step aside like you would.
         for (const [di, dj] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) if (this.grid.walkable(i + di, j + dj)) { const c = this.grid.center(i + di, j + dj); this.path = [c]; break; }
@@ -516,11 +597,8 @@ export class Game {
   }
 
   spawnFire(x, z, life) {
-    const g = new THREE.Group();
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff8a2a, emissiveIntensity: 3 }));
-    flame.position.y = 0.5; g.add(flame);
-    for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 5), new THREE.MeshStandardMaterial({ color: 0x4a3020 })); l.rotation.set(Math.PI / 2, k * 1.05, 0); l.position.y = 0.1; g.add(l); }
-    const light = new THREE.PointLight(0xff8a3a, 6, 10, 2); light.position.y = 1; g.add(light);
+    const g = campfireModel({ stones: false, h: 0.95 });
+    const flame = g.userData.flame;
     const [i, j] = this.grid.toTile(x, z);
     const c = this.grid.center(i, j);
     g.position.set(c.x, this.groundAt(c.x, c.z), c.z);
@@ -583,7 +661,7 @@ export class Game {
     }
     this.path = [];
     this.face(m.x, m.z);
-    this.me.state = 'attack';
+    this.me.state = c.magic ? 'cast' : c.ranged ? 'shoot' : 'attack';
     c.cd -= 1;
     if (c.cd > 0) return;
     const w = item(this.player.d.equip.weapon?.id || 'coins')?.equip;
@@ -655,6 +733,12 @@ export class Game {
     if (qd) this.dropToGround(qd, 1, m.x, m.z);
     this.player.d.kills[m.id] = (this.player.d.kills[m.id] || 0) + 1;
     this.quests.onKill(m.id);
+    for (const n of this.entities.npcs) {
+      const e = n.def.errand, a = e && this.player.d.flags.errands?.[e.id];
+      if (!a || e.kind !== 'kill' || e.m !== m.id) continue;
+      const got = this.player.d.kills[m.id] - a.k;
+      if (got <= e.n) this.ui.message(got >= e.n ? `Errand ready: go back to ${n.name}.` : `Errand: ${got} of ${e.n}.`, got >= e.n ? 'good' : undefined);
+    }
   }
 
   monsterTick(m) {
@@ -676,6 +760,7 @@ export class Game {
     this.player.d.hp -= dmg;
     if (dmg && this.player.d.style === 'defence') { /* xp only from your hits */ }
     this.ui.hitsplat({ obj: this.me.root, model: { height: 2 } }, dmg, true);
+    if (dmg) this.me.hit?.();
     if (!this.combat && this.player.d.flags.autoRetaliate !== false && alive && !this.path.length && !this.activity) this.attack(m);
     if (this.player.d.hp <= 0) this.die();
   }
@@ -740,8 +825,35 @@ export class Game {
     if (this.ticks % 2 === 0) this.tutorial?.tick();
   }
 
+  // Solid things standing between the camera and you (a furnace, a wall, a boulder) turn to a faint
+  // outline so you can always see and tap your character and the ground around them.
+  ghostBlockers() {
+    if ((this.ghostAt || 0) > this.time) return;
+    this.ghostAt = this.time + 0.15;
+    if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.16, depthWrite: false }); this.ghosts = new Set(); }
+    const cam = this.stage.camera.position, px = this.pos.x, pz = this.pos.z;
+    const dx = px - cam.x, dz = pz - cam.z, len2 = dx * dx + dz * dz || 1;
+    const now = new Set();
+    for (const e of this.entities.list) {
+      if (e.kind !== 'station' && e.kind !== 'building' && !(e.kind === 'node' && e.def.type !== 'fish')) continue;
+      if (Math.abs(e.x - px) > 30 || Math.abs(e.z - pz) > 30 || !e.obj.visible || e.wild) continue;
+      const t = ((e.x - cam.x) * dx + (e.z - cam.z) * dz) / len2;
+      if (t < 0.05 || t > 0.97) continue;
+      const off = Math.hypot(cam.x + dx * t - e.x, cam.z + dz * t - e.z);
+      const r = e.kind === 'building' ? 2.6 : e.kind === 'station' ? 1.5 : 1.2;
+      // Only things tall enough to reach the sight line at that point.
+      const lineY = cam.y + (this.pos.y + 1.2 - cam.y) * t;
+      if (off > r || lineY - e.obj.position.y > (e.kind === 'building' ? 9 : e.kind === 'station' ? 4.5 : 7)) continue;
+      now.add(e);
+    }
+    for (const e of now) if (!this.ghosts.has(e)) { e.ghost = true; e.obj.traverse((o) => { if (o.isMesh && !o.userData.keep) { o.userData.solidMat = o.material; o.material = this.ghostMat; } }); }
+    for (const e of this.ghosts) if (!now.has(e)) { e.ghost = false; e.obj.traverse((o) => { if (o.userData.solidMat) { o.material = o.userData.solidMat; o.userData.solidMat = null; } }); }
+    this.ghosts = now;
+  }
+
   update(dt) {
     this.time += dt;
+    FIRE.time.value = this.time;
     if (!this.paused) { this.player.d.playSeconds += dt; this.tickAcc += dt; }
     this.updateShots(dt);
     while (this.tickAcc >= TICK) { this.tickAcc -= TICK; this.tick(); }
@@ -760,7 +872,7 @@ export class Game {
       this.me.state = this.player.d.run ? 'run' : 'walk';
       this.me.moveSpeed = this.player.d.run ? RUN : WALK;
       if (!this.path.length) {
-        this.me.state = this.combat ? 'attack' : 'idle';
+        this.me.state = this.combat ? (this.combat.magic ? 'cast' : this.combat.ranged ? 'shoot' : 'attack') : 'idle';
         if (this.pending) { const p = this.pending; this.pending = null; p(); }
       }
     }
@@ -802,7 +914,6 @@ export class Game {
     // Fires burn out.
     for (const f of [...this.fires]) {
       f.life -= dt;
-      f.flame.scale.set(1 + Math.sin(this.time * 13 + f.x) * 0.08, 1 + Math.sin(this.time * 9 + f.z) * 0.18, 1);
       if (f.life <= 0) {
         this.stage.scene.remove(f.obj); f.undo();
         this.fires = this.fires.filter((x) => x !== f);
@@ -824,7 +935,15 @@ export class Game {
     this.grassPlayer.value.copy(this.pos);
     this.#environment(dt);
     this.cam.update(this.pos, dt);
-    if (this.titleView) {
+    if (this.titleView?.creator) {
+      // Character creator: stand the camera in front of you, a little to one side.
+      const tv = this.titleView, c = this.stage.camera, portrait = innerHeight > innerWidth;
+      tv.ang = (tv.ang ?? 0.5); tv.rot = (tv.rot ?? 0) + ((tv.spin || 0) - (tv.rot ?? 0)) * Math.min(1, dt * 6);
+      this.me.root.rotation.y = tv.ang + tv.rot;
+      const d = portrait ? 6.4 : 3.8, lift = portrait ? -0.85 : 0;
+      c.position.set(this.pos.x + Math.sin(tv.ang + 0.25) * d, this.pos.y + 1.35, this.pos.z + Math.cos(tv.ang + 0.25) * d);
+      c.lookAt(this.pos.x, this.pos.y + 0.95 + lift, this.pos.z);
+    } else if (this.titleView) {
       // Title screen: a slow drift around Lantern Isle at golden hour.
       const tv = this.titleView; tv.t = (tv.t || 0) + dt;
       const ang = 2.2 + tv.t * 0.035, cx = -40, cz = -20;
@@ -833,6 +952,7 @@ export class Game {
       c.lookAt(cx - Math.sin(ang) * 20, 8, cz - Math.cos(ang) * 20);
     }
     SEE_THROUGH.cam.value.copy(this.stage.camera.position);
+    this.ghostBlockers();
     SEE_THROUGH.target.value.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
     this.stage.followShadow(this.pos);
     this.ui.frame(dt);
@@ -852,16 +972,19 @@ export class Game {
     // In caves you carry a lantern.
     if (this.inCave && !this.lantern) { this.lantern = new THREE.PointLight(0xffc48a, 40, 28, 1.6); this.stage.scene.add(this.lantern); }
     if (this.lantern) { this.lantern.visible = this.inCave; if (this.inCave) this.lantern.position.set(this.pos.x + 0.6, this.pos.y + 2.4, this.pos.z + 0.4); }
-    this.hour = (this.player.d.flags.hour ?? 9) + dt * (24 / 2400);
+    // A day lasts about 45 minutes; the dark hours pass three times faster. Training is always in daylight.
+    const h0 = this.player.d.flags.hour ?? 9, dark = h0 > 20.5 || h0 < 5;
+    this.hour = this.tutorial?.active ? 10.5 : h0 + dt * (24 / 3600) * (dark ? 3 : 1);
     if (this.hour >= 24) this.hour -= 24;
     this.player.d.flags.hour = this.hour;
-    if (Math.random() < dt / 240) this.weatherTarget = Math.random() < 0.65 ? 0 : Math.random() * 0.8;
+    if (Math.random() < dt / 420) this.weatherTarget = Math.random() < 0.7 ? 0 : Math.random() * 0.7;
+    if (this.tutorial?.active) this.weatherTarget = 0;
     const regionFog = (w.mirefen || 0) * 0.5 + (w.ashen || 0) * 0.35;
     this.weather += (Math.max(this.weatherTarget, regionFog) - this.weather) * Math.min(1, dt * 0.05);
     if (!this.envT || this.time - this.envT > 1.5 || this.titleView?.fresh) {
       if (this.titleView) this.titleView.fresh = false;
       this.envT = this.time;
-      this.stage.setTime(this.titleView ? 17.4 : this.inCave ? 0 : this.hour, this.titleView || this.inCave ? 0 : this.weather);
+      this.stage.setTime(this.titleView?.creator ? 10.5 : this.titleView ? 17.4 : this.inCave ? 0 : this.hour, this.titleView || this.inCave ? 0 : this.weather);
       if (this.inCave) { this.stage.fog.color.setHex(0x101318); this.stage.fog.density = 0.008; this.stage.hemi.intensity = 0.5; this.stage.hemi.color.setRGB(0.42, 0.5, 0.62); }
       const u = this.water.material.uniforms;
       const sw = (w.mirefen || 0), sea = Math.min(1, (w.saltreach || 0) * 1.2);

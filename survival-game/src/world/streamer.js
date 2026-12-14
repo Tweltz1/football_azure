@@ -136,7 +136,7 @@ export class WorldStreamer {
       far.castShadow = false;
       near.computeBoundingSphere(); far.computeBoundingSphere();
       chunk.group.add(near, far);
-      chunk.flora.push({ near, far });
+      chunk.flora.push({ near, far, kind, list });
     }
   }
 

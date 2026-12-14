@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mat } from './models.js';
+import { surface, rockGeometry } from '../world/surfaces.js';
 
 function roofGeo(w, d, h) {
   const s = new THREE.Shape();
@@ -127,6 +128,156 @@ export function buildingModel(b) {
       g.add(M(new THREE.CylinderGeometry(4, 4.4, 0.6, 8), b.name ? 0x2a2220 : 0xb88a5a, [0, 0.3, 0]));
       shadowAll(g); return { group: g, w: 0, d: 0 };
     }
+    case 'fence': {
+      const g = new THREE.Group(), wood = surface('bark', 0x5a4632);
+      for (const z of [-3, 0, 3]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.25, 6), wood); p2.position.set(0, 0.6, z); g.add(p2); }
+      for (const y of [0.45, 0.95]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 6.2, 6), wood); rail.rotation.x = Math.PI / 2; rail.position.set(0.04, y, 0); g.add(rail); }
+      shadowAll(g); return { group: g, w: 0.4, d: 6 };
+    }
+    case 'milestone': {
+      const g = new THREE.Group();
+      const st = new THREE.Mesh(rockGeometry(Math.abs(Math.round(b.x)) % 50, 2, 0.14), stoneMat()); st.scale.set(0.3, 0.6, 0.2); st.position.y = 0.42; g.add(st);
+      shadowAll(g); return { group: g, w: 0.6, d: 0.6 };
+    }
+    case 'boulder': {
+      const g = new THREE.Group(), seed = Math.abs(Math.round(b.x * 3 + b.z)) % 97;
+      for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(rockGeometry(seed + k, 2, 0.3), stoneMat()); const sc = [1.0, 0.55, 0.35][k]; st.scale.set(sc, sc * 0.7, sc * 0.85); st.position.set([0, 1.1, -0.7][k], sc * 0.3, [0, 0.4, 0.9][k]); st.rotation.y = k * 2.1; g.add(st); }
+      shadowAll(g); return { group: g, w: 2, d: 2 };
+    }
+    case 'lamp': {
+      const g = new THREE.Group(), wood = surface('bark', 0x3a2c20), iron = surface('metal', 0x2e2e32, { metal: 0.4 });
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.0, 7), wood); post.position.y = 1.5; g.add(post);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), iron); arm.rotation.z = Math.PI / 2; arm.position.set(0.3, 2.85, 0); g.add(arm);
+      const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.3, 6), iron); cage.position.set(0.6, 2.6, 0); g.add(cage);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lampMat); glow.position.set(0.6, 2.6, 0); g.add(glow);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.14, 6), iron); cap.position.set(0.6, 2.82, 0); g.add(cap);
+      shadowAll(g); return { group: g, w: 0.5, d: 0.5 };
+    }
+    case 'logpile': {
+      const g = new THREE.Group(), bark = surface('bark', 0x5a4030), end = surface('planks', 0xb89a6a);
+      for (const [x, y] of [[-0.45, 0.22], [0, 0.22], [0.45, 0.22], [-0.22, 0.6], [0.22, 0.6], [0, 0.98]]) {
+        const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 2.4, 9), [bark, end, end]); lg.rotation.x = Math.PI / 2; lg.position.set(x, y, 0); g.add(lg);
+      }
+      shadowAll(g); return { group: g, w: 1.6, d: 2.6 };
+    }
+    case 'hay': {
+      const g = new THREE.Group(), straw = surface('thatch', 0xc8a850);
+      for (const [x, z, ry] of [[0, 0, 0.2], [1.5, 0.4, 1.3]]) { const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.1, 14), straw); bale.rotation.set(Math.PI / 2, 0, ry); bale.position.set(x, 0.68, z); g.add(bale); }
+      shadowAll(g); return { group: g, w: 2.6, d: 1.6 };
+    }
+    case 'flowers': {
+      const g = new THREE.Group();
+      for (let k = 0; k < 14; k++) {
+        const a = k * 2.4, d = 0.3 + (k % 5) * 0.32, x = Math.cos(a) * d, z = Math.sin(a) * d, hgt = 0.25 + (k % 3) * 0.08;
+        g.add(M(new THREE.CylinderGeometry(0.012, 0.012, hgt, 4), 0x4a7a2a, [x, hgt / 2, z]));
+        g.add(M(new THREE.SphereGeometry(0.06, 6, 5), FLOWER[k % 4], [x, hgt + 0.03, z]));
+      }
+      return { group: g, w: 0, d: 0 };
+    }
+    case 'bones': {
+      const g = new THREE.Group(), bone = new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.8 });
+      for (let k = 0; k < 5; k++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(0.42 - k * 0.03, 0.035, 5, 10, Math.PI), bone); rib.position.set(0, 0.02, k * 0.28 - 0.5); g.add(rib); }
+      const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), bone); spine.rotation.x = Math.PI / 2; spine.position.y = 0.42; g.add(spine);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), bone); skull.scale.set(0.8, 0.8, 1.2); skull.position.set(0, 0.2, 1.0); g.add(skull);
+      shadowAll(g); return { group: g, w: 0, d: 0 };
+    }
+    case 'carriage': return carriage(true);
+    case 'cart': return carriage(false);
+    case 'signpost': {
+      const g = new THREE.Group(), wood = surface('planks', 0x6a5238), dark = surface('bark', 0x4a3a2a);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 2.9, 7), dark); post.position.y = 1.45; g.add(post);
+      for (const [y, ry, len] of [[2.55, 0.15, 1.5], [2.2, Math.PI - 0.3, 1.3], [1.86, 1.5, 1.1]]) {
+        const s2 = new THREE.Shape(); s2.moveTo(0, -0.14); s2.lineTo(len - 0.2, -0.14); s2.lineTo(len, 0); s2.lineTo(len - 0.2, 0.14); s2.lineTo(0, 0.14); s2.lineTo(0, -0.14);
+        const arm = new THREE.Mesh(new THREE.ExtrudeGeometry(s2, { depth: 0.05, bevelEnabled: false }), wood); arm.position.set(0, y, 0.1); arm.rotation.y = ry; g.add(arm);
+      }
+      for (let k = 0; k < 4; k++) { const st = new THREE.Mesh(rockGeometry(k + 3, 1, 0.25), stoneMat()); st.scale.setScalar(0.22 + k * 0.03); st.position.set(Math.cos(k * 1.7) * 0.3, 0.08, Math.sin(k * 1.7) * 0.3); g.add(st); }
+      shadowAll(g); return { group: g, w: 0.8, d: 0.8 };
+    }
+    case 'stones': {
+      // A ring of old standing stones.
+      const g = new THREE.Group();
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * Math.PI * 2 + 0.2, h = 2.2 + ((i * 37) % 5) * 0.45, fallen = i === 4;
+        const st = new THREE.Mesh(rockGeometry(i * 7 + 2, 2, 0.22), stoneMat()); st.scale.set(0.55, h * 0.55, 0.38);
+        st.position.set(Math.cos(a) * 5.5, fallen ? 0.3 : h * 0.45, Math.sin(a) * 5.5); st.rotation.set(fallen ? 1.45 : (i % 3 - 1) * 0.07, -a, 0); g.add(st);
+      }
+      const altar = new THREE.Mesh(rockGeometry(91, 2, 0.15), stoneMat()); altar.scale.set(1.1, 0.4, 0.8); altar.position.y = 0.3; g.add(altar);
+      shadowAll(g); return { group: g, w: 2.4, d: 2 };
+    }
+    case 'shrine': {
+      const g = new THREE.Group();
+      for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(rockGeometry(k * 5 + 1, 2, 0.2), stoneMat()); const sc = 0.62 - k * 0.11; st.scale.set(sc, sc * 0.55, sc); st.position.y = [0.3, 0.78, 1.16, 1.46, 1.68][k]; st.rotation.y = k * 1.3; g.add(st); }
+      const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), lampMat); lamp.position.y = 1.95; g.add(lamp);
+      for (let k = 0; k < 6; k++) { const f = M(new THREE.SphereGeometry(0.07, 6, 5), FLOWER[k % 4], [Math.cos(k * 1.05) * 0.9, 0.12, Math.sin(k * 1.05) * 0.9]); g.add(f); }
+      shadowAll(g); return { group: g, w: 1.4, d: 1.4 };
+    }
+    case 'well': {
+      const g = new THREE.Group(), wood = surface('bark', 0x4a3a2a), roof = surface('shingles', 0x5a3a2a);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const st = new THREE.Mesh(rockGeometry(i + 40, 1, 0.2), stoneMat()); st.scale.set(0.3, 0.42, 0.24); st.position.set(Math.cos(a) * 1.0, 0.36, Math.sin(a) * 1.0); st.rotation.y = -a + Math.PI / 2; g.add(st); }
+      const water = new THREE.Mesh(new THREE.CircleGeometry(0.9, 14), new THREE.MeshStandardMaterial({ color: 0x1a2a30, roughness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.3; g.add(water);
+      for (const sx of [-1, 1]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 2.4, 6), wood); p2.position.set(sx * 1.05, 1.2, 0); g.add(p2); }
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), wood); bar.rotation.z = Math.PI / 2; bar.position.y = 2.0; g.add(bar);
+      const rf = new THREE.Mesh(roofGeo(2.2, 1.6, 0.7), roof); rf.position.y = 2.35; g.add(rf);
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.3, 8), surface('planks', 0x6a5238)); bucket.position.set(0.2, 1.15, 0); g.add(bucket);
+      shadowAll(g); return { group: g, w: 2.4, d: 2.4 };
+    }
   }
   return house({});
+}
+
+let _stone;
+const stoneMat = () => (_stone ||= surface('stone', 0x7d7a72, { tri: 0.9, bump: 0.04 }));
+
+// A horse built from rounded parts, standing in harness.
+function horse(color = 0x5a3e2a) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x1e1612, roughness: 0.8 });
+  const part = (geo, p, r = [0, 0, 0], mm = m) => { const o = new THREE.Mesh(geo, mm); o.position.set(...p); o.rotation.set(...r); g.add(o); return o; };
+  part(new THREE.CapsuleGeometry(0.36, 0.95, 6, 12), [0, 1.3, 0], [Math.PI / 2, 0, 0]);
+  part(new THREE.CapsuleGeometry(0.2, 0.55, 5, 10), [0, 1.72, 0.78], [0.75, 0, 0]);
+  part(new THREE.CapsuleGeometry(0.15, 0.36, 5, 10), [0, 1.98, 1.14], [1.9, 0, 0]);
+  part(new THREE.BoxGeometry(0.05, 0.62, 0.12), [0, 1.86, 0.62], [0.75, 0, 0], dark);
+  for (const sx of [-1, 1]) part(new THREE.ConeGeometry(0.05, 0.14, 5), [sx * 0.09, 2.2, 0.98], [0, 0, 0]);
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    part(new THREE.CapsuleGeometry(0.1, 0.42, 4, 8), [sx * 0.2, 0.86, sz * 0.52]);
+    part(new THREE.CapsuleGeometry(0.065, 0.42, 4, 8), [sx * 0.2, 0.36, sz * 0.52 - 0.02]);
+    part(new THREE.CylinderGeometry(0.08, 0.09, 0.1, 8), [sx * 0.2, 0.05, sz * 0.52], [0, 0, 0], dark);
+  }
+  part(new THREE.CapsuleGeometry(0.06, 0.6, 4, 6), [0, 1.05, -0.88], [-0.35, 0, 0], dark);
+  return g;
+}
+
+// A covered travelling carriage with a horse, or a peddler's hand cart piled with goods.
+function carriage(big) {
+  const g = new THREE.Group(), wood = surface('planks', 0x6a4c30), dark = surface('bark', 0x3a2c20), iron = surface('metal', 0x3a3a3e, { metal: 0.4 });
+  const L = big ? 3.4 : 2.0, W = big ? 1.7 : 1.2, bedY = big ? 1.0 : 0.75, R = big ? 0.62 : 0.45;
+  const add = (geo, mm, p, r = [0, 0, 0]) => { const o = new THREE.Mesh(geo, mm); o.position.set(...p); o.rotation.set(...r); g.add(o); return o; };
+  add(new THREE.BoxGeometry(W, 0.12, L), wood, [0, bedY, 0]);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.08, big ? 0.7 : 0.4, L), wood, [sx * W / 2, bedY + (big ? 0.38 : 0.24), 0]);
+  for (const sz of [-1, 1]) add(new THREE.BoxGeometry(W, big ? 0.7 : 0.4, 0.08), wood, [0, bedY + (big ? 0.38 : 0.24), sz * L / 2]);
+  const wheels = big ? [[-1, 1], [1, 1], [-1, -1], [1, -1]] : [[-1, 0], [1, 0]];
+  for (const [sx, sz] of wheels) {
+    const wz = sz * L * 0.32, wx = sx * (W / 2 + 0.12);
+    add(new THREE.TorusGeometry(R, 0.06, 6, 20), dark, [wx, R, wz], [0, Math.PI / 2, 0]);
+    add(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 8), iron, [wx, R, wz], [0, 0, Math.PI / 2]);
+    for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.04, R * 2, 0.05), wood, [wx, R, wz], [k * Math.PI / 4, 0, 0]);
+  }
+  if (big) {
+    // Canvas cover on hoops, a driver's bench, shafts and the horse.
+    const cover = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 0.05, W / 2 + 0.05, L * 0.82, 14, 1, true, Math.PI / 2, Math.PI), surface('cloth', 0xd8ceb4, { side: THREE.DoubleSide }));
+    cover.rotation.x = Math.PI / 2; cover.position.set(0, bedY + 0.72, -L * 0.07); g.add(cover);
+    add(new THREE.BoxGeometry(W, 0.08, 0.45), wood, [0, bedY + 0.62, L / 2 - 0.1]);
+    for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), dark, [sx * 0.45, 1.05, L / 2 + 1.3], [Math.PI / 2, 0, 0]);
+    const h = horse(); h.position.set(0, 0, L / 2 + 1.55); g.add(h);
+    const lamp = add(new THREE.OctahedronGeometry(0.12), lampMat, [W / 2 + 0.05, bedY + 1.25, L / 2 - 0.1]); void lamp;
+    shadowAll(g); return { group: g, w: 2.6, d: L + 3.4, cz: 1.3 };
+  }
+  for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 6), dark, [sx * 0.4, bedY - 0.12, L / 2 + 0.7], [Math.PI / 2 - 0.25, 0, 0]);
+  add(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6), dark, [0, 0.35, L / 2 - 0.1]);
+  // Goods: sacks, a crate, a barrel and rolled cloth.
+  add(new THREE.SphereGeometry(0.3, 8, 6), surface('cloth', 0xb8a070), [-0.25, bedY + 0.5, -0.5]).scale.y = 0.75;
+  add(new THREE.SphereGeometry(0.26, 8, 6), surface('cloth', 0xa89060), [0.28, bedY + 0.5, -0.2]).scale.y = 0.8;
+  add(new THREE.BoxGeometry(0.5, 0.42, 0.5), wood, [-0.2, bedY + 0.55, 0.4], [0, 0.3, 0]);
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), dark, [0.3, bedY + 0.55, 0.5]);
+  add(new THREE.CylinderGeometry(0.09, 0.09, 1.0, 8), surface('cloth', 0x7a3a3a), [0, bedY + 0.9, 0], [0, 0.4, Math.PI / 2]);
+  shadowAll(g); return { group: g, w: 1.8, d: 2.6 };
 }

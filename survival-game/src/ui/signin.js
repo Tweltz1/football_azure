@@ -1,4 +1,4 @@
-import { NAME_RULE } from '../net/account.js';
+import { openCreator } from './creator.js';
 import { GAME_NAME } from '../config.js';
 import { PlayerState, SAVE_KEY, newSave } from '../game/state.js';
 
@@ -35,7 +35,8 @@ export async function titleScreen(game, account) {
 
     const enterGuest = () => {
       const d = PlayerState.peek(SAVE_KEY);
-      if (d) game.adopt(d, SAVE_KEY); else game.player.key = SAVE_KEY;
+      if (!d || (!d.look && (d.playSeconds || 0) < 30)) return nameStep(null);
+      game.adopt(d, SAVE_KEY);
       game.account = null; done();
     };
 
@@ -59,26 +60,24 @@ export async function titleScreen(game, account) {
       return nameStep(key);
     };
 
-    const nameStep = (key) => {
+    // New character: choose a user name and a look. The name is checked against every other player's.
+    const nameStep = async (key) => {
       const guest = PlayerState.peek(SAVE_KEY);
-      const input = el('input', { type: 'text', maxlength: '16', placeholder: 'Character name', autocomplete: 'off', autocapitalize: 'words' });
-      const msg = note('3 to 16 letters or numbers. Other players will see it.');
-      const bring = guest && (guest.playSeconds || 0) > 30;
-      const go = el('button', { class: 'tbtn primary', onclick: async () => {
-        const name = input.value.trim().replace(/\s+/g, ' ');
-        if (!NAME_RULE.test(name)) { msg.replaceWith(note('Use 3 to 16 letters, numbers or spaces.', true)); return; }
-        busy(go, true);
-        const save = bring ? { ...guest } : newSave(name);
-        save.name = name;
-        try {
-          await account.create(name, save);
-          account.hasRow = true; game.account = account;
-          game.adopt(save, key);
-          done();
-        } catch (e) { busy(go, false); box.querySelector('.note')?.replaceWith(note(e.message, true)); }
-      } }, 'Start');
-      show(el('p', {}, 'Name your character'), input, msg, bring ? note('Your progress on this device comes with you.') : null, go);
-      input.focus();
+      const bring = !!key && guest && (guest.playSeconds || 0) > 30;
+      wrap.style.display = 'none';
+      if (bring) game.adopt({ ...guest }, SAVE_KEY);
+      await openCreator(game, {
+        askName: true, name: bring && guest.name !== 'Wanderer' ? guest.name : '',
+        check: (name) => account.nameFree(name),
+        submit: async ({ name, look }) => {
+          const save = bring ? { ...guest } : newSave(name);
+          save.name = name; save.look = look;
+          if (key) { await account.create(name, save); account.hasRow = true; game.account = account; }
+          else game.account = null;
+          game.adopt(save, key || SAVE_KEY);
+        },
+      });
+      done();
     };
 
     const emailStep = (mode = 'in') => {

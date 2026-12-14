@@ -25,7 +25,7 @@ export const BUILDINGS = [
   { type: 'dock', x: -750, z: 3114, rot: 0, len: 26 }, { type: 'tent', x: -760, z: 3175, rot: 0.8 }, { type: 'ruin', x: -790, z: 3330, rot: 1.2, name: 'Wreckers\' hall' },
   { type: 'dock', x: 320, z: 3516, rot: 0, len: 26 }, { type: 'hut', x: 286, z: 3577, rot: 2.6, name: "Ottilie's glasshouse" },
   // Lantern Isle (training)
-  { type: 'dock', x: -40, z: 30, rot: Math.PI, len: 18 },
+  { type: 'dock', x: -40, z: 21, rot: Math.PI, len: 24 },
   { type: 'hut', x: -22, z: -40, rot: 2.4, name: "Orla's hut" },
   // Brookhollow
   { type: 'inn', x: 312, z: 8, rot: 0.2, name: 'The Still Water Inn', range: true },
@@ -91,7 +91,7 @@ export const NPCS = [
   { id: 'ottilie', name: 'Ottilie the glassblower', x: 306, z: 3566, look: { shirt: 0x2a4a4a, hair: 0xe0d0b0 }, talk: ['Sand makes glass. Fire makes better glass.'] },
   { id: 'moll', name: 'Skipper Moll', x: 284, z: 42, look: { shirt: 0x2a4a5a, hair: 0x6a3a1a }, talk: ['Vane in Gullport sends the boat when there is a letter worth carrying.'] },
   { id: 'orla', name: 'Orla', x: -36, z: -8, look: { shirt: 0x3a5a6a, hair: 0x8a8a8a }, tutor: true },
-  { id: 'teg', name: 'Teg the ferryman', x: -43, z: 27, look: { shirt: 0x5a4a3a, hair: 0x4a3a2a }, ferry: true },
+  { id: 'teg', name: 'Teg the ferryman', x: -40, z: 31, look: { shirt: 0x5a4a3a, hair: 0x4a3a2a }, ferry: true },
   { id: 'ada', name: 'Ada', x: 14, z: 200, look: { shirt: 0x8a4a2a, hair: 0xb08a4a }, talk: ['Welcome to Mirrormere. Walk anywhere by tapping the ground.', 'Tap a tree to chop it, the lake to fish. Hold your finger down for more options.'] },
   { id: 'maren', name: 'Elder Maren', x: 340, z: 22, look: { shirt: 0x5a3a6a, hair: 0xd8d8d0 }, talk: ['Brookhollow has stood by this lake for three hundred years.'] },
   { id: 'pell', name: 'Old Pell', x: 268, z: 36, look: { shirt: 0x3a5a6a, hair: 0x9a9a9a }, talk: ['Perch bite best off the end of the dock.'] },
@@ -218,3 +218,12 @@ export const SHOPS = {
   mire_herbs: { name: 'Root and Reed', stock: ['stew', 'berry_pie', 'bait', 'steel_axe', 'willow_logs', 'sparks', 'pine_staff', 'oak_staff', 'linen_hat', 'linen_robe', 'linen_skirt'] },
   dust_trader: { name: 'Dustwell Trader', stock: ['steel_sword', 'steel_body', 'steel_legs', 'steel_helm', 'steel_shield', 'willow_bow', 'steel_arrows', 'stew', 'duskite_pickaxe'] },
 };
+
+// Roadside and wilderness life, generated from the roads and terrain (see wayside.js).
+import { buildWayside } from './wayside.js';
+import { MONSTERS } from './monsters.js';
+const WAYSIDE = buildWayside(MONSTERS, [...BUILDINGS, ...NPCS, ...STATIONS]);
+NPCS.push(...WAYSIDE.npcs); SPAWNS.push(...WAYSIDE.spawns); RESOURCES.push(...WAYSIDE.resources);
+BUILDINGS.push(...WAYSIDE.buildings); STATIONS.push(...WAYSIDE.stations); Object.assign(SHOPS, WAYSIDE.shops);
+export const COACHES = WAYSIDE.coaches;
+export const HAND_PLACED_SPAWNS = SPAWNS.length - WAYSIDE.spawns.length;

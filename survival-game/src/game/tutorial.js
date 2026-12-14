@@ -87,7 +87,7 @@ export class Tutorial {
   }
 
   tick() {
-    if (!this.active) { this.arrow.visible = false; return; }
+    if (!this.active) { this.arrow.visible = false; this.g.ui.pointAt = null; return; }
     const s = this.step; if (!s) return;
     if (s.done(this.g, this)) {
       if (this.g.player.d.tut === 'done') return;
@@ -112,8 +112,9 @@ export class Tutorial {
 
   placeArrow() {
     const t = this.target();
+    this.g.ui.pointAt = t ? { x: t.x, z: t.z, y: (t.obj?.position?.y ?? this.g.groundAt(t.x, t.z)) + 1.5 } : null;
     if (!t) { this.arrow.visible = false; return; }
-    const y = (t.obj?.position?.y ?? this.g.groundAt(t.x, t.z)) + (t.kind === 'node' && t.def?.type === 'tree' ? 9 : 3.6);
+    const y = (t.obj?.position?.y ?? this.g.groundAt(t.x, t.z)) + (t.kind === 'node' && t.def?.type === 'tree' ? 6.5 : 3.6);
     this.arrow.visible = true;
     this.arrow.position.set(t.x, y + Math.sin(this.g.time * 3) * 0.3, t.z);
     this.arrow.rotation.y = this.g.time * 1.5;
@@ -145,7 +146,7 @@ export class Tutorial {
       g.teleport(FERRY_LANDING.x, FERRY_LANDING.z);
       const first = this.active;
       g.player.d.tut = 'done'; delete g.player.d.tutBase;
-      g.ui.tutorial(null); this.arrow.visible = false;
+      g.ui.tutorial(null); this.arrow.visible = false; g.ui.pointAt = null;
       g.ui.message(first ? 'Teg rows you across Mirrormere. Your training is done. Ada by the campfire has your first quest.' : 'Teg rows you across Mirrormere.', 'good');
       g.save(true);
     });
