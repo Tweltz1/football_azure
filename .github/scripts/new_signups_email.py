@@ -130,6 +130,76 @@ def apps(a):
 
 who = lambda a: mask(a["name"]) if "***@" not in a["name"] else a["name"]
 how = lambda a: a["sign_in"] + ("" if a["confirmed"] else " (email not confirmed)")
+# Every ToteTrack tote saved to the cloud, with the person's name the same way as above. The row comes back whole
+# (to_jsonb) so this keeps working whatever the app's columns are called.
+TOTES = """
+select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_user_meta_data->>'full_name', ''), nullif(u.raw_user_meta_data->>'name', ''),
+    case when u.email is null then 'no name' else left(u.email, 2) || '***@' || split_part(u.email, '@', 2) end) as owner,
+  to_jsonb(t) as tote
+from public.totetrack_totes t join auth.users u on u.id = t.user_id limit 300
+"""
+
+
+def find_items(node, depth=0):
+    """The longest list of things inside a tote (its items), wherever the app keeps it."""
+    best = []
+    if depth > 4:
+        return best
+    if isinstance(node, str) and node[:1] in "[{":
+        try:
+            node = json.loads(node)
+        except ValueError:
+            return best
+    if isinstance(node, list):
+        if node and all(isinstance(x, (dict, str)) for x in node):
+            best = node
+        for x in node:
+            inner = find_items(x, depth + 1) if isinstance(x, (dict, list)) else []
+            best = inner if len(inner) > len(best) else best
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key.lower() in ("photos", "photo", "images", "tags", "labels"):
+                continue
+            inner = find_items(value, depth + 1)
+            best = inner if len(inner) > len(best) else best
+    return best
+
+
+def label(thing):
+    if isinstance(thing, str):
+        return thing
+    for key in ("name", "title", "label", "text", "item"):
+        if isinstance(thing.get(key), str) and thing[key].strip():
+            return thing[key].strip()
+    return "(no name)"
+
+
+def totes_block():
+    rows = query(TOTES)
+    if not isinstance(rows, list) or not rows:
+        return "", {"totes": 0}
+    cells, shape = [], set()
+    for r in rows:
+        tote = r.get("tote") or {}
+        if isinstance(tote, str):
+            tote = json.loads(tote)
+        shape.update(tote.keys())
+        body = tote.get("data") if isinstance(tote.get("data"), (dict, str)) else tote
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except ValueError:
+                body = tote
+        items = find_items(body)
+        name = label(body) if isinstance(body, dict) else "(no name)"
+        made = str(tote.get("created_at") or tote.get("updated_at") or "")[:10]
+        cells.append([mask(r.get("owner")), name, len(items), ", ".join(label(i) for i in items[:15]) + (" ..." if len(items) > 15 else ""), made])
+    cells.sort(key=lambda c: (c[0], c[1]))
+    block = f"<h3>ToteTrack totes saved to the cloud ({len(cells)})</h3>{table(['Person', 'Tote', 'Items', 'What is in it', 'Saved'], cells)}"
+    # Column names only (no values) go to the log, to check the app's layout.
+    return block, {"totes": len(cells), "with_items": sum(1 for c in cells if c[2]), "items": sum(c[2] for c in cells), "columns": sorted(shape)}
+
+
 def downloads_block():
     """App Store downloads per app (from app_store_downloads.py, same job). Empty when that step had nothing."""
     try:
@@ -150,10 +220,15 @@ new_leagues = [l for l in leagues if l.get("is_new")]
 league_rows = lambda ls: [[l["name"], mask(l["starter"]), l["made"], l["teams"], l["members"], l["draft"], "yes" if l["featured"] else ""] for l in ls]
 heads = ["League", "Started by", "Created (Central)", "Teams", "Members", "Draft", "Featured"]
 span = "24 hours" if DAYS == 1 else f"{DAYS} days"
+try:
+    TOTES_HTML, TOTES_COUNTS = totes_block()
+except Exception as error:  # never lets the tote section stop the email; no values in the log
+    TOTES_HTML, TOTES_COUNTS = "", {"error": type(error).__name__}
 page = f"""<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111">
 <h2>New leagues and accounts, last {span}</h2>
 <h3>New playoff leagues ({len(new_leagues)})</h3>{table(heads, league_rows(new_leagues))}
 <h3>New accounts ({len(accounts)})</h3>{table(["Name", "Signed in with", "Created (Central)", "Last used", "Where", "Has data in"], [[who(a), how(a), a["made"], a["last_used"], a["used_apps"], apps(a)] for a in accounts])}
+{TOTES_HTML}
 {downloads_block()}
 <h3>Last used, everyone ({len(everyone)})</h3>{table(["Name", "Last used (Central)", "Where, newest first", "Has data in", "Last sign-in", "Joined"], [[who(a), a["last_used"], a["used_apps"], apps(a), a["last_in"], a["made"]] for a in everyone])}
 <h3>All playoff leagues ({len(leagues)})</h3>{table(heads, league_rows(leagues))}
@@ -163,4 +238,4 @@ sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],
     "subject": f"New leagues and accounts, {STAMP}: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
 print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues),
-                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone)}))
+                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone), "totetrack": TOTES_COUNTS}))
