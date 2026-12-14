@@ -76,6 +76,16 @@ function along(road, s) {
 }
 const roadLen = (road) => road.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - road[i][0], p[1] - road[i][1]), 0);
 
+// Names for the old places you can stumble on. Each one is found once and written into your journal.
+const PLACE_A = ['Grey', 'Whisper', 'Hollow', 'Lantern', 'Thorn', 'Raven', 'Ember', 'Moss', 'Widow', 'Salt', 'Amber', 'Frost', 'Wander', 'Heron', 'Bramble', 'Ash', 'Dusk', 'Fallow', 'Marrow', 'Starling', 'Copper', 'Linden', 'Otter', 'Kestrel'];
+const PLACE_B = { stones: ['Stones', 'Ring', 'Sisters', 'Teeth', 'Watchers'], ruin: ['Ruin', 'Keep', 'Hall', 'Tower', 'Steading'], well: ['Well', 'Spring', 'Cistern'], shrine: ['Shrine', 'Altar', 'Waymark'] };
+const usedPlaces = new Set();
+function placeName(type, n) {
+  const B = PLACE_B[type] || PLACE_B.stones;
+  for (let k = 0; k < 200; k++) { const nm = `${PLACE_A[(n * 7 + k * 5) % PLACE_A.length]} ${B[(n + k) % B.length]}`; if (!usedPlaces.has(nm)) { usedPlaces.add(nm); return nm; } }
+  return `Old ${B[0]} ${n}`;
+}
+
 export function buildWayside(MONSTERS, taken = []) {
   const clear = (x, z, d) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > d);
   const r = mulberry32(4711);
@@ -162,7 +172,8 @@ export function buildWayside(MONSTERS, taken = []) {
         const c = settle(...off(17), 30); if (c) out.resources.push({ kind: pick(land.res), x: c[0], z: c[1], n: 4 + Math.floor(r() * 3), r: 15 });
       } else {
         const c = settle(...off(13)); if (!c) continue;
-        out.buildings.push({ type: pick(['stones', 'well', 'signpost', 'shrine']), x: c[0], z: c[1], rot });
+        const lt = pick(['stones', 'well', 'signpost', 'shrine']);
+        out.buildings.push({ type: lt, x: c[0], z: c[1], rot, place: lt === 'signpost' ? null : placeName(lt, out.buildings.length) });
       }
     }
     // Small things all along the verge so no stretch of road is empty.
@@ -199,7 +210,7 @@ export function buildWayside(MONSTERS, taken = []) {
       person(c[0], c[1], { errand: errand(land, c[0], c[1], reg), talk: rumour(reg), stay: true });
     } else {
       // Old stones with something guarding them and something worth digging nearby.
-      out.buildings.push({ type: roll2 < 0.5 ? 'stones' : 'ruin', x: c[0], z: c[1], rot: roll2 * 6 });
+      { const lt = roll2 < 0.5 ? 'stones' : 'ruin'; out.buildings.push({ type: lt, x: c[0], z: c[1], rot: roll2 * 6, place: placeName(lt, out.buildings.length) }); }
       out.spawns.push({ m: pick(land.monsters), x: c[0] + 14, z: c[1] + 8, n: 3, r: 22 });
       out.resources.push({ kind: pick(land.res), x: c[0] - 16, z: c[1] + 10, n: 4, r: 12 });
     }

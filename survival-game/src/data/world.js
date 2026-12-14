@@ -227,3 +227,12 @@ NPCS.push(...WAYSIDE.npcs); SPAWNS.push(...WAYSIDE.spawns); RESOURCES.push(...WA
 BUILDINGS.push(...WAYSIDE.buildings); STATIONS.push(...WAYSIDE.stations); Object.assign(SHOPS, WAYSIDE.shops);
 export const COACHES = WAYSIDE.coaches;
 export const HAND_PLACED_SPAWNS = SPAWNS.length - WAYSIDE.spawns.length;
+
+// Places a player can discover by walking to them: towns, old stones, ruins, wells, shrines, caves.
+import { CAVE_MOUTHS, PVP_ZONES } from './travel.js';
+export const PLACES = [
+  ...TOWNS.map((t) => ({ id: 'town_' + t.id, name: t.name, x: t.x, z: t.z, r: 70, kind: 'town' })),
+  ...CAVE_MOUTHS.filter((c) => !c.inside).map((c) => ({ id: 'cave_' + c.cave, name: c.name, x: c.x, z: c.z, r: 25, kind: 'cave' })),
+  ...PVP_ZONES.map((c) => ({ id: 'ring_' + c.id, name: c.name, x: c.x, z: c.z, r: c.r, kind: 'ring' })),
+  ...WAYSIDE.buildings.filter((b) => b.place).map((b, i) => ({ id: 'place_' + i, name: b.place, x: b.x, z: b.z, r: 16, kind: b.type })),
+];
