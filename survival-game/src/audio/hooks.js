@@ -3,7 +3,7 @@
 import { GameAudio } from './index.js';
 import { TOWNS, BUILDINGS } from '../data/world.js';
 
-const VOICE = { toad: 'frog', hare: 'hare', boar: 'boar', wolf: 'growl', crab: 'crab', troll: 'troll', golem: 'golem', lurker: 'lurker', scorpion: 'scorpion', knight: 'human', tyrant: 'dragon', human: 'human' };
+const VOICE = { toad: 'frog', hare: 'hare', boar: 'boar', wolf: 'growl', crab: 'crab', troll: 'troll', golem: 'golem', lurker: 'lurker', scorpion: 'scorpion', knight: 'human', tyrant: 'dragon', dragon: 'dragon', human: 'human', bear: 'growl', cat: 'growl', beetle: 'scorpion', bird: 'gull', deer: 'deer', goat: 'goat', seal: 'seal', wisp: 'wisp' };
 const voiceOf = (m) => (m.id === 'witch' ? 'witch' : VOICE[m.def?.look] || null);
 const INNS = BUILDINGS.filter((b) => b.type === 'inn');
 
@@ -47,6 +47,10 @@ export function attachAudio(game) {
   // Music and sound sliders at the top of the Menu tab.
   wrap(ui, 'renderMenu', () => {
     const list = ui.panel.querySelector('.menu-list'); if (!list) return;
+    const credit = document.createElement('div'); credit.className = 'muted';
+    Object.assign(credit.style, { fontSize: '11px', lineHeight: '1.35', padding: '6px 8px 0', opacity: '0.8' });
+    credit.textContent = 'Music by Weltzcraft Studios. Instrument notes: FluidR3 GM by Frank Wen, CC BY 3.0.';
+    list.append(credit);
     list.prepend(volumeRow('Music', audio.settings.music, (v) => audio.setMusicVolume(v)), volumeRow('Sound effects', audio.settings.sfx, (v) => { audio.setSfxVolume(v); audio.sfx('pickup'); }));
   });
 
@@ -85,7 +89,7 @@ export function attachAudio(game) {
       const region = game.region === 'isle' ? 'lantern' : game.region;
       const town = TOWNS.find((t) => Math.hypot(t.x - p.x, t.z - p.z) < 95)?.id;
       const inn = INNS.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 9);
-      audio.setScene({ region, town, inn, night: (game.stage?.nightAmt || 0) > 0.55, cave: !!game.inCave, combat: !!fighting, boss: !!(fighting && (fighting.def.boss || fighting.def.look === 'dragon')) });
+      audio.setScene({ title: !!game.titleView, region, town, inn, night: (game.stage?.nightAmt || 0) > 0.55, cave: !!game.inCave, combat: !!fighting, boss: !!(fighting && (fighting.def.boss || fighting.def.look === 'dragon')) });
     }
     // creatures nearby call out now and then
     creatureT -= dt;
