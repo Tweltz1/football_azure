@@ -84,6 +84,7 @@ export class GameAudio {
 
   pickTune() {
     const s = this.scene, now = performance.now();
+    if (s.title) return 'brookhollow';
     if (s.boss) return 'boss';
     if (s.combat || now < this.combatUntil) return 'battle';
     if (s.cave) return 'caves';
