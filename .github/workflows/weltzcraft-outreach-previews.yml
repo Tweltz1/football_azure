@@ -15,7 +15,7 @@ on:
         options: [build, unclaim, check-ai]
         default: build
       list:
-        description: 'build: JSON array like [{"src":"Two Step Detailing, Chippewa Falls WI","known":{"phone":"(715) 456-0667","email":"x@gmail.com","addr":""}}]'
+        description: 'build: JSON array like [{"src":"Two Step Detailing, Chippewa Falls WI","known":{"phone":"(715) 555-0100","email":"owner@example.com","addr":""}}]'
         type: string
         default: '[]'
       slug:
@@ -72,9 +72,11 @@ jobs:
         if: inputs.action == 'build'
         env:
           K: ${{ steps.key.outputs.k }}
-          LIST: ${{ inputs.list }}
         run: |
           set -uo pipefail
+          # The list holds businesses' phones and emails: read it from the event file so it never shows in this
+          # public log (an env: value would be printed in the step header).
+          LIST=$(jq -c '.inputs.list | if type == "string" then fromjson else . end' "$GITHUB_EVENT_PATH")
           echo "$LIST" | jq -e 'type == "array"' >/dev/null || { echo "::error::list must be a JSON array"; exit 1; }
           n=$(echo "$LIST" | jq length); echo "Building $n previews"
           : > results.jsonl
@@ -84,10 +86,11 @@ jobs:
             body=$(echo "$item" | jq -c '{src: .src, known: (.known // {})}')
             res=$(curl --silent --max-time 170 -X POST https://weltzcraft.com/api/preview \
               -H 'Content-Type: application/json' -H "X-Weltzcraft-Outreach: $K" -d "$body" || echo '{"error":"timeout"}')
-            line=$(echo "$res" | jq -c --arg src "$src" '{src: $src, slug: .slug, error: .error, name: .answers.n, town: .answers.town, kind: .answers.what,
-              addr: .answers.addr, phone: .answers.phone, email: .answers.email, photos: ((.copy.photos.gal // []) | length), expires: .expires,
-              found: (.facts | if . then {n, town, addr, phone, email} else null end), meter: .meter}' 2>/dev/null || jq -nc --arg src "$src" '{src: $src, error: "bad answer"}')
-            echo "RESULT $line"
+            line=$(echo "$res" | jq -c '{slug: .slug, error: .error, name: .answers.n, town: .answers.town, kind: .answers.what,
+              has_addr: (.answers.addr // "" | length > 0), has_phone: (.answers.phone // "" | length > 0), has_email: (.answers.email // "" | length > 0),
+              photos: ((.copy.photos.gal // []) | length), expires: .expires, meter: .meter}' 2>/dev/null || jq -nc '{error: "bad answer"}')
+            # This repo is public: the log and the attached results name the business, never its phone, email or address.
+            echo "RESULT $(echo "$line" | jq -c 'del(.meter)')"
             echo "$line" >> results.jsonl
             sleep 3
           done
