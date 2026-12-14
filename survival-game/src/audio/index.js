@@ -4,7 +4,7 @@
 import { reverbIR } from './synth.js';
 import { buildTune, makeTuneBus, playEvent, swingBeat } from './sequencer.js';
 import { TUNES } from './tunes.js';
-import { SFX } from './sfx.js';
+import { SFX, SFX_GAIN } from './sfx.js';
 
 const KEY = 'hearthreach-audio';
 const AREA_TUNES = {
@@ -150,7 +150,7 @@ export class GameAudio {
     if (!this.ready || this.settings.mute || !SFX[name]) return;
     const nowMs = performance.now(); const gap = (GAP[name] ?? 0.05) * 1000;
     if (nowMs - (this.lastPlayed[name] || 0) < gap) return; this.lastPlayed[name] = nowMs;
-    let vol = opts.vol ?? 1;
+    let vol = (opts.vol ?? 1) * (SFX_GAIN[name] ?? 1);
     if (opts.at) { const d = Math.hypot(opts.at.x - this.listener.x, opts.at.z - this.listener.z); vol *= Math.max(0, 1 - d / (opts.range || 28)); if (vol < 0.03) return; }
     const g = this.ctx.createGain(); g.gain.value = vol; g.connect(this.sfxBus); g.connect(this.sfxVerb);
     try { SFX[name](this.ctx, g, this.ctx.currentTime + 0.01, opts); } catch (e) { console.warn('sfx', name, e); }

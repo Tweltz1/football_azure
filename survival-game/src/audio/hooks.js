@@ -9,12 +9,14 @@ const INNS = BUILDINGS.filter((b) => b.type === 'inn');
 
 // Message text -> sound. Covers every action without touching the action code.
 const MESSAGE_SOUNDS = [
+  [/^Errand done/, 'errandpaid'],
+  [/^The carriage rolls/, 'coach'],
+  [/^The cart rattles/, 'cart'],
   [/^You mine some/, 'rockbreak'],
   [/^You catch /, 'splash'],
   [/^You cast out/, 'cast'],
   [/burn/i, 'burn'],
-  [/^You (cook|bake)/, 'cook'],
-  [/^You (make|smith|smelt|craft|spin|tan|cut|fletch)/, 'craft'],
+  [/^You (make|smith|smelt|craft|spin|tan|cut|fletch)/, 'pickup'],
   [/^You eat /, 'eat'],
   [/^The fire catches/, 'fire'],
   [/^You fill the jug/, 'splash'],
@@ -51,14 +53,21 @@ export function attachAudio(game) {
   });
 
   // ---- actions ----
-  const ACT = { chop: 'chop', mine: 'mine', fish: 'reel', pick: 'pickup' };
+  // Each kind of work has its own sound.
+  const ACT = { chop: 'chop', mine: 'mine', fish: 'ripple', pick: 'pickup', cook: 'cook', smelt: 'smelt', smith: 'smith', light: 'strike' };
+  const STATION = { spinning_wheel: 'spin', tanner: 'scrape', loom: 'spin' };
+  const handwork = (act) => { const id = act.recipe?.id || ''; return /cloth|thread|bowstring/.test(id) ? 'spin' : /leather|hide|robe|_body|_legs|_hands|_feet|_head/.test(id) ? 'scrape' : /ring|sapphire|emerald|ruby|jade|garnet|topaz|sparks|diamond/.test(id) ? 'smith' : 'whittle'; };
   wrap(game, 'startActivity', (r, act, ent) => {
     const a = game.activity; if (!a) return;
-    const res = ent?.res || (ent?.kind === 'fire' ? 'campfire' : null);
-    const sound = ACT[act.anim] || ({ anvil: 'smith', furnace: 'fire', campfire: 'cook', range: 'cook', spinning_wheel: 'craft', tanner: 'craft' }[res]) || (act.anim === 'cook' ? 'pickup' : 'craft');
+    const sound = act.anim === 'craft' ? (STATION[ent?.res] || handwork(act)) : ACT[act.anim] || 'whittle';
+    const vol = sound === 'ripple' ? 0.6 : sound === 'smith' && act.recipe?.id?.match(/ring|sparks|sapphire|emerald|ruby|jade|garnet|topaz|diamond/) ? 0.4 : 1;
     const tick = a.tick;
-    a.tick = function (...x) { if (game.activity === a) audio.sfx(sound, { vol: sound === 'reel' ? 0.5 : 1 }); return tick.apply(this, x); };
+    a.tick = function (...x) { if (game.activity === a) audio.sfx(sound, { vol }); return tick.apply(this, x); };
   });
+  // Lighting a fire sets its own activity rather than calling startActivity.
+  wrap(game, 'lightFire', () => { if (game.activity?.anim === 'light') audio.sfx('strike'); });
+  // Errands: taking one on (the giver's reply) and being paid.
+  wrap(ui, 'dialog', (r, d) => { const l = d?.lines?.[0] || ''; if (/^Good\. I will be right here|^Good hunting\. I will be right here/.test(l)) audio.sfx('errand'); });
   wrap(game, 'shoot', (r, m, color, size) => audio.sfx(size > 0.2 ? 'spell' : 'bow'));
   wrap(game, 'attack', (r, m) => { const v = m && voiceOf(m); if (v) audio.sfx(v, { at: m, vol: 0.8 }); if (!game.combat?.ranged && !game.combat?.magic) audio.sfx('swing', { vol: 0.6 }); });
   wrap(game, 'killMonster', (r, m) => { const v = voiceOf(m); if (v && v !== 'human') audio.sfx(v, { at: m, vol: 0.6 }); });
@@ -66,7 +75,7 @@ export function attachAudio(game) {
   wrap(game, 'teleport', () => { if (game.time > 3) audio.sfx('teleport', { vol: 0.6 }); });
 
   // ---- every frame: scene for the music, footsteps, nearby creatures ----
-  let stepDist = 0, lastX = null, lastZ = null, creatureT = 0, sceneT = 0;
+  let stepDist = 0, lastX = null, lastZ = null, creatureT = 0, sceneT = 0, fireT = 0;
   wrap(game, 'update', (r, dt) => {
     if (!audio.ready) return;
     const p = game.pos; audio.setListener(p.x, p.z);
@@ -86,6 +95,13 @@ export function attachAudio(game) {
       const town = TOWNS.find((t) => Math.hypot(t.x - p.x, t.z - p.z) < 95)?.id;
       const inn = INNS.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 9);
       audio.setScene({ title: !!game.titleView, region, town, inn, night: (game.stage?.nightAmt || 0) > 0.55, cave: !!game.inCave, combat: !!fighting, boss: !!(fighting && (fighting.def.boss || fighting.def.look === 'dragon')) });
+    }
+    // campfires and cooking fires crackle when you're close
+    fireT -= dt;
+    if (fireT <= 0) {
+      fireT = 1.1;
+      const near = (game.fires || []).some((f) => Math.hypot(f.x - p.x, f.z - p.z) < 9) || (game.entities?.list || []).some((e) => (e.res === 'campfire' || e.res === 'range') && Math.abs(e.x - p.x) < 9 && Math.abs(e.z - p.z) < 9);
+      if (near) audio.sfx('crackle', { vol: 0.55 });
     }
     // creatures nearby call out now and then
     creatureT -= dt;

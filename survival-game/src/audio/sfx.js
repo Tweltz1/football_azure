@@ -51,8 +51,41 @@ export const SFX = {
     n.connect(hp).connect(e).connect(d); for (let i = 0; i < 8; i++) burst(ctx, d, t + R(0, 1), { dur: 0.02, type: 'highpass', f: 4000, v: R(0.1, 0.3) });
   },
   burn(ctx, d, t) { SFX.cook(ctx, d, t); tone(ctx, d, t + 0.4, { f: 220, f2: 110, dur: 0.4, type: 'triangle', v: 0.2 }); },
-  smith(ctx, d, t) { burst(ctx, d, t, { dur: 0.03, type: 'highpass', f: 2000, v: 0.7 }); metal(ctx, d, t, R(880, 960), 0.4, 0.9, [1, 2.76, 5.4, 8.9]); },
+  // Furnace: a low roar of air with the hiss of hot metal.
+  smelt(ctx, d, t) {
+    burst(ctx, d, t, { dur: 1.0, type: 'lowpass', f: 260, f2: 520, v: 0.7, a: 0.25 });
+    burst(ctx, d, t + 0.1, { dur: 0.8, f: 1200, f2: 700, q: 0.7, v: 0.18, a: 0.3 });
+    burst(ctx, d, t + 0.75, { dur: 0.45, type: 'highpass', f: 5000, v: 0.12, a: 0.03 });
+    for (let i = 0; i < 4; i++) tone(ctx, d, t + R(0.2, 0.9), { f: R(180, 260), f2: R(300, 420), dur: 0.06, v: 0.12 });
+  },
+  // Hammer on anvil: a strike, a lighter bounce, then a ring.
+  smith(ctx, d, t) {
+    burst(ctx, d, t, { dur: 0.03, type: 'highpass', f: 2000, v: 0.7 }); metal(ctx, d, t, R(880, 960), 0.4, 0.9, [1, 2.76, 5.4, 8.9]);
+    metal(ctx, d, t + 0.16, R(900, 980), 0.15, 0.4, [1, 2.76, 5.4]); burst(ctx, d, t + 0.16, { dur: 0.02, type: 'highpass', f: 2500, v: 0.3 });
+  },
   fire(ctx, d, t) { burst(ctx, d, t, { dur: 0.6, type: 'lowpass', f: 900, v: 0.3, a: 0.15 }); for (let i = 0; i < 10; i++) burst(ctx, d, t + R(0, 0.7), { dur: 0.015, type: 'highpass', f: 3000, v: R(0.1, 0.35) }); },
+  // Whittling / handwork: short scrapes of a blade on wood.
+  whittle(ctx, d, t) { for (let i = 0; i < 3; i++) burst(ctx, d, t + i * 0.13 + R(0, 0.03), { dur: 0.09, f: R(2400, 3400), f2: R(1500, 2000), q: 3, v: 0.22, a: 0.02 }); },
+  // Spinning wheel: a soft whirr with the treadle knock.
+  spin(ctx, d, t) { burst(ctx, d, t, { dur: 0.9, f: 300, q: 6, v: 0.25, a: 0.2 }); const o = tone(ctx, d, t, { f: 90, dur: 0.9, type: 'triangle', v: 0.06, a: 0.2 }); void o; burst(ctx, d, t + 0.45, { dur: 0.05, type: 'lowpass', f: 500, v: 0.3 }); },
+  // Leather and cloth: a rough scrape.
+  scrape(ctx, d, t) { burst(ctx, d, t, { dur: 0.35, f: 1100, f2: 700, q: 1.2, v: 0.25, a: 0.06 }); },
+  // Fishing while you wait: a float bobbing and a soft ripple.
+  ripple(ctx, d, t) { tone(ctx, d, t, { f: R(500, 700), f2: R(900, 1200), dur: 0.08, v: 0.1 }); burst(ctx, d, t + 0.02, { dur: 0.3, type: 'lowpass', f: 900, f2: 300, v: 0.15, a: 0.03 }); },
+  // Tinderbox: flint strikes and a catching flame.
+  strike(ctx, d, t) { for (let i = 0; i < 2; i++) { burst(ctx, d, t + i * 0.18, { dur: 0.03, type: 'highpass', f: 4000, v: 0.5 }); metal(ctx, d, t + i * 0.18, R(3500, 4200), 0.05, 0.08, [1, 1.7]); } burst(ctx, d, t + 0.4, { dur: 0.5, type: 'lowpass', f: 700, v: 0.3, a: 0.1 }); },
+  crackle(ctx, d, t) { for (let i = 0; i < 6; i++) burst(ctx, d, t + R(0, 1.2), { dur: 0.015, type: 'highpass', f: R(2500, 4500), v: R(0.08, 0.25) }); burst(ctx, d, t, { dur: 1.2, type: 'lowpass', f: 400, v: 0.08, a: 0.3 }); },
+  // Carriage: hoofbeats, wheels and a horse's snort.
+  coach(ctx, d, t) {
+    for (let i = 0; i < 8; i++) { const tt = t + i * 0.19 + (i % 2) * 0.05; burst(ctx, d, tt, { dur: 0.05, f: R(700, 900), q: 2, v: 0.35 }); tone(ctx, d, tt, { f: 240, f2: 160, dur: 0.05, type: 'triangle', v: 0.12 }); }
+    burst(ctx, d, t, { dur: 1.7, type: 'lowpass', f: 180, v: 0.25, a: 0.3 });
+    voice(ctx, d, t + 1.6, { pts: [[0, 300], [0.2, 520], [0.6, 480], [1, 260]], dur: 0.7, formants: [[800, 1600], [900, 1800], [600, 1200]], v: 0.3, vib: 30, vibRate: 14, breath: 0.4 });
+  },
+  // Mine cart on rails.
+  cart(ctx, d, t) { for (let i = 0; i < 10; i++) { burst(ctx, d, t + i * 0.16, { dur: 0.04, f: 1800, q: 3, v: 0.25 }); metal(ctx, d, t + i * 0.16 + 0.02, R(1200, 1500), 0.04, 0.1, [1, 2.3]); } burst(ctx, d, t, { dur: 1.7, type: 'lowpass', f: 220, v: 0.3, a: 0.2 }); },
+  // Errands: taking a job (a nod of a note) and getting paid (coins plus a little flourish).
+  errand(ctx, d, t) { INSTR.harp(ctx, d, t, freq('d5'), 0.4, 0.5); INSTR.harp(ctx, d, t + 0.12, freq('a5'), 0.6, 0.5); },
+  errandpaid(ctx, d, t) { SFX.coins(ctx, d, t); ['g5', 'b5', 'd6'].forEach((x, i) => INSTR.harp(ctx, d, t + 0.15 + i * 0.09, freq(x), 0.6, 0.5)); },
   craft(ctx, d, t) { burst(ctx, d, t, { dur: 0.06, f: 1800, q: 2, v: 0.3 }); burst(ctx, d, t + 0.12, { dur: 0.06, f: 2200, q: 2, v: 0.25 }); },
   dig(ctx, d, t) { burst(ctx, d, t, { dur: 0.18, type: 'lowpass', f: 900, v: 0.5, a: 0.02 }); },
   pickup(ctx, d, t) { tone(ctx, d, t, { f: 660, f2: 990, dur: 0.09, type: 'triangle', v: 0.2 }); },
@@ -142,3 +175,6 @@ export const SFX = {
     burst(ctx, d, t, { dur: 2.2, type: 'lowpass', f: 600, f2: 200, v: 0.5, a: 0.3 });
   },
 };
+
+// Loudness trims so quiet handwork sounds sit level with the rest.
+export const SFX_GAIN = { whittle: 3, spin: 2.6, scrape: 2.8, ripple: 2.4, crackle: 1.8, cart: 2.8, smelt: 1.6, strike: 1.3 };
