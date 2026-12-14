@@ -19,9 +19,9 @@ export class FollowCamera {
   fitScreen() {
     const portrait = innerHeight > innerWidth, small = Math.min(innerWidth, innerHeight) < 600;
     this.dist = portrait ? 12 : small ? 14 : 15;
-    this.pitch = portrait ? 0.42 : 0.56;
+    this.pitch = portrait ? 0.32 : 0.5;
     // Aim above the player so they stand low on the screen and you see the land ahead.
-    this.lift = portrait ? 0.15 : 0.11;
+    this.lift = portrait ? 0.17 : 0.12;
   }
   rotate(dx, dy) {
     this.yaw -= dx * 0.006;

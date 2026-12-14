@@ -124,7 +124,9 @@ export class Character {
     set('shirt', L.shirt); set('pants', L.pants); set('boots', L.boots);
     this.hairMat.color.setHex(L.hair);
     this.mats.lip?.color.setHex(new THREE.Color(L.skin).multiplyScalar(0.6).getHex());
-    this.model.scale.set(L.build || 1, L.tall || 1, L.build || 1);
+    // A touch stockier with a larger head, so people read clearly from the far camera.
+    this.model.scale.set((L.build || 1) * 1.12, L.tall || 1, (L.build || 1) * 1.12);
+    this.bones.head?.scale.setScalar(1.16);
     this.#hair();
     if (this.gear) this.setGear(this.gear);
   }

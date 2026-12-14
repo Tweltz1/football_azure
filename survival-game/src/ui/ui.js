@@ -7,7 +7,7 @@ import { QUESTS, QUEST, DIFF } from '../data/quests.js';
 import { TOWNS, SHOPS, NPCS, BUILDINGS, SPAWNS, COACHES, PLACES, RESOURCES, STATIONS, SPAWN } from '../data/world.js';
 import { MONSTERS } from '../data/monsters.js';
 import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
-import { REGIONS, ROADS, SEA_ISLES } from '../world/heightfield.js';
+import { REGIONS, ROADS, SPURS, SEA_ISLES } from '../world/heightfield.js';
 import { samplePatch, patchGeometry } from '../world/terrain.js';
 import { itemIcon } from '../game/models.js';
 import { canMake } from '../game/actions.js';
@@ -493,7 +493,7 @@ export class UI {
       const [x0, y0] = to(-HALF, -HALF);
       ctx.drawImage(this.mapImage, x0, y0, W * k, W * k);
       ctx.strokeStyle = 'rgba(226,204,156,0.95)'; ctx.lineWidth = Math.max(1.5, Math.min(4, k * 4)); ctx.lineJoin = 'round';
-      for (const r of ROADS) { ctx.beginPath(); r.forEach(([x, z], i) => { const [u, v] = to(x, z); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.stroke(); }
+      for (const r of [...ROADS, ...SPURS]) { ctx.beginPath(); r.forEach(([x, z], i) => { const [u, v] = to(x, z); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.stroke(); }
       // Footpaths off the roads, and each town's wall.
       if (view.zoom >= 1.6) {
         ctx.strokeStyle = 'rgba(226,204,156,0.8)'; ctx.lineWidth = Math.max(1, Math.min(2.2, k * 2)); ctx.setLineDash([4, 3]);
@@ -779,7 +779,7 @@ let _paths = null;
 function mapPaths() {
   if (_paths) return _paths;
   _paths = [];
-  const nearestRoad = (x, z) => { let bd = 1e9, b = null; for (const r of ROADS) for (let i = 1; i < r.length; i++) { const [ax, az] = r[i - 1], [bx, bz] = r[i]; const dx = bx - ax, dz = bz - az; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; b = [px, pz]; } } return { d: bd, p: b }; };
+  const nearestRoad = (x, z) => { let bd = 1e9, b = null; for (const r of [...ROADS, ...SPURS]) for (let i = 1; i < r.length; i++) { const [ax, az] = r[i - 1], [bx, bz] = r[i]; const dx = bx - ax, dz = bz - az; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; b = [px, pz]; } } return { d: bd, p: b }; };
   const link = (x, z, max) => { const n = nearestRoad(x, z); if (n.d < 14 || n.d > max) return; const mx = (x + n.p[0]) / 2 + (n.p[1] - z) * 0.12, mz = (z + n.p[1]) / 2 - (n.p[0] - x) * 0.12; _paths.push([[x, z], [mx, mz], n.p]); };
   for (const t of TOWNS) link(t.x, t.z, 600);
   for (const c of COACHES) link(c.x, c.z, 300);

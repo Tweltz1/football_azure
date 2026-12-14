@@ -274,6 +274,7 @@ export class Game {
   }
 
   tap(sx, sy, long) {
+    if (this.ride) return;
     if (this.player.d.hp <= 0) return;
     const use = this.ui.useItem;
     const { ent, ground } = this.pick(sx, sy);
@@ -493,7 +494,7 @@ export class Game {
       const fare = fareTo(c);
       if (P.count('coins') < fare) return this.ui.message(`The ride to ${c.name} is ${fare} coins and you have ${P.count('coins')}. Selling logs, fish or ore to any shop is the quickest way to earn it.`);
       P.remove('coins', fare);
-      this.ui.fade(() => { this.teleport(c.x + 2, c.z + 2); const tw = TOWNS.reduce((b, t) => (Math.hypot(t.x - c.x, t.z - c.z) < Math.hypot(b.x - c.x, b.z - c.z) ? t : b)); this.cam.yaw = Math.atan2(c.x - tw.x, c.z - tw.z); this.ui.message(`The carriage rolls into ${c.name}.`, 'good'); this.save(); });
+      this.ui.fade(() => { this.startRide(c); this.save(); });
     } }));
     choices.push({ label: 'I will walk', run: done });
     this.ui.dialog({ name, lines: [pick(['Where to? The horse knows every road.', 'Climb up if you have the coin. Beats walking.', 'Long way on foot. I can have you there before your boots are dry.']), `You have ${P.count('coins')} coins.`], choices });
@@ -792,6 +793,30 @@ export class Game {
     }, 2500);
   }
 
+  // A carriage ride ends with the last stretch of road into the stop, so it feels like arriving
+  // somewhere and not like being dropped there.
+  startRide(c) {
+    const tw = TOWNS.reduce((b, t) => (Math.hypot(t.x - c.x, t.z - c.z) < Math.hypot(b.x - c.x, b.z - c.z) ? t : b));
+    this.teleport(c.x + 2, c.z + 2);
+    const to = { x: this.pos.x, z: this.pos.z };
+    this.cam.yaw = Math.atan2(c.x - tw.x, c.z - tw.z);
+    this.ui.message(`The carriage rolls into ${c.name}.`, 'good');
+    let from = null;
+    for (let rad = 64; rad >= 28 && !from; rad -= 12) for (let a = 0; a < 6.28 && !from; a += 0.15) {
+      const x = to.x + Math.sin(a) * rad, z = to.z + Math.cos(a) * rad;
+      if (isRoad(x, z) && this.standAt(x, z) > 0.5 && Math.hypot(x - tw.x, z - tw.z) > Math.hypot(to.x - tw.x, to.z - tw.z)) from = { x, z };
+    }
+    if (!from) return;
+    import('./buildings.js').then(({ buildingModel }) => {
+      const cart = buildingModel({ type: 'carriage', x: 0, z: 0 }).group;
+      this.stage.scene.add(cart);
+      this.stopAll(); this.path = [];
+      this.ride = { from, to, t: 0, dur: 5.5, cart, ang: Math.atan2(to.x - from.x, to.z - from.z) };
+      this.cam.yaw = this.ride.ang + Math.PI + 0.5;
+      this.pos.x = from.x; this.pos.z = from.z; this.cam.first = true;
+    });
+  }
+
   teleport(x, z) {
     const [i, j] = this.grid.toTile(x, z);
     let spot = null;
@@ -841,7 +866,7 @@ export class Game {
   onRoad(x = this.pos.x, z = this.pos.z) { return isRoad(x, z); }
 
   ghostBlockers() {
-    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['dock', 'wall', 'fence', 'bridge', 'gatepost', 'banner', 'flowers', 'hay']));
+    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay']));
     if ((this.ghostAt || 0) > this.time) return;
     this.ghostAt = this.time + 0.15;
     if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.1, depthWrite: false }); this.ghosts = new Set(); }
@@ -873,6 +898,13 @@ export class Game {
     while (this.tickAcc >= TICK) { this.tickAcc -= TICK; this.tick(); }
     if (this.eatCd > 0 && this.ticks === 0) this.eatCd = 0;
 
+    if (this.ride) {
+      const r = this.ride; r.t += dt;
+      const k = Math.min(1, r.t / r.dur), e = 1 - (1 - k) * (1 - k);
+      this.pos.x = r.from.x + (r.to.x - r.from.x) * e; this.pos.z = r.from.z + (r.to.z - r.from.z) * e;
+      this.path = []; this.me.state = 'idle'; this.me.root.rotation.y = r.ang;
+      if (k >= 1) { this.stage.scene.remove(r.cart); this.ride = null; }
+    }
     // Walk along the path.
     if (this.path.length) {
       const spd = (this.player.d.run ? RUN : WALK) * dt;
@@ -892,6 +924,12 @@ export class Game {
     }
     this.pos.y = this.standAt(this.pos.x, this.pos.z);
     this.me.root.position.copy(this.pos);
+    if (this.ride) {
+      // You sit up on the bench while the horse does the walking.
+      const r = this.ride, bob = Math.sin(this.time * 9) * 0.03;
+      r.cart.position.set(this.pos.x - Math.sin(r.ang) * 1.0, this.pos.y + bob, this.pos.z - Math.cos(r.ang) * 1.0); r.cart.rotation.y = r.ang;
+      this.me.root.position.y += 1.25 + bob;
+    }
     this.me.update(dt);
 
     // Monsters move + animate.

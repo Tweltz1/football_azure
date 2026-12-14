@@ -3,7 +3,7 @@
 // the roads, peddlers, carriage posts, herds, packs of monsters, resource
 // patches and landmarks, plus creatures and resources scattered through the wilds.
 
-import { ROADS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad } from '../world/heightfield.js';
+import { ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad } from '../world/heightfield.js';
 import { mulberry32 } from '../world/noise.js';
 
 const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, 'Cragholt'], [250, 2420, 'Gullport'], [-2050, 450, 'Mirewatch'], [2250, 2200, 'Dustwell'], [-2150, -2150, 'Emberwatch Fort']];
@@ -58,7 +58,7 @@ function settle(x, z, reach = 40) {
 }
 function roadDist(x, z) {
   let best = 1e9;
-  for (const road of ROADS) for (let i = 0; i < road.length - 1; i++) {
+  for (const road of [...ROADS, ...SPURS]) for (let i = 0; i < road.length - 1; i++) {
     const [ax, az] = road[i], [bx, bz] = road[i + 1];
     const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
     best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
@@ -218,6 +218,48 @@ export function buildWayside(MONSTERS, taken = []) {
   out.shops.peddler = { name: "Peddler's cart", stock: ['bread', 'stew', 'berry_pie', 'tinderbox', 'bait', 'sparks', 'jug', 'thread', 'needle', 'bronze_arrows', 'iron_arrows', 'knife', 'net'] };
   // Give kill errands a monster that really exists.
   for (const p of out.npcs) if (p.errand?.kind === 'kill' && !MONSTERS[p.errand.m]) p.errand = null;
+  // ----- Road life: more people on the move, small animals in the verge and dressing on the other
+  // side too, so there is always something in view while you travel.
+  ROADS.forEach((road, ri) => {
+    const L = roadLen(road);
+    for (let s0 = 150 + ri * 20; s0 < L - 120; s0 += 230) {
+      const pts = []; for (let s = s0 - 70; s <= s0 + 70; s += 14) { const q = along(road, s); pts.push([q.x - q.tz * 1.6, q.z + q.tx * 1.6]); }
+      const q0 = along(road, s0), reg = nearestRegion(q0.x, q0.z);
+      if (pts.every(([x, z]) => height(x, z) > 1.2)) person(pts[0][0], pts[0][1], { patrol: pts, talk: rumour(reg) });
+    }
+    for (let s0 = 90 + ri * 15; s0 < L - 60; s0 += 170) {
+      const q = along(road, s0), side = (Math.round(s0 / 170) + ri) % 2 ? 1 : -1, d = 16 + r() * 8;
+      const c = settle(q.x - q.tz * side * d, q.z + q.tx * side * d, 14);
+      const land = LAND[nearestRegion(q.x, q.z)] || WILD;
+      if (c && !nearTown(c[0], c[1], 110)) out.spawns.push({ m: land.animals[Math.floor(r() * land.animals.length)], x: c[0], z: c[1], n: 3, r: 9 });
+    }
+    for (let s = 40; s < L - 30; s += 26 + r() * 10) {
+      const q = along(road, s), side = r() < 0.5 ? 1 : -1, d = 6.4 + r() * 3;
+      const x = q.x - q.tz * side * d, z = q.z + q.tx * side * d;
+      if (nearTown(x, z, 120) || !ok(x, z) || !clear(x, z, 6)) continue;
+      const type = pick(['fence', 'milestone', 'lamp', 'flowers', 'logpile', 'fence', 'boulder']);
+      out.buildings.push({ type, x, z, rot: Math.atan2(q.tx, q.tz) + (type === 'fence' ? 0 : r() * 0.6), prop: true });
+      taken.push({ x, z });
+    }
+  });
+
+  // ----- Town lanes: fenced on both sides with a lamp every so often, the way into every town.
+  for (const lane of SPURS) for (let i = 1; i < lane.length; i++) {
+    const [ax, az] = lane[i - 1], [bx, bz] = lane[i], L = Math.hypot(bx - ax, bz - az), dir = Math.atan2(bx - ax, bz - az);
+    for (let d = 5, k = 0; d < L - 3; d += 7.4, k++) {
+      const x = ax + (bx - ax) * d / L, z = az + (bz - az) * d / L;
+      const dt = Math.min(...TOWN_AT.map(([tx, tz]) => Math.hypot(x - tx, z - tz)));
+      if ((dt > 80 && dt < 104) || (dt > 240 && k % 4)) continue;
+      for (const sd of [-1, 1]) {
+        const px = x + Math.cos(dir) * sd * 6.4, pz = z - Math.sin(dir) * sd * 6.4;
+        if (height(px, pz) < 1.2 || !clear(px, pz, 3)) continue;
+        const gap = (k + (sd > 0 ? 2 : 0)) % 5 === 4;
+        out.buildings.push(gap ? { type: 'lamp', x: px, z: pz, rot: dir, prop: true } : { type: 'fence', x: px, z: pz, rot: dir, prop: true });
+        taken.push({ x: px, z: pz });
+      }
+    }
+  }
+
   // ----- Town life: each town gets a low stone wall with gates on the roads, banners in its own colour,
   // people going about their day, and hens scratching about the edge.
   const TOWN_COL = [0x2f5fa8, 0xb8902a, 0x8a2f2f, 0x2a8a8a, 0x5a7a2a, 0xb85a22, 0x6a3a8a, 0x8a8a8a];
@@ -225,7 +267,14 @@ export function buildWayside(MONSTERS, taken = []) {
   TOWN_AT.forEach(([tx, tz, tname], ti) => {
     const R = 92, seg = 12, nSeg = Math.floor(Math.PI * 2 * R / (seg + 0.6));
     const gates = [];
-    for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, x = tx + Math.sin(a) * R, z = tz + Math.cos(a) * R; if (isRoad(x, z) && !gates.some((g) => Math.hypot(g.x - x, g.z - z) < 26)) gates.push({ x, z, a }); }
+    // A gate sits squarely where a lane crosses the wall: the middle of each run of road along the ring.
+    const on = []; for (let k = 0; k < 360; k++) { const a = k / 360 * Math.PI * 2; on.push(isRoad(tx + Math.sin(a) * R, tz + Math.cos(a) * R)); }
+    const start = on.indexOf(false);
+    if (start >= 0) for (let q = 0, run = -1; q <= 360; q++) {
+      const k = (start + q) % 360;
+      if (on[k] && q < 360) { if (run < 0) run = q; continue; }
+      if (run >= 0) { const a = (start + (run + q - 1) / 2) / 360 * Math.PI * 2; gates.push({ x: tx + Math.sin(a) * R, z: tz + Math.cos(a) * R, a }); run = -1; }
+    }
     if (!gates.length) {
       // No road runs through the wall: open a gate on the side facing the nearest road, and one opposite.
       let bd = 1e9, ba = 0;
@@ -234,13 +283,14 @@ export function buildWayside(MONSTERS, taken = []) {
     }
     for (const g of gates) {
       for (const sd of [-1, 1]) {
-        const x = g.x + Math.cos(g.a) * sd * 7.5, z = g.z - Math.sin(g.a) * sd * 7.5;
-        if (ok(x, z)) out.buildings.push({ type: 'gatepost', x, z, rot: g.a, color: TOWN_COL[ti % TOWN_COL.length], prop: true });
+        const x = g.x + Math.cos(g.a) * sd * 6.6, z = g.z - Math.sin(g.a) * sd * 6.6;
+        if (height(x, z) > 1.2) out.buildings.push({ type: 'gatepost', x, z, rot: g.a, color: TOWN_COL[ti % TOWN_COL.length], prop: true });
       }
     }
+    for (const g of gates) out.buildings.push({ type: 'gatearch', x: g.x, z: g.z, rot: g.a, color: TOWN_COL[ti % TOWN_COL.length], prop: true });
     for (let k = 0; k < nSeg; k++) {
       const a = k / nSeg * Math.PI * 2, x = tx + Math.sin(a) * R, z = tz + Math.cos(a) * R;
-      if (gates.some((g) => Math.hypot(g.x - x, g.z - z) < 15) || !ok(x, z) || slope(x, z) > 0.16 || isRoad(x, z) || !clear(x, z, 7)) continue;
+      if (gates.some((g) => Math.hypot(g.x - x, g.z - z) < 13.5) || !ok(x, z) || slope(x, z) > 0.16 || isRoad(x, z) || !clear(x, z, 7)) continue;
       // leave the odd gap so the wall looks old and you can slip through
       if ((k + ti) % 5 === 0) continue;
       out.buildings.push({ type: 'wall', x, z, rot: a + Math.PI / 2, prop: true });

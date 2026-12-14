@@ -154,7 +154,7 @@ export function buildingModel(b) {
       const cols = [0x8c8a84, 0x7e7c78, 0x99968e, 0x858078];
       let z = -6;
       while (z < 6) {
-        const L = 1.8 + rnd() * 1.6, h = 1.75 + rnd() * 0.45;
+        const L = 1.8 + rnd() * 1.6, h = 2.3 + rnd() * 0.6;
         const m = new THREE.Mesh(lumpGeo(1.35, h, Math.min(L, 6 - z) + 0.12), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95 }));
         m.position.set((rnd() - 0.5) * 0.1, h / 2 - 0.05, z + Math.min(L, 6 - z) / 2); m.rotation.y = (rnd() - 0.5) * 0.06; g.add(m);
         if (rnd() < 0.55) { const c2 = new THREE.Mesh(lumpGeo(1.0, 0.45, 1.0 + rnd() * 0.6), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95 })); c2.position.set(0, h + 0.1, z + L / 2); g.add(c2); }
@@ -168,8 +168,19 @@ export function buildingModel(b) {
       const p1 = new THREE.Mesh(lumpGeo(2.2, 4.4, 2.2), st); p1.position.y = 2.2; g.add(p1);
       const p2 = new THREE.Mesh(lumpGeo(2.6, 0.6, 2.6), cap); p2.position.y = 4.5; g.add(p2);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.4, 5), mat(0x4a3828)); pole.position.y = 6; g.add(pole);
-      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 1.5), mat(b.color || 0x2f5fa8)); flag.position.set(0, 6.6, 0.8); g.add(flag);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 2.0), mat(b.color || 0x2f5fa8)); flag.position.set(0, 6.5, 1.05); g.add(flag);
       shadowAll(g); return { group: g, w: 2.4, d: 2.4 };
+    }
+    case 'gatearch': {
+      // The beam over a town gate, with the town's colours hanging from it. You walk under it.
+      const g = new THREE.Group(), wood = mat(0x4a3828);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.5, 0.55), wood); beam.position.y = 5.1; g.add(beam);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.25, 1.3), mat(0x6f6c66, { rough: 0.95 })); top.position.y = 5.5; g.add(top);
+      for (const sx of [-2.6, 0, 2.6]) {
+        const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.5, sx ? 1.5 : 2.1, 0.05), mat(sx ? 0xe8d8a0 : (b.color || 0x2f5fa8))); cloth.position.set(sx, 4.85 - (sx ? 0.75 : 1.05), 0); g.add(cloth);
+      }
+      for (const sx of [-5.5, 5.5]) { const br = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 0.4), wood); br.position.set(sx, 4.35, 0); br.rotation.z = sx > 0 ? -0.7 : 0.7; g.add(br); }
+      shadowAll(g); return { group: g, w: 0, d: 0 };
     }
     case 'banner': {
       const g = new THREE.Group();
@@ -315,7 +326,7 @@ function carriage(big) {
   }
   if (big) {
     // Canvas cover on hoops, a driver's bench, shafts and the horse.
-    const cover = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 0.05, W / 2 + 0.05, L * 0.82, 14, 1, true, Math.PI / 2, Math.PI), surface('cloth', 0xd8ceb4, { side: THREE.DoubleSide }));
+    const cover = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 0.05, W / 2 + 0.05, L * 0.82, 14, 1, true, Math.PI / 2, Math.PI), surface('cloth', 0xa3977c, { side: THREE.DoubleSide }));
     cover.rotation.x = Math.PI / 2; cover.position.set(0, bedY + 0.72, -L * 0.07); g.add(cover);
     add(new THREE.BoxGeometry(W, 0.08, 0.45), wood, [0, bedY + 0.62, L / 2 - 0.1]);
     for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), dark, [sx * 0.45, 1.05, L / 2 + 1.3], [Math.PI / 2, 0, 0]);
