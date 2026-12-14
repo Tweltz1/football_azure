@@ -129,3 +129,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 .bad { color: var(--bad); }
 #title input { -webkit-user-select: text; user-select: text; touch-action: auto; }
 #title button { cursor: pointer; font: inherit; }
+.make-row.spell { grid-template-columns: 22px 1fr; text-align: left; width: 100%; }
+.make-row.spell.on { outline: 2px solid var(--accent); }
+.spell-dot { width: 16px; height: 16px; border-radius: 50%; margin-left: 4px; }

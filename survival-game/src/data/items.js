@@ -192,6 +192,37 @@ Q('relic', 'Sun relic', 'gem', 0xe0b040, 'A carved disc of gold.');
 Q('beacon_oil', 'Beacon oil', 'jug', 0x3a3020, 'Thick and flammable.');
 
 export const ITEMS = I;
+
+// Magic: Glimmerstone shards are cut into sparks; spells burn sparks. Staffs and robes add power.
+add('glimmer_shard', { name: 'Glimmer shard', shape: 'gem', color: 0x9ad8e8, value: 6, examine: 'Cut it with a chisel to free the sparks inside.' });
+add('sparks', { name: 'Sparks', shape: 'bait', color: 0xc8f0ff, stack: true, value: 3, examine: 'Bottled light. Spells burn them.' });
+add('cloth', { name: 'Cloth', shape: 'hide', color: 0xd8d0b8, value: 14, examine: 'Woven from flax.' });
+export const SPELLS = [
+  { id: 'ember_bolt', name: 'Ember bolt', lvl: 1, cost: 1, max: 3, xp: 6, color: 0xff8a3a },
+  { id: 'frost_lance', name: 'Frost lance', lvl: 13, cost: 2, max: 6, xp: 12, color: 0x9ad8ff },
+  { id: 'stone_fist', name: 'Stone fist', lvl: 27, cost: 2, max: 9, xp: 18, color: 0xa08a6a },
+  { id: 'storm_call', name: 'Storm call', lvl: 41, cost: 3, max: 12, xp: 26, color: 0xe8e080 },
+  { id: 'sunfire', name: 'Sunfire', lvl: 55, cost: 3, max: 15, xp: 34, color: 0xffc040 },
+  { id: 'mirror_lance', name: 'Mirror lance', lvl: 70, cost: 4, max: 19, xp: 44, color: 0x6ae8d8 },
+  { id: 'starfall', name: 'Starfall', lvl: 85, cost: 5, max: 24, xp: 56, color: 0xfff0b0 },
+];
+export const STAVES = [
+  { id: 'pine', lvl: 1, logs: 'pine_logs', mag: 4 }, { id: 'oak', lvl: 15, logs: 'oak_logs', mag: 10 },
+  { id: 'willow', lvl: 30, logs: 'willow_logs', mag: 18 }, { id: 'maple', lvl: 45, logs: 'maple_logs', mag: 27 },
+  { id: 'ironwood', lvl: 60, logs: 'ironwood_logs', mag: 38 }, { id: 'emberbark', lvl: 75, logs: 'emberbark_logs', mag: 50 },
+];
+for (const st of STAVES) add(st.id + '_staff', { name: LOGS.find((l) => l.id === st.logs).name.replace(' logs', '') + ' staff', shape: 'staff', color: LOGS.find((l) => l.id === st.logs).color, value: 30 + st.lvl * 12, req: { magic: st.lvl }, equip: { slot: 'weapon', mag: st.mag, atk: 1, str: 1, speed: 1.2, magic: true, twoHanded: true }, examine: 'Focuses spells. Cast with sparks in your pack.' });
+export const ROBES = [
+  { id: 'linen', name: 'Linen', lvl: 1, color: 0xc8b890 },
+  { id: 'mooncloth', name: 'Mooncloth', lvl: 30, extra: 'silver_bar', color: 0x8a9ac8 },
+  { id: 'starweave', name: 'Starweave', lvl: 60, extra: 'gold_bar', color: 0x3a2a6a },
+];
+export const ROBE_PIECES = [['hat', 'head', 'helm', 1, 0, 1, 2], ['skirt', 'legs', 'legs', 2, 3, 2, 3], ['robe', 'body', 'body', 3, 6, 3, 5]];
+for (const r of ROBES) for (const [pc, slot, shape, , , def, mag] of ROBE_PIECES) {
+  add(`${r.id}_${pc}`, { name: `${r.name} ${pc}`, shape, color: r.color, value: 12 + r.lvl * 6 * mag / 2, req: { magic: r.lvl, defence: Math.max(1, Math.floor(r.lvl / 3)) },
+    equip: { slot, def: Math.round(def * (1 + r.lvl / 25)), mag: Math.round(mag * (1 + r.lvl / 12)) }, examine: `Part of the ${r.name.toLowerCase()} robe set.` });
+}
+
 export function item(id) { return I[id]; }
 item.all = () => I;
 

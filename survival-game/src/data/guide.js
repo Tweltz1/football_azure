@@ -1,5 +1,5 @@
 // Per-skill level guide: what unlocks at each level, the XP it gives, and where to find it.
-import { item, FISH, LOGS, BARS, TIERS, GEMS, BOWS, HIDES, HIDE_PIECES } from './items.js';
+import { item, FISH, LOGS, BARS, TIERS, GEMS, BOWS, HIDES, HIDE_PIECES, SPELLS } from './items.js';
 import { MONSTERS } from './monsters.js';
 import { RESOURCES, SPAWNS } from './world.js';
 import { RES } from '../game/resources.js';
@@ -27,6 +27,7 @@ export const HOW = {
   strength: 'Fight with Aggressive style. Higher Strength raises your biggest hit.',
   defence: 'Fight with Defensive style. Higher Defence makes you harder to hit and lets you wear heavier armour.',
   hitpoints: 'Rises by itself with every hit you land in any fight. Each level is one more point of health.',
+  magic: 'Hold a staff, carry sparks and attack. Mine Glimmerstone and cut the shards with a chisel to make sparks. Pick your spell in the Gear tab.',
   archery: 'Equip a bow and arrows, then attack from range. Better bows need higher Archery.',
   woodcutting: 'Tap a tree with an axe in your pack. Better trees give more XP but need higher levels and fall slower.',
   firemaking: 'Use a tinderbox on logs in your pack. Better logs burn hotter and give more XP.',
@@ -61,10 +62,13 @@ export function guideFor(skill) {
     for (const r of smeltOptions()) if (r.skill === 'crafting') add(r.lvl, r.id, `Make ${item(r.id).name.toLowerCase()}`, Math.round(r.xp));
   } else if (skill === 'archery') {
     rows = gear('archery');
+  } else if (skill === 'magic') {
+    rows = gear('magic');
+    for (const sp of SPELLS) add(sp.lvl, 'sparks', `Cast ${sp.name.toLowerCase()} (${sp.cost} sparks, hits up to ${sp.max})`, sp.xp);
   } else if (skill === 'attack' || skill === 'strength' || skill === 'defence') {
     rows = gear(skill);
   }
-  if (['attack', 'strength', 'defence', 'hitpoints', 'archery'].includes(skill)) {
+  if (['attack', 'strength', 'defence', 'hitpoints', 'archery', 'magic'].includes(skill)) {
     for (const [id, m] of Object.entries(MONSTERS)) add(Math.max(1, Math.round(m.level * 0.8)), null, `Fight ${m.name.toLowerCase()} (level ${m.level}${m.boss ? ', boss' : ''})`, null, where(SPAWNS, 'm', id));
   }
   const seen = new Set();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { item, ITEMS } from '../data/items.js';
+import { item, ITEMS, SPELLS } from '../data/items.js';
 import { SKILLS, xpFor, levelFor, MAX_LEVEL } from '../data/skills.js';
 import { guideFor, HOW } from '../data/guide.js';
 import { QUESTS, DIFF } from '../data/quests.js';
@@ -314,8 +314,17 @@ export class UI {
       styles.append(h('button', { class: 'chip' + (p.d.style === id ? ' on' : ''), onclick: () => { p.d.style = id; this.renderGear(); } }, label));
     }
     this.panel.append(h('div', { class: 'panel-head' }, h('span', {}, 'Gear'), h('span', { class: 'muted' }, 'Tap an item to take it off')), g,
-      h('div', { class: 'stats' }, `Attack +${Math.round(b.atk)}   Strength +${Math.round(b.str)}   Defence +${Math.round(b.def)}   Archery +${Math.round(b.rng)}`),
+      h('div', { class: 'stats' }, `Attack +${Math.round(b.atk)}   Strength +${Math.round(b.str)}   Defence +${Math.round(b.def)}   Archery +${Math.round(b.rng)}   Magic +${Math.round(b.mag)}`),
       h('div', { class: 'muted small' }, 'Fighting style (which skill gets the XP)'), styles);
+    const ml = p.level('magic');
+    const spells = h('div', { class: 'make-list' });
+    for (const sp of SPELLS) {
+      const ok = ml >= sp.lvl, on = (p.d.spell || 'ember_bolt') === sp.id;
+      spells.append(h('button', { class: 'make-row spell' + (ok ? '' : ' off') + (on ? ' on' : ''), onclick: () => { if (!ok) return this.message(`You need Magic level ${sp.lvl} for ${sp.name.toLowerCase()}.`); p.d.spell = sp.id; this.renderGear(); } },
+        h('div', { class: 'spell-dot', style: { background: '#' + sp.color.toString(16).padStart(6, '0') } }),
+        h('div', { class: 'make-text' }, h('div', {}, sp.name + (on ? '  (casting)' : '')), h('div', { class: 'muted small' }, `Level ${sp.lvl}. ${sp.cost} spark${sp.cost > 1 ? 's' : ''} a cast, hits up to ${sp.max}.`))));
+    }
+    this.panel.append(h('div', { class: 'muted small', style: { marginTop: '10px' } }, 'Spells (hold a staff and carry sparks to cast)'), spells);
   }
 
   renderQuests() {

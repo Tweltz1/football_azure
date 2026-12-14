@@ -11,7 +11,7 @@ export function newSave(name = 'Wanderer') {
   for (const s of SKILLS) skills[s.id] = 0;
   skills.hitpoints = xpFor(10);
   const inv = Array(PACK_SIZE).fill(null);
-  [['bronze_axe', 1], ['net', 1], ['tinderbox', 1], ['bread', 2], ['coins', 25]].forEach(([id, n], i) => (inv[i] = { id, n }));
+  [['bronze_axe', 1], ['bronze_pickaxe', 1], ['net', 1], ['tinderbox', 1], ['bread', 2], ['coins', 25]].forEach(([id, n], i) => (inv[i] = { id, n }));
   return {
     v: 1, name, look: null,
     skills, inv, equip: {}, bank: {},
@@ -147,10 +147,10 @@ export class PlayerState {
     return null;
   }
   bonuses() {
-    const b = { atk: 0, str: 0, def: 0, rng: 0 };
+    const b = { atk: 0, str: 0, def: 0, rng: 0, mag: 0 };
     for (const e of Object.values(this.d.equip)) {
       const q = item(e.id).equip || {};
-      b.atk += q.atk || 0; b.str += q.str || 0; b.def += q.def || 0; b.rng += q.rng || 0;
+      b.atk += q.atk || 0; b.str += q.str || 0; b.def += q.def || 0; b.rng += q.rng || 0; b.mag += q.mag || 0;
     }
     return b;
   }

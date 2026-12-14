@@ -15,7 +15,7 @@ import { PlayerState, Events, cap } from './state.js';
 import { Entities, animateCreature } from './entities.js';
 import { QuestLog } from './quests.js';
 import { itemModel } from './models.js';
-import { item, TIERS } from '../data/items.js';
+import { item, TIERS, SPELLS } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { TOWNS, RESPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
@@ -330,7 +330,7 @@ export class Game {
     if (kind === 'campfire' || kind === 'range') opts = cookOptions(P);
     else if (kind === 'furnace') opts = smeltOptions(P);
     else if (kind === 'anvil') { if (!P.hasTool('hammer')) return this.ui.message('You need a hammer to work the metal.'); opts = smithOptions(); }
-    else if (kind === 'spinning_wheel') opts = [{ id: 'bowstring', lvl: 1, xp: 15, needs: { flax: 1 }, skill: 'crafting' }, { id: 'thread', lvl: 1, xp: 5, needs: { flax: 1 }, skill: 'crafting' }];
+    else if (kind === 'spinning_wheel') opts = [{ id: 'bowstring', lvl: 1, xp: 15, needs: { flax: 1 }, skill: 'crafting' }, { id: 'thread', lvl: 1, xp: 5, needs: { flax: 1 }, skill: 'crafting' }, { id: 'cloth', lvl: 1, xp: 12, needs: { flax: 2 }, skill: 'crafting' }];
     else if (kind === 'tanner') opts = [{ id: 'leather', lvl: 1, xp: 0, needs: { cowhide: 1, coins: 5 }, skill: 'crafting' }];
     else if (kind === 'meteor') { this.quests.checkReach(this.pos.x, this.pos.z); return this.ui.message('The crater is still warm.'); }
     if (!opts.length) return this.ui.message(kind === 'campfire' || kind === 'range' ? 'You have nothing to cook.' : 'Nothing to make here.');
@@ -433,16 +433,17 @@ export class Game {
   // ----- Combat -----
   attack(m) {
     if (m.dead) return;
-    const ranged = item(this.player.d.equip.weapon?.id || 'coins')?.equip?.ranged;
+    const w = item(this.player.d.equip.weapon?.id || 'coins')?.equip;
+    const magic = !!w?.magic, ranged = !!w?.ranged || magic;
     this.stopAll();
-    this.combat = { m, ranged, cd: 0 };
+    this.combat = { m, ranged, magic, cd: 0 };
     m.target = this;
   }
 
   playerStats() {
     const P = this.player, b = P.bonuses();
     const style = P.d.style;
-    return { atk: P.level('attack') + (style === 'attack' ? 3 : 0), str: P.level('strength') + (style === 'strength' ? 3 : 0), def: P.level('defence') + (style === 'defence' ? 3 : 0), atkB: b.atk, strB: b.str, defB: b.def, rng: P.level('archery'), rngB: b.rng };
+    return { atk: P.level('attack') + (style === 'attack' ? 3 : 0), str: P.level('strength') + (style === 'strength' ? 3 : 0), def: P.level('defence') + (style === 'defence' ? 3 : 0), atkB: b.atk, strB: b.str, defB: b.def, rng: P.level('archery'), rngB: b.rng, mag: P.level('magic'), magB: b.mag };
   }
 
   combatTick() {
@@ -469,14 +470,24 @@ export class Game {
     const P = this.player;
     const me = this.playerStats();
     let dmg;
-    if (c.ranged) {
+    if (c.magic) {
+      const sp = SPELLS.find((x) => x.id === P.d.spell) || SPELLS[0];
+      if (P.level('magic') < sp.lvl) { this.ui.message(`You need Magic level ${sp.lvl} for ${sp.name.toLowerCase()}.`); this.combat = null; return; }
+      if (!P.has('sparks', sp.cost)) { this.ui.message(`You need ${sp.cost} spark${sp.cost > 1 ? 's' : ''} to cast ${sp.name.toLowerCase()}.`); this.combat = null; return; }
+      P.remove('sparks', sp.cost);
+      const ms = monsterStats(m.id);
+      const acc = Math.min(0.95, Math.max(0.15, 0.6 + (me.mag - ms.def) * 0.012 + (me.magB - ms.defB) * 0.006));
+      dmg = Math.random() < acc ? 1 + Math.floor(Math.random() * (sp.max + Math.floor(me.magB / 12))) : 0;
+      this.shoot(m, sp.color, 0.32);
+      P.addXp('magic', sp.xp + dmg * 2); if (dmg) P.addXp('hitpoints', dmg * 1.33);
+    } else if (c.ranged) {
       const ammo = P.d.equip.ammo;
       if (!ammo) { this.ui.message('You have no arrows equipped.'); this.combat = null; return; }
       ammo.n--; if (ammo.n <= 0) delete P.d.equip.ammo;
       this.events.emit('equip');
       const strB = item(ammo.id).ammo?.str || 0;
       dmg = swing({ atk: me.rng, str: me.rng, atkB: me.rngB, strB }, monsterStats(m.id));
-      this.ui.projectile?.(this.pos, m);
+      this.shoot(m, 0xd8c8a0, 0.09);
       if (Math.random() < 0.7) { /* arrow lost */ } else this.dropToGround(ammo?.id || 'bronze_arrows', 1, m.x, m.z);
       if (dmg) { P.addXp('archery', dmg * 4); P.addXp('hitpoints', dmg * 1.33); }
     } else {
@@ -487,6 +498,26 @@ export class Game {
     m.hp -= dmg;
     this.ui.hitsplat(m, dmg);
     if (m.hp <= 0) this.killMonster(m);
+  }
+
+  // A quick bolt or arrow flying from you to the target.
+  shoot(m, color, size) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), new THREE.MeshBasicMaterial({ color }));
+    if (size > 0.2) mesh.add(new THREE.PointLight(color, 6, 8, 2));
+    const from = new THREE.Vector3(this.pos.x, this.pos.y + 1.4, this.pos.z);
+    mesh.position.copy(from);
+    this.stage.scene.add(mesh);
+    (this.shots ||= []).push({ mesh, from, m, t: 0 });
+  }
+  updateShots(dt) {
+    if (!this.shots?.length) return;
+    this.shots = this.shots.filter((s) => {
+      s.t += dt / 0.35;
+      const to = new THREE.Vector3(s.m.x, (s.m.obj?.position.y || 0) + 1, s.m.z);
+      s.mesh.position.lerpVectors(s.from, to, Math.min(1, s.t)).y += Math.sin(Math.min(1, s.t) * Math.PI) * 0.6;
+      if (s.t >= 1) { this.stage.scene.remove(s.mesh); s.mesh.geometry.dispose(); return false; }
+      return true;
+    });
   }
 
   killMonster(m) {
@@ -588,6 +619,7 @@ export class Game {
   update(dt) {
     this.time += dt;
     if (!this.paused) { this.player.d.playSeconds += dt; this.tickAcc += dt; }
+    this.updateShots(dt);
     while (this.tickAcc >= TICK) { this.tickAcc -= TICK; this.tick(); }
     if (this.eatCd > 0 && this.ticks === 0) this.eatCd = 0;
 

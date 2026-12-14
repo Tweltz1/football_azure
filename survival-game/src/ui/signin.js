@@ -113,7 +113,7 @@ export async function titleScreen(game, account) {
         el('button', { class: 'tbtn', onclick: () => account.signInWith('google') }, 'Continue with Google'),
         el('button', { class: 'tbtn', onclick: () => emailStep('in') }, 'Continue with email'),
         el('button', { class: 'link', onclick: enterGuest }, 'Play without an account'),
-        el('p', { class: 'fine' }, 'By playing you agree to the ', el('a', { href: '/terms', target: '_blank' }, 'terms'), ' and ', el('a', { href: '/privacy', target: '_blank' }, 'privacy policy'), '. You must be 13 or older to make an account.'));
+        el('p', { class: 'fine' }, 'By playing you agree to the ', el('a', { href: '/terms', target: '_blank' }, 'terms'), ' and ', el('a', { href: 'privacy.html', target: '_blank' }, 'privacy policy'), '. You must be 13 or older to make an account.'));
     };
 
     if (user && params.has('set-password')) setPassword();
