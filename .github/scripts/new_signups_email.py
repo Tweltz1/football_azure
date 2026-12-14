@@ -5,6 +5,7 @@ It prints one NEW_SIGNUPS_EMAIL_JSON line with counts only. The names go only in
 """
 import html
 import json
+import re
 import os
 import sys
 import urllib.request
@@ -140,6 +141,9 @@ from public.totetrack_totes t join auth.users u on u.id = t.user_id limit 300
 """
 
 
+PHOTO_FILE = re.compile(r'[\w-]+\.(?:jpg|jpeg|png|heic)', re.I)
+
+
 def find_items(node, depth=0):
     """The longest list of things inside a tote (its items), wherever the app keeps it."""
     best = []
@@ -151,7 +155,8 @@ def find_items(node, depth=0):
         except ValueError:
             return best
     if isinstance(node, list):
-        if node and all(isinstance(x, (dict, str)) for x in node):
+        files = all(isinstance(x, str) and x.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "heic") for x in node)
+        if node and not files and all(isinstance(x, (dict, str)) for x in node):
             best = node
         for x in node:
             inner = find_items(x, depth + 1) if isinstance(x, (dict, list)) else []
@@ -192,12 +197,18 @@ def totes_block():
                 body = tote
         items = find_items(body)
         name = label(body) if isinstance(body, dict) else "(no name)"
-        made = str(tote.get("created_at") or tote.get("updated_at") or "")[:10]
-        cells.append([mask(r.get("owner")), name, len(items), ", ".join(label(i) for i in items[:15]) + (" ..." if len(items) > 15 else ""), made])
+        stamp = tote.get("updated_at")
+        try:  # the app saves the time as seconds since 1970
+            made = datetime.fromtimestamp(float(stamp), ZoneInfo("America/Chicago")).strftime("%b %-d, %-I:%M %p")
+        except (TypeError, ValueError):
+            made = str(stamp or "")[:10]
+        photos = len(PHOTO_FILE.findall(json.dumps(body)))
+        cells.append([mask(r.get("owner")), name, len(items), photos, ", ".join(label(i) for i in items[:15]) + (" ..." if len(items) > 15 else ""), made])
     cells.sort(key=lambda c: (c[0], c[1]))
-    block = f"<h3>ToteTrack totes saved to the cloud ({len(cells)})</h3>{table(['Person', 'Tote', 'Items', 'What is in it', 'Saved'], cells)}"
+    block = f"<h3>ToteTrack totes saved to the cloud ({len(cells)})</h3>{table(['Person', 'Tote', 'Items', 'Photos', 'What is in it', 'Last saved (Central)'], cells)}"
     # Column names only (no values) go to the log, to check the app's layout.
-    return block, {"totes": len(cells), "with_items": sum(1 for c in cells if c[2]), "items": sum(c[2] for c in cells), "columns": sorted(shape)}
+    return block, {"totes": len(cells), "with_items": sum(1 for c in cells if c[2]), "items": sum(c[2] for c in cells),
+                   "items_photos_per_tote": sorted([c[2], c[3]] for c in cells), "columns": sorted(shape)}
 
 
 def downloads_block():
