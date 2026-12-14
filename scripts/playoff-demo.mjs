@@ -58,7 +58,7 @@ const say = [
 (async () => {
   const L = await call(OWNER, OWNER_NAME, 'POST', '', { name: `DEMO: ${SEASON}-${String(SEASON + 1).slice(2)} playoffs replay (15 teams)`, season: SEASON });
   const id = L.id;
-  await call(OWNER, OWNER_NAME, 'POST', `${id}/join`, { name: 'Weltzin Warriors' });
+  await call(OWNER, OWNER_NAME, 'POST', `${id}/join`, { name: 'Lambeau Leapers' });
   const ids = FRIENDS.map((_, i) => `demo-${id}-${i + 1}`);
   for (const [i, [name, team]] of FRIENDS.entries()) await call(ids[i], name, 'POST', `${id}/join`, { name: team });
 

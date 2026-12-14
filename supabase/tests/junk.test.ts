@@ -1398,28 +1398,28 @@ test('phone check: code by text earns Verified, one number per account, caps and
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '12345' }))?.status, 400);
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '+44 20 7946 0958' }))?.status, 400, 'US/Canada only');
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(876) 555-0199' }))?.status, 400, 'Jamaica (+1 876) is international');
-  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(715) 832-4671' }))?.status, 200);
-  assert.equal(w.texted[0].to, '+17158324671');
-  assert.equal((await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: '000000' }))?.status, 400);
-  const done = await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: w.texted[0].code });
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(715) 555-0171' }))?.status, 200);
+  assert.equal(w.texted[0].to, '+17155550171');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7155550171', code: '000000' }))?.status, 400);
+  const done = await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7155550171', code: w.texted[0].code });
   assert.equal(done?.status, 200, String(done?.body));
   assert.equal((done?.body as { card: { accountVerified: boolean } }).card.accountVerified, true);
   const member = (await w.call(BOB, 'GET', 'junk/member'))?.body as { phone: string; card: { phoneVerified: boolean } };
-  assert.equal(member.phone, '4671');
+  assert.equal(member.phone, '0171');
   assert.equal(member.card.phoneVerified, true);
   // Only a hash is stored, never the number.
-  assert.ok(!JSON.stringify([...w.members.values()]).includes('7158324671'));
+  assert.ok(!JSON.stringify([...w.members.values()]).includes('7155550171'));
 
   // Same number on another account: refused.
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 832 4671' }))?.status, 409);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 555 0171' }))?.status, 409);
   // A banned account's number can't be reused.
   w.members.get(BOB)!.bannedAt = w.now();
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 832 4671' }))?.status, 403);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 555 0171' }))?.status, 403);
 
   // Three texts a day per account.
-  for (const n of ['7158320001', '7158320002']) assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: n }))?.status, 200);
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320003' }))?.status, 200);
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320004' }))?.status, 429);
+  for (const n of ['7155550201', '7155550202']) assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: n }))?.status, 200);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7155550203' }))?.status, 200);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7155550204' }))?.status, 429);
 });
 
 // Anti-faking: pickups, stars and Trusted neighbor only count with real, separate, Verified people.
