@@ -1,4 +1,4 @@
-// Updated 2026-12-11: next versions of Curbsy, Shop Stride, ToteTrack, Stork View and Fantasy Playoff Showdown.
+// Updated 2026-12-14: Showdown 1.0.5 (Send feedback). Earlier: 2026-12-11: next versions of Curbsy, Shop Stride, ToteTrack, Stork View and Fantasy Playoff Showdown.
 // Tyler 2026-12-04 "Send all new app updates to Apple": for each hobby app update on TestFlight, make sure the
 // App Store version exists, attach the newest processed build of that version (at least MIN), fill What's New
 // only if it's empty, and send it to App Review. Skips a version already waiting with a new enough build.
@@ -26,12 +26,12 @@ const PLAN = [
     ].join('\n') },
   { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.3', min: 154, replaceWhatsNew: true, swap: true,
     whatsNew: 'You can now delete just your Stork View data and stay signed in to our other apps, or delete everything. Plus small fixes.' },
-  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.4', min: 76, replaceWhatsNew: true, swap: true,
+  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.5', min: 83, replaceWhatsNew: true, swap: true,
     whatsNew: [
-      'Draw your own team picture',
-      'Unsend a chat message within 2 minutes, or edit it within 15',
-      'Delete just your Showdown data and stay signed in to our other apps, or delete everything',
-      'If a league organizer deletes their account, the league stays and another team becomes organizer',
+      'Send feedback from the Leagues screen: tell us an idea or a problem and we will get back to you',
+      'Add your draft to your calendar from the countdown',
+      'Draft alerts reminder on the Leagues screen before your draft',
+      'Small fixes',
     ].join('\n') },
 ];
 
