@@ -1,14 +1,14 @@
 {
-  "name": "lakebound-game",
+  "name": "hearthreach-game",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Semi survival 3D game (working title Lakebound): stranded floatplane pilot on a mountain lake.",
+  "description": "Hearthreach: an original 3D skills adventure game by Weltzcraft Studios.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "build:site": "vite build && rm -rf ../weltzcraft-site/lakebound && cp -r dist ../weltzcraft-site/lakebound"
+    "build:site": "vite build && rm -rf ../weltzcraft-site/hearthreach ../weltzcraft-site/lakebound && cp -r dist ../weltzcraft-site/hearthreach"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

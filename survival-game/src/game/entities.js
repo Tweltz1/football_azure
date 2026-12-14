@@ -88,7 +88,7 @@ export class Entities {
       ch.root.position.set(n.x, y, n.z);
       ch.root.rotation.y = r() * 6.28;
       this.root.add(ch.root);
-      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.inn || n.shop ? 0 : 5, t: r() * 5 };
+      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.inn || n.shop || n.tutor || n.ferry ? 0 : 5, t: r() * 5 };
       this.list.push(ent); this.npcs.push(ent);
       if (n.chest) this.#station('hearth_chest', n.chest[0], n.chest[1]).obj.rotation.y = n.chest[2] || 0;
     }

@@ -34,6 +34,18 @@ export function lakeR(x, z) {
   return Math.sqrt((dx / LAKE.a) ** 2 + (dz / LAKE.b) ** 2) + wob;
 }
 
+// Lantern Isle: the small training island in the middle of Mirrormere.
+export const ISLE = { x: -40, z: -20 };
+function isle(x, z, h) {
+  const ir = Math.hypot(x - ISLE.x, z - ISLE.z) + noise(x * 0.03, z * 0.03) * 6;
+  if (ir > 78) return h;
+  const top = 2.3 + fbm(x * 0.03, z * 0.03, 2) * 0.5 + Math.max(0, 1 - Math.hypot(x - ISLE.x + 18, z - ISLE.z + 14) / 22) * 2.2;
+  // Grassy top, a sandy beach into shallows, then a shelf down to the lake bed.
+  if (ir < 38) return top;
+  if (ir < 54) return lerp(top, -2, smoothstep(38, 54, ir));
+  return lerp(-2, h, smoothstep(54, 78, ir));
+}
+
 function mirrormere(x, z) {
   const r = lakeR(x, z);
   const shore = smoothstep(0.93, 1.1, r);
@@ -55,7 +67,7 @@ function mirrormere(x, z) {
   // Brookhollow sits on a flat point that juts into the lake.
   const vill = 1 - smoothstep(48, 92, Math.hypot(x - 335, z - 30));
   h = lerp(h, 2.2 + fbm(x * 0.02, z * 0.02, 2) * 0.5, vill);
-  return h;
+  return isle(x, z, h);
 }
 
 function harlow(x, z) {
@@ -213,4 +225,5 @@ export const SPOTS = {
   dock: { x: 8, z: 172 },
   village: { x: 330, z: 30 },
   waterfall: { x: -20, z: -205 },
+  isle: { x: -40, z: -20 },
 };

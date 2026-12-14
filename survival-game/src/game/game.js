@@ -17,9 +17,11 @@ import { QuestLog } from './quests.js';
 import { itemModel } from './models.js';
 import { item, TIERS, SPELLS } from '../data/items.js';
 import { PEOPLE, INNKEEPER, ABOUT, pick } from '../data/dialogue.js';
+import { Tutorial } from './tutorial.js';
+import { TRAVEL } from '../data/questRewards.js';
 import { QUESTS } from '../data/quests.js';
 import { MONSTERS } from '../data/monsters.js';
-import { TOWNS, RESPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
+import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
 
 const TICK = 0.6;
@@ -104,6 +106,8 @@ export class Game {
 
     this.cam = new FollowCamera(st.camera, (x, z) => this.streamer.heightAt(x, z));
     this.quests = new QuestLog(this);
+    this.tutorial = new Tutorial(this);
+    this.tutorial.start();
     this.input = new Input(st.renderer.domElement, {
       onTap: (x, y) => this.tap(x, y, false),
       onLongPress: (x, y) => this.tap(x, y, true),
@@ -150,6 +154,7 @@ export class Game {
     this.updateHeldTool();
     this.player.save();
     this.ui.refreshHud?.();
+    this.tutorial?.start();
   }
 
   updateHeldTool() {
@@ -282,6 +287,8 @@ export class Game {
       if (opt.trade) return this.ui.openShop(SHOPS[ent.def.shop]);
       ent.talking = true; this.talkingTo = ent;
       ent.obj.rotation.y = Math.atan2(this.pos.x - ent.x, this.pos.z - ent.z);
+      if (ent.def.tutor) { ent.talking = false; return this.tutorial.talkOrla(ent.name); }
+      if (ent.def.ferry) { ent.talking = false; return this.tutorial.talkTeg(ent.name); }
       const q = this.quests.talk(ent.def.id);
       const done = () => { ent.talking = false; this.talkingTo = null; };
       const name = ent.name;
@@ -311,6 +318,9 @@ export class Game {
             const err = P.buyChestUpgrade();
             this.ui.dialog({ name, lines: [err || pick(INNKEEPER.upgraded).replace('{n}', P.chestSize())], choices: menu() });
           } });
+        }
+        for (const [rid, route] of Object.entries(TRAVEL)) for (const st of route.stops) if (st.npc === ent.def.id) {
+          if (this.quests.status(route.quest) === 'done') c.push({ label: `Sail to ${st.to}`, run: () => { done(); this.ui.fade(() => { this.teleport(st.x, st.z); this.ui.message(`You sail to ${st.to}.`, 'good'); }); } });
         }
         if (ent.def.shop) c.push({ label: 'Show me your wares', run: () => { done(); this.ui.openShop(SHOPS[ent.def.shop]); } });
         c.push({ label: 'Goodbye', run: done });
@@ -497,7 +507,8 @@ export class Game {
     const me = this.playerStats();
     let dmg;
     if (c.magic) {
-      const sp = SPELLS.find((x) => x.id === P.d.spell) || SPELLS[0];
+      let sp = SPELLS.find((x) => x.id === P.d.spell) || SPELLS[0];
+      if (sp.quest && P.d.quests[sp.quest] !== 'done') sp = SPELLS[0];
       if (P.level('magic') < sp.lvl) { this.ui.message(`You need Magic level ${sp.lvl} for ${sp.name.toLowerCase()}.`); this.combat = null; return; }
       if (!P.has('sparks', sp.cost)) { this.ui.message(`You need ${sp.cost} spark${sp.cost > 1 ? 's' : ''} to cast ${sp.name.toLowerCase()}.`); this.combat = null; return; }
       P.remove('sparks', sp.cost);
@@ -592,7 +603,8 @@ export class Game {
       // Nearest town.
       let best = RESPAWN, bd = 1e9;
       for (const t of TOWNS) { const d = Math.hypot(t.x - this.pos.x, t.z - this.pos.z); if (d < bd) { bd = d; best = t; } }
-      this.teleport(best.x - 12, best.z + 16);
+      if (this.tutorial?.active) this.teleport(SPAWN.x, SPAWN.z);
+      else this.teleport(best.x - 12, best.z + 16);
       this.player.d.hp = this.player.maxHp;
       this.me.state = 'idle';
       for (const m of this.entities.monsters) if (m.target) m.target = null;
@@ -640,6 +652,7 @@ export class Game {
     // Natural healing: 1 hp every 60 ticks.
     if (this.ticks % 15 === 0 && this.player.d.hp < this.player.maxHp && this.player.d.hp > 0) this.player.d.hp++;
     if (this.ticks % 5 === 0) this.quests.checkReach(this.pos.x, this.pos.z);
+    if (this.ticks % 2 === 0) this.tutorial?.tick();
   }
 
   update(dt) {
@@ -751,7 +764,8 @@ export class Game {
       u.night.value = night;
       if (this.stage.lightDir) u.moonDir.value.copy(this.stage.lightDir);
       import('./buildings.js').then(({ windowMat, lampMat }) => { windowMat.emissiveIntensity = night * 2.2; lampMat.emissiveIntensity = 0.15 + night * 2.6; });
-      const reg = regionAt(this.pos.x, this.pos.z);
+      const onIsle = Math.hypot(this.pos.x - SPAWN.x, this.pos.z - SPAWN.z) < 60;
+      const reg = onIsle ? { id: 'isle', name: 'Lantern Isle' } : regionAt(this.pos.x, this.pos.z);
       if (reg?.id !== this.region) { this.region = reg?.id; if (reg) this.ui.regionToast(reg.name); }
     }
   }

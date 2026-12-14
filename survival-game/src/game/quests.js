@@ -73,6 +73,7 @@ export class QuestLog {
     for (const [k, n] of Object.entries(q.reward.items || {})) if (!p.add(k, n)) this.#bankIt(k, n);
     this.g.events.emit('quests');
     this.g.ui.questComplete(q);
+    if (q.unlock) this.g.ui.message(q.unlock.text, 'quest');
     this.g.save();
   }
   #autoCheck(q) {

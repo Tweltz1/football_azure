@@ -1,3 +1,4 @@
+import { EXTRA, XP_SCALE } from './questRewards.js';
 // 30 quests. Each step is one of:
 //  talk:  { npc, say }                         talk to npc to continue
 //  bring: { npc, need: {item: n}, say, keep? } have the items when you talk (taken unless keep)
@@ -203,4 +204,11 @@ export const QUESTS = [
       { npc: 'commander', need: { ember_crown: 1 }, say: ['The Ember Crown. It is over. The valley will tell stories about you for a long, long time.'], hint: 'Bring the Ember Crown to Commander Thane.' },
     ], reward: { xp: { attack: 150000, strength: 150000, defence: 150000, hitpoints: 100000 }, coins: 100000, items: { starmetal_greatsword: 1 } } },
 ];
+// Fold in the extra rewards and scale quest XP by difficulty.
+for (const q of QUESTS) {
+  const e = EXTRA[q.id] || {};
+  for (const s of Object.keys(q.reward.xp || {})) q.reward.xp[s] = Math.round(q.reward.xp[s] * XP_SCALE[q.diff]);
+  if (e.items) q.reward.items = { ...(q.reward.items || {}), ...e.items };
+  if (e.unlock) q.unlock = e.unlock;
+}
 export const QUEST = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

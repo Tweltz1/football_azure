@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { GAME_NAME } from '../config.js';
 import { item, ITEMS, SPELLS } from '../data/items.js';
 import { SKILLS, xpFor, levelFor, MAX_LEVEL } from '../data/skills.js';
 import { guideFor, HOW } from '../data/guide.js';
-import { QUESTS, DIFF } from '../data/quests.js';
-import { TOWNS } from '../data/world.js';
+import { QUESTS, QUEST, DIFF } from '../data/quests.js';
+import { TOWNS, SHOPS } from '../data/world.js';
 import { REGIONS, ROADS } from '../world/heightfield.js';
 import { itemIcon } from '../game/models.js';
 import { canMake } from '../game/actions.js';
@@ -64,7 +65,7 @@ export class UI {
     ev.on('quests', () => this.tab === 'quests' && this.renderQuests());
     ev.on('xp', () => this.tab === 'skills' && this.renderSkills());
     this.refreshHud();
-    this.message('Welcome to Lakebound.');
+    this.message(`Welcome to ${GAME_NAME}.`);
     this.buildMapImage();
   }
 
@@ -79,6 +80,7 @@ export class UI {
     this.runBtn.classList.toggle('on', p.d.run);
   }
   message(text, kind = '') {
+    this.onMessage?.(text);
     this.lines.push({ text, kind, t: performance.now() });
     if (this.lines.length > 6) this.lines.shift();
     this.log.innerHTML = '';
@@ -193,6 +195,7 @@ export class UI {
 
   // ----- Tabs -----
   openTab(id) {
+    (this.tabsSeen ||= new Set()).add(id);
     if (this.tab === id) return this.closePanel();
     this.tab = id;
     for (const b of this.tabs.children) b.classList.toggle('on', b.dataset.tab === id);
@@ -319,12 +322,25 @@ export class UI {
     const ml = p.level('magic');
     const spells = h('div', { class: 'make-list' });
     for (const sp of SPELLS) {
-      const ok = ml >= sp.lvl, on = (p.d.spell || 'ember_bolt') === sp.id;
-      spells.append(h('button', { class: 'make-row spell' + (ok ? '' : ' off') + (on ? ' on' : ''), onclick: () => { if (!ok) return this.message(`You need Magic level ${sp.lvl} for ${sp.name.toLowerCase()}.`); p.d.spell = sp.id; this.renderGear(); } },
+      const known = !sp.quest || p.d.quests[sp.quest] === 'done';
+      const ok = known && ml >= sp.lvl, on = (p.d.spell || 'ember_bolt') === sp.id;
+      spells.append(h('button', { class: 'make-row spell' + (ok ? '' : ' off') + (on ? ' on' : ''), onclick: () => { if (!known) return this.message(`${sp.name} is taught in the quest ${QUEST[sp.quest].name}.`); if (!ok) return this.message(`You need Magic level ${sp.lvl} for ${sp.name.toLowerCase()}.`); p.d.spell = sp.id; this.renderGear(); } },
         h('div', { class: 'spell-dot', style: { background: '#' + sp.color.toString(16).padStart(6, '0') } }),
-        h('div', { class: 'make-text' }, h('div', {}, sp.name + (on ? '  (casting)' : '')), h('div', { class: 'muted small' }, `Level ${sp.lvl}. ${sp.cost} spark${sp.cost > 1 ? 's' : ''} a cast, hits up to ${sp.max}.`))));
+        h('div', { class: 'make-text' }, h('div', {}, sp.name + (on ? '  (casting)' : '')), h('div', { class: 'muted small' }, (known ? '' : `From the quest ${QUEST[sp.quest].name}. `) + `Level ${sp.lvl}. ${sp.cost} spark${sp.cost > 1 ? 's' : ''} a cast, hits up to ${sp.max}.`))));
     }
     this.panel.append(h('div', { class: 'muted small', style: { marginTop: '10px' } }, 'Spells (hold a staff and carry sparks to cast)'), spells);
+  }
+
+  rewardText(q) {
+    const r = q.reward, parts = [];
+    for (const [s, x] of Object.entries(r.xp || {})) parts.push(`${x.toLocaleString()} ${cap(s)} XP`);
+    if (r.coins) parts.push(`${r.coins.toLocaleString()} coins`);
+    for (const [k, n] of Object.entries(r.items || {})) parts.push(n > 1 ? `${n} ${item(k).name.toLowerCase()}` : item(k).name);
+    let t = 'Rewards: ' + parts.join(', ') + '.';
+    if (q.unlock) t += ' Unlocks: ' + q.unlock.text;
+    const opens = QUESTS.filter((o) => o.req?.quests?.includes(q.id)).map((o) => o.name);
+    if (opens.length) t += ` Leads to ${opens.join(' and ')}.`;
+    return t;
   }
 
   renderQuests() {
@@ -333,7 +349,7 @@ export class UI {
     const list = h('div', { class: 'quests' });
     for (const qq of QUESTS) {
       const d = q.describe(qq);
-      const row = h('button', { class: 'quest-row ' + d.st, onclick: () => this.dialog({ name: qq.name, lines: [`${DIFF[qq.diff]} quest in ${qq.region}.`, d.text + (d.progress ? ` (${d.progress})` : ''), ...(d.miss?.length ? ['You still need: ' + d.miss.join(', ') + '.'] : [])] }) },
+      const row = h('button', { class: 'quest-row ' + d.st, onclick: () => this.dialog({ name: qq.name, lines: [`${DIFF[qq.diff]} quest in ${qq.region}.`, d.text + (d.progress ? ` (${d.progress})` : ''), ...(d.miss?.length ? ['You still need: ' + d.miss.join(', ') + '.'] : []), this.rewardText(qq)] }) },
         h('span', { class: 'q-name' }, qq.name), h('span', { class: 'q-diff' }, DIFF[qq.diff]));
       list.append(row);
     }
@@ -385,7 +401,7 @@ export class UI {
     const fail = (e) => this.message(e.message);
     return [
       h('button', { class: 'row', onclick: () => this.ask('Sign out on this device?', 'Sign out', async () => { g.save(true); await a.signOut(); location.reload(); }) }, h('span', {}, 'Sign out')),
-      h('button', { class: 'row', onclick: () => this.ask('Delete your Lakebound character and all its progress? Your Weltzcraft account for other apps stays.', 'Delete character', async () => { try { await a.deleteGameData(); localStorage.removeItem(g.player.key); await a.signOut(); location.reload(); } catch (e) { fail(e); } }) }, h('span', { class: 'bad' }, 'Delete my Lakebound data')),
+      h('button', { class: 'row', onclick: () => this.ask(`Delete your ${GAME_NAME} character and all its progress? Your Weltzcraft account for other apps stays.`, 'Delete character', async () => { try { await a.deleteGameData(); localStorage.removeItem(g.player.key); await a.signOut(); location.reload(); } catch (e) { fail(e); } }) }, h('span', { class: 'bad' }, `Delete my ${GAME_NAME} data`)),
       h('button', { class: 'row', onclick: () => this.ask('Delete your whole Weltzcraft account? This removes your data in every Weltzcraft app and cannot be undone.', 'Delete everything', async () => { try { await a.deleteEverything(); localStorage.removeItem(g.player.key); location.reload(); } catch (e) { fail(e); } }) }, h('span', { class: 'bad' }, 'Delete everything')),
     ];
   }
@@ -405,6 +421,26 @@ export class UI {
         h('button', { class: 'row', onclick: () => { g.save(); this.message('Saved.'); } }, h('span', {}, 'Save now'), h('span', { class: 'muted' }, `Played ${hours}h ${mins}m`)),
         h('button', { class: 'row danger', onclick: () => this.confirm('Start over from scratch? Your character and items will be gone.', () => { p.reset(); location.reload(); }) }, h('span', {}, 'Start a new character')),
         ...this.accountRows()));
+  }
+
+  // ----- Training -----
+  tutorial(st) {
+    if (!this.tutBox) {
+      this.tutBox = h('div', { class: 'tut hidden' });
+      (document.getElementById('ui') || document.body).append(this.tutBox);
+    }
+    if (!st) { this.tutBox.className = 'tut hidden'; return; }
+    this.tutBox.innerHTML = '';
+    this.tutBox.append(
+      h('div', { class: 'tut-head' }, h('span', { class: 'tut-title' }, st.title), h('span', { class: 'tut-n' }, `${st.n} of ${st.of}`)),
+      h('div', { class: 'tut-text' }, st.text));
+    this.tutBox.className = 'tut';
+  }
+  fade(mid) {
+    const f = h('div', { class: 'fade-black' });
+    document.body.append(f);
+    requestAnimationFrame(() => f.classList.add('on'));
+    setTimeout(() => { mid(); f.classList.remove('on'); setTimeout(() => f.remove(), 700); }, 750);
   }
 
   // ----- Dialogs and menus -----
@@ -447,7 +483,7 @@ export class UI {
       const needs = Object.entries(r.needs).map(([k, n]) => `${n} ${item(k).name.toLowerCase()}`).join(', ');
       const most = ok ? Math.min(...Object.entries(r.needs).map(([k, n]) => Math.floor(p.count(k) / n))) : 0;
       const row = h('div', { class: 'make-row' + (ok ? '' : ' off') }, this.icon(r.id, r.qty || 1),
-        h('div', { class: 'make-text' }, h('div', {}, item(r.id).name + ((r.qty || 1) > 1 ? ` x${r.qty}` : '')), h('div', { class: 'muted small' }, `Level ${r.lvl} ${cap(r.skill)}. Needs ${needs}.`)));
+        h('div', { class: 'make-text' }, h('div', {}, item(r.id).name + ((r.qty || 1) > 1 ? ` x${r.qty}` : '')), h('div', { class: 'muted small' }, r.quest && p.d.quests[r.quest] !== 'done' ? `Learned from the quest ${QUEST[r.quest].name}.` : `Level ${r.lvl} ${cap(r.skill)}. Needs ${needs}.`)));
       if (ok) {
         const btns = h('div', { class: 'make-btns' });
         for (const n of [1, 5, 'All']) btns.append(h('button', { class: 'chip', onclick: () => { this.closeModal(); onPick(r, n === 'All' ? most : n); } }, String(n)));
@@ -486,7 +522,8 @@ export class UI {
     const shop = this.shopOpen, p = this.game.player;
     this.modal.innerHTML = '';
     const grid = h('div', { class: 'grid' });
-    for (const id of shop.stock) {
+    const extra = QUESTS.filter((q) => q.unlock?.shop && SHOPS[q.unlock.shop.id] === shop && p.d.quests[q.id] === 'done').flatMap((q) => q.unlock.shop.items);
+    for (const id of [...shop.stock, ...extra]) {
       const cell = h('button', { class: 'cell', onclick: () => this.buy(id) }, this.icon(id, 1), h('span', { class: 'price' }, fmt(this.price(id))));
       grid.append(cell);
     }

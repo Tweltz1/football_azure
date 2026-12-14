@@ -1,3 +1,4 @@
+import { SMITH_QUEST } from '../data/questRewards.js';
 import { item, FISH, LOGS, BARS, TIERS, GEMS, BOWS, HIDES, HIDE_PIECES, STAVES, ROBES, ROBE_PIECES } from '../data/items.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RES } from './resources.js';
@@ -8,7 +9,7 @@ const chance = (lvl, req, tool = 1) => Math.min(0.92, 0.28 + (lvl - req) * 0.012
 
 // Recipes for the station menus.
 export function smeltOptions(p) {
-  const out = BARS.map((b) => ({ id: b.id + '_bar', lvl: b.lvl, xp: b.xp, needs: b.needs, skill: 'smithing' }));
+  const out = BARS.map((b) => ({ id: b.id + '_bar', lvl: b.lvl, xp: b.xp, needs: b.needs, skill: 'smithing', quest: SMITH_QUEST[b.id] }));
   for (const g of GEMS) out.push({ id: g.id + '_ring', lvl: g.lvl, xp: g.xp * 1.5, needs: { gold_bar: 1, [g.id]: 1 }, skill: 'crafting' });
   return out;
 }
@@ -22,7 +23,7 @@ export function smithOptions() {
     const id = `${t.id}_${kind}`;
     if (!item(id)) continue;
     const lvl = Math.min(100, (BARS.find((b) => b.id === t.id)?.lvl || t.lvl) + off);
-    out.push({ id, qty: qty || 1, lvl, xp: (12 + (BARS.find((b) => b.id === t.id)?.lvl || t.lvl) * 0.9) * bars, needs: { [`${t.id}_bar`]: bars }, skill: 'smithing', tool: 'hammer' });
+    out.push({ id, qty: qty || 1, lvl, xp: (12 + (BARS.find((b) => b.id === t.id)?.lvl || t.lvl) * 0.9) * bars, needs: { [`${t.id}_bar`]: bars }, skill: 'smithing', tool: 'hammer', quest: SMITH_QUEST[t.id] });
   }
   return out;
 }
@@ -58,6 +59,7 @@ export function cookOptions(p) {
   return out;
 }
 export function canMake(p, r) {
+  if (r.quest && p.d.quests[r.quest] !== 'done') return false;
   if (p.level(r.skill) < r.lvl) return false;
   if (r.tool && !p.hasTool(r.tool)) return false;
   return Object.entries(r.needs).every(([k, n]) => p.has(k, n));
