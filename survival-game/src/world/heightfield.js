@@ -127,7 +127,7 @@ function ashen(x, z) {
 const RF = { mirrormere, harlow, cragholt, saltreach, mirefen, redrock, ashen };
 
 function mountains(x, z) {
-  return 170 + ridged(x * 0.0016, z * 0.0016) * 460 + fbm(x * 0.0007, z * 0.0007, 3) * 90;
+  return 55 + ridged(x * 0.0009, z * 0.0009) * 140 + fbm(x * 0.0006, z * 0.0006, 3) * 45;
 }
 
 function segDist(px, pz, ax, az, bx, bz) {
@@ -177,6 +177,62 @@ function baseHeight(x, z, cache = false) {
   return h;
 }
 
+// Caves: a sunken hollow deep in the mountains, walled on every side. You only get
+// in and out through the cave mouth (see data/travel.js CAVE_MOUTHS).
+export const CAVES = [
+  { id: 'glimmerdeep', name: 'Glimmer Deep', x: 1100, z: -1100, r: 120, y: 190 },
+];
+export function caveAt(x, z) {
+  for (const c of CAVES) if (Math.hypot(x - c.x, z - c.z) < c.r + 30) return c;
+  return null;
+}
+function cave(x, z, h) {
+  for (const c of CAVES) {
+    const d = Math.hypot(x - c.x, z - c.z) + noise(x * 0.02, z * 0.02 + c.x) * 14;
+    if (d > c.r + 60) continue;
+    const floor = c.y + fbm(x * 0.03, z * 0.03, 2) * 1.6 + Math.max(0, fbm(x * 0.012 + 3, z * 0.012, 2)) * 5;
+    if (d < c.r) return floor;
+    // Sheer walls, then back into the mountain.
+    const wall = Math.max(h, c.y + 90);
+    if (d < c.r + 18) return lerp(floor, wall, smoothstep(c.r, c.r + 18, d));
+    return lerp(wall, Math.max(h, c.y + 60), smoothstep(c.r + 18, c.r + 60, d));
+  }
+  return h;
+}
+
+// Islands off the south coast, reached by boat from Gullport.
+export const SEA_ISLES = [
+  { id: 'gullrest', name: 'Gullrest Isle', x: 1150, z: 3250, r: 230 },
+  { id: 'thornwreck', name: 'Thornwreck', x: -750, z: 3350, r: 260 },
+  { id: 'cinder', name: 'Cinder Atoll', x: 320, z: 3720, r: 210 },
+];
+export function seaIsleAt(x, z) {
+  for (const s of SEA_ISLES) if (Math.hypot(x - s.x, z - s.z) < s.r * 1.1) return s;
+  return null;
+}
+function seaIsle(x, z, h) {
+  for (const s of SEA_ISLES) {
+    const d = Math.hypot(x - s.x, z - s.z);
+    if (d > s.r * 1.45) continue;
+    const ir = d + noise(x * 0.01 + s.x, z * 0.01) * s.r * 0.18;
+    let top;
+    if (s.id === 'cinder') {
+      // A low volcanic cone with a crater at the top.
+      const t = Math.max(0, 1 - ir / (s.r * 0.8));
+      top = 3 + t * t * 42 - Math.max(0, 1 - ir / (s.r * 0.16)) * 16 + fbm(x * 0.02, z * 0.02, 2) * 1.5;
+    } else if (s.id === 'thornwreck') {
+      top = 2.6 + Math.max(0, fbm(x * 0.006 + 9, z * 0.006, 3)) * 18 + fbm(x * 0.03, z * 0.03, 2) * 1.2;
+    } else {
+      top = 2.8 + Math.max(0, 1 - ir / (s.r * 0.7)) * 14 + fbm(x * 0.012, z * 0.012, 3) * 4;
+    }
+    const core = s.r * 0.72;
+    if (ir < core) return Math.max(top, 2.4);
+    if (ir < s.r) return lerp(Math.max(top, 2.4), -2.5, smoothstep(core, s.r, ir));
+    return lerp(-2.5, h, smoothstep(s.r, s.r * 1.45, ir));
+  }
+  return h;
+}
+
 export function seaBlend(x, z) {
   return smoothstep(2520, 2780, z + noise(x * 0.0015, 3.3) * 180 + noise(x * 0.006, 1.7) * 40);
 }
@@ -190,6 +246,8 @@ export function height(x, z) {
   }
   const sea = seaBlend(x, z);
   if (sea > 0) h = lerp(h, -16 + fbm(x * 0.004, z * 0.004, 3) * 4, sea);
+  if (z > 2900) h = seaIsle(x, z, h);
+  else if (z < -900 && x > 900) h = cave(x, z, h);
   return h;
 }
 

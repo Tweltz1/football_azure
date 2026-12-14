@@ -16,7 +16,6 @@ export async function titleScreen(game, account) {
   const params = new URLSearchParams(location.search);
   const box = el('div', { class: 'card' });
   const brand = el('div', { class: 'brand' },
-    el('div', { class: 'mark', 'aria-hidden': 'true' }),
     el('h1', {}, GAME_NAME),
     el('p', { class: 'tag' }, 'Chop, fish, forge and quest across an open world.'));
   const wrap = el('div', { id: 'title' }, brand, box);

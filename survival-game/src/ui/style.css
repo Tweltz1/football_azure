@@ -115,7 +115,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 #title.out { opacity: 0; pointer-events: none; }
 body.titling #ui, body.titling .tut { visibility: hidden; }
 #title .brand { text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5); }
-#title .mark { width: 54px; height: 54px; margin: 0 auto 10px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 60V30a24 24 0 0 1 48 0v30' fill='none' stroke='%23fbf6ea' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M32 58c-9 0-14-6-14-13 0-8 7-11 8-20 5 4 7 8 7 12 2-3 3-6 3-9 6 5 10 11 10 17 0 7-5 13-14 13z' fill='%23f2a23a'/%3E%3Cpath d='M32 58c-4 0-7-3-7-7 0-4 4-6 5-10 3 3 9 6 9 10 0 4-3 7-7 7z' fill='%23ffe08a'/%3E%3C/svg%3E"); filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4)); }
 #title h1 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: 0.5px; }
 #title .tag { margin: 6px auto 0; font-size: 16px; max-width: 280px; opacity: 0.95; }
 #title .card { background: rgba(22, 20, 17, 0.82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text); border-radius: 18px; padding: 18px 18px 14px; width: min(360px, 100%); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); }
@@ -141,6 +140,7 @@ body.titling #ui, body.titling .tut { visibility: hidden; }
 /* Training banner (Lantern Isle) */
 .tut { position: absolute; left: calc(10px + var(--safe-l)); top: calc(96px + var(--safe-t)); width: min(340px, calc(100vw - 150px - var(--safe-l) - var(--safe-r))); background: rgba(22, 20, 17, 0.86); border-radius: 10px; padding: 10px 12px 11px; pointer-events: none; z-index: 5; }
 .tut.hidden { display: none; }
+body.mapping .tut { display: none; }
 .tut-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
 .tut-title { font-weight: 700; font-size: 15px; color: #ffd27a; }
 .tut-n { font-size: 12px; color: rgba(255,255,255,0.55); }

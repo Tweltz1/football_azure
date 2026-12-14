@@ -5,7 +5,7 @@ import { DepthMap } from '../world/depthmap.js';
 import { makeWaterNormals, makeDetailTexture } from '../world/textures.js';
 import { buildWaterfall } from '../world/waterfall.js';
 import { buildGrass } from '../world/grass.js';
-import { regionAt, regionWeights, roadInfo } from '../world/heightfield.js';
+import { regionAt, regionWeights, roadInfo, seaIsleAt, caveAt } from '../world/heightfield.js';
 import { SEE_THROUGH } from '../world/trees.js';
 import { Grid, TILE } from './grid.js';
 import { Character } from './character.js';
@@ -19,6 +19,7 @@ import { item, TIERS, SPELLS } from '../data/items.js';
 import { PEOPLE, INNKEEPER, ABOUT, pick } from '../data/dialogue.js';
 import { Tutorial } from './tutorial.js';
 import { TRAVEL } from '../data/questRewards.js';
+import { WAYSTONES, DEEPWAY, WAYSTONE_SPARKS, DEEPWAY_FARE, pvpAt } from '../data/travel.js';
 import { QUESTS } from '../data/quests.js';
 import { MONSTERS } from '../data/monsters.js';
 import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS } from '../data/world.js';
@@ -266,7 +267,7 @@ export class Game {
         const d = ent.def;
         const verb = d.type === 'tree' ? 'Chop' : d.type === 'rock' ? 'Mine' : d.type === 'fish' ? d.action : (d.verb || 'Pick');
         o.push({ label: `${verb} ${d.type === 'fish' ? '' : n}`.trim(), run: () => this.goDo(ent) });
-      } else if (ent.kind === 'station') o.push({ label: ent.res === 'hearth_chest' ? 'Open hearth chest' : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
+      } else if (ent.kind === 'station') o.push({ label: ent.res === 'cave_mouth' ? (ent.travel.inside ? 'Climb out' : `Enter ${n}`) : ent.res === 'hearth_chest' ? 'Open hearth chest' : ent.res === 'waystone' ? `Touch the ${n.toLowerCase()}` : ent.res === 'deepway' ? `Ride the ${n.toLowerCase()}` : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
       else if (ent.kind === 'npc') {
         o.push({ label: `Talk to ${n}`, run: () => this.goDo(ent, { talk: true }) });
         if (ent.def.inn) o.push({ label: 'Hearth chest', run: () => this.goDo(ent, { bank: true }) });
@@ -356,7 +357,14 @@ export class Game {
           } });
         }
         for (const [rid, route] of Object.entries(TRAVEL)) for (const st of route.stops) if (st.npc === ent.def.id) {
-          if (this.quests.status(route.quest) === 'done') c.push({ label: `Sail to ${st.to}`, run: () => { done(); this.ui.fade(() => { this.teleport(st.x, st.z); this.ui.message(`You sail to ${st.to}.`, 'good'); }); } });
+          if (route.quest && this.quests.status(route.quest) !== 'done') continue;
+          const fare = route.fare || 0;
+          c.push({ label: fare ? `Sail to ${st.to} (${fare} coins)` : `Sail to ${st.to}`, run: () => {
+            done();
+            if (fare && this.player.count('coins') < fare) return this.ui.message(`The crossing costs ${fare} coins.`);
+            if (fare) this.player.remove('coins', fare);
+            this.ui.fade(() => { this.teleport(st.x, st.z); this.ui.message(`You sail to ${st.to}.`, 'good'); });
+          } });
         }
         if (ent.def.shop) c.push({ label: 'Show me your wares', run: () => { done(); this.ui.openShop(SHOPS[ent.def.shop]); } });
         c.push({ label: 'Goodbye', run: done });
@@ -398,6 +406,12 @@ export class Game {
     const P = this.player;
     const kind = ent.kind === 'fire' ? 'campfire' : ent.res;
     if (kind === 'hearth_chest') return this.ui.openBank();
+    if (kind === 'waystone') return this.waystone(ent);
+    if (kind === 'deepway') return this.deepway(ent);
+    if (kind === 'cave_mouth') {
+      const c = ent.travel;
+      return this.ui.fade(() => { this.teleport(c.to.x, c.to.z); this.ui.message(c.inside ? 'You climb back out into the daylight.' : `You duck into ${c.name}. Water drips somewhere in the dark.`, 'good'); });
+    }
     let opts = [];
     if (kind === 'campfire' || kind === 'range') opts = cookOptions(P);
     else if (kind === 'furnace') opts = smeltOptions(P);
@@ -410,6 +424,41 @@ export class Game {
       const act = makeActivity(this, ent, { recipe: r, count: n });
       if (act) this.startActivity(act, ent);
     });
+  }
+
+  // Waystones: touch to attune; step between attuned stones for sparks.
+  waystone(ent) {
+    const P = this.player, f = P.d.flags, here = ent.travel;
+    f.waystones ||= [];
+    if (!f.waystones.includes(here.id)) {
+      f.waystones.push(here.id);
+      P.addXp('magic', 40);
+      this.ui.message(`The rune flares as you touch it. You can now step to ${here.name} from any waystone you know.`, 'good');
+      this.save();
+    }
+    const known = WAYSTONES.filter((w) => w.id !== here.id && f.waystones.includes(w.id));
+    const sparks = P.count('sparks');
+    const lines = [known.length ? `Step to another stone you know. Each step costs ${WAYSTONE_SPARKS} sparks, and you have ${sparks}.` : 'This is the only waystone you know. Touch others on your travels and you can step between them.'];
+    const choices = known.map((w) => ({ label: `Step to ${w.name}`, run: () => {
+      if (P.count('sparks') < WAYSTONE_SPARKS) return this.ui.message(`You need ${WAYSTONE_SPARKS} sparks to step through. Chisel glimmer shards or buy them from a shop.`);
+      P.remove('sparks', WAYSTONE_SPARKS); P.addXp('magic', 15);
+      this.ui.fade(() => { this.teleport(w.x + 2.5, w.z + 2.5); this.ui.message(`You step through to ${w.name}.`, 'good'); this.sfx?.('teleport'); });
+    } }));
+    choices.push({ label: 'Leave it', run: () => {} });
+    this.ui.dialog({ name: ent.name, lines, choices });
+  }
+
+  // Deepway carts: ride the old mine tunnels between the big towns.
+  deepway(ent) {
+    const P = this.player, here = ent.travel;
+    const coins = P.count('coins');
+    const choices = DEEPWAY.filter((d) => d.id !== here.id).map((d) => ({ label: `Ride to ${d.name} (${DEEPWAY_FARE} coins)`, run: () => {
+      if (P.count('coins') < DEEPWAY_FARE) return this.ui.message(`The cart warden wants ${DEEPWAY_FARE} coins for the ride.`);
+      P.remove('coins', DEEPWAY_FARE);
+      this.ui.fade(() => { this.teleport(d.x, d.z + 3.5); this.ui.message(`The cart rattles through the dark and comes out at ${d.name}.`, 'good'); });
+    } }));
+    choices.push({ label: 'Not now', run: () => {} });
+    this.ui.dialog({ name: ent.name, lines: [`The cart runs under the hills to the other towns. A ride is ${DEEPWAY_FARE} coins, and you have ${coins}.`], choices });
   }
 
   useOn(use, ent) {
@@ -792,6 +841,17 @@ export class Game {
   #environment(dt) {
     // Day lasts 40 real minutes. Weather drifts.
     const w = regionWeights(this.pos.x, this.pos.z);
+    const cave = this.pos.z < -900 && this.pos.x > 900 ? caveAt(this.pos.x, this.pos.z) : null;
+    if (!!cave !== !!this.inCave) this.envT = 0;
+    this.inCave = !!cave;
+    const pvp = pvpAt(this.pos.x, this.pos.z);
+    if ((pvp?.id || null) !== (this.inPvp || null) && !this.titleView) {
+      this.ui.message(pvp ? `You step into ${pvp.name}. Other players can attack you here.` : 'You leave the fighting ground. Players cannot attack you out here.', pvp ? 'bad' : 'good');
+    }
+    this.inPvp = pvp?.id || null;
+    // In caves you carry a lantern.
+    if (this.inCave && !this.lantern) { this.lantern = new THREE.PointLight(0xffc48a, 40, 28, 1.6); this.stage.scene.add(this.lantern); }
+    if (this.lantern) { this.lantern.visible = this.inCave; if (this.inCave) this.lantern.position.set(this.pos.x + 0.6, this.pos.y + 2.4, this.pos.z + 0.4); }
     this.hour = (this.player.d.flags.hour ?? 9) + dt * (24 / 2400);
     if (this.hour >= 24) this.hour -= 24;
     this.player.d.flags.hour = this.hour;
@@ -801,7 +861,8 @@ export class Game {
     if (!this.envT || this.time - this.envT > 1.5 || this.titleView?.fresh) {
       if (this.titleView) this.titleView.fresh = false;
       this.envT = this.time;
-      this.stage.setTime(this.titleView ? 17.4 : this.hour, this.titleView ? 0 : this.weather);
+      this.stage.setTime(this.titleView ? 17.4 : this.inCave ? 0 : this.hour, this.titleView || this.inCave ? 0 : this.weather);
+      if (this.inCave) { this.stage.fog.color.setHex(0x101318); this.stage.fog.density = 0.008; this.stage.hemi.intensity = 0.5; this.stage.hemi.color.setRGB(0.42, 0.5, 0.62); }
       const u = this.water.material.uniforms;
       const sw = (w.mirefen || 0), sea = Math.min(1, (w.saltreach || 0) * 1.2);
       u.shallow.value.setHex(0x4fc4bf).lerp(new THREE.Color(0x5a6a3a), sw).lerp(new THREE.Color(0x3aa8b0), sea * (1 - sw));
@@ -812,7 +873,7 @@ export class Game {
       if (this.stage.lightDir) u.moonDir.value.copy(this.stage.lightDir);
       import('./buildings.js').then(({ windowMat, lampMat }) => { windowMat.emissiveIntensity = night * 2.2; lampMat.emissiveIntensity = 0.15 + night * 2.6; });
       const onIsle = Math.hypot(this.pos.x - SPAWN.x, this.pos.z - SPAWN.z) < 60;
-      const reg = onIsle ? { id: 'isle', name: 'Lantern Isle' } : regionAt(this.pos.x, this.pos.z);
+      const reg = onIsle ? { id: 'isle', name: 'Lantern Isle' } : this.inCave ? { id: 'glimmerdeep', name: 'Glimmer Deep' } : (this.pos.z > 2900 && seaIsleAt(this.pos.x, this.pos.z)) || regionAt(this.pos.x, this.pos.z);
       if (reg?.id !== this.region) { this.region = reg?.id; if (reg) this.ui.regionToast(reg.name); }
     }
   }
