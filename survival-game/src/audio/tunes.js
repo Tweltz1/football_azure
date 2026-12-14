@@ -27,7 +27,7 @@ export const TUNES = {
   // Upbeat: Harlow farmland.
   harlow: {
     name: 'Harlow Fields', mood: 'upbeat', bpm: 110, bar: 4, swing: 0.14, wet: 0.26, leadGain: 1.3, compGain: 0.65,
-    comp: 'reel', compInst: 'banjo', drums: 'reel',
+    comp: 'reel', compInst: 'guitar', drums: 'reel',
     sections: {
       A: {
         melody: 'd5:.5 g5 g5 a5 b5:1 a5:.5 g5 | e5:.5 c5 e5 g5 e5:1 d5:.5 c5 | d5:.5 b4 d5 g5 b5:1 a5:.5 g5 | a5:.5 f#5 d5 f#5 a5:2 | d5:.5 g5 g5 a5 b5:1 a5:.5 g5 | e5:.5 g5 c6 b5 a5:1 g5:.5 e5 | d5:.5 f#5 a5 f#5 g5 e5 f#5 d5 | g5:2 r:2',
@@ -97,7 +97,7 @@ export const TUNES = {
       A: { melody: 'e5:.5 a5 a5 a5 a5:1 c#6:1 | b5:.5 a5 g#5 a5 b5:2 | d5:.5 b5 b5 b5 b5:1 d6:1 | c#6:.5 b5 a5 b5 c#6:2 | e5:.5 a5 a5 a5 a5:1 c#6:1 | e6:.5 d6 c#6 b5 a5:1 f#5:1 | e5:.5 g#5 b5 d6 c#6:1 b5:1 | a5:2 r:2', chords: 'A:4 E:4 E7:4 A:4 A:4 D:4 E:4 A:4' },
       B: { melody: 'c#6:1 a5 e5 a5 | d6:1 b5 f#5 b5 | c#6:.5 d6 e6 c#6 a5:1 c#6:1 | b5:4 | c#6:1 a5 e5 a5 | d6:1 b5 f#5 d6 | c#6:.5 b5 a5 g#5 b5:1 e5:1 | a5:2 r:2', chords: 'A:4 D:4 A:4 E:4 A:4 D:4 E:4 A:4' },
     },
-    form: [{ s: 'A', lead: 'accordion', oct: -1 }, { s: 'A', lead: 'fiddle', double: 'accordion', doubleOct: -1, compInst: 'banjo' }, { s: 'B', lead: 'accordion', oct: -1 }, { s: 'B', lead: 'fiddle', double: 'flute', doubleOct: 0, compInst: 'banjo' }],
+    form: [{ s: 'A', lead: 'accordion', oct: -1 }, { s: 'A', lead: 'fiddle', double: 'accordion', doubleOct: -1 }, { s: 'B', lead: 'accordion', oct: -1 }, { s: 'B', lead: 'fiddle', double: 'flute', doubleOct: 0 }],
   },
 
   // Calm but cold and lonely: Cragholt highlands.
@@ -169,7 +169,7 @@ export const TUNES = {
   // Upbeat: Dustwell desert town.
   dustwell: {
     name: 'Dustwell Crossing', mood: 'upbeat', bpm: 116, bar: 4, swing: 0.1, wet: 0.26, leadGain: 1.3, compGain: 0.6,
-    comp: 'strum', compInst: 'banjo', drums: 'reel',
+    comp: 'strum', compInst: 'guitar', drums: 'reel',
     sections: {
       A: { melody: 'e5:.5 g5 b5 g5 a5:1 g5:.5 f#5 | e5:.5 d5 b4 d5 e5:2 | g5:.5 a5 b5 d6 b5:1 a5:.5 g5 | a5:.5 g5 f#5 g5 a5:2 | e5:.5 g5 b5 g5 a5:1 g5:.5 f#5 | e5:.5 d5 b4 d5 g5:1 a5:1 | b5:.5 a5 g5 f#5 g5 f#5 d5 f#5 | e5:2 r:2', chords: 'Em:4 Em:4 G:4 D:4 Em:4 Em:2 D:2 Bm:4 Em:4' },
       B: { melody: 'b5:1 b5:.5 a5 g5:1 e5:1 | d5:.5 e5 g5 a5 b5:2 | d6:1 b5:.5 a5 g5:1 e5:1 | f#5:.5 e5 d5 e5 f#5:2 | b5:1 b5:.5 a5 g5:1 e5:1 | d5:.5 e5 g5 a5 b5:1 d6:1 | e6:.5 d6 b5 a5 g5 f#5 e5 d5 | e5:2 r:2', chords: 'Em:4 G:4 G:4 D:4 Em:4 G:4 C:2 D:2 Em:4' },
@@ -218,7 +218,7 @@ export const TUNES = {
       A: { melody: 'g5:2 b5:1 d6:2 b5:1 | c6:2 a5:1 f#5:2 a5:1 | g5:2 b5:1 d6:2 g6:1 | f#6:2 d6:1 a5:3 | g5:2 b5:1 d6:2 b5:1 | c6:2 e6:1 d6:2 b5:1 | a5:2 c6:1 b5:2 a5:1 | g5:3 g5:3', chords: 'G:6 D7:6 G:6 D:6 G:6 C:6 D:6 G:6' },
       B: { melody: 'b5:2 d6:1 d6:2 b5:1 | c6:2 e6:1 e6:2 c6:1 | b5:2 d6:1 d6:2 g5:1 | a5:3 d5:3 | b5:2 d6:1 d6:2 b5:1 | c6:2 e6:1 e6:2 g6:1 | f#6:2 d6:1 c6:2 a5:1 | g5:3 g5:3', chords: 'G:6 C:6 G:6 D:6 G:6 C:6 D:6 G:6' },
     },
-    form: [{ s: 'A', lead: 'fiddle', oct: -1 }, { s: 'A', lead: 'flute' }, { s: 'B', lead: 'fiddle', oct: -1, compInst: 'banjo' }, { s: 'B', lead: 'fiddle', oct: -1, double: 'flute', doubleOct: 1 }],
+    form: [{ s: 'A', lead: 'fiddle', oct: -1 }, { s: 'A', lead: 'flute' }, { s: 'B', lead: 'fiddle', oct: -1 }, { s: 'B', lead: 'fiddle', oct: -1, double: 'flute', doubleOct: 1 }],
   },
 
   // Dark and still: caves and mines.

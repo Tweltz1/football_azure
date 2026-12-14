@@ -121,13 +121,6 @@ export function buildTune(tune) {
   return { events: ev, length: at };
 }
 
-// Which instrument sound files a tune needs.
-export function tuneInstruments(tune) {
-  const set = new Set();
-  for (const e of buildTune(tune).events) { if (e.inst) set.add(e.inst); if (e.kind === 'drum' && (e.what === 'war' || e.what.startsWith('bodhran'))) set.add('taiko'); }
-  return [...set];
-}
-
 // Mixer for one playing tune: dry + small hall reverb.
 export function makeTuneBus(ctx, dest, reverb, tune) {
   const out = ctx.createGain(); out.connect(dest);
