@@ -132,6 +132,7 @@ export class UI {
 
   frame(dt) {
     this.#edgePointer();
+    this.talkFrame(dt);
     // Hitsplats + monster health bars follow their target.
     const cam = this.stage.camera, v = new THREE.Vector3();
     for (const s of [...this.splatList]) {
@@ -645,25 +646,59 @@ export class UI {
   }
 
   // ----- Dialogs and menus -----
-  dialog({ name, lines, choices = null, onClose = null, hint = null }) {
-    let i = 0;
-    const show = () => {
+  // A conversation: the speaker's face beside what they say, your own face when you answer.
+  dialog({ name, lines, choices = null, onClose = null, hint = null, who = null }) {
+    const g = this.game; let i = 0;
+    const near = (e) => e && e.name === name && Math.hypot(e.x - g.pos.x, e.z - g.pos.z) < 16;
+    const ent = who || (near(g?.talkingTo) ? g.talkingTo : g?.entities?.npcs?.find(near)) || null;
+    const ch = ent?.ch?.bones?.head ? ent.ch : null;
+    const setMood = (c, text) => { if (c) c.mood = moodOf(text); };
+    const say = (label, then) => {
+      // your turn: your face and your words for a moment, then the answer
       this.modal.innerHTML = '';
-      const last = i >= lines.length - 1;
-      const box = h('div', { class: 'dialog' }, h('div', { class: 'd-name' }, name), h('div', { class: 'd-text' }, lines[i] || ''));
+      const face = h('div', { class: 'd-face' });
+      const box = h('div', { class: 'dialog' }, h('div', { class: 'd-name you' }, g.player.d.name || 'You'), h('div', { class: 'd-text' }, label));
+      const go = () => { if (this.saying !== go) return; this.saying = null; if (g.me) g.me.mood = null; then(); };
+      this.modal.append(h('div', { class: 'd-row mine', onclick: go }, box, face));
+      this.modal.className = 'modal dialog-wrap';
+      this.faceOf = { el: face, ch: g.me }; setMood(g.me, label);
+      this.saying = go; this.sayT = performance.now() + 800 + label.length * 14;
+    };
+    const show = () => {
+      this.modal.innerHTML = ''; this.saying = null;
+      const last = i >= lines.length - 1, text = lines[i] || '';
+      const tEl = h('div', { class: 'd-text' }, ch ? '' : text);
+      const box = h('div', { class: 'dialog' }, h('div', { class: 'd-name' }, name), tEl);
       const btns = h('div', { class: 'd-btns' });
       if (!last) btns.append(h('button', { class: 'btn', onclick: () => { i++; show(); } }, 'Continue'));
-      else if (choices) for (const c of choices) btns.append(h('button', { class: 'btn', onclick: () => { this.closeModal(); c.run(); } }, c.label));
+      else if (choices) for (const c of choices) btns.append(h('button', { class: 'btn', onclick: () => { const run = () => { this.closeModal(); c.run(); }; if (ch && spoken(c.label)) say(c.label, run); else run(); } }, c.label));
       else btns.append(h('button', { class: 'btn', onclick: () => { this.closeModal(); onClose?.(); } }, 'Close'));
       if (hint) btns.prepend(h('button', { class: 'btn', onclick: () => { let t = box.querySelector('.d-hint'); if (!t) { t = h('div', { class: 'd-hint' }); box.insertBefore(t, btns); } t.textContent = hint(); } }, 'Hint'));
       box.append(btns);
-      this.modal.append(box);
+      if (ch) {
+        const face = h('div', { class: 'd-face' });
+        this.modal.append(h('div', { class: 'd-row' }, face, box));
+        this.faceOf = { el: face, ch }; setMood(ch, text);
+        // the words arrive as they are spoken; a tap on them shows the rest
+        this.typing = { el: tEl, text, t0: performance.now() }; tEl.onclick = () => { if (this.typing) { tEl.textContent = text; this.typing = null; } };
+      } else { this.modal.append(box); this.faceOf = null; this.typing = null; }
       this.modal.className = 'modal dialog-wrap';
     };
     show();
   }
+  // Called every frame: types the line out, times your own turn and keeps the face window lined up.
+  talkFrame(dt) {
+    const ty = this.typing;
+    // by the clock, not by frames, so a slow phone reads at the same pace
+    const now = performance.now();
+    if (ty) { const n = (now - ty.t0) * 0.06; ty.el.textContent = ty.text.slice(0, Math.floor(n)); if (n >= ty.text.length) this.typing = null; }
+    if (this.saying && now >= this.sayT) this.saying();
+    const f = this.faceOf;
+    if (f?.el.isConnected) { const r = f.el.getBoundingClientRect(); this.stage.showFace(f.ch.root, f.ch.bones.head, { x: r.left + 3, y: r.top + 3, w: r.width - 6, h: r.height - 6 }); }
+    else if (this.stage.face) { this.stage.showFace(null); if (f?.ch) f.ch.mood = null; this.faceOf = null; }
+  }
   confirm(text, yes) { this.dialog({ name: 'Are you sure?', lines: [text], choices: [{ label: 'Yes', run: yes }, { label: 'No', run: () => {} }] }); }
-  closeModal() { this.modal.className = 'modal hidden'; this.modal.innerHTML = ''; this.bankOpen = false; this.shopOpen = null; }
+  closeModal() { this.modal.className = 'modal hidden'; this.modal.innerHTML = ''; this.saying = null; this.typing = null; this.bankOpen = false; this.shopOpen = null; }
 
   // A brief mark where you tapped, shaped by what the tap will do.
   tapMark(x, y, kind) {
@@ -889,4 +924,17 @@ function paintRelief(N, H, C, step) {
   }
   ctx.putImageData(img, 0, 0);
   return cv;
+}
+
+// Which choices are things you say out loud (the rest are actions, like opening a chest).
+const spoken = (label) => /\s/.test(label) && !/^(Start "|Open my|Take the|Skip the|Buy |Sell |Ride to|Pay )/.test(label) && !/\d/.test(label);
+// How a line is delivered, read from the line itself.
+function moodOf(text) {
+  const t = text || '';
+  if (/\b(ha+|heh|ho ho|hee)\b/i.test(t)) return { nod: 0.07, rate: 15, fade: 0.5, tilt: 0.05 };
+  if (/\b(sorry|alas|dead|lost|grave|afraid|mourn|died|gone)\b/i.test(t)) return { down: 0.14, turn: 0.05 };
+  if (/\?\s*$/.test(t) || (t.match(/\?/g) || []).length > 1) return { tilt: 0.15, nod: 0.03, rate: 5 };
+  if (/!/.test(t)) return { nod: 0.08, rate: 9, fade: 0.9 };
+  if (/\b(no|not|never|cannot|can't|won't)\b/i.test(t)) return { turn: 0.12, nod: 0.02 };
+  return { nod: 0.035, rate: 4, fade: 0.4, tilt: -0.03 };
 }

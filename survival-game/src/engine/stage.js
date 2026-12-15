@@ -117,10 +117,45 @@ export class Stage {
 
   render() {
     // Phones draw straight to the screen: fewer moving parts, the same colours on every device.
-    if (this.lite) this.renderer.render(this.scene, this.camera); else this.composer.render();
+    if (this.lite) this.renderer.render(this.scene, this.camera); else this.composer.render();    this.#drawFace();
+  }
+
+  // A live close-up of whoever is speaking, drawn into a window of the talk box.
+  // root: the speaker's model, head: its head bone, rect: the window in page pixels.
+  showFace(root, head, rect) {
+    if (!root || !head) { this.face = null; return; }
+    if (this.face?.root !== root) this.scene.traverse((o) => { if (o.isLight) o.layers.enable(FACE); });
+    this.face = { root, head, rect };
+  }
+  #drawFace() {
+    const f = this.face; if (!f || !f.rect || f.rect.w < 8) return;
+    const r = this.renderer, sc = this.scene;
+    if (!this.faceCam) { this.faceCam = new THREE.PerspectiveCamera(22, 1, 0.05, 30); this.faceCam.layers.set(FACE); }
+    const cam = this.faceCam;
+    f.root.traverse((o) => o.layers.enable(FACE));
+    f.root.updateWorldMatrix(true, true);
+    const at = f.head.getWorldPosition(_fa), k = f.head.getWorldScale(_fb).y, fw = f.root.getWorldDirection(_fb);
+    at.y += 0.085 * k;
+    // a little off to one side, at eye height, like sitting across a table
+    const yaw = Math.atan2(fw.x, fw.z) + 0.32, d = 0.98 * k;
+    cam.position.set(at.x + Math.sin(yaw) * d, at.y + 0.02 * k, at.z + Math.cos(yaw) * d);
+    cam.aspect = f.rect.w / f.rect.h; cam.updateProjectionMatrix(); cam.lookAt(at);
+    const H = r.domElement.clientHeight, { x, y, w, h } = f.rect;
+    const bg = sc.background, auto = r.autoClear, shadow = r.shadowMap.autoUpdate, alpha = r.getClearAlpha(); r.getClearColor(_fc);
+    r.setRenderTarget(null);
+    r.setViewport(x, H - y - h, w, h); r.setScissor(x, H - y - h, w, h); r.setScissorTest(true);
+    sc.background = null; r.autoClear = false; r.shadowMap.autoUpdate = false;
+    r.setClearColor(0x3a3128, 1); r.clear(true, true, false);
+    // a soft fill so a face turned from the sun is still readable
+    const fill = this.hemi.intensity; this.hemi.intensity = Math.max(fill * 2.6, 1.6);
+    r.render(sc, cam);
+    this.hemi.intensity = fill;
+    sc.background = bg; r.autoClear = auto; r.shadowMap.autoUpdate = shadow; r.setClearColor(_fc, alpha);
+    r.setScissorTest(false); r.setViewport(0, 0, r.domElement.clientWidth, H);
   }
 }
 
+const FACE = 5, _fa = new THREE.Vector3(), _fb = new THREE.Vector3(), _fc = new THREE.Color();
 function lerp(a, b, t) { return a + (b - a) * t; }
 
 function buildStars() {

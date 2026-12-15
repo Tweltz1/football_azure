@@ -17,6 +17,8 @@ const BAKED = new Set(['wall', 'fence', 'milestone', 'boulder', 'lamp', 'logpile
 const CELL = 128;
 const SMALL = new Set(['props', 'wall', 'banner', 'carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
 // Everything you can see and tap in the world, besides the ground.
+// Buildings whose walls the camera must not end up inside.
+const TALL = /^(cabin|shop|inn|hut|smithy|chapel|lighthouse|tower|mill|castle|burrow)$/;
 export class Entities {
   constructor(game) {
     this.g = game;
@@ -61,7 +63,8 @@ export class Entities {
           this.g.grid.addRect(b.x + x * c + z * s, b.z - x * s + z * c, w, d, b.rot);
         }
       } else if (m.w) {
-        this.g.grid.addRect(b.x, b.z, m.w, m.d, b.rot || 0);
+        const o = this.g.grid.addRect(b.x, b.z, m.w, m.d, b.rot || 0);
+        if (TALL.test(b.type)) this.g.grid.talls.push(o);
       }
       this.reserved.push({ x: b.x, z: b.z, r: Math.max(m.w, m.d, 8) * 0.8 + 6 });
       if (m.group.userData.spin) this.spinners = [...(this.spinners || []), m.group.userData.spin];
@@ -103,10 +106,10 @@ export class Entities {
       if (n.wear) ch.setGear(suit(n.wear, n.look?.hat ? ['body', 'legs'] : undefined));
       const y = this.g.standAt ? this.g.standAt(n.x, n.z) : height(n.x, n.z);
       ch.root.position.set(n.x, y, n.z);
-      ch.root.rotation.y = r() * 6.28;
+      ch.root.rotation.y = n.ry ?? r() * 6.28;
       if (this.g.stage.lite) this.#softShadow(ch.root, 0.5);
       this.root.add(ch.root);
-      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.inn || n.shop || n.tutor || n.ferry || n.stay || n.patrol ? 0 : 5, patrolAt: 0, patrolDir: 1, t: r() * 5 };
+      const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.wander ?? (n.inn || n.shop || n.tutor || n.ferry || n.stay || n.patrol ? 0 : 5), patrolAt: 0, patrolDir: 1, t: r() * 5 };
       this.list.push(ent); this.npcs.push(ent);
       if (n.chest) this.#station('hearth_chest', n.chest[0], n.chest[1]).obj.rotation.y = n.chest[2] || 0;
     }
@@ -329,14 +332,17 @@ export class Entities {
   }
 
   #npc(e, dt, t) {
+    if (e.def.sit) { e.ch.state = 'sit'; e.ch.update(dt); return; }
     if (e.talking) { e.ch.state = 'talk'; e.ch.update(dt); return; }
     e.t -= dt;
+    const indoors = e.def.inside && this.g.room?.id === e.def.inside;
+    if (e.def.inside && !indoors) return;   // nobody is watching that room
     if (e.wander && e.t <= 0 && !e.goal) {
       e.t = 4 + Math.random() * 6;
       const a = Math.random() * 6.28, d = Math.random() * e.wander;
       const x = e.home.x + Math.cos(a) * d, z = e.home.z + Math.sin(a) * d;
       const [i, j] = this.g.grid.toTile(x, z);
-      if (this.g.grid.walkable(i, j)) e.goal = { x, z };
+      if (this.g.grid.walkable(i, j) && (!indoors || this.g.roomFree(x, z))) { e.goal = { x, z }; e.goalT = 0; } else if (indoors) e.t = 0.6;
     }
     const pt = e.def.patrol;
     if (pt && !e.goal && e.t <= 0) {
@@ -347,7 +353,11 @@ export class Entities {
     if (e.goal) {
       const dx = e.goal.x - e.x, dz = e.goal.z - e.z, d = Math.hypot(dx, dz);
       if (d < 0.2) { e.goal = null; e.ch.state = 'idle'; }
-      else { const s = Math.min(d, 1.6 * dt); e.x += dx / d * s; e.z += dz / d * s; e.obj.rotation.y = Math.atan2(dx, dz); e.ch.state = 'walk'; e.ch.moveSpeed = 1.6; }
+      else {
+        const sp = indoors ? 1.15 : 1.6, s = Math.min(d, sp * dt); e.x += dx / d * s; e.z += dz / d * s; e.obj.rotation.y = Math.atan2(dx, dz); e.ch.state = 'walk'; e.ch.moveSpeed = sp;
+        // indoors people step round the furniture, and give up on a spot they can't get to
+        if (indoors) { const p = this.g.pushOut(e.x, e.z, 0.3); e.x = p[0]; e.z = p[1]; if ((e.goalT = (e.goalT || 0) + dt) > 7 || (p[2] && d < 0.8)) { e.goal = null; e.ch.state = 'idle'; } }
+      }
       e.obj.position.set(e.x, this.g.standAt(e.x, e.z), e.z);
     }
     e.ch.update(dt);

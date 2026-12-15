@@ -83,6 +83,8 @@ function clip(dur, keys, { loop = true, base = {} } = {}) {
 const RELAX = { upperArmL: [0.03, 0, -0.04], upperArmR: [0.02, 0, 0.04], foreArmL: [-0.16, 0, 0], foreArmR: [-0.2, 0, 0], handL: [0, 0, 0.08], handR: [0, 0, -0.08] };
 const WIDE = { thighL: [0.06, 0.12, 0.1], thighR: [-0.12, -0.15, -0.1], shinL: [0.15, 0, 0], shinR: [0.2, 0, 0], footL: [-0.04, 0, -0.08], footR: [-0.05, 0, 0.08], drop: 0.05 };
 const KNEEL = { thighL: [-1.45, 0.1, 0.06], shinL: [1.6, 0, 0], footL: [-0.15, 0, 0], thighR: [0.15, 0, -0.06], shinR: [2.3, 0, 0], footR: [0.95, 0, 0], drop: 0.43, fwd: -0.02 };
+// Seated on a stool: thighs level, shins down, hands resting on the knees.
+const SIT = { thighL: [-1.5, 0.1, 0.07], thighR: [-1.5, -0.1, -0.07], shinL: [1.48, 0, 0], shinR: [1.52, 0, 0], footL: [0.02, 0, 0], footR: [0.02, 0, 0], upperArmL: [-0.42, 0, -0.06], upperArmR: [-0.4, 0, 0.06], foreArmL: [-0.75, 0, 0], foreArmR: [-0.8, 0, 0], hips: [0, 0, 0], drop: 0.37, fwd: -0.04 };
 const CROUCH = { thighL: [-1.2, 0.15, 0.15], shinL: [1.9, 0, 0], footL: [-0.6, 0, 0], thighR: [-1.0, -0.15, -0.15], shinR: [1.8, 0, 0], footR: [-0.7, 0, 0], drop: 0.42, fwd: -0.08 };
 
 // Two-handed overhead swing into something in front at waist height (axe into a trunk).
@@ -356,6 +358,7 @@ export class Animator {
       case 'cast': return CAST.at(t);
       case 'dead': return DIE.at(t);
       case 'talk': return add(idlePose(t, this.seed), TALK.at(t + this.seed));
+      case 'sit': { const p = idlePose(t, this.seed); return { ...p, ...SIT, spine: [0.06 + p.spine[0], p.spine[1], 0], drop: SIT.drop }; }
       default: return idlePose(t, this.seed);
     }
   }

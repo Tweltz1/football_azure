@@ -9,6 +9,7 @@ export class Grid {
   constructor(heightAt, slopeAt, solidAt = () => false) {
     this.heightAt = heightAt; this.slopeAt = slopeAt; this.solidAt = solidAt;
     this.blocks = new Map();
+    this.talls = [];      // footprints of things tall enough to hide the camera (houses, towers)
     this.blockers = [];   // {x0,z0,x1,z1,test(x,z)->bool}
     this.openers = [];    // walkable overrides (docks)
   }
@@ -61,6 +62,8 @@ export class Grid {
   }
   walkable(i, j) { return this.get(i, j) === 0; }
 
+  // Is this spot inside a building's walls?
+  tallAt(x, z) { for (const o of this.talls) if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && o.test(x, z)) return true; return false; }
   addCircle(x, z, r) {
     const o = { x0: x - r - 1, x1: x + r + 1, z0: z - r - 1, z1: z + r + 1, test: (px, pz) => Math.hypot(px - x, pz - z) <= r + 0.5 };
     this.blockers.push(o); this.#restamp(o, 3); return o;

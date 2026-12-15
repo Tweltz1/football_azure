@@ -445,6 +445,12 @@ export class Character {
     const blade = BLADES.has(this.toolKind);
     this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, blade });
     this.strikePhase = this.anim.cyclePhase();
+    // What the face is doing while speaking: a tilt for a question, a nod for a point made, a shake of laughter.
+    if (this.mood) {
+      const m = this.mood, h = this.bones.head; m.t = (m.t || 0) + dt; const e = Math.min(1, m.t * 5);
+      h.rotation.z += (m.tilt || 0) * e; h.rotation.x += (m.down || 0) * e + (m.nod || 0) * Math.sin(m.t * (m.rate || 8)) * Math.exp(-m.t * (m.fade ?? 1.2));
+      h.rotation.y += (m.turn || 0) * Math.sin(m.t * 2.2) * e;
+    }
     if (this.lod?.lo && (this.lodT = (this.lodT || 0) - dt) < 0) {
       this.lodT = 0.4 + Math.random() * 0.2;
       const p = this.root.getWorldPosition(_v), e = Character.eye;
