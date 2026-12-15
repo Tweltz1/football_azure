@@ -1,5 +1,5 @@
 import { NAME_RULE } from '../net/account.js';
-import { SKINS, HAIRS, CLOTHES, DEFAULT_LOOK, HAIR_STYLES } from '../game/character.js';
+import { SKINS, HAIRS, CLOTHES, DEFAULT_LOOK, HAIR_STYLES, BEARD_STYLES } from '../game/character.js';
 
 // Character creator: pick a name and a look while your character stands in front of you.
 // Used when a new character starts and again from the menu to change your look.
@@ -15,7 +15,7 @@ const PANTS = [0x4a4038, 0x3a3028, 0x504a44, 0x3a3a44, 0x5a4a2a, 0x2a3a4a, 0x6a2
 const BOOTS = [0x3a2a1e, 0x1e1a18, 0x6a4a2a, 0x4a4a4a];
 const BODIES = [['Man', 'man'], ['Woman', 'woman'], ['Stocky', 'stocky']];
 const STYLES = HAIR_STYLES.map((s) => [s[0].toUpperCase() + s.slice(1), s]);
-const BEARD = [['No beard', false], ['Beard', true]];
+const BEARD = [['No beard', false], ...BEARD_STYLES.map((b) => [b === 'beard' ? 'Full beard' : b[0].toUpperCase() + b.slice(1), b])];
 const BUILDS = [['Slim', 0.92], ['Medium', 1], ['Broad', 1.1]];
 const HEIGHTS = [['Short', 0.94], ['Medium', 1], ['Tall', 1.06]];
 // Names nobody may take, and words we do not allow inside a name.

@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#8fa3b0}</style>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/":"../node_modules/three/"}}</script>
+</head><body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const W = 700, H = 900;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb4c4);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x6a6a58, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dc, 3); sun.position.set(3, 6, 5); sun.castShadow = true; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x6f8f52, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 100);
+const TINT = { skin: 0xd8a882, lip: 0xa86a5a, hair: 0x4a2e1a, shirt: 0x2f6f8f, skirt: 0x2f6f8f, pants: 0x4a4038, boots: 0x3a2a1e, belt: 0x3a2a1a, metal: 0xb8a060, trim: 0x8a3a2a, eye: 0xf4f0ea, iris: 0x4a6a4a, pupil: 0x101010, brow: 0x3a2414, lash: 0x1a1210, under: 0xd8d0b8, sole: 0x221a14 };
+let model = null; const bones = {};
+window.load = async (url, tint) => {
+  if (model) scene.remove(model);
+  const g = await new GLTFLoader().loadAsync(url + '?' + Date.now());
+  model = g.scene; scene.add(model);
+  let tris = 0;
+  model.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; tris += o.geometry.index.count / 3;
+    const m = o.material; const c = { ...TINT, ...(tint || {}) }[m.name]; if (c != null) m.color.setHex(c); m.roughness = m.name === 'skin' ? 0.62 : m.name === 'eye' || m.name === 'iris' || m.name === 'pupil' ? 0.15 : 0.85; m.metalness = m.name === 'metal' ? 0.7 : 0; } });
+  return tris;
+};
+window.pose = (p) => { for (const k in bones) bones[k].rotation.set(0, 0, 0); for (const k in (p || {})) bones[k]?.rotation.set(...p[k]); };
+window.shot = (dist, yaw, y, ty, fov = 22) => { cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(Math.sin(yaw) * dist, y, Math.cos(yaw) * dist); cam.lookAt(0, ty, 0); renderer.render(scene, cam); return renderer.domElement.toDataURL('image/jpeg', 0.9); };
+window.ready = true;
+</script></body></html>

@@ -20,22 +20,41 @@ const CARRY = Number(typeof location !== 'undefined' && new URLSearchParams(loca
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'upperArmL', 'foreArmL', 'handL', 'clavR', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 const ARMOUR = { head: ['armour_helm'], body: ['armour_chest', 'armour_pauldronL', 'armour_pauldronR'], hands: ['armour_bracerL', 'armour_bracerR'], legs: ['armour_greaveL', 'armour_greaveR'], shield: ['weapon_shield'] };
 
-const BODIES = { man: 'look9a', woman: 'look9a-woman', stocky: 'look9a-stocky' };
-export const HAIR_STYLES = ['short', 'swept', 'long', 'tied', 'curly', 'bun', 'buzz', 'none'];
+// The realistic people: natural proportions, real faces, layered clothes. The classic look keeps the first sculpts.
+const BODIES = REAL ? { man: 'person-man', woman: 'person-woman', stocky: 'person-stocky' } : { man: 'look9a', woman: 'look9a-woman', stocky: 'look9a-stocky' };
+export const HAIR_STYLES = REAL ? ['short', 'swept', 'messy', 'curly', 'long', 'bob', 'tied', 'bun', 'buzz', 'none'] : ['short', 'swept', 'long', 'tied', 'curly', 'bun', 'buzz', 'none'];
+export const BEARD_STYLES = REAL ? ['beard', 'stubble', 'goatee', 'moustache'] : ['beard'];
+// Armour, hats and helms were shaped on the first sculpt. Where each of its bones sat, and how a part made
+// there is resized to sit on the realistic body: [across, along, deep] and a nudge, per bone.
+const OLD = { hips: [0, 0.898, 0], spine: [0, 1.037, -0.005], chest: [0, 1.175, -0.01], neck: [0, 1.41, -0.012], head: [0, 1.53, 0], clavL: [0.029, 1.357, 0], upperArmL: [0.219, 1.383, -0.005], foreArmL: [0.26, 1.088, -0.005], handL: [0.282, 0.823, 0.011],
+  clavR: [-0.029, 1.357, 0], upperArmR: [-0.219, 1.383, -0.005], foreArmR: [-0.26, 1.088, -0.005], handR: [-0.282, 0.823, 0.011], thighL: [0.094, 0.877, 0], shinL: [0.084, 0.491, 0.01], footL: [0.081, 0.079, -0.005], thighR: [-0.094, 0.877, 0], shinR: [-0.084, 0.491, 0.01], footR: [-0.081, 0.079, -0.005] };
+const FIT = { head: [[0.8, 0.8, 0.8], [0, -0.067, 0.018]], neck: [[0.85, 0.9, 0.85], [0, -0.03, 0]], chest: [[0.86, 1.08, 0.92], [0, 0, 0.01]], spine: [[0.88, 0.96, 0.92], [0, 0, 0.012]], hips: [[0.9, 0.9, 0.92], [0, 0, 0.008]],
+  clav: [[0.86, 1, 0.92], [0, 0, 0]], upperArm: [[0.9, 0.85, 0.9], [0, 0, 0]], foreArm: [[0.9, 0.98, 0.9], [0, 0, 0]], hand: [[0.9, 0.9, 0.9], [0, 0, 0]], thigh: [[0.95, 1.11, 0.95], [0, 0, 0]], shin: [[0.95, 1.06, 0.95], [0, 0, 0]], foot: [[1, 1, 1], [0, 0, 0]] };
+// Place something made for the first sculpt's bone onto the same bone of the realistic body.
+function fit(obj, bone, modelSpace = false) {
+  if (!REAL) { if (modelSpace) obj.position.set(-REST[bone].x, -REST[bone].y, -REST[bone].z); return obj; }
+  const [s, off] = FIT[bone.replace(/[LR]$/, '')] || [[1, 1, 1], [0, 0, 0]], o = OLD[bone] || [0, 0, 0];
+  const p = modelSpace ? [-o[0], -o[1], -o[2]] : [obj.position.x, obj.position.y, obj.position.z];
+  obj.position.set(p[0] * s[0] + off[0] * (bone.endsWith('R') ? -1 : 1), p[1] * s[1] + off[1], p[2] * s[2] + off[2]);
+  obj.scale.set(obj.scale.x * s[0], obj.scale.y * s[1], obj.scale.z * s[2]);
+  return obj;
+}
 const BASES = {};
 let HAIR = null, BASE = null;
+const HAIRSETS = {};
 const REST = {};
 // Load the bodies and hairstyles once, before anyone is built.
 export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`) {
   if (BASE) return;
   const loader = new GLTFLoader();
-  const [hair, ...bodies] = await Promise.all([loader.loadAsync(dir + 'hairstyles.glb'), ...Object.values(BODIES).map((f) => loader.loadAsync(`${dir}${f}.glb`))]);
+  const names = Object.values(BODIES);
+  const [bodies, hairs] = await Promise.all([Promise.all(names.map((f) => loader.loadAsync(`${dir}${f}.glb`))), Promise.all((REAL ? names.map((f) => f + '-hair') : ['hairstyles']).map((f) => loader.loadAsync(`${dir}${f}.glb`)))]);
   Object.keys(BODIES).forEach((k, i) => {
     const sc = bodies[i].scene;
-    sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; smooth(o); } });
+    sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (!REAL) smooth(o); } });
     const sword = sc.getObjectByName('weapon_sword');
     // Held items sit where the sculpted sword's grip was.
-    sc.userData.grip = sword ? sword.position.clone() : new THREE.Vector3(0, -0.06, 0.02);
+    sc.userData.grip = sword ? sword.position.clone() : new THREE.Vector3(0.012, -0.082, 0.028);
     sword?.parent.remove(sword);
     BASES[k] = sc;
   });
@@ -43,16 +62,20 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
   // Where each bone of the man sits at rest: armour is shaped there and hung on the bone.
   BASE.updateMatrixWorld(true);
   BASE.traverse((o) => { if (o.isSkinnedMesh && !REST.hips) o.skeleton.bones.forEach((b, i) => { REST[b.name] = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[i].clone().invert()); }); });
-  HAIR = {};
-  hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; smooth(m); } }); HAIR[o.name.slice(5)] = o; } });
+  hairs.forEach((hair, i) => {
+    const H = {};
+    hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; if (!REAL) smooth(m); } }); H[o.name.slice(5)] = o; } });
+    HAIRSETS[REAL ? Object.keys(BODIES)[i] : 'all'] = H;
+  });
+  HAIR = HAIRSETS.man || HAIRSETS.all;
 }
 
 // Surface detail for people, sampled on the resting body so it moves with them: woven cloth with soft
 // folds, strands in hair, leather creases on boots and belts, and faint uneven tone on skin.
 function weave(m) {
-  if (m.userData.weave || m.name === 'metal') return;
+  if (m.userData.weave || m.name === 'metal' || m.name === 'eye' || m.name === 'iris' || m.name === 'pupil') return;
   m.userData.weave = true;
-  const kind = m.name === 'hair' ? 'hair' : m.name === 'skin' || m.name === 'lip' ? 'skin' : m.name === 'shirt' || m.name === 'pants' ? 'cloth' : 'leather';
+  const kind = m.name === 'hair' ? 'hair' : m.name === 'skin' || m.name === 'lip' ? 'skin' : m.name === 'shirt' || m.name === 'skirt' || m.name === 'pants' ? 'cloth' : 'leather';
   const body = {
     hair: 'float st = texture2D(weaveMap, vec2(p.x * 9.0 + p.z * 7.0, p.y * 0.9)).g; diffuseColor.rgb *= 0.62 + 0.76 * st;',
     skin: 'float mo = texture2D(weaveMap, p.xy * 2.2 + p.z).b; diffuseColor.rgb *= vec3(0.96 + 0.08 * mo, 0.93 + 0.12 * mo, 0.92 + 0.14 * mo);',
@@ -105,13 +128,16 @@ function hashLook(seed) {
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const r = (n) => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h >>> 0) % 1000) / 1000 * n; };
   const body = ['man', 'woman', 'man', 'woman', 'stocky'][Math.floor(r(5))];
-  const styles = body === 'woman' ? ['long', 'tied', 'bun', 'curly', 'swept', 'long'] : ['short', 'swept', 'buzz', 'curly', 'tied', 'short', 'none'];
-  return { body, skin: SKINS[Math.floor(r(SKINS.length))], hair: HAIRS[Math.floor(r(HAIRS.length))], style: styles[Math.floor(r(styles.length))], beard: body !== 'woman' && r(1) < 0.42,
+  const styles = body === 'woman' ? (REAL ? ['long', 'bob', 'bun', 'tied', 'long', 'curly', 'bob'] : ['long', 'tied', 'bun', 'curly', 'swept', 'long']) : (REAL ? ['short', 'swept', 'messy', 'buzz', 'curly', 'tied', 'short', 'long', 'none'] : ['short', 'swept', 'buzz', 'curly', 'tied', 'short', 'none']);
+  return { body, skin: SKINS[Math.floor(r(SKINS.length))], hair: HAIRS[Math.floor(r(HAIRS.length))], style: styles[Math.floor(r(styles.length))], beard: body !== 'woman' && r(1) < 0.5 ? BEARD_STYLES[Math.floor(r(BEARD_STYLES.length))] : false,
     build: 0.96 + r(0.1), tall: body === 'woman' ? 0.93 + r(0.05) : 0.97 + r(0.06), pants: PANTS[Math.floor(r(PANTS.length))], shirt: SHIRTS[Math.floor(r(SHIRTS.length))],
     hat: r(1) < 0.45 ? HATS[1 + Math.floor(r(HATS.length - 1))] : 'none', hatColor: SHIRTS[Math.floor(r(SHIRTS.length))], belt: [0x3a2a1a, 0x6a1a1a, 0x1a1a1a, 0x8a6a2a][Math.floor(r(4))] };
 }
 
+const _v = new THREE.Vector3();
 export class Character {
+  static eye = null;
+  static near = 16;
   constructor(look = {}) {
     const base = look.seed ? hashLook(look.seed) : {};
     this.look = { ...DEFAULT_LOOK, ...base, ...look };
@@ -139,6 +165,10 @@ export class Character {
       if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
     });
     this.worn = {};
+    // Two versions of the body: the full one up close, a much lighter one further off.
+    this.lod = { hi: model.getObjectByName('body'), lo: model.getObjectByName('body_lo') };
+    if (this.lod.lo) this.lod.lo.visible = false;
+    this.detail = true;
     // Armour pieces get private materials so each can take its metal's colour.
     for (const [name, o] of Object.entries(this.piece)) {
       if (name === 'hair') { o.visible = false; continue; }
@@ -162,13 +192,14 @@ export class Character {
 
   #hair() {
     const L = this.look, style = L.hairOn === false ? 'none' : (L.style || 'short');
-    const key = style + (L.beard ? '+b' : '');
+    const key = style + '+' + (L.beard || '');
     if (key !== this.hairNow) {
       for (const m of this.hairMeshes) m.parent?.remove(m);
       this.hairMeshes = [];
-      for (const n of [style, L.beard ? 'beard' : null]) {
-        if (!n || !HAIR?.[n]) continue;
-        const m = HAIR[n].clone();
+      const H = HAIRSETS[this.bodyKind] || HAIR;
+      for (const n of [style, L.beard ? (L.beard === true ? 'beard' : L.beard) : null]) {
+        if (!n || !H?.[n]) continue;
+        const m = H[n].clone(); if (n !== style) m.name = 'hair_beard';
         m.traverse((o) => { if (o.isMesh) o.material = this.hairMat; });
         this.bones.head.add(m); this.hairMeshes.push(m);
       }
@@ -176,12 +207,12 @@ export class Character {
     }
     if (L.ears && !this.earMeshes) {
       // Long pointed ears that stick out sideways.
-      this.earMeshes = [-1, 1].map((sx) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), this.mats.skin); e.position.set(sx * 0.17, 0.17, -0.01); e.rotation.z = -sx * 1.15; e.scale.z = 0.45; e.castShadow = true; this.bones.head.add(e); return e; });
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 4), this.mats.skin); nose.position.set(0, 0.13, 0.15); nose.rotation.x = Math.PI / 2; this.bones.head.add(nose); this.earMeshes.push(nose);
+      this.earMeshes = [-1, 1].map((sx) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), this.mats.skin); e.position.set(sx * 0.17, 0.17, -0.01); e.rotation.z = -sx * 1.15; e.scale.z = 0.45; e.castShadow = true; this.bones.head.add(fit(e, 'head')); return e; });
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 4), this.mats.skin); nose.position.set(0, 0.13, 0.15); nose.rotation.x = Math.PI / 2; this.bones.head.add(fit(nose, 'head')); this.earMeshes.push(nose);
     }
     if (L.fur && !this.furMeshes) {
       // A shaggy coat: a tall domed crown, a ruff over the shoulders and tufts on the forearms.
-      const F = (geo, bone, pos, sc) => { const m = new THREE.Mesh(geo, this.hairMat); m.position.set(...pos); m.scale.set(...sc); m.castShadow = true; this.bones[bone].add(m); return m; };
+      const F = (geo, bone, pos, sc) => { const m = new THREE.Mesh(geo, this.hairMat); m.position.set(...pos); m.scale.set(...sc); m.castShadow = true; this.bones[bone].add(fit(m, bone)); return m; };
       this.furMeshes = [
         F(new THREE.ConeGeometry(0.15, 0.3, 6), 'head', [0, 0.3, -0.03], [1, 1, 1.1]),
         F(new THREE.IcosahedronGeometry(0.15, 0), 'head', [0, 0.16, -0.07], [1.05, 1.15, 1.0]),
@@ -194,7 +225,7 @@ export class Character {
     if (hk !== this.hatNow) {
       if (this.hatMesh) this.hatMesh.parent?.remove(this.hatMesh);
       this.hatMesh = hat !== 'none' ? hatModel(hat, L.hatColor ?? 0x6a3a22) : null;
-      if (this.hatMesh) this.bones.head.add(this.hatMesh);
+      if (this.hatMesh) { this.bones.head.add(fit(this.hatMesh, 'head')); if (REAL) this.hatMesh.position.y -= 0.022; }
       this.hatNow = hk;
     }
     // A helmet hides the hair on top but leaves a beard.
@@ -210,7 +241,7 @@ export class Character {
     if ((L.body || 'man') !== (this.bodyKind || 'man')) this.#build();
     const set = (name, c) => this.mats[name]?.color.setHex(c);
     set('skin', L.skin); this.mats.skin?.color.multiplyScalar(REAL ? 0.95 : 0.8);
-    set('shirt', L.shirt); set('pants', L.pants); set('boots', L.boots);
+    set('shirt', L.shirt); set('skirt', L.shirt); set('pants', L.pants); set('boots', L.boots);
     this.hairMat.color.setHex(L.hair);
     this.mats.lip?.color.setHex(new THREE.Color(L.skin).multiplyScalar(0.6).getHex());
     // A touch stockier with a larger head, so people read clearly from the far camera.
@@ -221,11 +252,11 @@ export class Character {
     for (const k of ['upperArmL', 'upperArmR']) B[k]?.scale.set(1 + 0.34 * w, L.fur ? 1.16 : 1, 1 + 0.34 * w);
     for (const k of ['thighL', 'thighR']) B[k]?.scale.set(1 + 0.24 * w, 1, 1 + 0.24 * w);
     for (const k of ['clavL', 'clavR']) B[k]?.scale.set(1 + 0.1 * w, 1.12, 1.12);
-    for (const k of ['handL', 'handR']) B[k]?.scale.setScalar(1.12);
-    for (const k of ['footL', 'footR']) B[k]?.scale.set(1.1, 1, 1.12);
+    for (const k of ['handL', 'handR']) B[k]?.scale.setScalar(REAL ? 1 : 1.12);
+    for (const k of ['footL', 'footR']) B[k]?.scale.set(REAL ? 1 : 1.1, 1, REAL ? 1 : 1.12);
     if (L.belt != null) set('belt', L.belt);
     // Flat blocks of colour, no sheen.
-    for (const m of Object.values(this.mats)) if (m.name !== 'metal') { m.flatShading = !REAL; m.roughness = REAL ? 0.8 : 1; m.metalness = 0; m.needsUpdate = true; }
+    for (const m of Object.values(this.mats)) if (m.name !== 'metal') { m.flatShading = !REAL; m.roughness = m.name === 'eye' || m.name === 'iris' || m.name === 'pupil' ? 0.25 : REAL ? 0.8 : 1; m.metalness = 0; m.needsUpdate = true; }
     if (REAL) for (const m of Object.values(this.mats)) weave(m);
     if (REAL) { this.mats.skin && (this.mats.skin.roughness = 0.62); this.hairMat.roughness = 0.55; }
     this.#hair();
@@ -252,6 +283,7 @@ export class Character {
       if (o.visible) tint(o, g);
     }
     this.mats.shirt?.color.setHex(gear.body && !gear.body.metal ? gear.body.color ?? L.shirt : L.shirt);
+    this.mats.skirt?.color.copy(this.mats.shirt?.color || this.mats.skirt.color);
     this.mats.pants?.color.setHex(gear.legs ? (gear.legs.metal ? (REAL ? 0x3a3c40 : new THREE.Color(gear.legs.color ?? L.pants).multiplyScalar(0.55).getHex()) : gear.legs.color ?? L.pants) : L.pants);
     this.mats.boots?.color.setHex(gear.feet ? gear.feet.color ?? L.boots : L.boots);
     this.#hair();
@@ -267,11 +299,16 @@ export class Character {
       if (!key) continue;
       for (const pc of armourFor(g.style, slot, g.color)) {
         const bone = this.bones[pc.bone], r = REST[pc.bone]; if (!bone || !r) continue;
-        const grp = new THREE.Group(); grp.position.set(-r.x, -r.y, -r.z);
+        const grp = fit(new THREE.Group(), pc.bone, true);
         for (const [geo, mat] of [[pc.metal, METAL], [pc.soft, SOFT]]) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.entity = this.root.userData.entity; grp.add(m); }
         bone.add(grp); objs.push(grp);
       }
     }
+  }
+
+  setDetail(hi) {
+    if (!this.lod?.lo || hi === this.detail) return;
+    this.detail = hi; this.lod.hi.visible = hi; this.lod.lo.visible = !hi;
   }
 
   // kind: the item's shape (axe, net, rod, bow, ...) so the animations can pick the right motion.
@@ -288,6 +325,11 @@ export class Character {
   update(dt) {
     this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed });
     this.strikePhase = this.anim.cyclePhase();
+    if (this.lod?.lo && (this.lodT = (this.lodT || 0) - dt) < 0) {
+      this.lodT = 0.4 + Math.random() * 0.2;
+      const p = this.root.getWorldPosition(_v), e = Character.eye;
+      this.setDetail(!e || (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < Character.near ** 2);
+    }
     // At rest a tool hangs from the hand, head down beside the leg; it only comes up to work or fight.
     if (this.toolSlot) {
       const rest = (this.state === 'idle' || this.state === 'walk' || this.state === 'run' || this.state === 'talk') && this.toolKind !== 'staff' && this.toolKind !== 'rod' && this.toolKind !== 'bow';

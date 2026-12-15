@@ -114,6 +114,7 @@ export class Game {
 
     // Player
     this.me = new Character(this.player.d.look || {});
+    Character.eye = this.pos; Character.near = this.stage.lite ? 12 : 26;
     st.scene.add(this.me.root);
     this.pos = new THREE.Vector3(this.player.d.pos.x, 0, this.player.d.pos.z);
     this.streamer.setFocus(this.pos.x, this.pos.z, { immediate: true });
