@@ -30,7 +30,9 @@ import { MONSTERS } from '../data/monsters.js';
 import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS, COACHES } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
 
-const WILD_TREES = { pine: 'pine', oak: 'oak', willow: 'willow' };
+// Forest tree kind -> [what chopping it gives, the name shown]. Spruce and fir are softwood like pine;
+// birch and poplar chop like oak.
+const WILD_TREES = { pine: ['pine', 'Pine'], spruce: ['pine', 'Spruce'], fir: ['pine', 'Fir'], oak: ['oak', 'Oak'], birch: ['oak', 'Birch'], poplar: ['oak', 'Poplar'], maple: ['maple', 'Maple'], willow: ['willow', 'Willow'] };
 const TICK = 0.6;
 const WALK = 3.4, RUN = 6.2;
 
@@ -264,14 +266,14 @@ export class Game {
         for (const f of c.flora) {
           if (!WILD_TREES[f.kind]) continue;
           const mesh = f.near.visible ? f.near : f.far;
-          const h = this.raycaster.intersectObject(mesh, false)[0];
-          if (!h || (gh && gh.distance < h.distance - 1) || h.distance > hitDist) continue;
-          const [x, y, z] = f.list[h.instanceId];
           // Only the trunk and low branches count, so tapping the ground beyond a tree still walks there.
-          if (h.point.y - y > 3 || h.distance > 30 || Math.hypot(h.point.x - x, h.point.z - z) > 1.3) continue;
+          // Boughs can hang in front of a trunk, so look through every hit for one on a trunk.
+          const h = this.raycaster.intersectObject(mesh, false).find((q) => { const t = f.list[q.instanceId]; return q.point.y - t[1] <= 3 && Math.hypot(q.point.x - t[0], q.point.z - t[2]) <= 1.3; });
+          if (!h || (gh && gh.distance < h.distance - 1) || h.distance > hitDist || h.distance > 30) continue;
+          const [x, y, z] = f.list[h.instanceId];
           // Skip trees that are faded out because they stand between the camera and you.
           if (Math.hypot(x - cam.x, z - cam.z) < toMe - 2 && h.distance < toMe - 3 && Math.hypot(x - this.pos.x, z - this.pos.z) < 9) continue;
-          ent = this.entities.wildTree(f, h.instanceId, WILD_TREES[f.kind], x, y, z); hitDist = h.distance;
+          ent = this.entities.wildTree(f, h.instanceId, WILD_TREES[f.kind][0], x, y, z, WILD_TREES[f.kind][1]); hitDist = h.distance;
         }
       }
     }

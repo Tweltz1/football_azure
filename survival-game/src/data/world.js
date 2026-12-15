@@ -110,7 +110,7 @@ export const NPCS = [
   { id: 'marta', name: 'Salt-Eye Marta', x: -735, z: 3160, look: { shirt: 0x6a2a2a, hair: 0x3a2a1a }, talk: ['I sailed with Slate for nine years. Nine years too many.'] },
   { id: 'ottilie', name: 'Ottilie the glassblower', x: 306, z: 3566, look: { shirt: 0x2a4a4a, hair: 0xe0d0b0 }, talk: ['Sand makes glass. Fire makes better glass.'] },
   { id: 'moll', name: 'Skipper Moll', x: 284, z: 42, look: { shirt: 0x2a4a5a, hair: 0x6a3a1a }, talk: ['Vane in Gullport sends the boat when there is a letter worth carrying.'] },
-  { id: 'orla', name: 'Orla', x: -36, z: -8, look: { shirt: 0x3a5a6a, hair: 0x8a8a8a }, tutor: true },
+  { id: 'orla', name: 'Orla', x: -36, z: -8, look: { shirt: 0x3a5a6a, hair: 0x8a8a8a, body: 'woman', style: 'bun', beard: false, hat: 'none', tall: 0.95 }, tutor: true },
   { id: 'teg', name: 'Teg the ferryman', x: -40, z: 31, look: { shirt: 0x5a4a3a, hair: 0x4a3a2a }, ferry: true },
   { id: 'ada', name: 'Ada', x: 14, z: 200, look: { shirt: 0x8a4a2a, hair: 0xb08a4a }, talk: ['Welcome to Mirrormere. Walk anywhere by tapping the ground.', 'Tap a tree to chop it, the lake to fish. Hold your finger down for more options.'] },
   { id: 'maren', name: 'Elder Maren', x: 340, z: 22, look: { shirt: 0x5a3a6a, hair: 0xd8d8d0 }, talk: ['Brookhollow has stood by this lake for three hundred years.'] },

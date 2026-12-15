@@ -3,6 +3,7 @@ import { REAL } from '../config.js';
 import { height } from './heightfield.js';
 import { groundColor, floraAt } from './biome.js';
 import { makePaintTexture } from './textures.js';
+import { TREE_KINDS } from './trees.js';
 
 // Shared terrain material: vertex colors + triplanar detail + rock bump.
 export function makeTerrainMaterial(detailTex, { far = false } = {}) {
@@ -98,7 +99,7 @@ export function patchGeometry(x0, z0, n, s, h, { forestTint = false } = {}) {
     groundColor(x, y, z, sl, c);
     if (forestTint) {
       const f = floraAt(x, y, z, sl);
-      if (f && (f.kind === 'pine' || f.kind === 'oak' || f.kind === 'willow')) c.lerp(forest, Math.min(REAL ? 0.5 : 0.85, f.density));
+      if (f && TREE_KINDS.has(f.kind)) c.lerp(forest, Math.min(REAL ? 0.5 : 0.85, f.density));
     }
     colors[k * 3] = c.r; colors[k * 3 + 1] = c.g; colors[k * 3 + 2] = c.b;
   }

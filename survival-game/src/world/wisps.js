@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REAL } from '../config.js';
 import { BUILDINGS } from '../data/world.js';
 import { floraAt } from './biome.js';
 
@@ -19,7 +20,16 @@ export class Wisps {
     const pg = new THREE.IcosahedronGeometry(0.5, 0);
     this.maxStacks = lite ? 5 : 9;
     this.puffs = [];
-    for (let i = 0; i < this.maxStacks * PUFFS; i++) { const m = new THREE.Mesh(pg, smoke); m.visible = false; m.raycast = () => {}; m.layers.set(1); this.root.add(m); this.puffs.push(m); }
+    // Realistic look: soft round puffs that face the camera, instead of solid lumps.
+    let soft = null;
+    if (REAL) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+      const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      soft = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0xcfccc6, transparent: true, opacity: 0.55, depthWrite: false });
+    }
+    this.puffK = soft ? 1.9 : 1;
+    for (let i = 0; i < this.maxStacks * PUFFS; i++) { const m = soft ? new THREE.Sprite(soft) : new THREE.Mesh(pg, smoke); m.visible = false; m.raycast = () => {}; m.layers.set(1); this.root.add(m); this.puffs.push(m); }
     this.near = []; this.pick = 0;
 
     const lg = new THREE.BufferGeometry();
@@ -53,7 +63,7 @@ export class Wisps {
       const p = (time * 0.16 + (i % PUFFS) / PUFFS + s.x * 0.37) % 1;
       m.visible = true;
       m.position.set(s.x + p * p * 2.4 + Math.sin(time * 0.8 + i) * 0.15 * p, s.y + p * 4.6, s.z + p * 0.9);
-      m.scale.setScalar((0.35 + p * 1.5) * Math.min(1, p * 6) * Math.min(1, (1 - p) * 2.2));
+      m.scale.setScalar(this.puffK * (0.35 + p * 1.5) * Math.min(1, p * 6) * Math.min(1, (1 - p) * 2.2));
       m.rotation.set(i, time * 0.3 + i, 0);
     });
     for (const l of this.leaves) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pineGeometry, oakGeometry, willowGeometry, deadGeometry, treeMaterial, treeAtlas, bushGeometry, addSeeThrough } from '../world/trees.js';
+import { pineGeometry, oakGeometry, mapleGeometry, willowGeometry, deadGeometry, treeMaterial, treeAtlas, bushGeometry, addSeeThrough } from '../world/trees.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mat } from './models.js';
 import { surface, boxUV, rockGeometry } from '../world/surfaces.js';
@@ -10,7 +10,7 @@ export const RES = {
   pine: { type: 'tree', name: 'Pine', skill: 'woodcutting', lvl: 1, xp: 25, item: 'pine_logs', deplete: 0.25, respawn: 12, geo: 'pine', size: 9, tint: 0xffffff },
   oak: { type: 'tree', name: 'Oak', skill: 'woodcutting', lvl: 15, xp: 38, item: 'oak_logs', deplete: 0.12, respawn: 20, geo: 'oak', size: 10, tint: 0xffffff },
   willow: { type: 'tree', name: 'Willow', skill: 'woodcutting', lvl: 30, xp: 68, item: 'willow_logs', deplete: 0.1, respawn: 25, geo: 'willow', size: 9, tint: 0xe8ffd0 },
-  maple: { type: 'tree', name: 'Maple', skill: 'woodcutting', lvl: 45, xp: 100, item: 'maple_logs', deplete: 0.08, respawn: 35, geo: 'oak', size: 11, tint: 0xff9a60 },
+  maple: { type: 'tree', name: 'Maple', skill: 'woodcutting', lvl: 45, xp: 100, item: 'maple_logs', deplete: 0.08, respawn: 35, geo: 'maple', size: 11, tint: 0xffffff },
   ironwood: { type: 'tree', name: 'Ironwood', skill: 'woodcutting', lvl: 60, xp: 175, item: 'ironwood_logs', deplete: 0.06, respawn: 60, geo: 'dead', size: 10, tint: 0x8a8a90 },
   emberbark: { type: 'tree', name: 'Emberbark', skill: 'woodcutting', lvl: 75, xp: 250, item: 'emberbark_logs', deplete: 0.05, respawn: 90, geo: 'dead', size: 11, tint: 0xff6a3a, glow: 0.6 },
 
@@ -58,7 +58,7 @@ export const RES = {
 };
 
 const geoCache = {};
-const treeGeo = (k) => (geoCache[k] ||= ({ pine: () => pineGeometry(3), oak: oakGeometry, willow: willowGeometry, dead: deadGeometry })[k]());
+const treeGeo = (k) => (geoCache[k] ||= ({ pine: () => pineGeometry(3), oak: oakGeometry, maple: mapleGeometry, willow: willowGeometry, dead: deadGeometry })[k]());
 
 const tintMats = new Map();
 const tintedTreeMat = (d) => {

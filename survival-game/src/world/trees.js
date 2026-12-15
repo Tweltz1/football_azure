@@ -25,21 +25,36 @@ function makeAtlas() {
     g.fillStyle = k < 0.5 ? `rgba(40,30,22,${0.25 + r() * 0.4})` : `rgba(190,175,155,${0.1 + r() * 0.25})`;
     g.fillRect(x, y, w, len);
   }
-  // needle sprays: a twig running left to right with dense needles all along it
-  const nx = 0, ny = 0, nw = N / 2, nh = N / 2;
-  for (let layer = 0; layer < 3; layer++) {
-    for (let i = 0; i < 1500; i++) {
-      const t = Math.pow(r(), 0.8);                // along the branch (0 = trunk end)
-      const spread = (1 - t * 0.55) * nh * 0.42;   // sprays narrow toward the tip
-      const x = nx + 8 + t * (nw - 24), y = ny + nh / 2 + (r() - 0.5) * 2 * spread * Math.sqrt(r());
-      const a = (r() - 0.5) * 1.6 + (y < ny + nh / 2 ? -0.5 : 0.5), L = 10 + r() * 16;
-      const gr = 52 + layer * 16 + r() * 28;
-      g.strokeStyle = `rgb(${24 + r() * 16},${gr},${34 + r() * 18})`;
-      g.lineWidth = 2 + r() * 1.5;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+  // needle bough: a twig running left to right with side twigs raking forward, each one bristling
+  // with short needles. The gaps between side twigs stay clear, so sky shows through the bough.
+  const nx = 0, ny = 0, nw = N / 2, nh = N / 2, mid = ny + nh / 2;
+  const needles = (x0, y0, x1, y1, len, count) => {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    for (let i = 0; i < count; i++) {
+      const t = r(), px = x0 + dx * t, py = y0 + dy * t, sidek = r() < 0.5 ? -1 : 1;
+      const a = Math.atan2(uy, ux) + sidek * (0.55 + r() * 0.5), l = len * (0.6 + r() * 0.6);
+      const gr = 70 + r() * 62;
+      g.strokeStyle = `rgb(${28 + r() * 22},${gr},${36 + r() * 22})`;
+      g.lineWidth = 2.6 + r() * 2.2;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); g.stroke();
+    }
+  };
+  const twig = (x0, y0, x1, y1, w) => { g.strokeStyle = '#4a3726'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const SIDE = 11;
+  for (let k = 0; k < SIDE; k++) {
+    const t = 0.08 + (k / SIDE) * 0.8 + r() * 0.03, bx = nx + 6 + t * (nw - 20);
+    const reachT = (1 - t * 0.6) * nh * 0.4 * (0.8 + r() * 0.35);
+    for (const sgn of [-1, 1]) {
+      const ex = bx + reachT * 0.75, ey = mid + sgn * reachT;
+      needles(bx, mid, ex, ey, 20, 230);
+      twig(bx, mid, ex, ey, 2.2);
+      // a few small shoots off each side twig
+      const mx = (bx + ex) / 2, my = (mid + ey) / 2;
+      needles(mx, my, mx + reachT * 0.5, my + sgn * reachT * 0.12, 16, 90);
     }
   }
-  g.strokeStyle = '#4a3726'; g.lineWidth = 6; g.beginPath(); g.moveTo(nx, ny + nh / 2); g.lineTo(nx + nw * 0.9, ny + nh / 2); g.stroke();
+  needles(nx + 6, mid, nx + nw * 0.96, mid, 18, 380);
+  twig(nx, mid, nx + nw * 0.94, mid, 5);
   // leaf clusters: many small rounded leaves in a loose ball
   const lx = 0, ly = N / 2, lw = N / 2, lh = N / 2;
   for (let i = 0; i < 520; i++) {
@@ -47,7 +62,7 @@ function makeAtlas() {
     const x = lx + lw / 2 + Math.cos(a) * d, y = ly + lh / 2 + Math.sin(a) * d * 0.9;
     const sz = 14 + r() * 12, rot = r() * Math.PI;
     const light = 0.75 + r() * 0.5 - d / (lw * 0.42) * 0.25;
-    g.fillStyle = `rgb(${Math.floor(62 * light)},${Math.floor(96 * light)},${Math.floor(40 * light)})`;
+    g.fillStyle = `rgb(${Math.floor(76 * light)},${Math.floor(118 * light)},${Math.floor(46 * light)})`;
     g.save(); g.translate(x, y); g.rotate(rot); g.beginPath(); g.ellipse(0, 0, sz, sz * 0.5, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = `rgba(30,50,20,0.5)`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-sz, 0); g.lineTo(sz, 0); g.stroke(); g.restore();
   }
@@ -135,73 +150,105 @@ class Builder {
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 }
-const rgb = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
+// A colour as [r, g, b] times k. Pass a hex, or an array of multipliers (these may go past 1 to push the leaf texture toward yellow or red).
+const rgb = (hex, k = 1) => { if (Array.isArray(hex)) return hex.map((v) => v * k); const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
 const prng = (seed) => { let s = seed * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
 
-// Pine/spruce: straight trunk with whorls of drooping needle sprays, narrow at the top.
+// Conifers: a straight trunk with whorls of needle sprays. Each kind has its own outline:
+// pine is open with a bare lower trunk, spruce is a narrow dark spire with drooping boughs,
+// fir is a full, even cone. Boughs vary in length and some are missing, so no two rings match.
 // Height is 1 unit; instances scale it up. Normals point out from the crown so it lights softly.
-export function pineGeometry(seed = 1, whorls = 9, perWhorl = 5) {
-  const r = prng(seed), b = new Builder();
-  b.limb([0, -0.02, 0], [0, 0.98, 0], 0.016, 0.003, rgb(0x6a5848), 7);
+export function pineGeometry(seed = 1, whorls = 9, perWhorl = 5, o = {}) {
+  const { start = 0.2, reach = 0.27, droop = 0.25, tint = 0xffffff, bark = 0x6a5848, taper = 0.95, trunk = 0.016, gaps = 0.12, lift = 0.35 } = o;
+  const r = prng(seed), b = new Builder(), T = (k) => rgb(tint, k);
+  b.limb([0, -0.02, 0], [0, 0.5, 0], trunk, trunk * 0.62, rgb(bark), 7);
+  b.limb([0, 0.5, 0], [0, 0.98, 0], trunk * 0.62, 0.003, rgb(bark), 6);
   const crownN = (P) => new THREE.Vector3(P.x, (P.y - 0.45) * 0.55 + 0.35, P.z).normalize();
   for (let w = 0; w < whorls; w++) {
     const t = w / (whorls - 1);
-    const y = 0.16 + t * 0.8 + (r() - 0.5) * 0.02;
-    const L = 0.05 + 0.27 * Math.pow(1 - t, 0.95);
+    const y = start + t * (0.96 - start) + (r() - 0.5) * 0.02;
+    const L0 = 0.05 + reach * Math.pow(1 - t, taper);
     const n = Math.max(3, Math.round(perWhorl * (1 - t * 0.4)));
     for (let k = 0; k < n; k++) {
+      if (t < 0.85 && r() < gaps) { r(); r(); continue; }
       const a = (k / n) * Math.PI * 2 + w * 0.9 + r() * 0.5;
-      const droop = -0.25 - (1 - t) * 0.25 + r() * 0.1;
-      const along = new THREE.Vector3(Math.cos(a), droop, Math.sin(a));
+      const L = L0 * (0.75 + r() * 0.45);
+      const dr = -droop - (1 - t) * droop + r() * 0.1;
+      const along = new THREE.Vector3(Math.cos(a), dr, Math.sin(a));
       const across = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
       const dark = 0.55 + t * 0.25, lite = 0.95 + t * 0.2;
-      b.card([0, y, 0], along, across, L, L * 0.7, ATLAS.needle, crownN, rgb(0xffffff, dark), rgb(0xffffff, lite), k % 2 === 1);
+      b.card([0, y, 0], along, across, L, L * 0.95, ATLAS.needle, crownN, T(dark), T(lite), k % 2 === 1);
       // a second spray tipped up a little so the tree has body seen from the side
-      const along2 = along.clone(); along2.y += 0.35;
+      const along2 = along.clone(); along2.y += lift;
       const across2 = new THREE.Vector3().crossVectors(along2, across).normalize();
-      b.card([0, y + 0.01, 0], along2, across2, L * 0.85, L * 0.45, ATLAS.needle, crownN, rgb(0xffffff, dark), rgb(0xffffff, lite));
+      b.card([0, y + 0.01, 0], along2, across2, L * 0.9, L * 0.7, ATLAS.needle, crownN, T(dark), T(lite));
     }
   }
   // a leader spike at the top
-  b.card([0, 0.93, 0], new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), 0.08, 0.05, ATLAS.needle, crownN, rgb(0xffffff, 0.9), rgb(0xffffff, 1.1));
-  b.card([0, 0.93, 0], new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), 0.08, 0.05, ATLAS.needle, crownN, rgb(0xffffff, 0.9), rgb(0xffffff, 1.1));
+  b.card([0, 0.93, 0], new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), 0.08, 0.05, ATLAS.needle, crownN, T(0.9), T(1.1));
+  b.card([0, 0.93, 0], new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), 0.08, 0.05, ATLAS.needle, crownN, T(0.9), T(1.1));
   return b.geometry();
 }
+const SPRUCE = { start: 0.1, reach: 0.17, droop: 0.42, tint: 0xb4d4d2, bark: 0x5a4a40, taper: 0.8, gaps: 0.05, lift: 0.2 };
+const FIR = { start: 0.12, reach: 0.24, droop: 0.12, tint: 0xd8f0b8, bark: 0x77695c, taper: 1.15, gaps: 0.04, lift: 0.45, trunk: 0.02 };
+const PINE = { start: 0.34, reach: 0.25, droop: 0.12, tint: 0xf0e8c0, bark: 0x8a5a40, taper: 0.55, gaps: 0.25, trunk: 0.02 };
+export function spruceGeometry(seed = 6, whorls = 12, per = 5) { return pineGeometry(seed, whorls, per, SPRUCE); }
+export function firGeometry(seed = 8, whorls = 10, per = 6) { return pineGeometry(seed, whorls, per, FIR); }
+// The marked pine groves keep the classic full shape; wild pines are the tall, open, red-barked kind.
+export function scotsPineGeometry(seed = 2, whorls = 7, per = 5) { return pineGeometry(seed, whorls, per, PINE); }
 
-// Broadleaf: trunk that forks into limbs, each ending in clusters of leaf cards.
-function leafTree(seed, { trunkH = 0.42, crown = [0, 0.66, 0], R = 0.32, squash = 0.8, clusters = 28, size = 0.23, bark = 0x7a6450, hang = 0 }) {
-  const r = prng(seed), b = new Builder();
-  b.limb([0, -0.02, 0], [0, trunkH, 0], 0.045, 0.03, rgb(bark), 8);
-  const C = new THREE.Vector3(...crown);
-  const limbs = 5;
-  for (let i = 0; i < limbs; i++) {
-    const a = i / limbs * Math.PI * 2 + r();
-    const end = [Math.cos(a) * R * 0.6, C.y + (r() - 0.3) * R * 0.5, Math.sin(a) * R * 0.6];
-    b.limb([0, trunkH * 0.9, 0], end, 0.026, 0.008, rgb(bark), 5);
+// Broadleaf: a trunk that forks into limbs, with leaf clusters gathered into a few lobes so the
+// crown has dips and bulges like a real one. Options shape each kind (oak, birch, maple, poplar, willow).
+function leafTree(seed, { trunkH = 0.42, crown = [0, 0.66, 0], R = 0.32, squash = 0.8, clusters = 28, size = 0.23, bark = 0x7a6450, hang = 0, leaf = 0xffffff, lobes = 4, trunkR = 0.045, limbs = 5, lean = 0 }) {
+  const r = prng(seed), b = new Builder(), T = (k) => rgb(leaf, k);
+  const top = [lean * 0.5, trunkH, 0];
+  b.limb([0, -0.02, 0], top, trunkR, trunkR * 0.66, rgb(bark), 8);
+  const C = new THREE.Vector3(...crown); C.x += lean;
+  // lobes: off-centre heaps of leaves, each on its own limb
+  const L = [];
+  for (let i = 0; i < lobes; i++) {
+    const a = i / lobes * Math.PI * 2 + r() * 0.9, d = lobes > 1 ? R * (0.35 + r() * 0.3) : 0;
+    L.push({ c: new THREE.Vector3(C.x + Math.cos(a) * d, C.y + (r() - 0.4) * R * squash * 0.7, C.z + Math.sin(a) * d), r: R * (lobes > 1 ? 0.55 + r() * 0.25 : 1) });
   }
-  b.limb([0, trunkH * 0.9, 0], [0, C.y + R * 0.6, 0], 0.024, 0.006, rgb(bark), 5);
-  const nrm = (P) => new THREE.Vector3(P.x - C.x, (P.y - C.y) / squash + 0.2, P.z - C.z).normalize();
+  for (let i = 0; i < limbs; i++) {
+    const l = L[i % L.length], k = 0.75 + r() * 0.2;
+    const mid = [top[0] + (l.c.x - top[0]) * 0.5, trunkH + (l.c.y - trunkH) * 0.45, (l.c.z) * 0.5];
+    b.limb([top[0], trunkH * 0.9, 0], mid, trunkR * 0.58, trunkR * 0.3, rgb(bark), 5);
+    b.limb(mid, [top[0] + (l.c.x - top[0]) * k, l.c.y + l.r * 0.2, l.c.z * k], trunkR * 0.3, trunkR * 0.12, rgb(bark), 4);
+  }
+  b.limb([top[0], trunkH * 0.9, 0], [C.x, C.y + R * squash * 0.6, C.z], trunkR * 0.5, trunkR * 0.12, rgb(bark), 5);
+  // Normals lean well upward, so the whole crown catches the sky and the underside is never black.
+  const nrm = (P) => new THREE.Vector3((P.x - C.x) * 0.6, Math.abs(P.y - C.y) / squash * 0.5 + R * 0.9, (P.z - C.z) * 0.6).normalize();
   for (let i = 0; i < clusters; i++) {
-    // points spread through the crown volume, biased to the outside
-    const u = r() * 2 - 1, th = r() * Math.PI * 2, rad = R * (0.55 + 0.45 * Math.sqrt(r()));
-    const s = Math.sqrt(1 - u * u);
-    const P = [C.x + Math.cos(th) * s * rad, C.y + u * rad * squash - (hang ? Math.abs(Math.cos(th)) * hang * 0 : 0), C.z + Math.sin(th) * s * rad];
+    const l = L[i % L.length];
+    // points spread through the lobe, biased to the outside
+    const u = r() * 2 - 1, th = r() * Math.PI * 2, rad = l.r * (0.5 + 0.5 * Math.sqrt(r()));
+    const sn = Math.sqrt(1 - u * u);
+    const P = [l.c.x + Math.cos(th) * sn * rad, l.c.y + u * rad * squash, l.c.z + Math.sin(th) * sn * rad];
     const out = new THREE.Vector3(P[0] - C.x, P[1] - C.y, P[2] - C.z).normalize();
-    const shade = 0.6 + 0.45 * ((u + 1) / 2);
+    const hgt = THREE.MathUtils.clamp((P[1] - (C.y - R * squash)) / (2 * R * squash), 0, 1);
+    const shade = (0.62 + 0.5 * hgt) * (0.9 + r() * 0.2);
     const sz = size * (0.8 + r() * 0.5);
-    b.blob(P, sz, out, new THREE.Vector3(r() - 0.5, 1, r() - 0.5), ATLAS.leaf, nrm, rgb(0xffffff, shade));
+    b.blob(P, sz, out, new THREE.Vector3(r() - 0.5, 1, r() - 0.5), ATLAS.leaf, nrm, T(shade));
     // crossed partner so clusters have depth from any angle
     const side = new THREE.Vector3().crossVectors(out, new THREE.Vector3(0, 1, 0)).normalize();
-    if (side.lengthSq() > 0.01) b.blob(P, sz * 0.9, side, new THREE.Vector3(0, 1, 0), ATLAS.leaf, nrm, rgb(0xffffff, shade * 0.95));
+    if (side.lengthSq() > 0.01) b.blob(P, sz * 0.9, side, new THREE.Vector3(0, 1, 0), ATLAS.leaf, nrm, T(shade * 0.95));
     if (hang) {
       // willow: trailing curtains of leaves
-      const top = [P[0] * 1.05, P[1], P[2] * 1.05];
-      b.card(top, new THREE.Vector3(0, -1, 0), new THREE.Vector3(-out.z, 0, out.x), hang * (0.6 + r() * 0.6), sz * 0.6, ATLAS.leaf, nrm, rgb(0xffffff, shade), rgb(0xffffff, shade * 0.8));
+      const tp = [P[0] * 1.05, P[1], P[2] * 1.05];
+      b.card(tp, new THREE.Vector3(0, -1, 0), new THREE.Vector3(-out.z, 0, out.x), hang * (0.6 + r() * 0.6), sz * 0.6, ATLAS.leaf, nrm, T(shade), T(shade * 0.8));
     }
   }
   return b.geometry();
 }
-export function oakGeometry(seed = 3) { return leafTree(seed, {}); }
+const OAK = { trunkH: 0.36, R: 0.36, squash: 0.72, clusters: 34, size: 0.28, leaf: [1.15, 1.15, 1.0], trunkR: 0.055, bark: 0x6e5a48, lobes: 5, limbs: 6 };
+const BIRCH = { trunkH: 0.46, crown: [0, 0.72, 0], R: 0.24, squash: 1.1, clusters: 26, size: 0.2, trunkR: 0.022, bark: [2.3, 2.3, 2.2], leaf: [1.75, 1.6, 0.7], lobes: 3, limbs: 3, lean: 0.05 };
+const MAPLE = { trunkH: 0.34, crown: [0, 0.64, 0], R: 0.34, squash: 0.9, clusters: 32, size: 0.28, trunkR: 0.045, bark: 0x6a5a52, leaf: [2.5, 1.05, 0.5], lobes: 4, limbs: 5 };
+const POPLAR = { trunkH: 0.22, crown: [0, 0.6, 0], R: 0.14, squash: 2.6, clusters: 28, size: 0.2, trunkR: 0.03, bark: [1.5, 1.5, 1.35], leaf: [1.3, 1.45, 0.8], lobes: 1, limbs: 2 };
+export function oakGeometry(seed = 3) { return leafTree(seed, OAK); }
+export function birchGeometry(seed = 11) { return leafTree(seed, BIRCH); }
+export function mapleGeometry(seed = 13) { return leafTree(seed, MAPLE); }
+export function poplarGeometry(seed = 17) { return leafTree(seed, POPLAR); }
 
 // Shared by every tree: fades (dithers) trees that sit between the camera and the player.
 export const SEE_THROUGH = { cam: { value: new THREE.Vector3() }, target: { value: new THREE.Vector3(0, -1e5, 0) } };
@@ -218,8 +265,8 @@ export function addSeeThrough(mat) {
           vec3 seg = stTarget - stCam; float L2 = dot(seg, seg);
           float t = clamp(dot(vStW - stCam, seg) / L2, 0.0, 1.0);
           float dl = length(vStW - (stCam + seg * t));
-          float fade = (1.0 - smoothstep(2.0, 4.5, dl)) * step(t, 0.93) * smoothstep(0.0, 0.05, t);
-          fade = max(fade, 1.0 - smoothstep(4.0, 12.0, length(vStW - stCam)));
+          float fade = (1.0 - smoothstep(3.0, 6.5, dl)) * step(t, 0.93) * smoothstep(0.0, 0.05, t);
+          fade = max(fade, 1.0 - smoothstep(6.0, 15.0, length(vStW - stCam)));
           vec2 q = floor(gl_FragCoord.xy);
           float dith = fract(q.x * 0.5 + q.y * 0.25 + fract(q.y * 0.5) * 0.5) ;
           if (fade > 0.0 && dith < fade * 1.2) discard;
@@ -249,7 +296,7 @@ export function deadGeometry(seed = 5) {
 }
 
 export function willowGeometry(seed = 9) {
-  return leafTree(seed, { trunkH: 0.4, crown: [0, 0.62, 0], R: 0.36, squash: 0.6, clusters: 30, size: 0.18, bark: 0x6a5a48, hang: 0.38 });
+  return leafTree(seed, { trunkH: 0.4, crown: [0, 0.62, 0], R: 0.36, squash: 0.6, clusters: 30, size: 0.18, bark: 0x6a5a48, hang: 0.38, leaf: [1.25, 1.45, 0.95], lobes: 3 });
 }
 
 export function cactusGeometry() {
@@ -283,15 +330,23 @@ export function bushGeometry(color = 0xffffff, seed = 4) {
 // Far-off pine: same look with far fewer sprays.
 export function farPineGeometry() { return pineGeometry(1, 6, 4); }
 
+const few = (o, clusters, size) => ({ ...o, clusters, size, limbs: 2 });
 export const FLORA = {
-  pine: { geo: () => pineGeometry(1), far: farPineGeometry, size: [11, 24] },
-  oak: { geo: () => oakGeometry(3), far: () => leafTree(3, { clusters: 16, size: 0.28 }), size: [8, 13] },
+  pine: { geo: () => scotsPineGeometry(2), far: () => scotsPineGeometry(2, 5, 4), size: [13, 24] },
+  spruce: { geo: () => spruceGeometry(6), far: () => spruceGeometry(6, 7, 4), size: [12, 26] },
+  fir: { geo: () => firGeometry(8), far: () => firGeometry(8, 6, 4), size: [10, 20] },
+  oak: { geo: () => oakGeometry(3), far: () => leafTree(3, few(OAK, 14, 0.32)), size: [9, 15] },
+  birch: { geo: () => birchGeometry(11), far: () => leafTree(11, few(BIRCH, 10, 0.22)), size: [9, 15] },
+  maple: { geo: () => mapleGeometry(13), far: () => leafTree(13, few(MAPLE, 13, 0.32)), size: [8, 14] },
+  poplar: { geo: () => poplarGeometry(17), far: () => leafTree(17, few(POPLAR, 12, 0.22)), size: [13, 21] },
   dead: { geo: deadGeometry, far: deadGeometry, size: [5, 9] },
   willow: { geo: willowGeometry, far: willowGeometry, size: [7, 11] },
   cactus: { geo: cactusGeometry, far: cactusGeometry, size: [2.5, 5] },
   bush: { geo: () => bushGeometry(), far: () => bushGeometry(), size: [1.2, 2.4] },
   scrub: { geo: () => bushGeometry(0x8a7a4a), far: () => bushGeometry(0x8a7a4a), size: [0.8, 1.6] },
 };
+// Every kind that counts as a tree (for forest shading, chopping and shade).
+export const TREE_KINDS = new Set(['pine', 'spruce', 'fir', 'oak', 'birch', 'maple', 'poplar', 'willow']);
 
 // Forest scattered over the valley (scenery only: the trees you can chop are separate).
 export function buildForest({ avoid = [] } = {}) {

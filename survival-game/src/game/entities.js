@@ -181,13 +181,13 @@ export class Entities {
   }
 
   // A forest tree becomes a real, choppable tree the first time you tap it.
-  wildTree(flora, i, res, x, y, z) {
+  wildTree(flora, i, res, x, y, z, name = RES[res].name) {
     this.wild ||= new Map();
     const key = `${Math.round(x * 10)},${Math.round(z * 10)}`;
     let e = this.wild.get(key);
     if (e && e.flora.near === flora.near) return e;
     const obj = new THREE.Object3D(); obj.position.set(x, y, z);
-    e = { kind: 'node', res, def: RES[res], obj, x, z, name: RES[res].name, depleted: 0, picks: 0, water: false, wild: true, flora, i, key };
+    e = { kind: 'node', res, def: RES[res], obj, x, z, name, depleted: 0, picks: 0, water: false, wild: true, flora, i, key };
     this.wild.set(key, e);
     return e;
   }
