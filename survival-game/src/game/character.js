@@ -5,7 +5,7 @@ import { REAL } from '../config.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { Animator } from './anim.js';
+import { Animator, STANCE } from './anim.js';
 import { makePaintTexture } from '../world/textures.js';
 
 // Every person in the game (you, townsfolk, bandits) is the same sculpted body:
@@ -59,6 +59,7 @@ function hairCut(m, cut) {
   m.customProgramCacheKey = () => 'haircut';
   return m;
 }
+const BLADES = new Set(['sword', 'dagger', 'greatsword', 'scimitar', 'mace', 'spear']), BLADE_TILT = 0.5;
 const BASES = {};
 let HAIR = null, BASE = null;
 const HAIRSETS = {};
@@ -88,7 +89,7 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
       if (n === 'skin') { m.map = TEX[`skin-${k}.jpg`]; m.roughness = 0.6; }
       else if (n === 'eye') { m.map = TEX['eye.png']; m.roughness = 0.2; }
       else if (n.startsWith('brow')) { m.map = TEX[`hair-${n.slice(4)}.jpg`]; m.normalMap = TEX[`hair-${n.slice(4)}-n.jpg`]; }
-      else if (n === 'under') { m.map = null; m.color.setHex(0x3d3a38); m.roughness = 0.95; }
+      else if (n === 'under') { m.map = null; m.color.setHex(0x3d3a38); m.roughness = 0.95; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; }
       else if (OUTFITS.includes(n)) { m.map = TEX[`${n}-1.jpg`]; m.normalMap = TEX[`${n}-n.jpg`]; m.roughnessMap = TEX[`${n}-orm.jpg`]; m.aoMap = TEX[`${n}-orm.jpg`]; m.roughness = 1; m.side = THREE.DoubleSide; }
       m.needsUpdate = true;
     } });
@@ -187,6 +188,7 @@ function hashLook(seed) {
 
 const _v = new THREE.Vector3(), _c = new THREE.Color(), _w = new THREE.Color(0xffffff);
 export class Character {
+  static STANCE = STANCE;
   static eye = null;
   static near = 16;
   constructor(look = {}) {
@@ -440,7 +442,8 @@ export class Character {
 
   // state: idle | walk | run | chop | mine | fish | cook | light | smith | smelt | craft | pick | attack | shoot | cast | talk | dead
   update(dt) {
-    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed });
+    const blade = BLADES.has(this.toolKind);
+    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, blade });
     this.strikePhase = this.anim.cyclePhase();
     if (this.lod?.lo && (this.lodT = (this.lodT || 0) - dt) < 0) {
       this.lodT = 0.4 + Math.random() * 0.2;
@@ -449,6 +452,7 @@ export class Character {
     }
     // At rest a tool hangs from the hand, head down beside the leg; it only comes up to work or fight.
     if (this.toolSlot) {
+      if (blade && this.state !== 'attack') { this.toolSlot.rotation.x += (BLADE_TILT - this.toolSlot.rotation.x) * Math.min(1, dt * 10); return; }
       const rest = (this.state === 'idle' || this.state === 'walk' || this.state === 'run' || this.state === 'talk') && this.toolKind !== 'staff' && this.toolKind !== 'rod' && this.toolKind !== 'bow';
       const want = rest ? CARRY : this.toolKind === 'rod' && this.state !== 'fish' ? -0.75 : 0;
       this.toolSlot.rotation.x += (want - this.toolSlot.rotation.x) * Math.min(1, dt * 10);
