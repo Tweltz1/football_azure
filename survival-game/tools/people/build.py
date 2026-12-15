@@ -5,6 +5,7 @@ from scipy.spatial import cKDTree
 
 OUT = sys.argv[1]; PREVIEW = sys.argv[2] if len(sys.argv) > 2 else None
 SCALE = 0.975
+HAND_SHRINK = 0.14
 HAIRDIR = UB + 'Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/'
 UPPER = [BIX[k] for k in ('chest', 'neck', 'head', 'clavL', 'clavR', 'upperArmL', 'upperArmR', 'foreArmL', 'foreArmR', 'handL', 'handR')]
 
@@ -35,14 +36,31 @@ def part_name(n, outfit):
         if k in n: return outfit + '_' + {'boots': 'feet', 'knee': 'kneepads'}.get(k, k)
     return outfit + '_body'
 
+NECK_SLIM, SHOULDER_OUT = 0.17, 0.014
+def reshape(P, WG, J):
+    """A slimmer neck and slightly broader shoulders than the pack's bodies, for body and clothes alike."""
+    P = P.copy(); y0, y1 = J['neck'][1] - 0.015, J['head'][1] + 0.02
+    t = np.clip((P[:, 1] - y0) / (y1 - y0), 0, 1); bump = np.sin(t * np.pi) ** 0.8 * ((P[:, 1] > y0) & (P[:, 1] < y1))
+    core = np.clip(1.6 - np.abs(P[:, 0]) / 0.07, 0, 1)                      # the column of the neck, not the shoulders beside it
+    zc = J['neck'][2] + (J['head'][2] - J['neck'][2]) * t; k = 1 - NECK_SLIM * bump * core
+    P[:, 0] *= k; P[:, 2] = zc + (P[:, 2] - zc) * k
+    for s, sg in (('L', 1), ('R', -1)):
+        w = WG[:, [BIX[b + s] for b in ('upperArm', 'foreArm', 'hand')]].sum(1) + 0.5 * WG[:, BIX['clav' + s]]
+        P[:, 0] += sg * SHOULDER_OUT * np.clip(w, 0, 1)
+    return P
+
 def person(key, body_file, outfits):
     gb = gl.load(UB + 'Base Characters/Godot - UE/' + body_file); Tb, Jb = pose(gb)
+    J0 = {k: np.array(v, float).copy() for k, v in Jb.items()}
+    for sd, sg in (('L', 1), ('R', -1)):
+        for bn in ('upperArm', 'foreArm', 'hand'): Jb[bn + sd] = np.array(Jb[bn + sd], float) + [sg * SHOULDER_OUT, 0, 0]
     meshes = []; lo_jobs = []
     for outfit, ofile in outfits:
         go = gl.load(EXP + 'Outfits/' + ofile); To, Jo = pose(go)
         OP = []; byname = {}
         for m in go['meshes']:
             P, Nn, WG, WM = skin(go, m, To)
+            P = reshape(P, WG, J0)
             hand = WG[:, BIX['handL']] + WG[:, BIX['handR']] > 0.5
             P, Nn, UV, WG, t = sub(P, Nn, m['TEXCOORD_0'], WG, m['tri'], ~hand)
             if len(t): t = islands(t, len(P), 24)
@@ -59,6 +77,10 @@ def person(key, body_file, outfits):
         tree = cKDTree(np.concatenate(OP))
         for m in gb['meshes']:
             P, Nn, WG, WM = skin(gb, m, Tb); tri = m['tri']; UV = m['TEXCOORD_0']
+            P = reshape(P, WG, J0)
+            # hands a little smaller, shrunk towards the wrist they hang from
+            for hs in 'LR':
+                wh = WG[:, BIX['hand' + hs]][:, None]; P = Jb['hand' + hs] + (P - Jb['hand' + hs]) * (1 - HAND_SHRINK * wh)
             if 'Hair' in m['mat'] or 'Eye' in m['mat']:
                 if outfit != outfits[0][0]: continue
                 j, w = top4(WG); meshes.append({'name': 'brows' if 'Hair' in m['mat'] else 'eyes', 'pos': P * SCALE, 'nrm': Nn, 'uv': UV, 'joints': j, 'weights': w, 'prims': [(('brow' + m['mat'][-1]) if 'Hair' in m['mat'] else 'eye', tri)]}); continue
@@ -77,6 +99,9 @@ def person(key, body_file, outfits):
             bare = (d > 0.035) & upper
             bare |= (WG[:, BIX['head']] + WG[:, BIX['neck']] > 0.6) & (P[:, 1] > Jb['neck'][1] - 0.02)
             bare |= WG[:, BIX['handL']] + WG[:, BIX['handR']] > 0.35
+            # the wrist too, well up inside the cuff, so no gap opens between sleeve and hand
+            for hs in 'LR':
+                bare |= (WG[:, BIX['hand' + hs]] + WG[:, BIX['foreArm' + hs]] > 0.6) & (np.linalg.norm(P - Jb['hand' + hs], axis=1) < 0.13)
             kt = bare[tri].any(1); ring = np.zeros(len(P), bool); ring[np.unique(tri[kt])] = True; ring &= ~bare
             P = P.copy(); P[ring] -= Nn[ring] * 0.012
             P, Nn, UV, WG, tri = sub(P, Nn, UV, WG, tri, bare | ring); tri = islands(tri, len(P), 40)
