@@ -32,7 +32,8 @@ export function buildInteriors(BUILDINGS) {
   const take = (size) => pocketSpot(size, used[size]++);
   // Where a building's front door is, and a spot a few steps out from it.
   const front = (b, d, out) => { const s = Math.sin(b.rot || 0), c = Math.cos(b.rot || 0), lz = d / 2 + out; return { x: b.x + lz * s, z: b.z + lz * c }; };
-  const person = (room, lx, lz, def) => npcs.push({ x: room.x + lx, z: room.z + lz, stay: true, inside: room.id, ...def });
+  // serve: where a customer stands to talk to someone behind a counter (room coordinates)
+  const person = (room, lx, lz, def) => npcs.push({ x: room.x + lx, z: room.z + lz, stay: true, inside: room.id, ...def, serve: def.serve && { x: room.x + def.serve[0], z: room.z + def.serve[1] } });
   let n = 0;
   for (const b of BUILDINGS) {
     if (b.type !== 'inn' && b.type !== 'shop') continue;
@@ -44,14 +45,14 @@ export function buildInteriors(BUILDINGS) {
     room.doors = [{ lx: 0, lz: spot.d / 2 - 0.3, to: room.land, label: 'Go outside', say: 'You step back out into the daylight.' }];
     rooms.push(room);
     if (inn) {
-      person(room, -spot.w / 2 + 2.2, -1.5, { id: id + '_keep', name: `${FIRST[n++ % FIRST.length]} the barkeep`, talk: KEEPER_TALK, look: { outfit: 'peasant', shirt: 0xd8d0b8 } });
+      person(room, -spot.w / 2 + 2.2, -1.5, { id: id + '_keep', name: `${FIRST[n++ % FIRST.length]} the barkeep`, talk: KEEPER_TALK, ry: Math.PI / 2, serve: [-spot.w / 2 + 4.5, -1.5], look: { outfit: 'peasant', shirt: 0xd8d0b8 } });
       // patrons: two at the tables on stools, one stretching their legs about the room
       const seat = (t, i) => { const [tx, tz] = INN_TABLES[t], a = i * 1.57 + 0.5, lx = tx + Math.cos(a) * 1.25, lz = tz + Math.sin(a) * 1.25; return [lx, lz, Math.atan2(tx - lx, tz - lz)]; };
       for (const [t, i] of [[0, 0], [1, 2], [0, 2]]) { const [lx, lz, ry] = seat(t, i); person(room, lx, lz, { id: `${id}_p${npcs.length}`, name: FIRST[n++ % FIRST.length], talk: PATRON_TALK, sit: true, ry }); }
       person(room, 3.6, 1.2, { id: `${id}_p${npcs.length}`, name: FIRST[n++ % FIRST.length], talk: PATRON_TALK, stay: false, wander: 4 });
     } else {
       person(room, 0, 1.2, { id: `${id}_c${npcs.length}`, name: `${FIRST[n++ % FIRST.length]}, browsing`, talk: BROWSE_TALK, stay: false, wander: 2.5 });
-      person(room, 0.8, -spot.d / 2 + 2.3, { id: id + '_hand', name: `${FIRST[n++ % FIRST.length]}, shop hand`, talk: SHOP_TALK[room.theme], shop: b.shop, look: { outfit: 'peasant' } });
+      person(room, 0.8, -spot.d / 2 + 2.3, { id: id + '_hand', name: `${FIRST[n++ % FIRST.length]}, shop hand`, ry: 0, serve: [0.8, -spot.d / 2 + 4.5], talk: SHOP_TALK[room.theme], shop: b.shop, look: { outfit: 'peasant' } });
     }
   }
   // The keep: a great hall with the thrones, the royal rooms above, and the treasury at the top of the tower.

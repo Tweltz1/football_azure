@@ -375,6 +375,9 @@ export class Game {
   goDo(ent, opt = {}) {
     const isWater = ent.kind === 'node' && ent.water;
     const near = ent.kind === 'npc' ? 1 : isWater ? 3 : ent.kind === 'building' ? 4 : ent.kind === 'ground' ? 0 : 1;
+    // someone behind a counter is spoken to across it, from the customer's side
+    const sv = ent.def?.serve;
+    if (sv && this.room) { if (Math.hypot(sv.x - this.pos.x, sv.z - this.pos.z) < 1.4) return this.interact(ent, opt); const [i, j] = this.grid.toTile(sv.x, sv.z); return this.walkTo(sv.x, sv.z, () => this.interact(ent, opt), this.grid.walkable(i, j) ? 0 : 1); }
     const [ti, tj] = this.grid.toTile(ent.x, ent.z);
     this.walkTo(ent.x, ent.z, () => this.interact(ent, opt), near, [ti, tj]);
     if (ent.kind === 'npc') { ent.goal = null; }
