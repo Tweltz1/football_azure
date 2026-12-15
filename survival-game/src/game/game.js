@@ -4,7 +4,9 @@ import { LakeWater } from '../world/water.js';
 import { DepthMap } from '../world/depthmap.js';
 import { makeWaterNormals, makeDetailTexture } from '../world/textures.js';
 import { buildWaterfall } from '../world/waterfall.js';
-import { buildGrass } from '../world/grass.js';
+import { Undergrowth } from '../world/undergrowth.js';
+import { Clouds } from '../world/clouds.js';
+import { Wisps } from '../world/wisps.js';
 import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt } from '../world/heightfield.js';
 import { SEE_THROUGH } from '../world/trees.js';
 import { Guide } from './guide.js';
@@ -103,7 +105,7 @@ export class Game {
     st.scene.add(this.falls.group);
     this.wind = { value: 0 };
     this.grassPlayer = { value: new THREE.Vector3(1e6, 0, 1e6) };
-    for (const g of buildGrass(this.wind, this.grassPlayer, st.lite ? 20000 : 60000)) st.scene.add(g);
+    this.undergrowth = new Undergrowth(st.scene, { heightAt: (x, z) => this.streamer.heightAt(x, z), blocked: (x, z) => { const [i, j] = this.grid.toTile(x, z); return !this.grid.walkable(i, j); }, wind: this.wind, player: this.grassPlayer, lite: st.lite });
 
     // Player
     this.me = new Character(this.player.d.look || {});
@@ -123,6 +125,8 @@ export class Game {
     this.tutorial.start();
     this.guide = new Guide(this);
     this.ambient = new Ambient(st.scene);
+    this.wisps = new Wisps(st.scene, { groundAt: (x, z) => this.groundAt(x, z), lite: st.lite });
+    this.clouds = new Clouds(st.scene, st.lite ? 34 : 46);
     this.input = new Input(st.renderer.domElement, {
       onTap: (x, y) => this.tap(x, y, false),
       onLongPress: (x, y) => this.tap(x, y, true),
@@ -753,7 +757,9 @@ export class Game {
     const d = Math.hypot(m.x - this.pos.x, m.z - this.pos.z);
     const alive = this.player.d.hp > 0;
     // Roads are safe: nothing picks a fight with a traveller who keeps to the road.
-    if (!m.target && m.def.aggro && alive && d < 7 && this.player.combat < m.def.level * 2 + 2 && Math.hypot(m.x - m.home.x, m.z - m.home.z) < 30 && !isRoad(this.pos.x, this.pos.z)) {
+    if (!m.target && m.def.aggro && alive && d < 7 && this.player.combat < m.def.level * 2 + 2 && Math.hypot(m.x - m.home.x, m.z - m.home.z) < 30 && !isRoad(this.pos.x, this.pos.z)
+      // New adventurers are only set upon by one creature at a time; the rest of the pack hangs back.
+      && !(this.player.combat < 20 && this.entities.list.some((o) => o !== m && o.kind === 'monster' && o.target && !o.dead))) {
       m.target = this;
       this.ui.message(`A ${m.def.name.toLowerCase()} (level ${m.def.level}) is coming for you. Fight, eat, or run for the road.`);
     }
@@ -986,6 +992,9 @@ export class Game {
     this.falls.update(this.time);
     this.wind.value = this.time;
     this.grassPlayer.value.copy(this.pos);
+    this.clouds.update(dt, this.pos, !this.inCave);
+    this.wisps.update(dt, this.time, this.pos, !this.inCave);
+    if (!this.inCave) this.undergrowth.update(this.pos.x, this.pos.z, this.firstFrames ? 60 : 16);
     this.#environment(dt);
     this.cam.update(this.pos, dt);
     if (this.titleView?.creator) {
@@ -1048,6 +1057,7 @@ export class Game {
       u.shallow.value.setHex(0x4fc4bf).lerp(new THREE.Color(0x5a6a3a), sw).lerp(new THREE.Color(0x3aa8b0), sea * (1 - sw));
       u.deep.value.setHex(0x0f4f63).lerp(new THREE.Color(0x2a3020), sw).lerp(new THREE.Color(0x0a3050), sea * (1 - sw));
       u.rain.value = this.weather;
+      u.murk.value = sw;
       const night = this.stage.nightAmt;
       u.night.value = night;
       if (this.stage.lightDir) u.moonDir.value.copy(this.stage.lightDir);

@@ -1,0 +1,13 @@
+{
+  "name": "hearthreach-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hearthreach iPhone app: the game (survival-game/dist) in a Capacitor shell.",
+  "dependencies": {
+    "@capacitor/core": "8.5.3",
+    "@capacitor/ios": "8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.3"
+  }
+}

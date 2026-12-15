@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REAL } from '../config.js';
 import { height } from './heightfield.js';
 import { groundColor, floraAt } from './biome.js';
 import { makePaintTexture } from './textures.js';
@@ -8,6 +9,8 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   mat.userData.focus = { value: new THREE.Vector3(0, 0, 0) }; // xz focus, z = hide radius
   // Near and far share this hook's source, so give them separate shader programs.
+  // Far hills are lit as crisp facets, to match the chunky look up close.
+  mat.flatShading = far && !REAL;
   mat.customProgramCacheKey = () => (far ? 'terrain-far' : 'terrain-near');
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detailTex };
@@ -40,6 +43,17 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
           diffuseColor.rgb *= mix(1.0, (0.58 + 0.84 * t1) * (0.8 + 0.4 * t2), bw.y);
         }
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 1.0, 0.86), smoothstep(0.55, 0.8, texture2D(detailMap, vWPos.xz * 0.006).r) * bw.y);
+        {
+          // Rock faces: fine cracks, ledges that run level across the face, and warm and cool patches.
+          float rockM = smoothstep(0.2, 0.42, 1.0 - vWNrm.y);
+          vec2 cx = vWPos.zy * vec2(0.13, 0.19), cz = vWPos.xy * vec2(0.13, 0.19);
+          float w2 = max(0.001, bw.x + bw.z);
+          float crack = (texture2D(detailMap, cx).g * bw.x + texture2D(detailMap, cz).g * bw.z) / w2;
+          float big = (texture2D(detailMap, cx * 0.21).r * bw.x + texture2D(detailMap, cz * 0.21).r * bw.z) / w2;
+          float ledge = 0.5 + 0.5 * sin(vWPos.y * 0.85 + big * 7.0);
+          vec3 rockTone = mix(vec3(0.9, 0.93, 1.0), vec3(1.08, 1.0, 0.88), big);
+          diffuseColor.rgb *= mix(vec3(1.0), rockTone * (0.5 + 0.75 * crack) * (0.82 + 0.3 * ledge), rockM);
+        }
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
@@ -84,7 +98,7 @@ export function patchGeometry(x0, z0, n, s, h, { forestTint = false } = {}) {
     groundColor(x, y, z, sl, c);
     if (forestTint) {
       const f = floraAt(x, y, z, sl);
-      if (f && (f.kind === 'pine' || f.kind === 'oak' || f.kind === 'willow')) c.lerp(forest, Math.min(0.85, f.density));
+      if (f && (f.kind === 'pine' || f.kind === 'oak' || f.kind === 'willow')) c.lerp(forest, Math.min(REAL ? 0.5 : 0.85, f.density));
     }
     colors[k * 3] = c.r; colors[k * 3 + 1] = c.g; colors[k * 3 + 2] = c.b;
   }

@@ -61,7 +61,7 @@ add('flour', { name: 'Flour', shape: 'sack', color: 0xf0ead8, value: 4, examine:
 add('water_jug', { name: 'Jug of water', shape: 'jug', color: 0x6aa8d0, value: 2, examine: 'Fresh lake water.' });
 add('jug', { name: 'Empty jug', shape: 'jug', color: 0xc0a080, value: 1, examine: 'Fill it at the lake.' });
 add('fur_tuft', { name: 'Tuft of brown fur', shape: 'bait', color: 0x4a3220, value: 250, examine: 'Coarse, warm and far too long for any bear. A gift from Bigfoot.' });
-add('berries', { name: 'Redberries', shape: 'bait', color: 0xb02a3a, value: 6, food: 2, examine: 'Tart. Heals 2.' });
+add('berries', { name: 'Redberries', shape: 'bait', color: 0xb02a3a, stack: true, value: 6, food: 2, examine: 'Tart. Heals 2.' });
 add('raw_meat', { name: 'Raw meat', shape: 'meat', color: 0xb04a4a, value: 3, examine: 'Needs cooking.' });
 add('meat', { name: 'Cooked meat', shape: 'meat', color: 0x7a4a2a, value: 6, food: 4, examine: 'Heals 4.' });
 

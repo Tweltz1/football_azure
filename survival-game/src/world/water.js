@@ -30,6 +30,7 @@ export class LakeWater extends THREE.Mesh {
         deep: { value: new THREE.Color(0x0f4f63) },
         skyTint: { value: new THREE.Color(0x9cc8de) },
         rain: { value: 0 },
+        murk: { value: 0 },
         night: { value: 0 },
         moonDir: { value: new THREE.Vector3(0, 1, 0) },
       }]),
@@ -55,6 +56,7 @@ export class LakeWater extends THREE.Mesh {
         uniform vec2 depthCenter;
         uniform float time;
         uniform float rain;
+        uniform float murk;
         uniform float night;
         uniform vec3 moonDir;
         uniform vec3 sunDirection;
@@ -99,10 +101,10 @@ export class LakeWater extends THREE.Mesh {
           vec3 body = mix(shallow, deep, d);
           body *= 0.75 + 0.35 * max(dot(sunDirection, vec3(0.0, 1.0, 0.0)), 0.0);
           // Bottom showing through right at the edge.
-          body = mix(vec3(0.62, 0.66, 0.52), body, smoothstep(0.0, 0.08, depth));
+          body = mix(mix(vec3(0.62, 0.66, 0.52), vec3(0.2, 0.21, 0.13), murk), body, smoothstep(0.0, 0.08, depth));
 
           body *= mix(1.0, 0.16, night);
-          vec3 col = mix(body, refl, fres);
+          vec3 col = mix(body, refl * (1.0 - murk * 0.7), fres * (1.0 - rain * 0.5) * (1.0 - murk * 0.55)); // dull, murky water under grey skies and in the marsh
 
           vec3 R = reflect(-sunDirection, N);
           float spec = pow(max(dot(V, R), 0.0), 220.0) * 3.0 + pow(max(dot(V, R), 0.0), 24.0) * 0.08;
@@ -113,7 +115,7 @@ export class LakeWater extends THREE.Mesh {
           // Shore foam band.
           float foamLine = 1.0 - smoothstep(0.0, 0.035, depth);
           float foamN = texture2D(normalSampler, wPos.xz / 7.0 + time * 0.03).r;
-          col = mix(col, vec3(0.92, 0.95, 0.95) * mix(1.0, 0.2, night), foamLine * smoothstep(0.45, 0.7, foamN) * 0.7 * inside);
+          col = mix(col, vec3(0.92, 0.95, 0.95) * mix(1.0, 0.2, night), foamLine * smoothstep(0.45, 0.7, foamN) * 0.7 * inside * (1.0 - murk));
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>

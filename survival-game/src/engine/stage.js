@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REAL } from '../config.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -94,8 +95,9 @@ export class Stage {
     this.hemi.groundColor.setRGB(lerp(0.1, 0.3, dayAmt), lerp(0.12, 0.34, dayAmt), lerp(0.16, 0.2, dayAmt));
     const fogDay = new THREE.Color(0xa9c2d2).lerp(new THREE.Color(0xe0a878), warm * 0.7).lerp(new THREE.Color(0x9aa3a8), weather);
     this.fog.color.copy(fogDay).lerp(new THREE.Color(0x1a2a46), night);
-    this.fog.density = 0; // clear air outdoors (Tyler: no fog); caves set their own
-    this.renderer.toneMappingExposure = EXPO;
+    this.fog.density = REAL ? 0.0011 : 0; // clear air outdoors (Tyler: no fog); caves set their own
+    if (REAL) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.sun.color.setRGB(1, 0.9, 0.74); this.sky.material.uniforms.low.value.set(0xc9d8e2); this.sky.material.uniforms.top.value.set(0x3f72b4); this.sky.material.uniforms.sun.value.copy(this.sunDir); this.sky.material.uniforms.glow.value = 1; }
+    this.renderer.toneMappingExposure = REAL ? EXPO * 1.15 : EXPO;
     this.sky.visible = night < 0.97;
     this.scene.background = this.nightSky;
     this.stars.material.opacity = THREE.MathUtils.smoothstep(night, 0.55, 1) * (1 - weather);

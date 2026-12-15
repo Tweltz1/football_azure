@@ -178,12 +178,13 @@ export class UI {
     cam.up.set(0, 0, -1);
     cam.lookAt(g.pos.x, 0, g.pos.z);
     const r = this.stage.renderer;
-    const fog = this.stage.scene.fog; this.stage.scene.fog = null;
+    const fog = this.stage.scene.fog, fogD = fog.density; fog.density = 0; // keep the fog object: swapping it out recompiles every material
     const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
     const refl = g.water.reflectionEnabled; g.water.reflectionEnabled = false;
     const prevT = r.getRenderTarget();
-    r.setRenderTarget(rt); r.render(this.stage.scene, cam); r.readRenderTargetPixels(rt, 0, 0, 192, 192, buf); r.setRenderTarget(prevT);
-    this.stage.scene.fog = fog; r.shadowMap.autoUpdate = sh; g.water.reflectionEnabled = refl;
+    const sky = g.clouds?.root, skyOn = sky?.visible; if (sky) sky.visible = false; // the map camera sits above the clouds
+    r.setRenderTarget(rt); r.render(this.stage.scene, cam); if (sky) sky.visible = skyOn; r.readRenderTargetPixels(rt, 0, 0, 192, 192, buf); r.setRenderTarget(prevT);
+    fog.density = fogD; r.shadowMap.autoUpdate = sh; g.water.reflectionEnabled = refl;
     for (let y = 0; y < 192; y++) for (let x = 0; x < 192; x++) {
       const s = ((191 - y) * 192 + x) * 4, t = (y * 192 + x) * 4;
       img.data[t] = Math.min(255, Math.pow(buf[s] / 255, 1 / 2.2) * 290); img.data[t + 1] = Math.min(255, Math.pow(buf[s + 1] / 255, 1 / 2.2) * 290); img.data[t + 2] = Math.min(255, Math.pow(buf[s + 2] / 255, 1 / 2.2) * 290); img.data[t + 3] = 255;

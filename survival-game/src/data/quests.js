@@ -25,8 +25,8 @@ export const QUESTS = [
   { id: 'broken_oath', name: 'The Broken Oath', diff: 2, start: 'mossgrub', region: 'Mirrormere',
     req: { quests: ['warren_pot'] },
     steps: [
-      { npc: 'mossgrub', say: ['Every Brambling swears the same oath at the pot: take nothing you did not grow, dig or trade for.', 'Snagtooth broke it. He took our rowdiest young ones to a camp in the hills east of here and taught them to rob the road.', 'It shames the warren. Scatter his raiders, and then make him remember what he swore.'], hint: 'Talk to Elder Mossgrub in Thistlewick Warren.' },
-      { kill: 'brambling_raider', n: 4, hint: 'Defeat 4 Brambling raiders at the camp in the hills east of the warren.' },
+      { npc: 'mossgrub', say: ['Every Brambling swears the same oath at the pot: take nothing you did not grow, dig or trade for.', 'Snagtooth broke it. He took our rowdiest young ones to a camp in the hills east of here and taught them to rob the road.', 'It shames the warren. Scatter his raiders, and then make him remember what he swore.', 'Mind me, tall one: they fight in packs and Snagtooth hits hard. Go when you can hold your own, around combat level 15, with good armour and a pack full of food.'], hint: 'Talk to Elder Mossgrub in Thistlewick Warren.' },
+      { kill: 'brambling_raider', n: 4, hint: 'Defeat 4 Brambling raiders at the camp in the hills east of the warren. A hard fight: best around combat level 15, with food.' },
       { kill: 'snagtooth', n: 1, hint: 'Defeat Chief Snagtooth at the raider camp east of the warren.' },
       { npc: 'mossgrub', say: ['He yielded? Good. The young ones will drift home once they are hungry. They always do.', 'You stood up for Thistlewick, tall one. Take this, and know there is a bowl here for you as long as the pot is warm.'], hint: 'Tell Elder Mossgrub that Snagtooth is beaten.' },
     ], reward: { xp: { attack: 900, strength: 900, defence: 700 }, coins: 900 } },
