@@ -84,6 +84,12 @@ function plume(c, tall = 0.12) {
 // ---------- head ----------
 function head(K, S, P, T) {
   const D = k(P, 0.55), b = 'head';
+  if (S.helm !== 'kettle') {
+    // under every helm: a padded cap or mail hood that closes the back of the head and the neck, so no skin shows between helm and collar
+    const C = S.helm === 'cap' ? k(LEATHER, 1.15) : MAIL, fx = S.helm === 'cap' ? 0 : 1;
+    K.F(b, fx, shellC(0, ZC, [[1.72, HX - 0.004, HZ - 0.004], [1.62, HX - 0.002, HZ], [1.55, 0.12, 0.138], [1.5, 0.108, 0.118]], Math.PI, 2.3, 18, C));
+    K.F('chest', fx, tube([[0, 1.4, -0.012, 0.17, 0.136], [0, 1.44, -0.012, 0.128, 0.118], [0, 1.49, -0.012, 0.104, 0.106], [0, 1.53, -0.012, 0.1, 0.104]], C, { seg: 18, up: [0, 0, -1], sub: 3 }));
+  }
   if (S.helm === 'cap') {
     // open cap with a riveted brow band, nose bar, leather cheek and neck flaps
     K.M(b, dome(1.69, P), lame(0, ZC, 1.716, 1.672, HX + 0.002, HZ + 0.002, 0, Math.PI, 20, T, k(T, 1.5), 0.004), box(0.024, 0.105, 0.012, [0, 1.638, 0.172], P), rivet([0, 1.862, ZC], 0.014, T));
@@ -143,10 +149,10 @@ function head(K, S, P, T) {
 function pauldron(K, S, P, T, s) {
   const b = s > 0 ? 'upperArmL' : 'upperArmR', E = k(T, 1.25), n = S.lames, big = S.full ? 1.08 : 1;
   // shoulder cap, then lames stepping down the arm
-  K.M(b, warp(ball([s * 0.232, 1.398, -0.004], [0.07 * big, 0.046 * big, 0.08 * big], (p) => (p.y < 1.385 ? E : p.y > 1.43 ? k(P, 1.12) : P), 12), (p) => { if (S.flare && p.y > 1.4) p.y += Math.max(0, s * (p.x - s * 0.2)) * 0.5; }));
+  K.M(b, warp(ball([s * 0.232, 1.398, -0.004], [0.07 * big, 0.046 * big, 0.08 * big], (p) => (p.y < 1.385 ? E : p.y > 1.43 ? k(P, 1.12) : P), 18), (p) => { if (S.flare && p.y > 1.4) p.y += Math.max(0, s * (p.x - s * 0.2)) * 0.5; }));
   for (let i = 0; i < n; i++) {
     const y0 = 1.392 - i * 0.043;
-    K.M(b, lame(s * (0.236 + i * 0.004), -0.004, y0, y0 - 0.056, 0.06 * big - i * 0.003, 0.07 * big - i * 0.004, s * Math.PI / 2, 1.8, 10, P, i === n - 1 ? E : k(P, 1.3), 0.01 + (S.flare || 0)));
+    K.M(b, lame(s * (0.236 + i * 0.004), -0.004, y0, y0 - 0.056, 0.06 * big - i * 0.003, 0.07 * big - i * 0.004, s * Math.PI / 2, 2.05, 18, P, i === n - 1 ? E : k(P, 1.3), 0.01 + (S.flare || 0)));
   }
   K.M(b, rivet([s * 0.288, 1.4, 0.03], 0.008, E), rivet([s * 0.288, 1.4, -0.04], 0.008, E));
   if (S.tabard) K.M(b, ball([s * 0.298, 1.4, -0.004], [0.01, 0.026, 0.026], E, 8));
@@ -279,7 +285,7 @@ function shield(K, S, P, T) {
     parts.metal.push(on(flat(ringOf(16, (an, i) => { const r = i % 2 ? 0.05 : i % 4 ? 0.105 : 0.16; return [Math.sin(an) * r, Math.cos(an) * r + 0.07]; }), E)), stud(0, 0.07, 0.016, k(E, 1.2)));
   }
   // faces out from the left forearm
-  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.335, kind === 'kite' ? 0.9 : 0.94, 0.015); return g; };
+  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.378, kind === 'kite' ? 0.87 : 0.9, 0.015); return g; };
   K.M('foreArmL', parts.metal.map(place)); K.F('foreArmL', 0, parts.soft.map(place));
 }
 
@@ -362,7 +368,8 @@ export function armourFor(style, slot, color = 0x888888) {
 // Metal takes its shine from a small painted sky; leather, cloth and mail share one soft material
 // that draws mail rings and scales where a part asks for them.
 export const METAL = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.88, roughness: 0.34, envMapIntensity: 0.6 });
-export const SOFT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.82 });
+// cloth, leather and mail lie under plate: where two layers are close the plate always wins
+export const SOFT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.82, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
 SOFT.onBeforeCompile = (sh) => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fx; varying float vFx; varying vec3 vRestP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = fx; vRestP = position;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFx; varying vec3 vRestP;').replace('#include <color_fragment>', `#include <color_fragment>

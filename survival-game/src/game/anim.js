@@ -318,6 +318,12 @@ function gaitPose(phase, run, v) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Carrying poses for the arms, added over the body's own motion (the number is how much of that motion the arm keeps).
+export const STANCE = {
+  shield: { upperArmL: [-0.4, -0.72, 0.15], foreArmL: [-1.5, 0, 0], handL: [0, 0, 0] },
+  blade: { upperArmR: [-0.12, 0, -0.1], foreArmR: [-0.85, 0, 0], handR: [0.1, 0, 0] },
+};
+const SHIELD_STATES = { idle: 0.15, talk: 0.1, walk: 0.2, run: 0.25, attack: 0.25, shoot: 0, cast: 0.2 }, BLADE_STATES = { idle: 0.2, talk: 0.1, walk: 0.3, run: 0.35 };
 // Animator drives a bone dictionary. rest[k] holds each bone's rest rotation (added under the pose).
 export class Animator {
   constructor(bones, { hipsY, rest = {}, seed = Math.random() * 10 } = {}) {
@@ -372,6 +378,9 @@ export class Animator {
       this.phase += dt * (v / stride) * TAU;
     }
     let pose = this.#target(state, ctx);
+    // Stances: a shield is carried up across the body on the bent left arm, a blade held ready rather than dangling.
+    if (ctx.shield && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
+    if (ctx.blade && BLADE_STATES[state]) { const k = BLADE_STATES[state]; pose = { ...pose }; for (const b of ['upperArmR', 'foreArmR', 'handR']) { const a0 = get(pose, b), s0 = STANCE.blade[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + dt / this.fadeDur);
       pose = mix(this.from, pose, smooth(this.fade));

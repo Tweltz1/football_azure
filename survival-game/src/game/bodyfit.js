@@ -39,7 +39,9 @@ const co = [0, 0], cn = [0, 0];
 export function fitter(body, bone, snug = 1) {
   const key = REGION[bone], O = FIT.old[key], N = (FIT[body] || FIT.man)[key], kind = bone === 'head' ? 'head' : key.replace(/[LR]$/, '');
   // over the close suit, limb plates stand a little further off so the suit never shows through them
-  const loose = LOOSE[kind], tight = SNUG[kind] * snug + (String(body).endsWith('_bare') && (kind === 'leg' || kind === 'arm') ? 0.007 : 0);
+  // over the close suit the layers keep most of the room they were made with, so belts, mail and plates stay in order
+  const bare = String(body).endsWith('_bare') && kind !== 'head';
+  const loose = LOOSE[kind], tight = bare ? Math.max(loose * 0.72, SNUG[kind] + 0.007) : SNUG[kind] * snug;
   // how the body's girth compares where the part runs out past the end of the limb (above the crown of the head)
   const mean = (R, i) => R.r[i].reduce((a, b) => a + b, 0) / K, last = O.r.length - 1 - SEG;
   const G = mean(N, last) / mean(O, last);
