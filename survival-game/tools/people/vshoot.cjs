@@ -10,7 +10,8 @@ const VIEWS = { body: [7.5, 0.35, 1.2, 0.9], back: [7.5, 3.5, 1.2, 0.9], bside: 
   const pose = process.argv[5] ? JSON.parse(process.argv[5]) : null;
   const tiles = [];
   for (const f of files) { const tris = await p.evaluate((f) => window.load(f), f); console.log(f, 'tris', tris); await p.evaluate((q) => window.pose(q), pose);
+    if (process.env.ADD) { const [u, n, h] = process.env.ADD.split(':'); console.log('overlay tris', await p.evaluate((a) => window.overlay(...a), [u.replace('KEY', f.includes('woman') ? 'woman' : 'man'), n.split('|'), h ? h.split('|') : null])); }
     for (const v of views) { const d = await p.evaluate((a) => window.shot(...a), VIEWS[v]); const fn = `/tmp/vs_${tiles.length}.jpg`; fs.writeFileSync(fn, Buffer.from(d.split(',')[1], 'base64')); tiles.push(fn); } }
   await b.close();
-  require('child_process').execFileSync('python3', ['/home/user/mh/montage.py', process.argv[3], String(Math.min(tiles.length, 4)), ...tiles]);
+  require('child_process').execFileSync('python3', [require('path').join(__dirname, 'montage.py'), process.argv[3], String(Math.min(tiles.length, 4)), ...tiles]);
 })();

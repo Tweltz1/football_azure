@@ -1,5 +1,5 @@
 // node simplify.mjs <dir>  — reads job files (pos f32, idx u32, ratio) and writes simplified indices.
-import { MeshoptSimplifier } from '/home/user/sculpt/node_modules/meshoptimizer/index.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import fs from 'fs';
 await MeshoptSimplifier.ready;
 const dir = process.argv[2];

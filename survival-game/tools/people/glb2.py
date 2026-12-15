@@ -2,7 +2,8 @@
 import json, struct
 import numpy as np
 
-def write_glb(path, meshes, bones=None, materials=None, extras_nodes=None):
+def write_glb(path, meshes, bones=None, materials=None, extras_nodes=None, textures=None):
+    # textures: {matname: {'map': bytes, 'normal': bytes, 'orm': bytes}} (jpeg/png bytes, embedded)
     """meshes: [{name, pos(N,3), nrm(N,3), prims:[(matname, idx(M,3))], joints(N,4)?, weights(N,4)?, parent?: bone name, color(N,3)?}]
     bones: [{name, parent(name|None), pos(world xyz)}]  materials: {name: (r,g,b) linear-ish 0..1}"""
     bins = bytearray(); views = []; accs = []
@@ -16,12 +17,23 @@ def write_glb(path, meshes, bones=None, materials=None, extras_nodes=None):
         a = {'bufferView': len(views) - 1, 'componentType': ctype, 'count': int(arr.shape[0]), 'type': typ}
         if minmax: a['min'] = arr.min(0).tolist(); a['max'] = arr.max(0).tolist()
         accs.append(a); return len(accs) - 1
-    mats = []; mat_ix = {}
+    mats = []; mat_ix = {}; images = []; texs = []
+    def tex(b):
+        nonlocal bins
+        while len(bins) % 4: bins += b'\0'
+        views.append({'buffer': 0, 'byteOffset': len(bins), 'byteLength': len(b)}); bins += b
+        images.append({'bufferView': len(views) - 1, 'mimeType': 'image/png' if b[:4] == b'\x89PNG' else 'image/jpeg'}); texs.append({'source': len(images) - 1, 'sampler': 0}); return {'index': len(texs) - 1}
     def mat(name):
         if name not in mat_ix:
             c = (materials or {}).get(name, (0.8, 0.8, 0.8))
             mat_ix[name] = len(mats)
-            mats.append({'name': name, 'pbrMetallicRoughness': {'baseColorFactor': [c[0], c[1], c[2], 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.8}, 'doubleSided': name in ('hair', 'lash', 'skirt')})
+            md = {'name': name, 'pbrMetallicRoughness': {'baseColorFactor': [c[0], c[1], c[2], 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.8}, 'doubleSided': name in ('hair', 'lash', 'skirt', 'outfit')}
+            t = (textures or {}).get(name)
+            if t:
+                if t.get('map'): md['pbrMetallicRoughness']['baseColorTexture'] = tex(t['map'])
+                if t.get('normal'): md['normalTexture'] = tex(t['normal'])
+                if t.get('orm'): md['pbrMetallicRoughness']['metallicRoughnessTexture'] = tex(t['orm']); md['pbrMetallicRoughness']['metallicFactor'] = 1.0; md['pbrMetallicRoughness']['roughnessFactor'] = 1.0; md['occlusionTexture'] = dict(md['pbrMetallicRoughness']['metallicRoughnessTexture'])
+            mats.append(md)
         return mat_ix[name]
     nodes = []; skins = []; gmeshes = []
     bone_ix = {}
@@ -45,6 +57,8 @@ def write_glb(path, meshes, bones=None, materials=None, extras_nodes=None):
     for m in meshes:
         pos = np.ascontiguousarray(m['pos'], np.float32); nrm = np.ascontiguousarray(m['nrm'], np.float32)
         attrs = {'POSITION': add(pos, 34962, minmax=True), 'NORMAL': add(nrm, 34962)}
+        if m.get('uv') is not None: attrs['TEXCOORD_0'] = add(np.ascontiguousarray(m['uv'], np.float32), 34962, typ='VEC2')
+        for ek, ev in (m.get('extra') or {}).items(): attrs[ek] = add(np.ascontiguousarray(ev, np.float32), 34962, typ='SCALAR')
         if m.get('color') is not None: attrs['COLOR_0'] = add(np.ascontiguousarray(m['color'], np.float32), 34962)
         skinned = m.get('joints') is not None
         if skinned:
@@ -64,6 +78,7 @@ def write_glb(path, meshes, bones=None, materials=None, extras_nodes=None):
     g = {'asset': {'version': '2.0', 'generator': 'hearthreach-people'}, 'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': nodes, 'meshes': gmeshes, 'materials': mats,
          'buffers': [{'byteLength': len(bins)}], 'bufferViews': views, 'accessors': accs}
     if skins: g['skins'] = skins
+    if images: g['images'] = images; g['textures'] = texs; g['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
     js = json.dumps(g, separators=(',', ':')).encode()
     while len(js) % 4: js += b' '
     while len(bins) % 4: bins += b'\0'

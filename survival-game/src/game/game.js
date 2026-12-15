@@ -114,9 +114,9 @@ export class Game {
 
     // Player
     this.me = new Character(this.player.d.look || {});
-    Character.eye = this.pos; Character.near = this.stage.lite ? 12 : 26;
     st.scene.add(this.me.root);
     this.pos = new THREE.Vector3(this.player.d.pos.x, 0, this.player.d.pos.z);
+    Character.eye = this.pos; Character.near = this.stage.lite ? 12 : 26;   // people further off than this draw their lighter version
     this.streamer.setFocus(this.pos.x, this.pos.z, { immediate: true });
     progress(0.85, 'Lighting the lanterns');
     await frame();
