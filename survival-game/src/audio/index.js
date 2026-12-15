@@ -9,16 +9,16 @@ import { SFX, SFX_GAIN } from './sfx.js';
 const KEY = 'hearthreach-audio';
 const AREA_TUNES = {
   mirrormere: ['mirrormere', 'brookhollow'], lantern: ['lantern'], harlow: ['harlow'], cragholt: ['cragholt'],
-  saltreach: ['saltreach'], mirefen: ['mirefen'], redrock: ['redrock'], ashen: ['ashen'], isles: ['isles'],
+  saltreach: ['saltreach'], mirefen: ['mirefen'], redrock: ['redrock'], ashen: ['ashen'], isles: ['isles'], frosthelm: ['cragholt'], tanglewild: ['isles', 'mirefen'],
 };
-const TOWN_TUNES = { brookhollow: 'brookhollow', harlow: 'harlowtown', cragholt: 'forge', gullport: 'gullport', mirewatch: 'mirefen', dustwell: 'dustwell', emberwatch: 'emberwatch' };
+const TOWN_TUNES = { rimehold: 'forge', canopy: 'isles', brookhollow: 'brookhollow', harlow: 'harlowtown', cragholt: 'forge', gullport: 'gullport', mirewatch: 'mirefen', dustwell: 'dustwell', emberwatch: 'emberwatch' };
 const NIGHT_OK = new Set(['mirrormere', 'lantern', 'harlow', 'saltreach', 'redrock', 'isles']);
 // Background wildlife per area: [sound, chance per second, day|night|any].
 const AMBIENT = {
   mirrormere: [['bird', 0.12, 'day'], ['owl', 0.03, 'night']], lantern: [['bird', 0.1, 'day'], ['gull', 0.04, 'any']],
   harlow: [['bird', 0.08, 'day'], ['crow', 0.03, 'day'], ['owl', 0.03, 'night']], cragholt: [['crow', 0.02, 'day']],
   saltreach: [['gull', 0.07, 'day']], mirefen: [['frog', 0.12, 'any'], ['crow', 0.02, 'day']], redrock: [['crow', 0.015, 'day']],
-  ashen: [], isles: [['bird', 0.1, 'day'], ['gull', 0.06, 'day']],
+  ashen: [], isles: [['bird', 0.1, 'day'], ['gull', 0.06, 'day']], frosthelm: [['crow', 0.01, 'day']], tanglewild: [['bird', 0.2, 'day'], ['frog', 0.08, 'any']],
 };
 // How often each effect may repeat (seconds), so fast actions never pile up.
 const GAP = { step: 0.22, hit: 0.06, chop: 0.15, mine: 0.15, coins: 0.15, click: 0.04, bird: 0.5, pickup: 0.06 };

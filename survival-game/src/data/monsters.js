@@ -1,3 +1,5 @@
+import { GNARL_MONSTERS } from './gnarlstead.js';
+import { FRONTIER_MONSTERS } from './frontier.js';
 // Creatures. level, hp, atk/str/def (levels), drops: [itemId, qty|[min,max], chance].
 // look drives the chunky model (see game/creatures.js).
 export const MONSTERS = {
@@ -46,3 +48,4 @@ export const MONSTERS = {
   cinderwing: { name: 'Cinderwing', level: 95, hp: 700, atk: 90, str: 94, def: 90, speed: 2.2, look: 'dragon', color: 0x2a1410, aggro: true, respawn: 900, boss: true, scale: 2.4, drops: [['dragon_scale', [4, 6], 1], ['coins', [4000, 8000], 1], ['starmetal_ore', 2, 1], ['emberite_body', 1, 0.3]] },
   tyrant: { name: 'Tyrant of Ash', level: 99, hp: 600, atk: 90, str: 92, def: 92, speed: 1.6, look: 'tyrant', color: 0x1a1412, aggro: true, respawn: 900, boss: true, scale: 2.2, drops: [['ember_crown', 1, 1], ['coins', [3000, 6000], 1], ['starmetal_ore', [1, 3], 1]] },
 };
+Object.assign(MONSTERS, GNARL_MONSTERS, FRONTIER_MONSTERS);

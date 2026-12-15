@@ -39,6 +39,7 @@ const P = {
   redSand: col(0xc4743c), redRock: col(0x9c4a2c), paleRock: col(0xd9a070),
   ash: col(0x3a3634), basalt: col(0x242222), ember: col(0x6a2a1a),
   road: col(0x8a7556), roadEdge: col(0x6e6a44),
+  snowGround: col(0xe8edf2), frostGrass: col(0x8a9478), jungle: col(0x2c5a1c), jungleDeep: col(0x1e4416), jungleMud: col(0x4a3e24),
 };
 
 const tmp = new THREE.Color(), tmp2 = new THREE.Color();
@@ -78,6 +79,16 @@ export function groundColor(x, y, z, sl, out) {
     out.lerp(tmp, w.ashen);
   }
 
+  if (w.frosthelm > 0) {
+    // wind-scoured grass low down, snow lying everywhere above the town shelf
+    tmp.copy(P.frostGrass).lerp(P.snowGround, smoothstep(60, 95, y + n1 * 30));
+    out.lerp(tmp, w.frosthelm);
+  }
+  if (w.tanglewild > 0) {
+    tmp.copy(P.jungle).lerp(P.jungleDeep, smoothstep(-0.2, 0.5, n2)).lerp(P.jungleMud, smoothstep(0.55, 0.85, n1) * 0.6);
+    out.lerp(tmp, w.tanglewild);
+  }
+
   // Caves: dark wet stone with pale mineral streaks.
   if (z < -900 && x > 900 && caveAt(x, z)) { out.copy(P.rockDark).lerp(P.basalt, smoothstep(-0.2, 0.5, n2) * 0.6).lerp(P.rock, smoothstep(0.5, 0.8, n1) * 0.5); return out; }
   // Southern islands: each has its own ground.
@@ -104,7 +115,7 @@ export function groundColor(x, y, z, sl, out) {
     out.lerp(tmp, rockAmt);
   }
   // Snow on high ground (not in the badlands or ash).
-  const snowLine = 290 - (w.cragholt || 0) * 120;
+  const snowLine = 290 - (w.cragholt || 0) * 120 - (w.frosthelm || 0) * 200;
   const snowAmt = smoothstep(snowLine, snowLine + 60, y + n1 * 60) * (1 - smoothstep(0.45, 0.7, sl)) * (1 - (w.redrock || 0)) * (1 - (w.ashen || 0));
   out.lerp(P.snow, snowAmt);
 
@@ -137,6 +148,12 @@ export function floraAt(x, y, z, sl) {
     return d0 > 0.2 ? { kind: 'pine', density: 0.3 } : { kind: 'bush', density: 0.05 };
   }
   if (w.ashen > 0.5) return d0 > 0.25 ? { kind: 'dead', density: 0.12 } : null;
+  if (w.frosthelm > 0.5) return y < 300 && d0 > 0.0 ? { kind: d0 > 0.35 ? 'snowfir' : 'snowspruce', density: 0.4 } : (d0 > -0.2 && y < 240 ? { kind: 'bush', density: 0.03 } : null);
+  if (w.tanglewild > 0.5) {
+    const d2 = fbm(x * 0.019 + 31.7, z * 0.019 - 12.3, 2);
+    if (y < 9 || seaBlend(x, z) > 0.02) return d0 > -0.2 ? { kind: 'palm', density: 0.35 } : null;
+    return d0 > -0.25 ? { kind: d2 > 0.3 ? 'palm' : 'jungle', density: 0.75 } : { kind: 'bush', density: 0.2 };
+  }
   if (w.redrock > 0.5) return d0 > 0.1 ? { kind: 'cactus', density: 0.08 } : { kind: 'scrub', density: 0.05 };
   // Trees grow in stands: d1 picks which kind takes a patch, so woods change as you walk through them.
   const d1 = fbm(x * 0.019 + 31.7, z * 0.019 - 12.3, 2);

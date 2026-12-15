@@ -3,6 +3,8 @@ import { mat, petalsGeometry, leafClumpGeometry } from './models.js';
 import { mulberry32 } from '../world/noise.js';
 import { height } from '../world/heightfield.js';
 import { surface, rockGeometry } from '../world/surfaces.js';
+import { styleAt } from '../data/towns.js';
+import { CASTLES } from './castles.js';
 
 function roofGeo(w, d, h) {
   const s = new THREE.Shape();
@@ -17,47 +19,98 @@ export const lampMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissiv
 export const windowMat = new THREE.MeshStandardMaterial({ color: 0x2b3640, emissive: 0xffb45e, emissiveIntensity: 0, roughness: 0.2 });
 
 const FLOWER = [0xc83a4a, 0xe8c040, 0xe8e0f0, 0x9a5ac8];
-function house({ w = 6, d = 8, h = 3.2, wall = 0x6b4a32, roof = 0x3d3936, trim = 0xe9dfc8, logs = true, sign = null, shutter = 0x3a5a4a, flowers = true } = {}) {
-  const g = new THREE.Group();
-  g.add(M(new THREE.BoxGeometry(w + 0.4, 0.8, d + 0.4), 0x6f6a62, [0, 0.05, 0], { kind: 'stone' }));
-  g.add(M(new THREE.BoxGeometry(w, h, d), wall, [0, h / 2 + 0.4, 0]));
-  if (logs) for (let y = 0.8; y < h + 0.2; y += 0.42) g.add(M(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.12), 0x4e3523, [0, y, 0]));
-  g.add(M(roofGeo(w, d, h * 0.75), roof, [0, h + 0.4, 0], { rough: 0.7, kind: 'roof' }));
-  g.add(M(roofGeo(w - 0.9, d - 0.1, h * 0.7 - 0.3), trim, [0, h + 0.4, 0]));
-  g.add(M(new THREE.BoxGeometry(0.7, 2.2, 0.7), 0x7b746b, [w * 0.25, h + 1.6, -d * 0.2], { kind: 'stone' }));
-  g.add(M(new THREE.BoxGeometry(1.1, 2, 0.1), 0x3a281b, [0, 1.4, d / 2 + 0.03]));
+// How each town builds (see data/towns.js): wall, roof and trim colours and the shape of the roof.
+const HOUSE = {
+  logs: {},
+  timber: { wall: 0xe6dcc4, roof: 0x8a3a2a, trim: 0x3a281b, shutter: 0x5a3a22, frame: 0x3a281b, logs: false, pitch: 0.95 },
+  stone: { wall: 0x8a857c, roof: 0x3a3f46, trim: 0x6a665e, shutter: 0x4a3a2a, logs: false, stone: true, pitch: 0.55, flowers: false, h: 2.9 },
+  white: { wall: 0xeeeae0, roof: 0xb8623a, trim: 0xf4f0e8, shutter: 0x2a5a8a, door: 0x2a5a8a, logs: false, pitch: 0.6, plaster: true },
+  stilt: { wall: 0x6a5a3a, roof: 0x8a7a48, trim: 0x4a3a22, shutter: 0x3a4a2a, logs: false, reeds: true, stilts: 1.7, pitch: 1.1, flowers: false, thatch: true },
+  adobe: { wall: 0xc89a6a, roof: 0xb88a5a, trim: 0x8a5a3a, shutter: 0x6a3a22, logs: false, flat: true, flowers: false, plaster: true },
+  lodge: { wall: 0x6a4a32, roof: 0xe8eef2, trim: 0xd8d0c0, shutter: 0x5a3a22, pitch: 1.05, flowers: false, snow: true },
+  canopy: { wall: 0x7a5a36, roof: 0x5a7a2a, trim: 0x4a3a22, shutter: 0x2a6a5a, logs: false, reeds: true, stilts: 2.0, pitch: 1.15, flowers: false, thatch: true },
+  basalt: { wall: 0x3e3a37, roof: 0x2a2624, trim: 0x7a3a1a, shutter: 0x2a2220, logs: false, stone: true, pitch: 0.5, flowers: false },
+};
+function house({ w = 6, d = 8, h = 3.2, wall, roof, trim, sign = null, shutter, style = 'logs', flowers } = {}) {
+  const S = HOUSE[style] || HOUSE.logs;
+  wall = wall ?? S.wall ?? 0x6b4a32; roof = roof ?? S.roof ?? 0x3d3936; trim = S.trim ?? trim ?? 0xe9dfc8; shutter = S.shutter ?? shutter ?? 0x3a5a4a;
+  if (S.h && h === 3.2) h = S.h;
+  const logs = S.logs ?? true, pitch = S.pitch ?? 0.75; flowers = flowers ?? S.flowers ?? true;
+  const g = new THREE.Group(), lift = S.stilts || 0, root = new THREE.Group(); root.position.y = lift; g.add(root);
+  const wallOpts = S.stone ? { kind: 'stone' } : S.plaster ? { kind: 'stone', rough: 0.95 } : undefined;
+  if (lift) {
+    // posts down into the mud, a deck round the door and a plank ramp to the ground
+    for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2], [0, -d / 2], [0, d / 2], [-w / 2, 0], [w / 2, 0]]) g.add(M(new THREE.CylinderGeometry(0.16, 0.2, lift + 1.4, 6), 0x3a2a1a, [x, lift / 2 - 0.5, z]));
+    g.add(M(new THREE.BoxGeometry(w + 1.2, 0.18, d + 2.6), 0x5a4a30, [0, lift + 0.32, 0.9]));
+    const ramp = M(new THREE.BoxGeometry(1.4, 0.12, 3.6), 0x5a4a30, [0, lift / 2 + 0.2, d / 2 + 3.6]); ramp.rotation.x = Math.atan2(lift, 3.4); g.add(ramp);
+  } else root.add(M(new THREE.BoxGeometry(w + 0.4, 0.8, d + 0.4), 0x6f6a62, [0, 0.05, 0], { kind: 'stone' }));
+  root.add(M(new THREE.BoxGeometry(w, h, d), wall, [0, h / 2 + 0.4, 0], wallOpts));
+  if (logs) for (let y = 0.8; y < h + 0.2; y += 0.42) root.add(M(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.12), 0x4e3523, [0, y, 0]));
+  if (S.frame) {
+    // timber framing: sill, mid rail, wall plate, studs and a brace in each bay
+    for (const y of [0.5, 0.4 + h * 0.52, h + 0.32]) root.add(M(new THREE.BoxGeometry(w + 0.1, 0.18, d + 0.1), S.frame, [0, y, 0]));
+    for (const [len, ax] of [[w, 'x'], [d, 'z']]) for (const side of [-1, 1]) {
+      const n = Math.round(len / 1.6);
+      for (let i = 1; i < n; i++) { const t = -len / 2 + (i / n) * len; if (ax === 'x' && side > 0 && Math.abs(t) < 1.0) continue; root.add(M(new THREE.BoxGeometry(ax === 'x' ? 0.16 : 0.1, h, ax === 'x' ? 0.1 : 0.16), S.frame, ax === 'x' ? [t, h / 2 + 0.4, side * (d / 2 + 0.03)] : [side * (w / 2 + 0.03), h / 2 + 0.4, t])); }
+      for (const e of [-1, 1]) { const br = M(new THREE.BoxGeometry(ax === 'x' ? 0.14 : 0.1, h * 0.6, ax === 'x' ? 0.1 : 0.14), S.frame, ax === 'x' ? [e * (len / 2 - 0.55), 0.4 + h * 0.26, side * (d / 2 + 0.035)] : [side * (w / 2 + 0.035), 0.4 + h * 0.26, e * (len / 2 - 0.55)]); if (ax === 'x') br.rotation.z = e * 0.55; else br.rotation.x = -e * 0.55; root.add(br); }
+    }
+  }
+  if (S.stone) {
+    // quoins: big dressed stones up the corners, and a darker plinth
+    for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) for (let y = 0.6, i = 0; y < h + 0.2; y += 0.5, i++) root.add(M(new THREE.BoxGeometry(i % 2 ? 0.5 : 0.8, 0.46, i % 2 ? 0.8 : 0.5), 0x9a958a, [x, y, z], { kind: 'stone' }));
+    root.add(M(new THREE.BoxGeometry(w + 0.16, 0.5, d + 0.16), S.trim, [0, 0.65, 0], { kind: 'stone' }));
+  }
+  if (S.reeds) for (let i = 0; i < 2; i++) root.add(M(new THREE.BoxGeometry(w + 0.08, 0.1, d + 0.08), 0x8a7a48, [0, 1.3 + i * 1.2, 0]));
+  if (S.flat) {
+    // flat roof behind a parapet, with the ends of the roof beams sticking out under it
+    root.add(M(new THREE.BoxGeometry(w + 0.3, 0.6, d + 0.3), wall, [0, h + 0.7, 0], wallOpts));
+    root.add(M(new THREE.BoxGeometry(w - 0.5, 0.1, d - 0.5), 0x9a7a52, [0, h + 0.75, 0]));
+    for (let x = -w / 2 + 0.7; x < w / 2; x += 1.1) for (const z of [-1, 1]) root.add(M(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6).rotateX(Math.PI / 2), 0x5a3a22, [x, h + 0.15, z * (d / 2 + 0.3)]));
+    // an awning over the door on two poles
+    root.add(M(new THREE.BoxGeometry(2.8, 0.06, 1.8), [0xc8623a, 0x3a6a8a, 0xd8c8a0][Math.abs(Math.round(w * 7 + d)) % 3], [0, 2.75, d / 2 + 0.95], { rough: 0.9 }));
+    for (const sx of [-1.3, 1.3]) root.add(M(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5), 0x5a3a22, [sx, 1.6, d / 2 + 1.8]));
+    // clay water jars by the door
+    for (const sx of [-1, 1]) root.add(M(new THREE.SphereGeometry(0.32, 8, 6), 0xa8623a, [sx * 1.5, 0.65, d / 2 + 0.45], { rough: 0.9 }));
+  } else {
+    const rg = roofGeo(w, d, h * pitch), rm = M(rg, roof, [0, h + 0.4, 0], { rough: S.thatch ? 1 : 0.7, kind: 'roof' }); root.add(rm);
+    if (S.thatch) rm.scale.set(1.12, 1.0, 1.08);
+    root.add(M(roofGeo(w - 0.9, d - 0.1, h * pitch * 0.93 - 0.3), trim, [0, h + 0.4, 0]));
+    if (!S.thatch) root.add(M(new THREE.BoxGeometry(0.7, 2.2, 0.7), S.stone ? 0x6a665e : 0x7b746b, [w * 0.25, h + 1.6, -d * 0.2], { kind: 'stone' }));
+    if (!S.thatch) root.add(M(new THREE.BoxGeometry(0.9, 0.25, 0.9), 0x5a544c, [w * 0.25, h + 2.8, -d * 0.2]));
+  }
+  root.add(M(new THREE.BoxGeometry(1.1, 2, 0.1), S.door ?? 0x3a281b, [0, 1.4, d / 2 + 0.03]));
   // Door with frame, step and a lantern.
-  g.add(M(new THREE.BoxGeometry(1.5, 2.35, 0.12), trim, [0, 1.55, d / 2 + 0.01]));
-  g.add(M(new THREE.BoxGeometry(1.6, 0.25, 0.9), 0x7b746b, [0, 0.5, d / 2 + 0.55]));
-  { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), lampMat); l.position.set(0.95, 2.45, d / 2 + 0.2); g.add(l); }
+  root.add(M(new THREE.BoxGeometry(1.5, 2.35, 0.12), trim, [0, 1.55, d / 2 + 0.01]));
+  if (!lift) root.add(M(new THREE.BoxGeometry(1.6, 0.25, 0.9), 0x7b746b, [0, 0.5, d / 2 + 0.55]));
+  { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), lampMat); l.position.set(0.95, 2.45, d / 2 + 0.2); root.add(l); }
   // Windows: glass, frame, shutters and a flower box under each front window.
   const win = (x, y, z, ry) => {
     const wg = new THREE.Group(); wg.position.set(x, y, z); wg.rotation.y = ry;
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.1), windowMat); wg.add(glass);
-    wg.add(M(new THREE.BoxGeometry(1.2, 0.1, 0.16), trim, [0, 0.5, 0])); wg.add(M(new THREE.BoxGeometry(1.25, 0.12, 0.22), trim, [0, -0.5, 0.03]));
-    wg.add(M(new THREE.BoxGeometry(0.08, 0.9, 0.14), trim, [0, 0, 0.02]));
-    for (const sx of [-1, 1]) wg.add(M(new THREE.BoxGeometry(0.45, 0.95, 0.06), shutter, [sx * 0.75, 0, 0.06]));
+    const small = S.stone || S.flat;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(small ? 0.7 : 1.0, small ? 0.7 : 0.9, 0.1), windowMat); wg.add(glass);
+    wg.add(M(new THREE.BoxGeometry(small ? 0.9 : 1.2, 0.1, 0.16), trim, [0, small ? 0.4 : 0.5, 0])); wg.add(M(new THREE.BoxGeometry(small ? 0.95 : 1.25, 0.12, 0.22), trim, [0, small ? -0.4 : -0.5, 0.03]));
+    if (!S.flat) wg.add(M(new THREE.BoxGeometry(0.08, small ? 0.7 : 0.9, 0.14), trim, [0, 0, 0.02]));
+    if (!S.flat) for (const sx of [-1, 1]) wg.add(M(new THREE.BoxGeometry(small ? 0.36 : 0.45, small ? 0.75 : 0.95, 0.06), shutter, [sx * (small ? 0.56 : 0.75), 0, 0.06]));
     if (flowers) {
-      wg.add(M(new THREE.BoxGeometry(1.1, 0.22, 0.3), 0x6a4a2a, [0, -0.68, 0.18]));
+      wg.add(M(new THREE.BoxGeometry(1.1, 0.22, 0.3), S.plaster ? 0x2a5a8a : 0x6a4a2a, [0, -0.68, 0.18]));
       for (let i = 0; i < 5; i++) {
         const fx = -0.4 + i * 0.2, fy = -0.47 + (i % 2) * 0.05;
         const lf = M(leafClumpGeometry(), 0x3f7230, [fx, -0.56, 0.18]); lf.scale.setScalar(0.8); lf.rotation.y = i; wg.add(lf);
-        const fl = M(petalsGeometry(), FLOWER[(i + Math.round(x * 3)) % FLOWER.length], [fx, fy, 0.2]); fl.scale.setScalar(1.5); fl.rotation.set(0.5, i, 0); wg.add(fl);
+        const fl = M(petalsGeometry(), S.plaster ? [0xc8283a, 0xe83a5a][i % 2] : FLOWER[(i + Math.round(x * 3)) % FLOWER.length], [fx, fy, 0.2]); fl.scale.setScalar(1.5); fl.rotation.set(0.5, i, 0); wg.add(fl);
       }
     }
-    g.add(wg);
+    root.add(wg);
   };
   for (const sx of [-1, 1]) { win(sx * (w / 2 + 0.04), 2.1, 0, sx * Math.PI / 2); win(sx * w * 0.3, 2.1, d / 2 + 0.04, 0); }
   win(0, 2.1, -d / 2 - 0.04, Math.PI);
   // Corner posts and an eave beam give the walls some depth.
-  for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) g.add(M(new THREE.BoxGeometry(0.32, h, 0.32), 0x4e3523, [x, h / 2 + 0.4, z]));
-  g.add(M(new THREE.BoxGeometry(0.9, 0.25, 0.9), 0x5a544c, [w * 0.25, h + 2.8, -d * 0.2]));
+  if (logs || S.reeds) for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) root.add(M(new THREE.BoxGeometry(0.32, h, 0.32), 0x4e3523, [x, h / 2 + 0.4, z]));
   if (sign) {
-    g.add(M(new THREE.BoxGeometry(0.08, 0.08, 1.2), 0x3a2a1a, [w * 0.3, 3.0, d / 2 + 0.6]));
-    g.add(M(new THREE.BoxGeometry(0.9, 0.6, 0.06), sign, [w * 0.3, 2.6, d / 2 + 1.1]));
+    root.add(M(new THREE.BoxGeometry(0.08, 0.08, 1.2), 0x3a2a1a, [w * 0.3, 3.0, d / 2 + 0.6]));
+    root.add(M(new THREE.BoxGeometry(0.9, 0.6, 0.06), sign, [w * 0.3, 2.6, d / 2 + 1.1]));
   }
   shadowAll(g);
-  return { group: g, w: w + 0.6, d: d + 0.6 };
+  return { group: g, w: w + 0.6, d: d + 0.6 + (lift ? 2 : 0) };
 }
 
 // Faceted block: a box with its corners and edges pulled in, flat shaded.
@@ -80,9 +133,12 @@ function lumpGeo(w, h, d) {
 
 export function buildingModel(b) {
   switch (b.type) {
-    case 'cabin': return house({ wall: b.wall, roof: b.roof, shutter: [0x3a5a4a, 0x7a3a2a, 0x2e4a6a, 0x5a4a2a][Math.abs(Math.round(b.x + b.z)) % 4] });
-    case 'inn': return b.small ? house({ w: 8, d: 9, h: 4, wall: 0x6a4a30, roof: 0x4a2a22, sign: 0xc8a040 }) : house({ w: 10, d: 12, h: 4.4, wall: 0x7a5236, roof: 0x5b2b25, sign: 0xc8a040 });
-    case 'shop': return house({ w: 6, d: 7, wall: 0x8a6a42, roof: 0x3a5a3a, sign: 0x4a8a4a });
+    case 'cabin': { const style = b.style || styleAt(b.x, b.z).house, own = style === 'logs';
+      return house({ style, wall: own ? b.wall : undefined, roof: own || style === 'timber' ? b.roof : undefined, shutter: [0x3a5a4a, 0x7a3a2a, 0x2e4a6a, 0x5a4a2a][Math.abs(Math.round(b.x + b.z)) % 4] }); }
+    case 'inn': { const style = b.style || styleAt(b.x, b.z).house, own = style === 'logs';
+      return b.small ? house({ style, w: 8, d: 9, h: 4, wall: own ? 0x6a4a30 : undefined, roof: own ? 0x4a2a22 : undefined, sign: 0xc8a040 }) : house({ style, w: 10, d: 12, h: 4.4, wall: own ? 0x7a5236 : undefined, roof: own ? 0x5b2b25 : undefined, sign: 0xc8a040 }); }
+    case 'shop': { const style = b.style || styleAt(b.x, b.z).house, own = style === 'logs';
+      return house({ style, w: 6, d: 7, wall: own ? 0x8a6a42 : undefined, roof: own ? 0x3a5a3a : undefined, sign: 0x4a8a4a }); }
     case 'smithy': {
       const g = new THREE.Group();
       g.add(M(new THREE.BoxGeometry(9, 0.6, 7), 0x6f6a62, [0, 0, 0]));
@@ -92,6 +148,7 @@ export function buildingModel(b) {
       shadowAll(g); return { group: g, w: 9, d: 7, open: true };
     }
     case 'castle': {
+      if (CASTLES[b.style]) return CASTLES[b.style]();
       // A stone keep: four round towers, a gatehouse, battlements all round, banners and flags.
       const g = new THREE.Group(), W = 24, D = 20, H = 10, ST = { kind: 'stone' }, C1 = 0x8f8a80, C2 = 0x7a756c, C3 = 0x69655d;
       const cloth = (w, h, c, p, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide })); m.position.set(...p); m.rotation.y = ry; g.add(m); return m; };
@@ -265,6 +322,12 @@ export function buildingModel(b) {
     }
     case 'fence': {
       const g = new THREE.Group(), wood = surface('bark', 0x5a4632);
+      if (b.stakes) {
+        // a palisade of sharpened logs lashed to a rail
+        for (let i = 0; i < 10; i++) { const h = 2.4 + ((i * 7) % 3) * 0.25, z = -2.7 + i * 0.6; const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, h, 7), wood); p2.position.set(0, h / 2 - 0.2, z); p2.rotation.z = ((i * 5) % 3 - 1) * 0.04; g.add(p2); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 7), wood); tip.position.set(0, h - 0.2 + 0.27, z); g.add(tip); }
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 6.2, 6), wood); rail.rotation.x = Math.PI / 2; rail.position.set(0.26, 1.4, 0); g.add(rail);
+        shadowAll(g); return { group: g, w: 0.6, d: 6 };
+      }
       for (const z of [-3, 0, 3]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.25, 6), wood); p2.position.set(0, 0.6, z); g.add(p2); }
       for (const y of [0.45, 0.95]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 6.2, 6), wood); rail.rotation.x = Math.PI / 2; rail.position.set(0.04, y, 0); g.add(rail); }
       shadowAll(g); return { group: g, w: 0.4, d: 6 };

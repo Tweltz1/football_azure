@@ -13,6 +13,8 @@ export const REGIONS = [
   { id: 'mirefen', name: 'Mirefen', x: -2050, z: 450, r0: 700, r1: 1150, level: '30+' },
   { id: 'redrock', name: 'Redrock Badlands', x: 2250, z: 2200, r0: 650, r1: 1100, level: '40+' },
   { id: 'ashen', name: 'The Ashen Reach', x: -2150, z: -2150, r0: 650, r1: 1100, level: '60+' },
+  { id: 'frosthelm', name: 'Frosthelm', x: 2350, z: -2050, r0: 650, r1: 1100, level: '45+' },
+  { id: 'tanglewild', name: 'The Tanglewild', x: -2250, z: 2150, r0: 620, r1: 1050, level: '35+' },
 ];
 
 // Roads (polyline waypoints) linking towns through the passes.
@@ -24,6 +26,8 @@ export const ROADS = [
   [[1950, 500], [2100, 1100], [2200, 1750]],                                 // Harlow -> Redrock
   [[700, 2300], [1300, 2250], [1850, 2200]],                                 // Saltreach -> Redrock
   [[-1950, -50], [-2050, -700], [-2100, -1350], [-2120, -1800]],             // Mirefen -> Ashen
+  [[2050, 40], [2160, -420], [2170, -1000], [2090, -1450], [2055, -1690]],    // Harlow -> Rimehold, up into Frosthelm
+  [[-1990, 540], [-2010, 1000], [-2060, 1450], [-2055, 1840]],                // Mirewatch -> Canopy Hollow, down into the Tanglewild
 ];
 
 // Town lanes: each main road carries on to the town gate. Kept apart from ROADS so the roadside
@@ -34,6 +38,10 @@ export const SPURS = [
   [[1750, 160], [1850, 150], [1920, 150]],                      // Harlow, west gate
   [[1950, 500], [1960, 330], [1955, 215]],                      // Harlow, south gate
   [[1950, 112], [1950, 62], [1950, 34]],                        // Harlow, north gate -> Harlow Keep
+  [[150, -2050], [200, -2070], [232, -2085], [248, -2085]],     // Cragholt -> Stonecrown Hold
+  [[245, 2290], [268, 2322], [290, 2328]],                      // Gullport road -> the Gull Tower
+  [[-2050, 440], [-2050, 380], [-2050, 350]],                   // Mirewatch -> Reedhall
+  [[2250, 2200], [2320, 2200], [2372, 2200]],                   // Dustwell -> Sunspire Palace
   [[120, -1800], [140, -1930], [150, -2015]],                   // Cragholt
   [[260, 1900], [240, 2150], [250, 2385]],                      // Gullport, north
   [[700, 2300], [450, 2380], [330, 2412]],                      // Gullport, east
@@ -142,7 +150,23 @@ function ashen(x, z) {
   return h;
 }
 
-const RF = { mirrormere, harlow, cragholt, saltreach, mirefen, redrock, ashen };
+function frosthelm(x, z) {
+  // A great snow peak with broken shoulders, and a sheltered shelf for Rimehold under it.
+  const d = Math.hypot(x - 2480, z + 2250);
+  let h = 70 + fbm(x * 0.004, z * 0.004, 4) * 26 + Math.pow(ridged(x * 0.0035, z * 0.0035), 2) * 110 + Math.pow(Math.max(0, 1 - d / 820), 1.5) * 420;
+  const town = 1 - smoothstep(70, 190, Math.hypot(x - 2050, z + 1750));
+  return lerp(h, 74, town);
+}
+
+function tanglewild(x, z) {
+  // Steamy jungle hills cut by green gullies, running down to the southern sea.
+  const n = fbm(x * 0.003, z * 0.003, 4);
+  let h = 12 + n * 18 + Math.pow(ridged(x * 0.0045, z * 0.0045), 2) * 42 - Math.pow(1 - Math.abs(fbm(x * 0.0018 + 7, z * 0.0018, 2)), 8) * 10;
+  const town = 1 - smoothstep(60, 160, Math.hypot(x + 2050, z - 1900));
+  return lerp(h, 7, town);
+}
+
+const RF = { mirrormere, harlow, cragholt, saltreach, mirefen, redrock, ashen, frosthelm, tanglewild };
 
 function mountains(x, z) {
   // Rolling hill country between the regions, with a few real ridges standing out of it.
@@ -221,18 +245,28 @@ function cave(x, z, h) {
 }
 
 // Castles stand on a levelled yard.
-export const KEEPS = [{ id: 'harlow_keep', name: 'Harlow Keep', x: 1950, z: 6, r: 34 }];
+// Each ruler's seat. rot turns the gate (which faces +z when rot is 0) towards its town.
+export const KEEPS = [
+  { id: 'harlow_keep', name: 'Harlow Keep', x: 1950, z: 6, r: 34, rot: 0, style: 'stone', town: 'harlow' },
+  { id: 'stonecrown', name: 'Stonecrown Hold', x: 268, z: -2085, r: 34, rot: -Math.PI / 2, style: 'hold', town: 'cragholt' },
+  { id: 'gull_tower', name: 'The Gull Tower', x: 312, z: 2328, r: 30, rot: -Math.PI / 2, style: 'sea', town: 'gullport' },
+  { id: 'reedhall', name: 'Reedhall', x: -2050, z: 325, r: 32, rot: 0, style: 'reed', town: 'mirewatch' },
+  { id: 'sunspire', name: 'Sunspire Palace', x: 2392, z: 2200, r: 34, rot: -Math.PI / 2, style: 'sand', town: 'dustwell' },
+];
+// A spot `out` metres in front of a keep's gate.
+export const keepFront = (k, out) => ({ x: k.x + Math.sin(k.rot || 0) * out, z: k.z + Math.cos(k.rot || 0) * out });
 function keepYard(x, z, h) {
   for (const k of KEEPS) {
     const d = Math.hypot(x - k.x, z - k.z); if (d > k.r + 26) continue;
-    return lerp(k.y ?? (k.y = height(k.x, k.z + k.r + 40)), h, smoothstep(k.r, k.r + 26, d));
+    if (k.y == null) { const f = keepFront(k, k.r + 40); k.y = Math.max(height(f.x, f.z), 1.4); }
+    return lerp(k.y, h, smoothstep(k.r, k.r + 26, d));
   }
   return h;
 }
 
 // Rooms. The inside of a building is its own small floor standing far out in the southern sea, out of sight of
 // every shore; a door takes you there and back. Three sizes, a row of each: [first x, step, how many, width, depth].
-export const POCKET = { z: 3990, y: 30, rows: [[-3950, 100, 18, 12, 10], [2450, 100, 8, 18, 14], [3290, 110, 7, 26, 20]] };
+export const POCKET = { z: 3990, y: 30, rows: [[-3950, 100, 18, 12, 10], [2450, 100, 8, 18, 14], [3290, 110, 12, 26, 20], [-2000, 100, 12, 18, 14]] };
 export function pocketSpot(size, i) { const [x0, step, n, w, d] = POCKET.rows[size]; return i < n ? { x: x0 + i * step, z: POCKET.z, w, d } : null; }
 export function pocketAt(x, z) {
   if (z < POCKET.z - 15 || z > POCKET.z + 15) return null;
@@ -292,7 +326,7 @@ export function height(x, z) {
   if (z > POCKET.z - 15) return pocketAt(x, z) ? POCKET.y : h;
   if (z > 2900) h = seaIsle(x, z, h);
   else if (z < -900 && x > 900) h = cave(x, z, h);
-  else if (x > 1850 && x < 2050 && z > -100 && z < 100) h = keepYard(x, z, h);
+  if (KEEPS.some((k) => Math.abs(x - k.x) < k.r + 26 && Math.abs(z - k.z) < k.r + 26)) h = keepYard(x, z, h);
   return h;
 }
 

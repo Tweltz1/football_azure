@@ -15,13 +15,16 @@ export const TOWNS = [
   { id: 'mirewatch', name: 'Mirewatch', x: -2050, z: 450, region: 'mirefen' },
   { id: 'dustwell', name: 'Dustwell', x: 2250, z: 2200, region: 'redrock' },
   { id: 'emberwatch', name: 'Emberwatch Fort', x: -2150, z: -2150, region: 'ashen' },
+  ...FRONTIER_TOWNS,
 ];
 
 // Buildings: type decides model + what you can do there.
 // cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
 // Small settlements that are not full towns: a trodden square, no stone wall, no carriage post.
-import { KEEPS } from '../world/heightfield.js';
-export const HAMLETS = [{ id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40 }, ...KEEPS.map((k) => ({ id: k.id, name: k.name, x: k.x, z: k.z, r: k.r, keep: true }))];
+import { KEEPS, keepFront } from '../world/heightfield.js';
+import { GNARLSTEAD, buildGnarlstead, GNARL_SHOP } from './gnarlstead.js';
+import { FRONTIER_TOWNS, buildFrontier, FRONTIER_SHOPS } from './frontier.js';
+export const HAMLETS = [{ id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40 }, { ...GNARLSTEAD }, ...KEEPS.map((k) => ({ id: k.id, name: k.name, x: k.x, z: k.z, r: k.r, keep: true }))];
 
 export const BUILDINGS = [
   // Thistlewick Warren: the Bramblings' own town in the woods north-east of Brookhollow.
@@ -250,6 +253,10 @@ import { buildWayside } from './wayside.js';
 import { buildInteriors } from './interiors.js';
 import { MONSTERS } from './monsters.js';
 // Rooms behind the doors of inns and shops, and the keep with its court (see interiors.js).
+const FRONT = buildFrontier();
+BUILDINGS.push(...FRONT.buildings); NPCS.push(...FRONT.npcs); SPAWNS.push(...FRONT.spawns); STATIONS.push(...FRONT.stations); RESOURCES.push(...FRONT.resources); Object.assign(SHOPS, FRONTIER_SHOPS);
+const GNARL = buildGnarlstead();
+BUILDINGS.push(...GNARL.buildings); NPCS.push(...GNARL.npcs); SPAWNS.push(...GNARL.spawns); STATIONS.push(...GNARL.stations); Object.assign(SHOPS, GNARL_SHOP);
 const INSIDE = buildInteriors(BUILDINGS);
 BUILDINGS.push(...INSIDE.buildings);
 export const ROOMS = INSIDE.rooms;
@@ -264,8 +271,9 @@ export const HAND_PLACED_SPAWNS = SPAWNS.length - WAYSIDE.spawns.length;
 import { CAVE_MOUTHS, PVP_ZONES } from './travel.js';
 export const PLACES = [
   { id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40, kind: 'town' },
+  { id: 'gnarlstead', name: 'Gnarlstead', x: GNARLSTEAD.x, z: GNARLSTEAD.z, r: 40, kind: 'place' },
   { id: 'tall_pines', name: 'The Tall Pines', x: 950, z: -1820, r: 30, kind: 'place' },
-  ...KEEPS.map((k) => ({ id: k.id, name: k.name, x: k.x, z: k.z + 20, r: 34, kind: 'castle' })),
+  ...KEEPS.map((k) => ({ id: k.id, name: k.name, ...keepFront(k, 20), r: 34, kind: 'castle' })),
   ...TOWNS.map((t) => ({ id: 'town_' + t.id, name: t.name, x: t.x, z: t.z, r: 70, kind: 'town' })),
   ...CAVE_MOUTHS.filter((c) => !c.inside).map((c) => ({ id: 'cave_' + c.cave, name: c.name, x: c.x, z: c.z, r: 25, kind: 'cave' })),
   ...PVP_ZONES.map((c) => ({ id: 'ring_' + c.id, name: c.name, x: c.x, z: c.z, r: c.r, kind: 'ring' })),

@@ -122,7 +122,7 @@ export function attachAudio(game) {
 function surfaceAt(game) {
   const p = game.pos;
   if (TOWNS.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 45)) return 'stone';
-  return ({ cragholt: 'snow', redrock: 'sand', ashen: 'stone', saltreach: 'sand' })[game.region] || 'grass';
+  return ({ cragholt: 'snow', frosthelm: 'snow', redrock: 'sand', ashen: 'stone', saltreach: 'sand' })[game.region] || 'grass';
 }
 
 function volumeRow(label, value, onChange) {

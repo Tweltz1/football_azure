@@ -12,11 +12,18 @@ const POOLS = {
   coach: ['The horse and I have an understanding. She decides the speed and I pretend otherwise.', 'Roads are dry, wheels are round. Could not ask for more.', 'I have driven this road a thousand times and the same pothole gets me every one of them.'],
   brambling: ['Good. Day is good. Pot is hot, feet are dry, nobody is chasing me.', 'Tall folk always ask this. Then they do not listen. I am fine!', 'I found a button today. Best day this year.'],
   patron: ['Better now that I am sitting down.', 'I came in for one drink in the spring. What season is it?', 'Do not tell my wife you saw me. Do not tell my wife you did not see me, either. Just nod.'],
+  // the other rulers, each worried about their own corner of the realm
+  thane_brunna: ['Tired. The east seam caved again and the golems are walking. Good iron always comes with a fight.', 'I could eat a whole goat. I may. Do not tell Hask.', 'Better than yesterday. Yesterday I had to be polite to a man from Harlow.'],
+  admiral_saffi: ['The wind is west, the tide is turning and my fleet colours are on a pirate mast. So, middling.', 'Sharp as a gull. Ask me again when the colours are back on the tower.', 'I have not been seasick in thirty years. Land makes me queasy, though.'],
+  mother_sedge: ['Old. Older than the boardwalks. Not as old as the fen. Nothing is.', 'My knees creak, my hall creaks, my frog creaks. We get by.', 'I am listening for the bell. You may help by being quiet.'],
+  warden_azhar: ['The well is high, the caravans are late and the raiders are early. Ordinary.', 'Well enough. Have you drunk today? Drink. I will wait.', 'A dry wind from the east. I do not like it. It smells of raiders.'],
+  lady_zaila: ['I have three caravan masters waiting and all of them are lying to me. It is a good day.', 'My brother worries. I watch. Between us the well stays safe.', 'Bored, honestly. Tell me something I have not heard.'],
   folk: ['Cannot complain. Well, I can, but who has the time?', 'The weather holds, the hens lay, and my knee says rain. One of us is wrong.', 'Same as yesterday, which was the same as the day before. I like it that way.', 'Ask me again after supper.'],
 };
 
 function kindOf(ent) {
   const d = ent.def || {}, id = d.id || '', name = (ent.name || '').toLowerCase();
+  if (POOLS[id]) return id;
   if (id.startsWith('king')) return 'king';
   if (id.startsWith('queen')) return 'queen';
   if (id.startsWith('jester')) return 'fool';

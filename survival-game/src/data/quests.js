@@ -1,5 +1,7 @@
 import { EXTRA, XP_SCALE } from './questRewards.js';
-// 33 quests. Each step is one of:
+import { GNARL_QUEST } from './gnarlstead.js';
+import { FRONTIER_QUESTS } from './frontier.js';
+// The quests. Each step is one of:
 //  talk:  { npc, say }                         talk to npc to continue
 //  bring: { npc, need: {item: n}, say, keep? } have the items when you talk (taken unless keep)
 //  kill:  { kill: monster, n }                 defeat n after this step starts
@@ -245,6 +247,43 @@ export const QUESTS = [
       { reach: { x: 320, z: 3720, r: 16 }, say: ['The vent glows a deep orange. Heat rolls up the rock.'], hint: 'Climb to the crater at the top of Cinder Atoll.' },
       { npc: 'ottilie', need: { obsidian: 8 }, say: ['Still glowing? Then the furnace will hold. Here, for your trouble.'], hint: 'Bring Ottilie the 8 obsidian and news of the vent.' },
     ], reward: { xp: { mining: 5000, crafting: 3000, smithing: 2000 }, coins: 6000, items: { emberite_bar: 3 } } },
+  // The rulers' own errands: each one about the thing their town cares about most.
+  { id: 'kings_supper', name: "The King's Supper", diff: 0, start: 'king_aldous', region: 'Harlow Fields',
+    steps: [
+      { npc: 'king_aldous', say: ['Ah, a subject with legs. Excellent. The kitchen has burned supper again, and the cook has fled to Brookhollow.', 'I want a proper Harlow supper. Two loaves of good bread and a bowl of redberries for after. Nothing clever.', 'The Queen says I may not send a guard for berries. So I am sending you.'], hint: 'Speak to King Aldous in the great hall of Harlow Keep.' },
+      { npc: 'king_aldous', need: { bread: 2, berries: 6 }, say: ['Bread! Berries! And not a trace of charcoal on any of it.', 'You have done the realm a greater service than most of my generals. Do not tell them I said so.'], hint: 'Bring the King 2 loaves of bread and 6 redberries.' },
+    ], reward: { xp: { cooking: 400 }, coins: 200 } },
+  { id: 'thanes_seam', name: "The Thane's Seam", diff: 2, start: 'thane_brunna', region: 'Cragholt Highlands',
+    steps: [
+      { npc: 'thane_brunna', say: ['The deep seam under the east quarry is the richest iron we have ever cut. It is also where the golems wake.', 'Two of them are walking the seam now, and my miners will not go down. I do not blame them. I would not either, without someone like you.', 'Break two stone golems, then take five iron bars to Hask so he can shore up the seam. Then come back to me.'], hint: 'Speak to Thane Brunna in Stonecrown Hold, east of Cragholt.' },
+      { kill: 'golem', n: 2, hint: 'Break 2 stone golems in the Cragholt quarries. A very hard fight: best around combat level 40, with plenty of food.' },
+      { npc: 'hask_smith', need: { iron_bar: 5 }, say: ['Iron bars, and good ones. I will have the seam braced by nightfall.', 'Go tell the Thane. She will pretend not to be pleased.'], hint: 'Bring Hask, the Thane\'s smith, 5 iron bars.' },
+      { npc: 'thane_brunna', say: ['The seam is open and the golems are gravel. Good work.', 'Stonecrown remembers its friends. Take this. It was cut from that very seam.'], hint: 'Go back to Thane Brunna.' },
+    ], reward: { xp: { mining: 1500, smithing: 1500, strength: 800 }, items: { iron_bar: 10 }, coins: 800 } },
+  { id: 'fleet_colours', name: 'Colours of the Fleet', diff: 2, start: 'admiral_saffi', region: 'Saltreach Coast',
+    steps: [
+      { npc: 'admiral_saffi', say: ['Three nights ago pirates rowed in under the tower and cut our fleet colours off the flagpole. Under my tower!', 'Every ship in Gullport flies under those colours. Without them we are just boats with opinions.', 'One of those pirates is carrying them. Find out which one, the hard way, and bring them back to me.'], hint: 'Speak to Admiral Saffi Tern in the Gull Tower, beside Gullport.' },
+      { drop: 'pirate', item: 'fleet_colours', chance: 0.25, hint: 'One of the pirates along the coast is carrying the fleet colours. Defeat pirates until you find them. Best around combat level 30.' },
+      { npc: 'admiral_saffi', need: { fleet_colours: 1 }, say: ['That is them. Salt-stained and smelling of pirate, but that is them.', 'Up the pole they go, and the next pirate who touches them hangs beside them.'], hint: 'Bring the fleet colours back to Admiral Saffi.' },
+    ], reward: { xp: { attack: 1400, defence: 1400, fishing: 600 }, coins: 900 } },
+  { id: 'drowned_bell', name: 'The Drowned Bell', diff: 3, start: 'mother_sedge', region: 'Mirefen',
+    steps: [
+      { npc: 'mother_sedge', say: ['Reedhall had a bell, once. When it rang, the fen went quiet and the lurkers kept their distance.', 'A storm took it into the deep mud thirty years ago. Some nights we still hear it ring, down under.', 'Ossian knows where it rings loudest. Ask him.'], hint: 'Speak to Mother Sedge in Reedhall, south of Mirewatch.' },
+      { npc: 'bellwarden_ossian', say: ['West, towards the witch\'s hut, where the moss grows brightest. That is where it rings.', 'The lurkers nest there, too. That is why nobody has gone. Thin them out first, or they will pull you under with it.'], hint: 'Speak to Bellwarden Ossian in Reedhall.' },
+      { kill: 'lurker', n: 3, hint: 'Defeat 3 bog lurkers in the Mirefen. A very hard fight: best around combat level 50.' },
+      { reach: { x: -2250, z: 560, r: 16 }, say: ['A low note hums up through your boots. You dig where it is loudest and your hands close on cold bronze.', 'The bell is small as bells go, but heavy as a sin. You haul it out of the mud.'], give: { reedhall_bell: 1 }, hint: 'Go west from Reedhall towards the witch\'s hut and listen for the bell.' },
+      { npc: 'mother_sedge', need: { reedhall_bell: 1 }, say: ['Listen to the fen. Do you hear that? Nothing. The fen is listening too.', 'We will hang it on the deck tonight. Reedhall owes you more than reeds can pay.'], hint: 'Bring the bell to Mother Sedge.' },
+    ], reward: { xp: { hitpoints: 2500, defence: 2000, woodcutting: 1000 }, coins: 2000 } },
+  { id: 'last_well', name: 'The Warden\'s Seal', diff: 3, start: 'warden_azhar', region: 'Redrock Badlands',
+    steps: [
+      { npc: 'warden_azhar', say: ['Drink first. Good. Now listen.', 'Dune raiders broke into the cistern house and took my seal. Without it no caravan will trust the water we sell them.', 'My sister knows more about where the raiders go than I do. Speak to Lady Zaila.'], hint: 'Speak to Well-Warden Azhar in Sunspire Palace, east of Dustwell.' },
+      { npc: 'lady_zaila', say: ['The raiders camp among the canyons and come in with the evening wind.', 'Their leader keeps the best loot about his own person. Beat enough of them and one of them will be carrying the seal.'], hint: 'Speak to Lady Zaila in Sunspire Palace.' },
+      { drop: 'raider', item: 'well_seal', chance: 0.25, hint: 'Defeat dune raiders in the Redrock Badlands until one drops the Warden\'s seal. Best around combat level 60.' },
+      { npc: 'warden_azhar', need: { well_seal: 1 }, say: ['My seal. The water of the Last Well is honest again.', 'Every caravan from here to the sea will drink to your name. With water, I hope.'], hint: 'Bring the seal back to Well-Warden Azhar.' },
+    ], reward: { xp: { attack: 3000, strength: 3000, defence: 2000 }, coins: 3000 } },
+
+  GNARL_QUEST,
+  ...FRONTIER_QUESTS,
 ];
 // Fold in the extra rewards and scale quest XP by difficulty.
 for (const q of QUESTS) {
