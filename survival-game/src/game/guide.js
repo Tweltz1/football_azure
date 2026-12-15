@@ -46,7 +46,7 @@ export class Guide {
         const id = s.kill || s.drop; let bd = 1e9;
         for (const m of g.entities.monsters) { if (m.id !== id) continue; const d = Math.hypot(m.home.x - pos.x, m.home.z - pos.z) + (m.dead ? 30 : 0); if (d < bd) { bd = d; at = m.dead ? m.home : m; } }
       }
-      return { title: q.name, text: s.hint || (s.npc ? `Talk to ${npcAt(s.npc)?.name || 'them'}.` : 'Keep going.'), at };
+      return { title: q.name, text: s.hint || (s.npc ? `Talk to ${npcAt(s.npc)?.name || 'them'}.` : 'Keep going.'), at, qid: q.id };
     }
     // Nothing on: point at the nearest person with a quest you can start.
     let best = null, bd = 1e9;
@@ -70,7 +70,7 @@ export class Guide {
       this.t = 0.5;
       this.cur = g.inCave ? null : this.target();
       const key = this.cur ? this.cur.title + '|' + this.cur.text : '';
-      if (key !== this.shown) { this.shown = key; ui.tutorial(this.cur ? { title: this.cur.title, text: this.cur.text, tag: 'Quest' } : null); }
+      if (key !== this.shown) { this.shown = key; { const qid = this.cur?.qid; ui.tutorial(this.cur ? { title: this.cur.title, text: this.cur.text, tag: 'Quest', hint: qid ? () => this.g.quests.clue(qid) : null } : null); } }
       this.#discover();
       this.#callOut();
     }

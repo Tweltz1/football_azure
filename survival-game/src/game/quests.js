@@ -1,6 +1,8 @@
+import { ITEM_HINTS, KILL_HINTS } from '../data/hints.js';
 import { QUESTS, QUEST } from '../data/quests.js';
 import { NPCS } from '../data/world.js';
 import { item } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
 import { cap } from './state.js';
 
 const npcName = (id) => NPCS.find((n) => n.id === id)?.name || id;
@@ -81,6 +83,34 @@ export class QuestLog {
     if (s?.drop && this.g.player.has(s.item)) this.#advance(q);
   }
   hint(id) { const s = this.step(id); return s ? s.hint : ''; }
+
+  // A nudge for the step you are on. It looks at what you already carry, so it moves on as you do.
+  clue(id) {
+    const s = this.step(id), p = this.g.player;
+    if (!s) return '';
+    const have = (k, n = 1) => p.count(k) >= n || (k === 'hammer' && p.hasTool?.(k));
+    const ladder = (k, depth = 0) => {
+      const L = ITEM_HINTS[k]; if (!L || depth > 4) return null;
+      for (const rung of L) {
+        if (typeof rung === 'string') return rung;
+        if (!have(rung[0])) return rung[1] || ladder(rung[0], depth + 1);
+      }
+      return null;
+    };
+    if (s.need) {
+      for (const [k, n] of Object.entries(s.need)) {
+        const got = p.count(k); if (got >= n) continue;
+        const t = ladder(k);
+        const tally = n > 1 && got ? ` You have ${got} of ${n} so far.` : '';
+        if (t) return t + tally;
+        return `${item(k).name} is not something you can make or buy. Think back to what you were told.${tally}`;
+      }
+      return `You have everything. ${s.npc ? 'Take it back.' : ''}`.trim();
+    }
+    if (s.kill) return KILL_HINTS[s.kill] || `Ask around about where to find ${MONSTERS[s.kill]?.name?.toLowerCase() || 'them'}.`;
+    if (s.npc) return 'Someone is waiting to hear from you. The gold arrow knows the way.';
+    return 'Look around where the trail leads. Something there can be tapped.';
+  }
 
   onKill(monsterId) {
     for (const q of QUESTS) {

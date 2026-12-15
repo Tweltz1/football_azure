@@ -1,0 +1,51 @@
+// Nudges for quest items. Each entry is a ladder: the first rung whose item you lack is the hint you
+// get, so the hint moves on as you do. A rung with no text points at that item's own ladder.
+// A hint says what kind of place or tool to look for, not the exact steps.
+export const ITEM_HINTS = {
+  cowhide: ['Hides come off animals. Deer and boar are the easiest to find in open country.'],
+  leather: [['cowhide', null], 'A raw hide is no use to a leatherworker until it has been tanned. Towns that trade in leather keep a rack near the market.'],
+  leather_gloves: [['leather', null], ['needle', 'Gloves are sewn, not forged. A general stall sells what a tailor works with.'], ['thread', 'A needle is no good without something to pull through the leather.'], 'You have everything. Try the needle on a piece of leather.'],
+  pine_logs: ['Pines are the dark, pointed trees. You will want an axe in your pack.'],
+  willow_logs: ['Willows grow with their feet wet: look along sheltered shores and in the fen. They want a practised woodcutter.'],
+  raw_minnow: ['Minnows shoal in the shallows close to shore. A small net is the tool for them.'],
+  minnow: [['raw_minnow', null], 'Raw fish wants a fire or a kitchen range.'],
+  raw_perch: ['Perch keep to deeper lake water than minnows, and they take a baited rod.'],
+  perch: [['raw_perch', null], 'Raw fish wants a fire or a kitchen range.'],
+  raw_cod: ['Cod are sea fish. The harbor folk in the south take them from deep water with a harpoon.'],
+  cod: [['raw_cod', null], 'Raw fish wants a fire or a kitchen range.'],
+  berries: ['Redberry bushes grow at the edges of woods. Look for red dots on low green shrubs.'],
+  raw_meat: ['Most wild animals carry meat. Boars are slow enough to catch.'],
+  copper_ore: ['Copper shows as orange flecks in grey rock. The hillsides near the lake have some. Bring a pickaxe.'],
+  tin_ore: ['Tin rock is pale and silvery, and it is usually found close to copper.'],
+  bronze_bar: [['copper_ore', null], ['tin_ore', null], 'Copper and tin become bronze together, in the heat of a furnace.'],
+  bronze_dagger: [['bronze_bar', null], ['hammer', 'A smith needs a hammer before the anvil is any use.'], 'A bar becomes a blade at an anvil.'],
+  iron_ore: ['Iron rock is dark with rust-red streaks. The high country to the north is full of it.'],
+  coal_ore: ['Coal is the black, dull rock. Miners find it in the highlands and at the edge of the fen.'],
+  iron_bar: [['iron_ore', null], 'Ore becomes bars in a furnace. Iron asks more of a smith than bronze does.'],
+  starmetal_bar: [['starmetal_ore', 'Starmetal is the rarest ore there is. Only the far, dangerous corners of the world hold any.'], 'Only a master smith can smelt starmetal.'],
+  flax: ['Flax is a field plant with small blue flowers. Farm country is the place to look.'],
+  flour: ['Flour is ground wheat. Find a wheat field, then find a mill.'],
+  water_jug: [['jug', 'You need something to carry water in. A general stall will have it.'], 'An empty jug fills at any well.'],
+  bread: [['flour', null], ['water_jug', null], 'Flour and water make dough. Dough wants a range or a fire.'],
+  herbs: ['Mountain herbs grow in small green tufts on high ground, well above the valley.'],
+  bog_lily: ['Bog lilies float on the still pools of the fen, away from the paths.'],
+  sea_salt: ['Salt is scraped from pans by the sea. One of the islands off the south coast is known for it.'],
+  obsidian: ['Obsidian is black volcanic glass. Look where the ground has burned.'],
+  ancient_coin: ['Old coins turn up in the purses of those who dig in the desert ruins, and they do not hand them over.'],
+  scorpion_venom: ['The venom comes from the scorpions of the canyon country. They do not give it up alive.'],
+  troll_tooth: ['Only one kind of creature has a tooth like that, and it lives in the high passes.'],
+  golem_core: ['Stone that walks has something at its heart.'],
+};
+
+// Where to look for creatures a quest sends you after.
+export const KILL_HINTS = {
+  boar: 'Boars root about in woodland. Follow the tree line.',
+  bandit: 'Bandits watch the roads between towns, well away from the gates.',
+  brambling_raider: 'Raiders keep a camp of their own in the hills, apart from the peaceful warren.',
+  snagtooth: 'A chief stays at the heart of his camp, behind his fighters.',
+  lurker: 'Lurkers lie in the wettest parts of the fen, close to open water.',
+  witch: 'She lives where the fen is deepest and the paths give out.',
+  hound: 'Ash hounds run in packs over the burned ground beyond the fort.',
+  knight: 'The cinder knights stand guard on the way to their master.',
+  tyrant: 'Follow the guarded path to its end.',
+};

@@ -8,7 +8,7 @@ import { Undergrowth } from '../world/undergrowth.js';
 import { Clouds } from '../world/clouds.js';
 import { Wisps } from '../world/wisps.js';
 import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt } from '../world/heightfield.js';
-import { SEE_THROUGH } from '../world/trees.js';
+import { SEE_THROUGH, WIND as TREE_WIND } from '../world/trees.js';
 import { Guide } from './guide.js';
 import { Ambient } from '../world/ambient.js';
 import { FIRE, campfireModel } from '../world/fire.js';
@@ -18,6 +18,7 @@ import { FollowCamera } from './camera.js';
 import { Input } from './input.js';
 import { PlayerState, Events, cap } from './state.js';
 import { Entities, animateCreature } from './entities.js';
+import { RES } from './resources.js';
 import { QuestLog } from './quests.js';
 import { itemModel } from './models.js';
 import { item, TIERS, SPELLS } from '../data/items.js';
@@ -218,7 +219,7 @@ export class Game {
     if (!id) return this.me.setTool(null);
     const m = itemModel(id);
     const shape = item(id)?.shape;
-    if (shape === 'bow') { m.rotation.set(Math.PI / 2, 0, Math.PI / 2); m.position.set(0, -0.02, 0.0); }
+    if (shape === 'bow') { m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, -0.37, 0.0); } // upright in the left hand, string toward you
     else if (shape === 'harpoon' && this.activity) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
     else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
     else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
@@ -243,6 +244,22 @@ export class Game {
     if (!ground || ground.y < 0) {
       const t = -this.raycaster.ray.origin.y / this.raycaster.ray.direction.y;
       if (t > 0 && (!gh || gh.point.y < 0)) ground = this.raycaster.ray.at(t, new THREE.Vector3());
+    }
+    // A tap near a person, creature or dropped thing on the screen counts as tapping it, even when the
+    // ray slips past (between the legs, over a shoulder, beside a small thing lying in the grass).
+    if (!ent) {
+      const v = new THREE.Vector3(), cam = this.stage.camera; let bd = 1;
+      const tryIt = (e, x, y, z, px) => {
+        v.set(x, y, z).project(cam); if (v.z > 1 || v.z < -1) return;
+        const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - sx, (-v.y * 0.5 + 0.5) * innerHeight - sy) / px;
+        if (d < bd) { bd = d; ent = e; }
+      };
+      for (const e of this.entities.list) {
+        if ((e.kind !== 'npc' && e.kind !== 'monster') || !e.obj.visible || e.dead || e.ghost || Math.abs(e.x - this.pos.x) > 40 || Math.abs(e.z - this.pos.z) > 40) continue;
+        const h = e.kind === 'npc' ? 1.8 : e.model?.height || 1;
+        tryIt(e, e.x, e.obj.position.y + h * 0.55, e.z, 30); tryIt(e, e.x, e.obj.position.y + h * 0.15, e.z, 26);
+      }
+      for (const gi of this.groundItems) tryIt(gi, gi.obj.position.x, gi.obj.position.y + 0.1, gi.obj.position.z, 34);
     }
     // Fat fingers: a tap that lands just beside something still counts as tapping it.
     if (!ent && ground) {
@@ -273,6 +290,8 @@ export class Game {
           const [x, y, z] = f.list[h.instanceId];
           // Skip trees that are faded out because they stand between the camera and you.
           if (Math.hypot(x - cam.x, z - cam.z) < toMe - 2 && h.distance < toMe - 3 && Math.hypot(x - this.pos.x, z - this.pos.z) < 9) continue;
+          // A tree you can't chop yet doesn't stop you walking: a plain tap goes to the ground by it.
+          if (!this.wantMenu && RES[WILD_TREES[f.kind][0]]?.lvl > this.player.level('woodcutting')) continue;
           ent = this.entities.wildTree(f, h.instanceId, WILD_TREES[f.kind][0], x, y, z, WILD_TREES[f.kind][1]); hitDist = h.distance;
         }
       }
@@ -284,10 +303,13 @@ export class Game {
     if (this.ride) return;
     if (this.player.d.hp <= 0) return;
     const use = this.ui.useItem;
+    this.wantMenu = long;
     const { ent, ground } = this.pick(sx, sy);
     const opts = this.optionsFor(ent, ground, use);
     if (!opts.length) return;
     if (long && opts.length > 1) return this.ui.contextMenu(sx, sy, opts);
+    // Show what the tap did: a red X to attack, a speech mark to talk, a green ring to take, amber to work.
+    if (ent && !(ent.kind === 'monster' && ent.dead)) this.ui.tapMark(sx, sy, ent.kind === 'monster' ? 'attack' : ent.kind === 'npc' ? 'talk' : ent.kind === 'ground' ? 'take' : 'use');
     opts[0].run();
   }
 
@@ -992,7 +1014,7 @@ export class Game {
     this.water.position.set(Math.round(this.pos.x / 100) * 100, 0, Math.round(this.pos.z / 100) * 100);
     this.water.material.uniforms.time.value = this.time;
     this.falls.update(this.time);
-    this.wind.value = this.time;
+    this.wind.value = this.time; TREE_WIND.value = this.time;
     this.grassPlayer.value.copy(this.pos);
     this.clouds.update(dt, this.pos, !this.inCave);
     this.wisps.update(dt, this.time, this.pos, !this.inCave);

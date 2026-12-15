@@ -29,12 +29,21 @@ function tuftGeometry() {
   const pos = [], col = [];
   const r = (i) => hash(i, 7, 3);
   // Thin blades in a loose clump (the realistic look); the chunky look used nine broad ones.
-  const N = REAL ? 12 : 9;
+  const N = 9;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2 + r(i) * 1.4, lean = 0.08 + r(i + 9) * 0.22, h = (REAL ? 0.2 : 0.26) + r(i + 20) * 0.3, w = REAL ? 0.035 : 0.1;
     const rad = 0.06 + r(i + 30) * 0.22, bx = Math.cos(a) * rad, bz = Math.sin(a) * rad, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
-    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(a) * lean, h, bz + Math.sin(a) * lean);
-    if (REAL) col.push(0.8, 0.82, 0.8, 0.8, 0.82, 0.8, 1.12, 1.18, 0.98); else col.push(0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 1.3, 1.38, 1.1);
+    if (REAL) {
+      // Each blade is three slim pieces that narrow to a point, so it can bow over in the wind.
+      const hh = h * 1.25, lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
+      const B0 = [bx - px, 0, bz - pz], B1 = [bx + px, 0, bz + pz], M0 = [bx - px * 0.62 + lx * 0.3, hh * 0.5, bz - pz * 0.62 + lz * 0.3], M1 = [bx + px * 0.62 + lx * 0.3, hh * 0.5, bz + pz * 0.62 + lz * 0.3], T = [bx + lx, hh, bz + lz];
+      pos.push(...B0, ...B1, ...M0, ...B1, ...M1, ...M0, ...M0, ...M1, ...T);
+      const lo = [0.74, 0.78, 0.74], mid = [0.96, 1.02, 0.88], top = [1.16, 1.22, 0.98];
+      col.push(...lo, ...lo, ...mid, ...lo, ...mid, ...mid, ...mid, ...mid, ...top);
+    } else {
+      pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(a) * lean, h, bz + Math.sin(a) * lean);
+      col.push(0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 1.3, 1.38, 1.1);
+    }
   }
   return upNormals(geo(pos, col));
 }
@@ -103,8 +112,17 @@ export class Undergrowth {
           .replace('#include <begin_vertex>', `#include <begin_vertex>
             vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
             float pd = length(ip.xz - player.xz);
-            ${opts.solid ? '' : `float sway = sin(time * 1.6 + ip.x * 0.15 + ip.z * 0.11) * 0.1 + sin(time * 3.1 + ip.x * 0.7) * 0.035;
-            transformed.x += sway * position.y; transformed.z += sway * 0.6 * position.y;
+            ${opts.solid ? '' : `// Gusts roll across the field: blades bow over together as each one passes, then spring back and shiver.
+            float along = ip.x * 0.8 + ip.z * 0.6;
+            float gust = sin(along * 0.16 - time * 1.5) * 0.5 + 0.5; gust *= gust;
+            gust *= 0.45 + 0.55 * (sin(along * 0.031 + ip.z * 0.02 - time * 0.33) * 0.5 + 0.5);
+            float bend = position.y * position.y * 2.0;
+            float shiver = sin(time * 4.3 + ip.x * 1.7 + ip.z * 2.3) * 0.035 + sin(time * 2.1 + ip.z * 0.9) * 0.04;
+            transformed.x += (0.8 * (0.05 + 0.3 * gust) + shiver) * bend; transformed.z += (0.6 * (0.05 + 0.3 * gust) + shiver * 0.7) * bend;
+            transformed.y -= (0.05 + 0.3 * gust) * bend * 0.35;
+            #ifdef USE_COLOR
+              vColor.rgb *= 1.0 + gust * position.y * 0.45;
+            #endif
             transformed.y *= mix(0.2, 1.0, smoothstep(0.5, 1.6, pd));`}
             transformed *= 1.0 - smoothstep(reach * 0.72, reach * 0.98, pd);`);
         // Blades are lit like the ground under them from both sides, never dark from behind.

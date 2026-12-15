@@ -251,13 +251,32 @@ export function mapleGeometry(seed = 13) { return leafTree(seed, MAPLE); }
 export function poplarGeometry(seed = 17) { return leafTree(seed, POPLAR); }
 
 // Shared by every tree: fades (dithers) trees that sit between the camera and the player.
+// Wind clock shared by every tree (the game advances it each frame).
+export const WIND = { value: 0 };
 export const SEE_THROUGH = { cam: { value: new THREE.Vector3() }, target: { value: new THREE.Vector3(0, -1e5, 0) } };
 export function addSeeThrough(mat) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
-    sh.uniforms.stCam = SEE_THROUGH.cam; sh.uniforms.stTarget = SEE_THROUGH.target;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStW;')
+    sh.uniforms.stCam = SEE_THROUGH.cam; sh.uniforms.stTarget = SEE_THROUGH.target; sh.uniforms.stWind = WIND;
+    // Wind: the whole tree leans and rocks from the root, boughs bob, and the leaves at the tips flutter.
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      {
+        #ifdef USE_INSTANCING
+          vec2 wo = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+        #else
+          vec2 wo = vec2(modelMatrix[3][0], modelMatrix[3][2]);
+        #endif
+        float ph = wo.x * 0.11 + wo.y * 0.13;
+        float gust = sin(stWind * 0.9 - (wo.x * 0.8 + wo.y * 0.6) * 0.035) * 0.5 + 0.5;
+        float hgt = max(position.y, 0.0), out_ = length(position.xz);
+        float lean = hgt * hgt * 0.0011 * (0.35 + gust) + sin(stWind * 1.3 + ph) * hgt * hgt * 0.0005;
+        transformed.x += lean * 0.8 + sin(stWind * 2.6 + ph + position.y * 0.9) * out_ * 0.03 * (0.4 + gust);
+        transformed.z += lean * 0.6 + cos(stWind * 2.2 + ph * 1.3 + position.y * 1.1) * out_ * 0.025 * (0.4 + gust);
+        transformed.y += sin(stWind * 1.8 + ph + out_ * 1.6 + position.y * 0.5) * out_ * 0.035 * (0.4 + gust)
+          + sin(stWind * 5.3 + position.x * 3.1 + position.z * 2.7 + ph) * smoothstep(0.6, 2.4, out_) * 0.022;
+      }`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStW; uniform float stWind;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n wq = instanceMatrix * wq;\n#endif\n vStW = (modelMatrix * wq).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStW; uniform vec3 stCam; uniform vec3 stTarget;')
       .replace('void main() {', `void main() {

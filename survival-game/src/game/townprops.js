@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mat } from './models.js';
+import { mat, petalsGeometry, leafClumpGeometry } from './models.js';
 import { lampMat } from './buildings.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, isRoad } from '../world/heightfield.js';
@@ -55,7 +55,14 @@ const PROPS = {
     part(L, B(2.9, 0.9, 0.08), 0x7a5a36, 0, 0.5, 0.92);
     const aw = B(3.4, 0.08, 2.4); aw.rotateX(-0.22); part(L, aw, cloth, 0, 2.6, 0.1);
     const goods = [0xc8402a, 0xe8b030, 0x6a9a3a, 0xd8c8a0, 0x8a5a3a];
-    for (let i = 0; i < 5; i++) part(L, B(0.38, 0.3, 0.38), goods[Math.floor(r() * goods.length)], -1.1 + i * 0.55, 1.16, -0.2 + (i % 2) * 0.4);
+    // Wicker baskets heaped with produce, a few loaves and a hanging bunch.
+    for (let i = 0; i < 5; i++) {
+      const x = -1.1 + i * 0.55, z = -0.2 + (i % 2) * 0.4, col = goods[Math.floor(r() * goods.length)];
+      part(L, C(0.23, 0.17, 0.2, 10), 0x9a7a48, x, 1.11, z);
+      part(L, C(0.245, 0.245, 0.03, 10), 0x7a5c34, x, 1.21, z);
+      for (let k = 0; k < 6; k++) { const a = k * 1.05 + i; part(L, new THREE.SphereGeometry(0.07 + r() * 0.02, 6, 4), col, x + (k < 5 ? Math.cos(a) * 0.12 : 0), k < 5 ? 1.24 : 1.31, z + (k < 5 ? Math.sin(a) * 0.12 : 0)); }
+    }
+    const scallop = B(3.4, 0.22, 0.04); part(L, scallop, cloth, 0, 2.2, 1.27);
   },
   bench(L) {
     part(L, B(1.8, 0.1, 0.5), 0x7a5a36, 0, 0.5, 0);
@@ -89,11 +96,15 @@ const PROPS = {
     part(L, B(1.1, 0.28, 0.06), 0x9a7a4a, -0.3, 1.35, 0, 0.5);
   },
   flowers(L, r) {
-    const cols = [0xc83a4a, 0xe8c040, 0xe8e0f0, 0x9a5ac8, 0xe87a3a];
-    for (let i = 0; i < 7; i++) {
-      const x = (r() - 0.5) * 1.6, z = (r() - 0.5) * 1.6;
-      part(L, C(0.02, 0.02, 0.4, 3), 0x3a6a2a, x, 0.2, z);
-      part(L, B(0.18, 0.12, 0.18), cols[Math.floor(r() * cols.length)], x, 0.44, z);
+    // A bed of mixed flowers: leaves at the foot, thin stems, petals round a yellow eye.
+    const cols = [0xc83a4a, 0xe8c040, 0xf0ece0, 0x9a5ac8, 0xe87a3a, 0xe890b0];
+    for (let i = 0; i < 11; i++) {
+      const x = (r() - 0.5) * 1.7, z = (r() - 0.5) * 1.7, h = 0.26 + r() * 0.22, k = 1 + r() * 0.5;
+      part(L, C(0.008, 0.012, h, 4), 0x3a6a2a, x, h / 2, z);
+      part(L, leafClumpGeometry(), r() < 0.5 ? 0x3f7230 : 0x4f8236, x, 0.02, z, r() * 6);
+      const head = petalsGeometry().clone(); head.scale(k, k, k);
+      part(L, head, cols[Math.floor(r() * cols.length)], x, h, z, r() * 6);
+      part(L, new THREE.SphereGeometry(0.014 * k, 5, 4), 0xe8b020, x, h + 0.012, z);
     }
   },
 };
@@ -103,7 +114,7 @@ function garden(L, r, w, d) {
   const crop = [0x4a7a2a, 0x6a8a2a, 0x8a6a2a][Math.floor(r() * 3)];
   for (let i = 0; i < Math.floor(d / 0.9); i++) {
     part(L, B(w - 1.2, 0.22, 0.45), 0x5a4030, 0, 0.11, -d / 2 + 0.8 + i * 0.9, 0, { rough: 1 });
-    for (let j = 0; j < Math.floor((w - 1.4) / 0.7); j++) part(L, B(0.32, 0.35, 0.32), crop, -w / 2 + 1 + j * 0.7, 0.38, -d / 2 + 0.8 + i * 0.9);
+    for (let j = 0; j < Math.floor((w - 1.4) / 0.7); j++) { const g = leafClumpGeometry().clone(); g.scale(1.9, 2.4, 1.9); part(L, g, crop, -w / 2 + 1 + j * 0.7, 0.24, -d / 2 + 0.8 + i * 0.9, (i * 7 + j * 3) % 6); }
   }
   fence(L, w, d);
 }

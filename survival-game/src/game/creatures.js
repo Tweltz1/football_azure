@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mat } from './models.js';
 import { Character } from './character.js';
+import { REAL } from '../config.js';
+import { realAnimal } from './animals.js';
 
 // Chunky animal + monster models with a tiny walk cycle.
 // Every part is a faceted lump (a box pulled most of the way toward an egg shape, flat shaded) so
@@ -38,6 +40,7 @@ export function creatureModel(def) {
     const ch = new Character({ seed: def.name + Math.random(), body: 'man', skin: def.skin ?? 0x6f9a3a, shirt: c, pants: 0x4a3a22, boots: 0x2a2018, hairOn: false, beard: false, hat: def.hat || 'none', hatColor: def.hatColor ?? 0x7a2a1a, ears: true, tall: 0.62 * big, build: 1.0 * big, headScale: 1.5 });
     return { root: ch.root, character: ch, height: 1.45 * big, speed: def.speed };
   }
+  if (REAL) { const m = realAnimal(def); if (m) return m; }
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const legs = [];
   const quad = (len, wid, hgt, legH, head) => {
@@ -194,7 +197,21 @@ export function animateCreature(model, state, t) {
   const root = model.root;
   if (root?.userData.wings) for (const w of root.userData.wings) w.g.rotation.z = w.s * (Math.sin(t * (moving || state === 'attack' ? 4 : 1.2)) * (moving || state === 'attack' ? 0.5 : 0.12) + 0.15);
   if (root?.userData.float && state !== 'dead') root.userData.float.position.y = Math.sin(t * 2.2) * 0.25;
-  model.legs?.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 9 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.5 : 0; });
+  const gait = t * 9 * (model.pace || 1);
+  model.legs?.forEach((l, i) => {
+    const ph = gait + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0);
+    l.rotation.x = moving ? Math.sin(ph) * 0.5 : 0;
+    // The knee or hock folds while the leg swings forward, so feet lift instead of sliding.
+    const k = model.knees?.[i]; if (k) k.rotation.x = moving ? Math.max(0, -Math.cos(ph)) * 0.9 * k.userData.fold : 0;
+  });
+  if (model.head) {
+    // Standing animals look about and, if they are grazers, lower their heads to feed now and then.
+    const s = model.seed || 0, g = Math.sin(t * 0.21 + s), down = model.graze && state === 'idle' ? Math.min(1, Math.max(0, (g - 0.2) * 4)) : 0;
+    model.grazeK = (model.grazeK || 0) + (down - (model.grazeK || 0)) * 0.06;
+    model.head.rotation.x = model.grazeK * model.graze + (moving ? Math.sin(gait * 2) * 0.035 : Math.sin(t * 0.9 + s) * 0.03) + (state === 'attack' ? Math.max(0, Math.sin(t * 6)) * 0.35 : 0);
+    model.head.rotation.y = state === 'idle' ? Math.sin(t * 0.37 + s * 2) * 0.35 * (1 - model.grazeK) : 0;
+  }
+  if (model.tail) { const s = model.seed || 0; model.tail.rotation.y = Math.sin(t * (moving ? 5 : 2.2) + s) * (Math.sin(t * 0.5 + s) > 0.3 || moving ? 0.3 : 0.05); }
   if (model.body) {
     model.body.position.y = moving ? Math.abs(Math.sin(t * 9)) * 0.05 : 0;
     model.body.rotation.x = state === 'attack' ? Math.max(0, Math.sin(t * 6)) * -0.25 : 0;
