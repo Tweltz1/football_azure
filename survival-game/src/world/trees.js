@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makePaintTexture } from './textures.js';
 import { height, slope, lakeR, SPOTS } from './heightfield.js';
 import { rand, noise, fbm } from './noise.js';
 
@@ -209,7 +210,29 @@ export function addSeeThrough(mat) {
 let _treeMat = null, _atlas = null;
 export function treeAtlas() { return (_atlas ||= makeAtlas()); }
 export function treeMaterial() {
-  return (_treeMat ||= addSeeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, map: treeAtlas(), alphaTest: 0.45, side: THREE.DoubleSide })));
+  if (_treeMat) return _treeMat;
+  const m = addSeeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, map: treeAtlas(), alphaTest: 0.45, side: THREE.DoubleSide }));
+  // Painted detail: leaf and needle dabs on the green parts, long streaks on the bark.
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    sh.uniforms.paintMap = { value: makePaintTexture() };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D paintMap;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 side = vec2(vStW.x + vStW.z * 0.73, vStW.y);
+          float green = step(diffuseColor.r * 1.08, diffuseColor.g);
+          float leafT = texture2D(paintMap, side * 0.13).r, barkT = texture2D(paintMap, side * vec2(0.5, 0.1)).g;
+          float big = texture2D(paintMap, side * 0.035 + 0.21).r;
+          // Foliage hangs in ragged layers: dark under each row, lighter at its tips, broken up by the dabs.
+          float row = fract(vStW.y * 1.25 + (leafT - 0.5) * 0.9 + (vStW.x + vStW.z) * 0.11);
+          float layer = mix(0.62, 1.16, smoothstep(0.0, 0.45, row));
+          float lf = leafT * 0.5 + big * 0.5;
+          diffuseColor.rgb *= mix(0.35 + 1.3 * barkT, layer * (0.55 + 0.9 * lf), green);
+        }`);
+  };
+  m.customProgramCacheKey = () => 'seethrough-paint';
+  return (_treeMat = m);
 }
 
 export function deadGeometry(seed = 5) {

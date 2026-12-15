@@ -867,7 +867,7 @@ export class Game {
   onRoad(x = this.pos.x, z = this.pos.z) { return isRoad(x, z); }
 
   ghostBlockers() {
-    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['props', 'dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay']));
+    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['props', 'dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay', 'footprints']));
     if ((this.ghostAt || 0) > this.time) return;
     this.ghostAt = this.time + 0.15;
     if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.1, depthWrite: false }); this.ghosts = new Set(); }

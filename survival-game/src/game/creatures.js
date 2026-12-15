@@ -29,8 +29,14 @@ const B = (g, w, h, d, c, p, opts) => { const m = new THREE.Mesh(lump(w, h, d), 
 export function creatureModel(def) {
   const c = def.color;
   if (def.look === 'human' || def.look === 'knight') {
-    const ch = new Character({ seed: def.name + Math.random(), shirt: c, pants: def.look === 'knight' ? 0x2a2220 : 0x3a3028, hair: 0x2a1a10, skin: def.look === 'knight' ? 0x3a3434 : 0xd8a882 });
+    const ch = new Character({ seed: def.name + Math.random(), shirt: c, pants: def.look === 'knight' ? 0x2a2220 : 0x3a3028, hair: 0x2a1a10, skin: def.look === 'knight' ? 0x3a3434 : 0xd8a882, hat: def.hat || 'none', hatColor: def.hatColor ?? 0x2a2420 });
     return { root: ch.root, character: ch, height: 2.1, speed: def.speed };
+  }
+  if (def.look === 'brambling') {
+    // Bramblings: short, wiry, green-skinned folk with big pointed ears. Our own little raiders.
+    const big = def.boss ? 1.25 : 1;
+    const ch = new Character({ seed: def.name + Math.random(), body: 'man', skin: def.skin ?? 0x6f9a3a, shirt: c, pants: 0x4a3a22, boots: 0x2a2018, hairOn: false, beard: false, hat: def.hat || 'none', hatColor: def.hatColor ?? 0x7a2a1a, ears: true, tall: 0.62 * big, build: 1.0 * big, headScale: 1.5 });
+    return { root: ch.root, character: ch, height: 1.45 * big, speed: def.speed };
   }
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const legs = [];

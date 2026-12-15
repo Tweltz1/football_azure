@@ -110,7 +110,7 @@ export class Character {
     this.anim = new Animator(this.bones, { hipsY: this.bones.hips.position.y });
     if (old) { this.anim.state = old.state; this.anim.t = old.t; }
     this.hairMat = (this.mats.hair ||= new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85, flatShading: true }));
-    this.hairNow = null; this.hatNow = null; this.hatMesh = null; this.hairMeshes = [];
+    this.hairNow = null; this.hatNow = null; this.hatMesh = null; this.earMeshes = null; this.furMeshes = null; this.hairMeshes = [];
     if (this.gear) this.setGear(this.gear);
   }
 
@@ -127,6 +127,22 @@ export class Character {
         this.bones.head.add(m); this.hairMeshes.push(m);
       }
       this.hairNow = key;
+    }
+    if (L.ears && !this.earMeshes) {
+      // Long pointed ears that stick out sideways.
+      this.earMeshes = [-1, 1].map((sx) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), this.mats.skin); e.position.set(sx * 0.17, 0.17, -0.01); e.rotation.z = -sx * 1.15; e.scale.z = 0.45; e.castShadow = true; this.bones.head.add(e); return e; });
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 4), this.mats.skin); nose.position.set(0, 0.13, 0.15); nose.rotation.x = Math.PI / 2; this.bones.head.add(nose); this.earMeshes.push(nose);
+    }
+    if (L.fur && !this.furMeshes) {
+      // A shaggy coat: a tall domed crown, a ruff over the shoulders and tufts on the forearms.
+      const F = (geo, bone, pos, sc) => { const m = new THREE.Mesh(geo, this.hairMat); m.position.set(...pos); m.scale.set(...sc); m.castShadow = true; this.bones[bone].add(m); return m; };
+      this.furMeshes = [
+        F(new THREE.ConeGeometry(0.15, 0.3, 6), 'head', [0, 0.3, -0.03], [1, 1, 1.1]),
+        F(new THREE.IcosahedronGeometry(0.15, 0), 'head', [0, 0.16, -0.07], [1.05, 1.15, 1.0]),
+        F(new THREE.IcosahedronGeometry(0.24, 0), 'chest', [0, 0.16, -0.02], [1.35, 0.8, 1.05]),
+        F(new THREE.ConeGeometry(0.075, 0.24, 5), 'foreArmL', [0, -0.14, -0.03], [1, 1, 1]),
+        F(new THREE.ConeGeometry(0.075, 0.24, 5), 'foreArmR', [0, -0.14, -0.03], [1, 1, 1]),
+      ];
     }
     const hat = this.gear?.head ? 'none' : (L.hat || 'none'), hk = hat + (L.hatColor || 0);
     if (hk !== this.hatNow) {
@@ -152,10 +168,10 @@ export class Character {
     this.mats.lip?.color.setHex(new THREE.Color(L.skin).multiplyScalar(0.6).getHex());
     // A touch stockier with a larger head, so people read clearly from the far camera.
     this.model.scale.set((L.build || 1) * 1.12, L.tall || 1, (L.build || 1) * 1.12);
-    this.bones.head?.scale.setScalar(1.16);
+    this.bones.head?.scale.setScalar(L.headScale || 1.16);
     // Chunky, broad-shouldered figures: thick limbs, wide chest, big hands and feet.
     const B = this.bones, w = L.body === 'woman' ? 0.9 : 1;
-    for (const k of ['upperArmL', 'upperArmR']) B[k]?.scale.set(1 + 0.34 * w, 1, 1 + 0.34 * w);
+    for (const k of ['upperArmL', 'upperArmR']) B[k]?.scale.set(1 + 0.34 * w, L.fur ? 1.16 : 1, 1 + 0.34 * w);
     for (const k of ['thighL', 'thighR']) B[k]?.scale.set(1 + 0.24 * w, 1, 1 + 0.24 * w);
     for (const k of ['clavL', 'clavR']) B[k]?.scale.set(1 + 0.1 * w, 1.12, 1.12);
     for (const k of ['handL', 'handR']) B[k]?.scale.setScalar(1.12);
