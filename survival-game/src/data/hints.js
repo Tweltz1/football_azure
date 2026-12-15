@@ -27,6 +27,7 @@ export const ITEM_HINTS = {
   flour: ['Flour is ground wheat. Find a wheat field, then find a mill.'],
   water_jug: [['jug', 'You need something to carry water in. A general stall will have it.'], 'An empty jug fills at any well.'],
   bread: [['flour', null], ['water_jug', null], 'Flour and water make dough. Dough wants a range or a fire.'],
+  berry_pie: [['flour', null], ['berries', 'A pie wants a few handfuls of berries. Bushes grow at the edges of woods.'], 'Flour and berries make a pie, if your cooking is good enough. Bakers sell pies too, for the impatient.'],
   herbs: ['Mountain herbs grow in small green tufts on high ground, well above the valley.'],
   bog_lily: ['Bog lilies float on the still pools of the fen, away from the paths.'],
   sea_salt: ['Salt is scraped from pans by the sea. One of the islands off the south coast is known for it.'],

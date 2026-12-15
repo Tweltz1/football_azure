@@ -159,7 +159,7 @@ const prng = (seed) => { let s = seed * 9301 + 49297; return () => ((s = (s * 93
 // fir is a full, even cone. Boughs vary in length and some are missing, so no two rings match.
 // Height is 1 unit; instances scale it up. Normals point out from the crown so it lights softly.
 export function pineGeometry(seed = 1, whorls = 9, perWhorl = 5, o = {}) {
-  const { start = 0.2, reach = 0.27, droop = 0.25, tint = 0xffffff, bark = 0x6a5848, taper = 0.95, trunk = 0.016, gaps = 0.12, lift = 0.35 } = o;
+  const { start = 0.2, reach = 0.27, droop = 0.25, tint = 0xffffff, bark = 0x6a5848, taper = 0.95, trunk = 0.016, gaps = 0.12, lift = 0.35, snow = false } = o;
   const r = prng(seed), b = new Builder(), T = (k) => rgb(tint, k);
   b.limb([0, -0.02, 0], [0, 0.5, 0], trunk, trunk * 0.62, rgb(bark), 7);
   b.limb([0, 0.5, 0], [0, 0.98, 0], trunk * 0.62, 0.003, rgb(bark), 6);
@@ -182,6 +182,8 @@ export function pineGeometry(seed = 1, whorls = 9, perWhorl = 5, o = {}) {
       const along2 = along.clone(); along2.y += lift;
       const across2 = new THREE.Vector3().crossVectors(along2, across).normalize();
       b.card([0, y + 0.01, 0], along2, across2, L * 0.9, L * 0.7, ATLAS.needle, crownN, T(dark), T(lite));
+      // snow lying along the top of the bough
+      if (snow) { const e = [along.x * L * 0.85, y + along.y * L * 0.85 + 0.012, along.z * L * 0.85]; b.limb([0, y + 0.014, 0], e, 0.018, 0.006, rgb(0xf4f8ff, 1.15), 5, ATLAS.white); }
     }
   }
   // a leader spike at the top
@@ -193,6 +195,9 @@ const SPRUCE = { start: 0.1, reach: 0.17, droop: 0.42, tint: 0xb4d4d2, bark: 0x5
 const FIR = { start: 0.12, reach: 0.24, droop: 0.12, tint: 0xd8f0b8, bark: 0x77695c, taper: 1.15, gaps: 0.04, lift: 0.45, trunk: 0.02 };
 const PINE = { start: 0.34, reach: 0.25, droop: 0.12, tint: 0xf0e8c0, bark: 0x8a5a40, taper: 0.55, gaps: 0.25, trunk: 0.02 };
 export function spruceGeometry(seed = 6, whorls = 12, per = 5) { return pineGeometry(seed, whorls, per, SPRUCE); }
+// Frosthelm conifers carry snow on every bough.
+export function snowSpruceGeometry(seed = 6, whorls = 12, per = 5) { return pineGeometry(seed, whorls, per, { ...SPRUCE, tint: 0xa8c4c8, snow: true }); }
+export function snowFirGeometry(seed = 8, whorls = 10, per = 6) { return pineGeometry(seed, whorls, per, { ...FIR, tint: 0xb8d0b0, snow: true }); }
 export function firGeometry(seed = 8, whorls = 10, per = 6) { return pineGeometry(seed, whorls, per, FIR); }
 // The marked pine groves keep the classic full shape; wild pines are the tall, open, red-barked kind.
 export function scotsPineGeometry(seed = 2, whorls = 7, per = 5) { return pineGeometry(seed, whorls, per, PINE); }
@@ -347,6 +352,27 @@ export function bushGeometry(color = 0xffffff, seed = 4) {
 }
 
 // Far-off pine: same look with far fewer sprays.
+// Palm: a slender ringed trunk that leans and curves, with a head of long drooping fronds.
+export function palmGeometry(seed = 21) {
+  const r = prng(seed), b = new Builder(), lean = 0.08 + r() * 0.1;
+  let p = [0, -0.02, 0];
+  for (let i = 1; i <= 6; i++) { const t = i / 6, q = [lean * t * t, t * 0.86, 0]; b.limb(p, q, 0.026 - t * 0.008, 0.024 - t * 0.008, rgb(0x8a7a60), 7); p = q; }
+  const top = p, nrm = (P) => new THREE.Vector3(P.x - top[0], 0.6, P.z - top[2]).normalize();
+  for (let k = 0; k < 11; k++) {
+    const a = k / 11 * Math.PI * 2 + r() * 0.4, up = 0.25 - (k % 3) * 0.2, L = 0.22 + r() * 0.08;
+    const d1 = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize(), across = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    const mid = [top[0] + d1.x * L, top[1] + d1.y * L, top[2] + d1.z * L];
+    b.card(top, d1, across, L, 0.11, ATLAS.leaf, nrm, rgb([0.9, 1.25, 0.6], 0.8), rgb([0.9, 1.25, 0.6], 1.1));
+    const d2 = new THREE.Vector3(Math.cos(a), up - 0.9, Math.sin(a)).normalize();
+    b.card(mid, d2, across, L * 0.8, 0.09, ATLAS.leaf, nrm, rgb([0.9, 1.25, 0.6], 1.0), rgb([0.9, 1.25, 0.6], 1.2));
+  }
+  for (let i = 0; i < 4; i++) b.blob([top[0] + Math.cos(i * 1.6) * 0.025, top[1] - 0.035, top[2] + Math.sin(i * 1.6) * 0.025], 0.03, new THREE.Vector3(Math.cos(i * 1.6), 0, Math.sin(i * 1.6)), new THREE.Vector3(0, 1, 0), ATLAS.bark, nrm, rgb(0x6a5030));
+  return b.geometry();
+}
+// Jungle giant: a tall straight trunk and a wide, flat, dark crown.
+const JUNGLE = { trunkH: 0.58, crown: [0, 0.8, 0], R: 0.44, squash: 0.42, clusters: 44, size: 0.3, leaf: [0.75, 1.2, 0.55], trunkR: 0.05, bark: 0x8a7a66, lobes: 6, limbs: 7 };
+export function jungleGeometry(seed = 23) { return leafTree(seed, JUNGLE); }
+
 export function farPineGeometry() { return pineGeometry(1, 6, 4); }
 
 const few = (o, clusters, size) => ({ ...o, clusters, size, limbs: 2 });
@@ -360,12 +386,16 @@ export const FLORA = {
   poplar: { geo: () => poplarGeometry(17), far: () => leafTree(17, few(POPLAR, 12, 0.22)), size: [13, 21] },
   dead: { geo: deadGeometry, far: deadGeometry, size: [5, 9] },
   willow: { geo: willowGeometry, far: willowGeometry, size: [7, 11] },
+  snowspruce: { geo: () => snowSpruceGeometry(6), far: () => snowSpruceGeometry(6, 7, 4), size: [11, 22] },
+  snowfir: { geo: () => snowFirGeometry(8), far: () => snowFirGeometry(8, 6, 4), size: [9, 18] },
+  palm: { geo: () => palmGeometry(21), far: () => palmGeometry(21), size: [9, 15] },
+  jungle: { geo: () => jungleGeometry(23), far: () => leafTree(23, few(JUNGLE, 16, 0.36)), size: [16, 26] },
   cactus: { geo: cactusGeometry, far: cactusGeometry, size: [2.5, 5] },
   bush: { geo: () => bushGeometry(), far: () => bushGeometry(), size: [1.2, 2.4] },
   scrub: { geo: () => bushGeometry(0x8a7a4a), far: () => bushGeometry(0x8a7a4a), size: [0.8, 1.6] },
 };
 // Every kind that counts as a tree (for forest shading, chopping and shade).
-export const TREE_KINDS = new Set(['pine', 'spruce', 'fir', 'oak', 'birch', 'maple', 'poplar', 'willow']);
+export const TREE_KINDS = new Set(['pine', 'spruce', 'fir', 'oak', 'birch', 'maple', 'poplar', 'willow', 'snowspruce', 'snowfir', 'palm', 'jungle']);
 
 // Forest scattered over the valley (scenery only: the trees you can chop are separate).
 export function buildForest({ avoid = [] } = {}) {

@@ -36,7 +36,7 @@ import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOpti
 
 // Forest tree kind -> [what chopping it gives, the name shown]. Spruce and fir are softwood like pine;
 // birch and poplar chop like oak.
-const WILD_TREES = { pine: ['pine', 'Pine'], spruce: ['pine', 'Spruce'], fir: ['pine', 'Fir'], oak: ['oak', 'Oak'], birch: ['oak', 'Birch'], poplar: ['oak', 'Poplar'], maple: ['maple', 'Maple'], willow: ['willow', 'Willow'] };
+const WILD_TREES = { pine: ['pine', 'Pine'], spruce: ['pine', 'Spruce'], fir: ['pine', 'Fir'], oak: ['oak', 'Oak'], birch: ['oak', 'Birch'], poplar: ['oak', 'Poplar'], maple: ['maple', 'Maple'], willow: ['willow', 'Willow'], snowspruce: ['pine', 'Spruce'], snowfir: ['pine', 'Fir'], palm: ['oak', 'Palm'], jungle: ['maple', 'Jungle tree'] };
 const TICK = 0.6;
 const WALK = 3.4, RUN = 6.2;
 
@@ -809,7 +809,7 @@ export class Game {
     const d = Math.hypot(m.x - this.pos.x, m.z - this.pos.z);
     const alive = this.player.d.hp > 0;
     // Roads are safe: nothing picks a fight with a traveller who keeps to the road.
-    if (!m.target && m.def.aggro && alive && d < 7 && this.player.combat < m.def.level * 2 + 2 && Math.hypot(m.x - m.home.x, m.z - m.home.z) < 30 && !isRoad(this.pos.x, this.pos.z)
+    if (!m.target && m.def.aggro && alive && d < (m.def.aggroR || 7) && this.player.combat < m.def.level * 2 + 2 && Math.hypot(m.x - m.home.x, m.z - m.home.z) < 30 && !isRoad(this.pos.x, this.pos.z)
       // New adventurers are only set upon by one creature at a time; the rest of the pack hangs back.
       && !(this.player.combat < 20 && this.entities.list.some((o) => o !== m && o.kind === 'monster' && o.target && !o.dead))) {
       m.target = this;

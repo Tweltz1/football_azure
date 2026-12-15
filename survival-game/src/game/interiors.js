@@ -41,28 +41,48 @@ class Kit {
 const GLOW = { emissive: 1.6 }, FIRE = { emissive: 2.6 }, DAY = { emissive: 1.1 }, METAL = { metal: 0.7, rough: 0.4 }, GOLD = { metal: 0.85, rough: 0.3 };
 
 // ---------- the room itself ----------
+// How rooms look in each town (data/towns.js room styles) and in each castle (keep styles).
+// stone: flagstone floor and stone walls; otherwise floorboards and plaster above a wainscot.
+const ROOM_PAL = {
+  wood: { floor: [0x74532f, 0x6a4a2a, 0x7c5a34, 0x664626], low: DARK, high: 0x8a6a46, trim: WOOD, post: DARK, wallKind: undefined },
+  timber: {},
+  stone: { stone: true },
+  white: { floor: [0x9a7a52, 0x8a6a44, 0xa48458, 0x92724c], low: 0x2a5a8a, high: 0xf0ece4, trim: 0x2a4a6a, post: 0x3a4a5a },
+  reed: { floor: [0x4a3a26, 0x55432c, 0x3e3020, 0x4e3c28], low: 0x3e3020, high: 0x9a8a58, trim: 0x3a4a2a, post: 0x2e2418 },
+  adobe: { stone: true, flags: [0xc8a878, 0xb89868, 0xd0b080], base: 0x8a6a48, low: 0xa8623a, high: 0xd8b088, band: 0x2a8a8a, pier: 0xc8a070, line: 0xc09a70 },
+  basalt: { stone: true, flags: [0x4a4644, 0x524e4a, 0x44403e], base: 0x2a2624, low: 0x3a3634, high: 0x55504a, band: 0x7a3a1a, pier: 0x48443f, line: 0x4a4642 },
+  // castles
+  hold: { stone: true, flags: [0x5e5a54, 0x66625b, 0x58544e], base: 0x3a3632, low: 0x4e4a44, high: 0x6e6a62, band: 0x8a4a1a, pier: 0x5a5650, line: 0x5e5a52 },
+  sea: { stone: true, flags: [0xd8d2c4, 0x2a5a8a, 0xe4dfd2], base: 0x9a958a, low: 0x2a5a8a, high: 0xf0ece4, band: 0x2a4a6a, pier: 0xe0dbd0, line: 0xd8d2c8 },
+  sand: { stone: true, flags: [0xd0b080, 0x2a8a8a, 0xc8a878], base: 0x8a6a48, low: 0xa8623a, high: 0xd8b890, band: 0x2a8a8a, pier: 0xc8a070, line: 0xc4a274 },
+};
 function shell(K, R, { H = 3.6, stone = false } = {}) {
   const { w: W, d: D } = R, rnd = mulberry32(R.id.length * 97 + W * 13 + Math.abs(R.x));
+  const P = ROOM_PAL[R.style] || {}; stone = stone || !!P.stone;
+  if (R.style === 'reed' && R.kind === 'hall') stone = false;
   if (stone) {
     // flagstones
-    for (let i = 0; i < W / 1.5; i++) for (let j = 0; j < D / 1.5; j++) K.box(1.46, 0.08, 1.46, [0x7e7a72, 0x878378, 0x747068][(i * 7 + j * 3 + ((i * j) % 2)) % 3], [-W / 2 + 0.75 + i * 1.5, -0.01, -D / 2 + 0.75 + j * 1.5], { kind: 'stone' });
-    K.box(W, 0.06, D, 0x4a4640, [0, -0.04, 0]);
+    const F = P.flags || [0x7e7a72, 0x878378, 0x747068];
+    for (let i = 0; i < W / 1.5; i++) for (let j = 0; j < D / 1.5; j++) K.box(1.46, 0.08, 1.46, F[(i * 7 + j * 3 + ((i * j) % 2)) % 3], [-W / 2 + 0.75 + i * 1.5, -0.01, -D / 2 + 0.75 + j * 1.5], { kind: 'stone' });
+    K.box(W, 0.06, D, P.base ?? 0x4a4640, [0, -0.04, 0]);
   } else {
     // floorboards of uneven shades, running across the room
-    for (let j = 0; j < D / 0.42; j++) K.box(W, 0.08, 0.4, [0x74532f, 0x6a4a2a, 0x7c5a34, 0x664626][Math.floor(rnd() * 4)], [0, -0.01, -D / 2 + 0.21 + j * 0.42]);
+    const F = P.floor || [0x74532f, 0x6a4a2a, 0x7c5a34, 0x664626];
+    for (let j = 0; j < D / 0.42; j++) K.box(W, 0.08, 0.4, F[Math.floor(rnd() * 4)], [0, -0.01, -D / 2 + 0.21 + j * 0.42]);
     K.box(W, 0.06, D, 0x553a20, [0, -0.04, 0]);
   }
-  const low = stone ? STONE_D : DARK, high = stone ? STONE : PLASTER, lowH = stone ? 0.5 : 1.15;
+  const low = P.low ?? (stone ? STONE_D : DARK), high = P.high ?? (stone ? STONE : PLASTER), lowH = stone ? 0.5 : 1.15;
+  const band = P.band ?? (stone ? 0x55524a : WOOD), top = P.band ?? (stone ? 0x55524a : DARK), pier = P.post ?? P.pier ?? (stone ? 0x77736a : DARK), line = P.line ?? 0x6e6a62;
   for (const [len, pos, ry] of [[W, [0, 0, -D / 2], 0], [W, [0, 0, D / 2], Math.PI], [D, [-W / 2, 0, 0], Math.PI / 2], [D, [W / 2, 0, 0], -Math.PI / 2]]) {
     const inx = Math.sin(ry), inz = Math.cos(ry), at = (off, y, t) => [pos[0] + inx * off + Math.cos(ry) * t, y, pos[2] + inz * off - Math.sin(ry) * t];
     K.panel(len, lowH, low, at(0, lowH / 2, 0), ry, stone ? { kind: 'stone' } : undefined);
     K.panel(len, H - lowH, high, at(0, lowH + (H - lowH) / 2, 0), ry, { kind: 'stone' });
-    K.panel(len, 0.14, stone ? 0x55524a : WOOD, at(0.012, lowH, 0), ry);
-    K.panel(len, 0.3, stone ? 0x55524a : DARK, at(0.012, H - 0.15, 0), ry);
+    K.panel(len, 0.14, P.trim ?? band, at(0.012, lowH, 0), ry);
+    K.panel(len, 0.3, P.trim ?? top, at(0.012, H - 0.15, 0), ry);
     // posts (or stone piers) spaced along the wall
     const n = Math.max(2, Math.round(len / 3.2));
-    for (let i = 0; i <= n; i++) K.panel(stone ? 0.5 : 0.24, H, stone ? 0x77736a : DARK, at(0.014, H / 2, -len / 2 + (i / n) * len + (i === 0 ? 0.12 : i === n ? -0.12 : 0)), ry, stone ? { kind: 'stone' } : undefined);
-    if (stone) for (let y = lowH + 0.6; y < H - 0.4; y += 0.6) K.panel(len, 0.03, 0x6e6a62, at(0.008, y, 0), ry);
+    for (let i = 0; i <= n; i++) K.panel(stone ? 0.5 : 0.24, H, pier, at(0.014, H / 2, -len / 2 + (i / n) * len + (i === 0 ? 0.12 : i === n ? -0.12 : 0)), ry, stone ? { kind: 'stone' } : undefined);
+    if (stone) for (let y = lowH + 0.6; y < H - 0.4; y += 0.6) K.panel(len, 0.03, line, at(0.008, y, 0), ry);
   }
   // the dark around the room
   const dark = new THREE.Mesh(new THREE.BoxGeometry(W + 60, 40, D + 60), new THREE.MeshBasicMaterial({ color: 0x0b0a09, side: THREE.BackSide, fog: false }));
@@ -298,23 +318,60 @@ function shop(K, R) {
   chandelier(K, 0, 2.8, 1.2, 0.6, H);
   return { light: [0, 2.9, 0.8], warm: 0xffd0a0 };
 }
+// Colours and keepsakes of each castle's great hall.
+const HALLS = {
+  stone: { rug: RED, ban: [0x2a4a8a, RED], seat: [RED, 0x2a4a8a], step: [0x77736a, 0x8a857c], light: 0xffd8a8, stands: ['steel', 'starmetal'] },
+  hold: { rug: 0x6a3a1a, ban: [0xd0702a, 0x2a2a2a], seat: [0xd0702a], step: [0x55524c, 0x66625a], light: 0xffb878, stands: ['iron', 'duskite'] },
+  sea: { rug: 0x2a4a6a, ban: [0x2a5a8a, 0xf4f0e8], seat: [0x2a5a8a], step: [0xc8c2b4, 0xd8d2c4], light: 0xfff0d8, stands: ['steel', 'bronze'] },
+  reed: { rug: 0x3a5a2a, ban: [0x3a5a2a, 0x8a7a48], seat: [0x4a6a2a], step: [0x4a3a26, 0x5a4a30], light: 0xd8f0b8, stands: ['iron', 'bronze'] },
+  sand: { rug: 0xa83a2a, ban: [0xc8623a, 0x2a8a8a], seat: [0x2a8a8a, 0xc8623a], step: [0xb89868, 0xc8a878], light: 0xffe0b0, stands: ['bronze', 'emberite'] },
+};
 function hall(K, R) {
-  const { w: W, d: D } = R, H = 6.2; shell(K, R, { H, stone: true });
-  // carpet from the gate to the dais, and the dais with both thrones
-  rug(K, 0, 1.2, 2.6, D - 5.5, RED);
-  K.box(10, 0.22, 4.6, 0x77736a, [0, 0.11, -D / 2 + 2.3], { kind: 'stone' }); K.box(7.6, 0.22, 3.4, 0x8a857c, [0, 0.33, -D / 2 + 1.7], { kind: 'stone' }); K.box(7.2, 0.03, 3.0, RED, [0, 0.455, -D / 2 + 1.7]);
-  const dais = new Kit(); throne(dais, -1.4, 0, RED); throne(dais, 1.4, 0, 0x2a4a8a); const dg = dais.done(); dg.position.set(0, 0.44, -D / 2 + 1.25); K.extra.push(dg);
+  const { w: W, d: D } = R, H = 6.2, S = HALLS[R.style] || HALLS.stone, reed = R.style === 'reed'; shell(K, R, { H, stone: true });
+  // carpet from the gate to the dais, and the dais with the thrones
+  rug(K, 0, 1.2, 2.6, D - 5.5, S.rug);
+  K.box(10, 0.22, 4.6, S.step[0], [0, 0.11, -D / 2 + 2.3], { kind: 'stone' }); K.box(7.6, 0.22, 3.4, S.step[1], [0, 0.33, -D / 2 + 1.7], { kind: 'stone' }); K.box(7.2, 0.03, 3.0, S.rug, [0, 0.455, -D / 2 + 1.7]);
+  const dais = new Kit(), seats = (R.thrones || 2) > 1 ? [-1.4, 1.4] : [0];
+  seats.forEach((x, i) => throne(dais, x, 0, S.seat[i % S.seat.length])); const dg = dais.done(); dg.position.set(0, 0.44, -D / 2 + 1.25); K.extra.push(dg);
   K.rect(0, -D / 2 + 1.0, 8, 1.9);
-  banner(K, R, 'back', 0, 0x2a4a8a, H, BRASS, 3.6); banner(K, R, 'back', -3.4, RED, H); banner(K, R, 'back', 3.4, RED, H);
-  for (const t of [-5, 0, 5]) { banner(K, R, 'left', t + 1.6, t ? RED : 0x2a4a8a, H); banner(K, R, 'right', t + 1.6, t ? RED : 0x2a4a8a, H); windowOn(K, R, 'left', t - 0.4, 3.4, 1.0, 2.4); windowOn(K, R, 'right', t - 0.4, 3.4, 1.0, 2.4); }
-  for (const z of [-4.5, -0.5, 3.5, 7.5]) for (const x of [-5.2, 5.2]) pillar(K, x, z, H);
+  banner(K, R, 'back', 0, S.ban[0], H, BRASS, 3.6); banner(K, R, 'back', -3.4, S.ban[1], H); banner(K, R, 'back', 3.4, S.ban[1], H);
+  for (const t of [-5, 0, 5]) { banner(K, R, 'left', t + 1.6, t ? S.ban[1] : S.ban[0], H); banner(K, R, 'right', t + 1.6, t ? S.ban[1] : S.ban[0], H); windowOn(K, R, 'left', t - 0.4, 3.4, 1.0, 2.4); windowOn(K, R, 'right', t - 0.4, 3.4, 1.0, 2.4); }
+  for (const z of [-4.5, -0.5, 3.5, 7.5]) for (const x of [-5.2, 5.2]) {
+    if (!reed) { pillar(K, x, z, H); continue; }
+    // carved timber posts wound with reed rope
+    K.soft(x, z, 0.4); K.cyl(0.3, 0.34, H, 0x4a3a26, [x, H / 2, z], undefined, 8); for (let y = 0.6; y < H - 0.5; y += 0.9) K.cyl(0.33, 0.33, 0.14, 0x8a7a48, [x, y, z], undefined, 8);
+  }
   for (const [x, z] of [[-3, -D / 2 + 5.2], [3, -D / 2 + 5.2], [-2.2, D / 2 - 1.6], [2.2, D / 2 - 1.6]]) brazier(K, x, z);
   for (const x of [-9.4, 9.4]) { longTable(K, x, 3.2, 7, Math.PI / 2); for (let i = 0; i < 3; i++) candle(K, x, 0.84, 0.8 + i * 2.4); }
-  armourStand(K, W / 2 - 1.5, -D / 2 + 1.6, 'steel', -0.5); armourStand(K, W / 2 - 3.3, -D / 2 + 1.2, 'starmetal', -0.2);
-  for (const z of [-3, 5]) chandelier(K, 0, 4.6, z, 1.3, H);
+  armourStand(K, W / 2 - 1.5, -D / 2 + 1.6, S.stands[0], -0.5); armourStand(K, W / 2 - 3.3, -D / 2 + 1.2, S.stands[1], -0.2);
+  if (R.style === 'hold') {
+    // the forge pit that never goes out, and an anvil beside it
+    K.cyl(1.3, 1.4, 0.5, 0x4a4640, [-7.2, 0.25, -3.2], { kind: 'stone' }, 12); K.ball(1.0, 0xff6a1a, [-7.2, 0.5, -3.2], FIRE, [1, 0.25, 1]); K.ring(-7.2, -3.2, 1.5);
+    K.box(0.5, 0.55, 0.4, 0x3a3a3e, [-7.4, 0.28, -0.8], METAL); K.box(1.0, 0.3, 0.42, 0x3a3a3e, [-7.4, 0.7, -0.8], METAL); K.soft(-7.4, -0.8, 0.6);
+    for (let i = 0; i < 4; i++) { K.cyl(0.025, 0.025, 1.2, 0x7a5a36, [-W / 2 + 0.3, 1.6, -4 + i * 0.5], undefined, 5, [0, 0, 0.15]); K.box(0.06, 0.08, 0.5, 0x8a8e94, [-W / 2 + 0.45, 2.2, -4 + i * 0.5], METAL); }
+  } else if (R.style === 'sea') {
+    // a chart table, a ship's wheel on the wall and a model of the flagship
+    K.box(2.6, 0.1, 1.6, 0x6a4a2e, [-7.0, 0.95, -2.5]); for (const [dx, dz] of [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]]) K.box(0.1, 0.9, 0.1, DARK, [-7.0 + dx, 0.45, -2.5 + dz]);
+    K.box(2.3, 0.012, 1.3, 0xe8dcc0, [-7.0, 1.01, -2.5]); K.softRect(-7.0, -2.5, 2.6, 1.6);
+    K.add(new THREE.TorusGeometry(0.7, 0.06, 6, 16), mat(0x6a4a2e), [-W / 2 + 0.12, 2.8, -6], [0, Math.PI / 2, 0]);
+    for (let k = 0; k < 8; k++) K.box(0.05, 1.7, 0.05, 0x6a4a2e, [-W / 2 + 0.14, 2.8, -6], undefined, [k * Math.PI / 8, 0, 0]);
+    K.box(1.6, 0.4, 0.4, 0x5a3a22, [7.2, 1.2, -2.8]); K.box(0.04, 1.2, 0.04, DARK, [7.2, 1.9, -2.8]); K.panel(0.7, 0.6, CREAM, [7.25, 2.0, -2.8], Math.PI / 2); K.box(0.8, 0.8, 0.6, DARK, [7.2, 0.6, -2.8]); K.softRect(7.2, -2.8, 1.6, 0.8);
+  } else if (reed) {
+    // green lanterns hung from the rafters and a basin where the frogs live
+    for (const [x, z] of [[-3, -2], [3, -2], [-3, 4], [3, 4], [0, 1]]) { K.cyl(0.01, 0.01, 1.6, DARK, [x, H - 0.8, z], undefined, 4); K.ball(0.22, 0x9ae8a0, [x, H - 1.7, z], GLOW); }
+    K.cyl(1.2, 1.1, 0.4, 0x5a5a4a, [-7.0, 0.2, -2.6], { kind: 'stone' }, 14); K.cyl(1.05, 1.05, 0.02, 0x3a5a4a, [-7.0, 0.38, -2.6], { rough: 0.1 }, 14); K.ring(-7.0, -2.6, 1.3);
+    for (let i = 0; i < 3; i++) K.ball(0.09, 0x5a8a2a, [-7.4 + i * 0.4, 0.44, -2.4 - (i % 2) * 0.3], undefined, [1, 0.6, 1.2]);
+  } else if (R.style === 'sand') {
+    // a little fountain from the spring, cushions round a low table
+    K.cyl(1.4, 1.5, 0.5, 0x2a8a8a, [-7.0, 0.25, -2.6], { kind: 'stone' }, 16); K.cyl(1.25, 1.25, 0.02, 0x4a9ab0, [-7.0, 0.48, -2.6], { rough: 0.1 }, 16);
+    K.cyl(0.2, 0.25, 1.1, 0xd0b080, [-7.0, 0.9, -2.6], { kind: 'stone' }, 8); K.ball(0.3, 0xd0b080, [-7.0, 1.5, -2.6], { kind: 'stone' }); K.ring(-7.0, -2.6, 1.6);
+    K.cyl(0.9, 0.9, 0.08, 0x6a4a2e, [7.0, 0.4, -2.6], undefined, 14); K.cyl(0.3, 0.3, 0.36, 0x5a3a22, [7.0, 0.18, -2.6], undefined, 8); K.soft(7.0, -2.6, 0.95);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; K.box(0.7, 0.18, 0.7, [0xc8623a, 0x2a8a8a, 0xc8a040][k % 3], [7.0 + Math.cos(a) * 1.4, 0.09, -2.6 + Math.sin(a) * 1.4], undefined, [0, a, 0]); }
+  }
+  for (const z of [-3, 5]) if (!reed) chandelier(K, 0, 4.6, z, 1.3, H);
   // the great doors behind you
   K.panel(3.2, 4.0, 0x4a3220, [0, 2.0, D / 2 - 0.03], Math.PI); K.panel(0.08, 4.0, IRON, [0, 2.0, D / 2 - 0.04], Math.PI); for (const y of [0.9, 2.2, 3.4]) K.panel(3.2, 0.14, IRON, [0, y, D / 2 - 0.045], Math.PI);
-  return { light: [0, 4.6, 0], warm: 0xffd8a8, power: 2.2 };
+  return { light: [0, 4.6, 0], warm: S.light, power: 2.2 };
 }
 function chambers(K, R) {
   const { w: W, d: D } = R, rnd = mulberry32(5), H = 3.9; shell(K, R, { H });

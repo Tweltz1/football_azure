@@ -3,10 +3,12 @@
 // the roads, peddlers, carriage posts, herds, packs of monsters, resource
 // patches and landmarks, plus creatures and resources scattered through the wilds.
 
-import { ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad } from '../world/heightfield.js';
+import { KEEPS, ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad } from '../world/heightfield.js';
 import { mulberry32 } from '../world/noise.js';
+import { TOWN_FOLK, townAt } from './towns.js';
+import { FRONTIER_LAND, FRONTIER_RUMOURS } from './frontier.js';
 
-const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, 'Cragholt'], [250, 2420, 'Gullport'], [-2050, 450, 'Mirewatch'], [2250, 2200, 'Dustwell'], [-2150, -2150, 'Emberwatch Fort']];
+const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, 'Cragholt'], [250, 2420, 'Gullport'], [-2050, 450, 'Mirewatch'], [2250, 2200, 'Dustwell'], [-2150, -2150, 'Emberwatch Fort'], [2050, -1750, 'Rimehold'], [-2050, 1900, 'Canopy Hollow']];
 
 // What lives and grows in each region. Animals are calm, monsters are not.
 const LAND = {
@@ -18,6 +20,7 @@ const LAND = {
   redrock: { animals: ['goat', 'thornback'], monsters: ['scorpion', 'raider'], res: ['gold', 'duskite', 'coal', 'iron'], bring: [['gold_ore', 5], ['duskite_ore', 4], ['stew', 3]] },
   ashen: { animals: ['goat'], monsters: ['hound', 'knight', 'drake'], res: ['emberbark', 'obsidian', 'coal', 'emberite'], bring: [['obsidian', 4], ['emberbark_logs', 6], ['ash_pelt', 3]] },
 };
+Object.assign(LAND, FRONTIER_LAND);
 const WILD = { animals: ['deer', 'goat', 'grouse', 'rabbit', 'boar'], monsters: ['wolf', 'bear', 'bandit', 'ridgecat', 'brambling_raider'], res: ['pine', 'oak', 'maple', 'iron', 'coal', 'copper', 'tin', 'berry', 'herb'] };
 
 const NAMES = ['Alder', 'Bess', 'Corin', 'Dalla', 'Edrick', 'Fenna', 'Garrow', 'Hilde', 'Ives', 'Jory', 'Kessa', 'Lorn', 'Mabry', 'Nell', 'Osric', 'Petra', 'Quill', 'Runa', 'Sten', 'Tamsin', 'Ulric', 'Vesna', 'Wend', 'Yara', 'Brannoc', 'Cade', 'Doreth', 'Ansel', 'Mirin', 'Hob', 'Sorrel', 'Tolly', 'Gwen', 'Harl', 'Isolde', 'Jessa', 'Kell', 'Merrit', 'Odo', 'Perrin'];
@@ -36,12 +39,14 @@ const RUMOURS = {
   wild: ['Long way between towns out here. The carriage drivers will take you for a few coins.', 'Wolves hunt these hills. Bears too, if you are unlucky.', 'There is ore in these hills nobody has claimed.'],
 };
 
+Object.assign(RUMOURS, FRONTIER_RUMOURS);
+
 function nearestRegion(x, z) {
   let best = null, bd = 1e9;
   for (const r of REGIONS) { const d = Math.hypot(x - r.x, z - r.z) / r.r1; if (d < bd) { bd = d; best = r; } }
   return bd < 1 ? best.id : null;
 }
-const QUIET = [[550, -175, 75], [1950, 6, 75]];   // hamlets: nothing generated on top of them
+const QUIET = [[550, -175, 75], [925, -455, 80], ...KEEPS.map((k) => [k.x, k.z, 70])];   // hamlets and castles: nothing generated on top of them
 const nearTown = (x, z, r) => TOWN_AT.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < r) || QUIET.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < Math.min(r, tr));
 function ok(x, z) {
   if (height(x, z) < 1.4 || slope(x, z) > 0.13) return false;
@@ -192,29 +197,55 @@ export function buildWayside(MONSTERS, taken = []) {
     for (const s of [18, L - 18]) { const q = along(road, s); const c = settle(q.x - q.tz * 6, q.z + q.tx * 6, 20); if (c && !nearTown(c[0], c[1], 60)) out.buildings.push({ type: 'signpost', x: c[0], z: c[1], rot: Math.atan2(q.tx, q.tz) }); }
   });
 
-  // The wilds: something to find every few hundred paces off the roads.
-  const STEP = 300;
+  // The wilds: something to find every couple of hundred paces off the roads, and often a second
+  // thing close by, so open country always has something on the horizon worth walking to.
+  const STEP = 220;
+  const CAMPS = {
+    hunter: { trade: 'the hunter', props: ['logpile', 'bones'], tent: 0x7a6a4a, life: 'animals', say: ['Deer come down to the grass at dusk. Sit still and they walk right past.', 'I dry the meat on that rack. Do not touch the rack.'] },
+    woodcutter: { trade: 'the woodcutter', props: ['logpile', 'logpile'], tent: 0x6a7a5a, life: 'trees', say: ['I fell a tree a day and plant two. The forest is winning.', 'Mind your feet. The axe is sharper than it looks, and it looks sharp.'] },
+    prospector: { trade: 'the prospector', props: ['cart', 'stones'], tent: 0x8a7a6a, life: 'rocks', say: ['There is ore in these hills. I can smell it. Smells like money.', 'Dig where the grass grows thin. That is my whole secret.'] },
+    herbalist: { trade: 'the herbalist', props: ['flowers', 'flowers'], tent: 0x6a5a7a, life: 'herbs', say: ['Half these plants heal you. The other half teach you a lesson.', 'Pick the leaves, leave the roots. Then there is more next year.'] },
+  };
+  const ROCKS = { mirrormere: ['copper', 'tin'], harlow: ['iron', 'copper'], saltreach: ['iron', 'coal'], cragholt: ['iron', 'coal', 'silver'], mirefen: ['iron'], redrock: ['gold', 'iron', 'duskite'], ashen: ['coal', 'obsidian'] };
+  const TREES = { mirrormere: ['pine', 'oak'], harlow: ['oak', 'maple'], saltreach: ['pine', 'maple'], cragholt: ['pine'], mirefen: ['willow'], redrock: ['pine'], ashen: ['emberbark'] };
   for (let gz = -3300; gz <= 2600; gz += STEP) for (let gx = -3300; gx <= 3300; gx += STEP) {
-    const x0 = gx + (r() - 0.5) * STEP * 0.7, z0 = gz + (r() - 0.5) * STEP * 0.7, roll = r(), roll2 = r();
-    if (nearTown(x0, z0, 170) || roadDist(x0, z0) < 100) continue;
-    const c = settle(x0, z0, 80); if (!c) continue;
+    const x0 = gx + (r() - 0.5) * STEP * 0.7, z0 = gz + (r() - 0.5) * STEP * 0.7, roll = r(), roll2 = r(), roll3 = r();
+    if (nearTown(x0, z0, 170) || roadDist(x0, z0) < 90) continue;
+    const c = settle(x0, z0, 70); if (!c) continue;
     const reg = nearestRegion(c[0], c[1]), land = LAND[reg] || WILD;
-    if (roll < 0.3) out.spawns.push({ m: pick(land.animals), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 3), r: 40 });
-    else if (roll < 0.55) out.spawns.push({ m: pick(land.monsters), x: c[0], z: c[1], n: 3 + Math.floor(roll2 * 3), r: 36 });
-    else if (roll < 0.83) out.resources.push({ kind: pick(land.res), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 4), r: 18 });
-    else if (roll < 0.93) {
-      // A lone camp: someone living rough who could use a hand.
+    if (roll < 0.26) out.spawns.push({ m: pick(land.animals), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 3), r: 40 });
+    else if (roll < 0.44) out.spawns.push({ m: pick(land.monsters), x: c[0], z: c[1], n: 3 + Math.floor(roll2 * 3), r: 36 });
+    else if (roll < 0.66) out.resources.push({ kind: pick(land.res), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 4), r: 18 });
+    else if (roll < 0.86) {
+      // A camp: someone living rough by their trade, with that trade's work all round them.
       const f = settle(c[0] + 5, c[1] + 2, 20), t = settle(c[0] - 6, c[1] - 5, 20);
       if (!f || !t) continue;
-      out.buildings.push({ type: 'tent', x: t[0], z: t[1], rot: roll2 * 6, color: 0x9aa08a });
+      const kind = pick(Object.keys(CAMPS)), C = CAMPS[kind];
+      out.buildings.push({ type: 'tent', x: t[0], z: t[1], rot: roll2 * 6, color: C.tent });
       out.stations.push({ kind: 'campfire', x: f[0], z: f[1] });
-      person(c[0], c[1], { errand: errand(land, c[0], c[1], reg), talk: rumour(reg), stay: true });
+      C.props.forEach((pt, i) => { const q = settle(c[0] + (i ? 7 : -3), c[1] + (i ? -6 : 8), 6); if (q) out.buildings.push({ type: pt, x: q[0], z: q[1], rot: roll3 * 6 + i, prop: pt !== 'cart' && pt !== 'stones', ...(pt === 'stones' ? { place: placeName('stones', out.buildings.length) } : {}) }); });
+      person(c[0], c[1], { name: `${NAMES[n % NAMES.length]} ${C.trade}`, errand: errand(land, c[0], c[1], reg), talk: [...C.say, ...rumour(reg)], stay: true });
+      const lx = c[0] + 26 * Math.cos(roll3 * 6), lz = c[1] + 26 * Math.sin(roll3 * 6);
+      if (C.life === 'animals') out.spawns.push({ m: pick(land.animals), x: lx, z: lz, n: 5, r: 22 });
+      else if (C.life === 'trees') out.resources.push({ kind: pick(TREES[reg] || ['pine']), x: lx, z: lz, n: 6, r: 14 });
+      else if (C.life === 'rocks') out.resources.push({ kind: pick(ROCKS[reg] || ['iron']), x: lx, z: lz, n: 5, r: 10 });
+      else out.resources.push({ kind: reg === 'mirefen' ? 'bog_lily' : pick(['herb', 'berry', 'flax']), x: lx, z: lz, n: 5, r: 12 });
+    } else if (roll < 0.93) {
+      // An outlaw camp: dark tents round a fire, and the people who own them do not want visitors.
+      const f = settle(c[0] + 4, c[1] + 3, 20), m = pick(land.monsters.filter((x) => /bandit|raider|pirate|brambling/.test(x)).concat(['bandit']));
+      if (!f) continue;
+      for (const [dx, dz] of [[-6, -4], [7, -5]]) { const t = settle(c[0] + dx, c[1] + dz, 8); if (t) out.buildings.push({ type: 'tent', x: t[0], z: t[1], rot: dx, color: 0x3a3028 }); }
+      out.stations.push({ kind: 'campfire', x: f[0], z: f[1] });
+      out.buildings.push({ type: 'bones', x: c[0] - 2, z: c[1] + 7, rot: roll2 * 6, prop: true });
+      out.spawns.push({ m, x: c[0], z: c[1], n: 3, r: 12 });
     } else {
       // Old stones with something guarding them and something worth digging nearby.
       { const lt = roll2 < 0.5 ? 'stones' : 'ruin'; out.buildings.push({ type: lt, x: c[0], z: c[1], rot: roll2 * 6, place: placeName(lt, out.buildings.length) }); }
       out.spawns.push({ m: pick(land.monsters), x: c[0] + 14, z: c[1] + 8, n: 3, r: 22 });
       out.resources.push({ kind: pick(land.res), x: c[0] - 16, z: c[1] + 10, n: 4, r: 12 });
     }
+    // and often something small close by: a few animals grazing, or a patch to pick
+    if (roll3 < 0.45) { const q = settle(c[0] + 45 * Math.sin(roll2 * 9), c[1] + 45 * Math.cos(roll2 * 9), 30); if (q) { if (roll3 < 0.25) out.spawns.push({ m: pick(land.animals), x: q[0], z: q[1], n: 3, r: 18 }); else out.resources.push({ kind: pick(land.res), x: q[0], z: q[1], n: 3, r: 10 }); } }
   }
   out.shops.peddler = { name: "Peddler's cart", stock: ['bread', 'stew', 'berry_pie', 'tinderbox', 'bait', 'sparks', 'jug', 'thread', 'needle', 'bronze_arrows', 'iron_arrows', 'knife', 'net'] };
   // Give kill errands a monster that really exists.
@@ -317,7 +348,12 @@ export function buildWayside(MONSTERS, taken = []) {
     }
     for (let k = 0; k < 9; k++) {
       const a = r() * Math.PI * 2, d = 22 + r() * 48, c = settle(tx + Math.sin(a) * d, tz + Math.cos(a) * d, 12);
-      if (c) person(c[0], c[1], { talk: [pick(TOWN_TALK), pick(TOWN_TALK), `${tname} is home. I would not live anywhere else.`], townsfolk: true });
+      if (!c) continue;
+      // dressed and talking like their own town
+      const F = TOWN_FOLK[townAt(tx, tz, 60)?.id];
+      if (!F) { person(c[0], c[1], { talk: [pick(TOWN_TALK), pick(TOWN_TALK), `${tname} is home. I would not live anywhere else.`], townsfolk: true }); continue; }
+      const L = F.look, hat = pick(L.hats);
+      person(c[0], c[1], { talk: [pick(F.talk), pick(F.talk), pick(TOWN_TALK)], townsfolk: true, look: { shirt: pick(L.shirts), hair: pick(HAIR), skin: pick(L.skins), hat, hatColor: pick(L.shirts), ...(L.body && r() < 0.5 ? { body: L.body } : {}), ...(L.tikka ? { ears: true, tall: 0.6, headScale: 1.5, hairOn: false, beard: false } : {}) } });
     }
     for (let k = 0; k < 2; k++) {
       const a = r() * Math.PI * 2, c = settle(tx + Math.sin(a) * 70, tz + Math.cos(a) * 70, 16);
