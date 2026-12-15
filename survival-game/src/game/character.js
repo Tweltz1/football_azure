@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { armourPieces } from './armour.js';
 import { REAL } from '../config.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,6 +16,8 @@ export const HAIRS = [0x2a1a10, 0x4a2e1a, 0x6a4024, 0x9a6a3a, 0xc89a5a, 0xd8d0c0
 export const CLOTHES = [0x2f6f8f, 0x8a3a2a, 0x3f6a3a, 0x6a4a8a, 0x8a6a2a, 0x3a3a44, 0xb8a888, 0x2a5a5a, 0x7a4a2a, 0x8a2a4a];
 export const DEFAULT_LOOK = { skin: 0xe0b08a, hair: 0x5a3a22, shirt: 0x2f6f8f, pants: 0x4a4038, boots: 0x3a2a1e, hairOn: true, build: 1, tall: 1, body: 'man', style: 'short', beard: false };
 
+const ARMOUR_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.42 });
+const CARRY = Number(typeof location !== 'undefined' && new URLSearchParams(location.search).get('carry')) || 1.9;
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'upperArmL', 'foreArmL', 'handL', 'clavR', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 const ARMOUR = { head: ['armour_helm'], body: ['armour_chest', 'armour_pauldronL', 'armour_pauldronR'], hands: ['armour_bracerL', 'armour_bracerR'], legs: ['armour_greaveL', 'armour_greaveR'], shield: ['weapon_shield'] };
 
@@ -132,6 +135,13 @@ export class Character {
       if (o.name && (o.name.startsWith('armour_') || o.name === 'weapon_shield' || o.name === 'hair')) this.piece[o.name] = o;
       if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
     });
+    // The realistic look wears armour shaped in code (armour.js) in place of the sculpted shells.
+    if (REAL) for (const [name, def] of Object.entries(armourPieces())) {
+      const o = this.piece[name]; if (!o) continue;
+      const bone = o.parent, g = new THREE.Group(); g.name = name; g.position.set(-def.rest[0], -def.rest[1], -def.rest[2]);
+      const m = new THREE.Mesh(def.geo, ARMOUR_MAT); m.castShadow = true; g.add(m);
+      bone.remove(o); bone.add(g); this.piece[name] = g;
+    }
     // Armour pieces get private materials so each can take its metal's colour.
     for (const [name, o] of Object.entries(this.piece)) {
       if (name === 'hair') { o.visible = false; continue; }
@@ -231,8 +241,8 @@ export class Character {
     const tint = (o, g) => o.traverse((m) => {
       if (!m.isMesh) return;
       for (const mm of Array.isArray(m.material) ? m.material : [m.material]) {
-        mm.color.setHex(g.color ?? 0x888888).multiplyScalar(g.metal ? 0.85 : 0.95);
-        mm.metalness = g.metal ? 0.55 : 0; mm.roughness = g.metal ? 0.42 : 0.85;
+        mm.color.setHex(g.color ?? 0x888888).multiplyScalar(g.metal ? (REAL ? 1.15 : 0.85) : 0.95);
+        mm.metalness = g.metal ? (REAL ? 0.3 : 0.55) : 0; mm.roughness = g.metal ? (REAL ? 0.46 : 0.42) : 0.85;
       }
     });
     for (const [slot, names] of Object.entries(ARMOUR)) for (const n of names) {
@@ -262,5 +272,11 @@ export class Character {
   update(dt) {
     this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed });
     this.strikePhase = this.anim.cyclePhase();
+    // At rest a tool hangs from the hand, head down beside the leg; it only comes up to work or fight.
+    if (this.toolSlot) {
+      const rest = (this.state === 'idle' || this.state === 'walk' || this.state === 'run' || this.state === 'talk') && this.toolKind !== 'staff' && this.toolKind !== 'rod' && this.toolKind !== 'bow';
+      const want = rest ? CARRY : this.toolKind === 'rod' && this.state !== 'fish' ? -0.75 : 0;
+      this.toolSlot.rotation.x += (want - this.toolSlot.rotation.x) * Math.min(1, dt * 10);
+    }
   }
 }

@@ -382,7 +382,7 @@ export class UI {
     }
     for (const qq of QUESTS) {
       const d = q.describe(qq);
-      const row = h('button', { class: 'quest-row ' + d.st, onclick: () => this.dialog({ name: qq.name, lines: [`${DIFF[qq.diff]} quest in ${qq.region}.`, d.text + (d.progress ? ` (${d.progress})` : ''), ...(d.miss?.length ? ['You still need: ' + d.miss.join(', ') + '.'] : []), this.rewardText(qq)] }) },
+      const row = h('button', { class: 'quest-row ' + d.st, onclick: () => this.dialog({ name: qq.name, lines: [`${DIFF[qq.diff]} quest in ${qq.region}.`, d.text + (d.progress ? ` (${d.progress})` : ''), ...(d.miss?.length ? ['You still need: ' + d.miss.join(', ') + '.'] : []), this.rewardText(qq)], hint: d.st === 'active' ? () => q.clue(qq.id) : null }) },
         h('span', { class: 'q-name' }, qq.name), h('span', { class: 'q-diff' }, DIFF[qq.diff]));
       list.append(row);
     }
@@ -629,7 +629,13 @@ export class UI {
     this.tutBox.append(
       h('div', { class: 'tut-head' }, h('span', { class: 'tut-title' }, st.title), h('span', { class: 'tut-n' }, st.tag || `${st.n} of ${st.of}`)),
       h('div', { class: 'tut-text' }, st.text));
-    this.tutBox.className = 'tut';
+    // Tap the quest card for a nudge. It never spells the whole answer out, and it changes as you get on.
+    if (st.hint) {
+      const row = h('div', { class: 'tut-hint' }, 'Tap for a hint');
+      this.tutBox.append(row);
+      this.tutBox.onclick = () => { row.textContent = st.hint(); row.classList.add('open'); };
+    } else this.tutBox.onclick = null;
+    this.tutBox.className = 'tut' + (st.hint ? ' tappable' : '');
   }
   fade(mid) {
     const f = h('div', { class: 'fade-black' });
@@ -639,7 +645,7 @@ export class UI {
   }
 
   // ----- Dialogs and menus -----
-  dialog({ name, lines, choices = null, onClose = null }) {
+  dialog({ name, lines, choices = null, onClose = null, hint = null }) {
     let i = 0;
     const show = () => {
       this.modal.innerHTML = '';
@@ -649,6 +655,7 @@ export class UI {
       if (!last) btns.append(h('button', { class: 'btn', onclick: () => { i++; show(); } }, 'Continue'));
       else if (choices) for (const c of choices) btns.append(h('button', { class: 'btn', onclick: () => { this.closeModal(); c.run(); } }, c.label));
       else btns.append(h('button', { class: 'btn', onclick: () => { this.closeModal(); onClose?.(); } }, 'Close'));
+      if (hint) btns.prepend(h('button', { class: 'btn', onclick: () => { let t = box.querySelector('.d-hint'); if (!t) { t = h('div', { class: 'd-hint' }); box.insertBefore(t, btns); } t.textContent = hint(); } }, 'Hint'));
       box.append(btns);
       this.modal.append(box);
       this.modal.className = 'modal dialog-wrap';
@@ -657,6 +664,21 @@ export class UI {
   }
   confirm(text, yes) { this.dialog({ name: 'Are you sure?', lines: [text], choices: [{ label: 'Yes', run: yes }, { label: 'No', run: () => {} }] }); }
   closeModal() { this.modal.className = 'modal hidden'; this.modal.innerHTML = ''; this.bankOpen = false; this.shopOpen = null; }
+
+  // A brief mark where you tapped, shaped by what the tap will do.
+  tapMark(x, y, kind) {
+    const SHAPES = {
+      attack: '<path d="M9 9 L31 31 M31 9 L9 31" stroke="#e5392f" stroke-width="6" stroke-linecap="round"/>',
+      talk: '<path d="M8 10 h24 a4 4 0 0 1 4 4 v10 a4 4 0 0 1 -4 4 h-12 l-7 6 v-6 h-5 a4 4 0 0 1 -4 -4 v-10 a4 4 0 0 1 4 -4 z" fill="#f2f0e6" stroke="#2a2620" stroke-width="2"/><circle cx="14" cy="19" r="2" fill="#2a2620"/><circle cx="20" cy="19" r="2" fill="#2a2620"/><circle cx="26" cy="19" r="2" fill="#2a2620"/>',
+      take: '<circle cx="20" cy="20" r="12" fill="none" stroke="#5fd06a" stroke-width="5"/><path d="M20 12 v12 M14 19 l6 6 l6 -6" stroke="#5fd06a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      use: '<circle cx="20" cy="20" r="12" fill="none" stroke="#ffc94a" stroke-width="5"/><circle cx="20" cy="20" r="3.5" fill="#ffc94a"/>',
+    };
+    const el = document.createElement('div'); el.className = 'tapmark ' + kind;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40">${SHAPES[kind] || SHAPES.use}</svg>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 650);
+  }
 
   contextMenu(x, y, opts) {
     this.menu.innerHTML = '';

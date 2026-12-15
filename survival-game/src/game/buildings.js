@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat } from './models.js';
+import { mat, petalsGeometry, leafClumpGeometry } from './models.js';
 import { mulberry32 } from '../world/noise.js';
 import { height } from '../world/heightfield.js';
 import { surface, rockGeometry } from '../world/surfaces.js';
@@ -39,7 +39,11 @@ function house({ w = 6, d = 8, h = 3.2, wall = 0x6b4a32, roof = 0x3d3936, trim =
     for (const sx of [-1, 1]) wg.add(M(new THREE.BoxGeometry(0.45, 0.95, 0.06), shutter, [sx * 0.75, 0, 0.06]));
     if (flowers) {
       wg.add(M(new THREE.BoxGeometry(1.1, 0.22, 0.3), 0x6a4a2a, [0, -0.68, 0.18]));
-      for (let i = 0; i < 4; i++) wg.add(M(new THREE.BoxGeometry(0.2, 0.16, 0.2), FLOWER[(i + Math.round(x * 3)) % FLOWER.length], [-0.36 + i * 0.24, -0.5, 0.18]));
+      for (let i = 0; i < 5; i++) {
+        const fx = -0.4 + i * 0.2, fy = -0.47 + (i % 2) * 0.05;
+        const lf = M(leafClumpGeometry(), 0x3f7230, [fx, -0.56, 0.18]); lf.scale.setScalar(0.8); lf.rotation.y = i; wg.add(lf);
+        const fl = M(petalsGeometry(), FLOWER[(i + Math.round(x * 3)) % FLOWER.length], [fx, fy, 0.2]); fl.scale.setScalar(1.5); fl.rotation.set(0.5, i, 0); wg.add(fl);
+      }
     }
     g.add(wg);
   };
@@ -271,7 +275,8 @@ export function buildingModel(b) {
       for (let k = 0; k < 14; k++) {
         const a = k * 2.4, d = 0.3 + (k % 5) * 0.32, x = Math.cos(a) * d, z = Math.sin(a) * d, hgt = 0.25 + (k % 3) * 0.08;
         g.add(M(new THREE.CylinderGeometry(0.012, 0.012, hgt, 4), 0x4a7a2a, [x, hgt / 2, z]));
-        g.add(M(new THREE.SphereGeometry(0.06, 6, 5), FLOWER[k % 4], [x, hgt + 0.03, z]));
+        const fl = M(petalsGeometry(), FLOWER[k % 4], [x, hgt, z]); fl.rotation.y = k; fl.scale.setScalar(1.2); g.add(fl);
+        g.add(M(new THREE.SphereGeometry(0.016, 5, 4), 0xe8b020, [x, hgt + 0.014, z]));
       }
       return { group: g, w: 0, d: 0 };
     }
@@ -309,7 +314,7 @@ export function buildingModel(b) {
       const g = new THREE.Group();
       for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(rockGeometry(k * 5 + 1, 2, 0.2), stoneMat()); const sc = 0.62 - k * 0.11; st.scale.set(sc, sc * 0.55, sc); st.position.y = [0.3, 0.78, 1.16, 1.46, 1.68][k]; st.rotation.y = k * 1.3; g.add(st); }
       const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), lampMat); lamp.position.y = 1.95; g.add(lamp);
-      for (let k = 0; k < 6; k++) { const f = M(new THREE.SphereGeometry(0.07, 6, 5), FLOWER[k % 4], [Math.cos(k * 1.05) * 0.9, 0.12, Math.sin(k * 1.05) * 0.9]); g.add(f); }
+      for (let k = 0; k < 6; k++) { const f = M(petalsGeometry(), FLOWER[k % 4], [Math.cos(k * 1.05) * 0.9, 0.12, Math.sin(k * 1.05) * 0.9]); f.scale.setScalar(1.3); g.add(f); }
       shadowAll(g); return { group: g, w: 1.4, d: 1.4 };
     }
     case 'well': {
