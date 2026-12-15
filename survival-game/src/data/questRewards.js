@@ -8,6 +8,8 @@ export const XP_SCALE = [4, 5, 6, 8, 10];
 //   shop: { id, items } extra stock          travel: a boat route (see TRAVEL)
 //   chest: extra hearth chest room
 export const EXTRA = {
+  warren_pot: { unlock: { shop: { id: 'warren_wares', items: ['raw_meat', 'leather_boots'] }, text: 'Nettle now sells raw meat for cooking practice, and boots in tall sizes.' } },
+  broken_oath: { items: { studded_body: 1, stew: 10 } },
   first_light: { items: { leather_gloves: 1, bread: 5 } },
   hesters_supper: {},
   lost_ring: { items: { jade_ring: 1 } },

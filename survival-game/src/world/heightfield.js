@@ -30,6 +30,7 @@ export const ROADS = [
 // camps and carriage posts are only laid out along the main roads.
 export const SPURS = [
   [[420, 330], [380, 200], [352, 116], [338, 66]],              // Brookhollow
+  [[346, -12], [420, -70], [480, -118], [525, -152], [546, -171]], // Brookhollow -> Thistlewick Warren
   [[1750, 160], [1850, 150], [1920, 150]],                      // Harlow, west gate
   [[1950, 500], [1960, 330], [1955, 215]],                      // Harlow, south gate
   [[120, -1800], [140, -1930], [150, -2015]],                   // Cragholt

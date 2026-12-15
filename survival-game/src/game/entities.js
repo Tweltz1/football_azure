@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS } from '../data/world.js';
+import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS, HAMLETS } from '../data/world.js';
 import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RES, buildResourceModel } from './resources.js';
@@ -31,6 +31,7 @@ export class Entities {
   build() {
     const r = mulberry32(99);
     // Buildings
+    for (const h of HAMLETS) this.reserved.push({ x: h.x, z: h.z, r: h.r + 6 });
     for (const b of BUILDINGS) {
       const m = buildingModel(b);
       const y = this.#groundUnder(b.x, b.z, m.w, m.d, b.rot);
