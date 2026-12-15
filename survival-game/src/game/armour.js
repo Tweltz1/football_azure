@@ -149,10 +149,10 @@ function head(K, S, P, T) {
 function pauldron(K, S, P, T, s) {
   const b = s > 0 ? 'upperArmL' : 'upperArmR', E = k(T, 1.25), n = S.lames, big = S.full ? 1.08 : 1;
   // shoulder cap, then lames stepping down the arm
-  K.M(b, warp(ball([s * 0.232, 1.398, -0.004], [0.07 * big, 0.046 * big, 0.08 * big], (p) => (p.y < 1.385 ? E : p.y > 1.43 ? k(P, 1.12) : P), 12), (p) => { if (S.flare && p.y > 1.4) p.y += Math.max(0, s * (p.x - s * 0.2)) * 0.5; }));
+  K.M(b, warp(ball([s * 0.232, 1.398, -0.004], [0.07 * big, 0.046 * big, 0.08 * big], (p) => (p.y < 1.385 ? E : p.y > 1.43 ? k(P, 1.12) : P), 18), (p) => { if (S.flare && p.y > 1.4) p.y += Math.max(0, s * (p.x - s * 0.2)) * 0.5; }));
   for (let i = 0; i < n; i++) {
     const y0 = 1.392 - i * 0.043;
-    K.M(b, lame(s * (0.236 + i * 0.004), -0.004, y0, y0 - 0.056, 0.06 * big - i * 0.003, 0.07 * big - i * 0.004, s * Math.PI / 2, 1.8, 10, P, i === n - 1 ? E : k(P, 1.3), 0.01 + (S.flare || 0)));
+    K.M(b, lame(s * (0.236 + i * 0.004), -0.004, y0, y0 - 0.056, 0.06 * big - i * 0.003, 0.07 * big - i * 0.004, s * Math.PI / 2, 2.05, 18, P, i === n - 1 ? E : k(P, 1.3), 0.01 + (S.flare || 0)));
   }
   K.M(b, rivet([s * 0.288, 1.4, 0.03], 0.008, E), rivet([s * 0.288, 1.4, -0.04], 0.008, E));
   if (S.tabard) K.M(b, ball([s * 0.298, 1.4, -0.004], [0.01, 0.026, 0.026], E, 8));
@@ -285,7 +285,7 @@ function shield(K, S, P, T) {
     parts.metal.push(on(flat(ringOf(16, (an, i) => { const r = i % 2 ? 0.05 : i % 4 ? 0.105 : 0.16; return [Math.sin(an) * r, Math.cos(an) * r + 0.07]; }), E)), stud(0, 0.07, 0.016, k(E, 1.2)));
   }
   // faces out from the left forearm
-  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.352, kind === 'kite' ? 0.9 : 0.93, 0.015); return g; };
+  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.378, kind === 'kite' ? 0.87 : 0.9, 0.015); return g; };
   K.M('foreArmL', parts.metal.map(place)); K.F('foreArmL', 0, parts.soft.map(place));
 }
 
