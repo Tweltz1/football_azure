@@ -43,6 +43,17 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
           diffuseColor.rgb *= mix(1.0, (0.58 + 0.84 * t1) * (0.8 + 0.4 * t2), bw.y);
         }
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 1.0, 0.86), smoothstep(0.55, 0.8, texture2D(detailMap, vWPos.xz * 0.006).r) * bw.y);
+        {
+          // Rock faces: fine cracks, ledges that run level across the face, and warm and cool patches.
+          float rockM = smoothstep(0.2, 0.42, 1.0 - vWNrm.y);
+          vec2 cx = vWPos.zy * vec2(0.13, 0.19), cz = vWPos.xy * vec2(0.13, 0.19);
+          float w2 = max(0.001, bw.x + bw.z);
+          float crack = (texture2D(detailMap, cx).g * bw.x + texture2D(detailMap, cz).g * bw.z) / w2;
+          float big = (texture2D(detailMap, cx * 0.21).r * bw.x + texture2D(detailMap, cz * 0.21).r * bw.z) / w2;
+          float ledge = 0.5 + 0.5 * sin(vWPos.y * 0.85 + big * 7.0);
+          vec3 rockTone = mix(vec3(0.9, 0.93, 1.0), vec3(1.08, 1.0, 0.88), big);
+          diffuseColor.rgb *= mix(vec3(1.0), rockTone * (0.5 + 0.75 * crack) * (0.82 + 0.3 * ledge), rockM);
+        }
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {

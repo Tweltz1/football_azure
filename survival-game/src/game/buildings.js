@@ -19,12 +19,12 @@ export const windowMat = new THREE.MeshStandardMaterial({ color: 0x2b3640, emiss
 const FLOWER = [0xc83a4a, 0xe8c040, 0xe8e0f0, 0x9a5ac8];
 function house({ w = 6, d = 8, h = 3.2, wall = 0x6b4a32, roof = 0x3d3936, trim = 0xe9dfc8, logs = true, sign = null, shutter = 0x3a5a4a, flowers = true } = {}) {
   const g = new THREE.Group();
-  g.add(M(new THREE.BoxGeometry(w + 0.4, 0.8, d + 0.4), 0x6f6a62, [0, 0.05, 0]));
+  g.add(M(new THREE.BoxGeometry(w + 0.4, 0.8, d + 0.4), 0x6f6a62, [0, 0.05, 0], { kind: 'stone' }));
   g.add(M(new THREE.BoxGeometry(w, h, d), wall, [0, h / 2 + 0.4, 0]));
   if (logs) for (let y = 0.8; y < h + 0.2; y += 0.42) g.add(M(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.12), 0x4e3523, [0, y, 0]));
-  g.add(M(roofGeo(w, d, h * 0.75), roof, [0, h + 0.4, 0], { rough: 0.7 }));
+  g.add(M(roofGeo(w, d, h * 0.75), roof, [0, h + 0.4, 0], { rough: 0.7, kind: 'roof' }));
   g.add(M(roofGeo(w - 0.9, d - 0.1, h * 0.7 - 0.3), trim, [0, h + 0.4, 0]));
-  g.add(M(new THREE.BoxGeometry(0.7, 2.2, 0.7), 0x7b746b, [w * 0.25, h + 1.6, -d * 0.2]));
+  g.add(M(new THREE.BoxGeometry(0.7, 2.2, 0.7), 0x7b746b, [w * 0.25, h + 1.6, -d * 0.2], { kind: 'stone' }));
   g.add(M(new THREE.BoxGeometry(1.1, 2, 0.1), 0x3a281b, [0, 1.4, d / 2 + 0.03]));
   // Door with frame, step and a lantern.
   g.add(M(new THREE.BoxGeometry(1.5, 2.35, 0.12), trim, [0, 1.55, d / 2 + 0.01]));
@@ -179,7 +179,7 @@ export function buildingModel(b) {
       let z = -6;
       while (z < 6) {
         const L = 1.8 + rnd() * 1.6, h = 2.3 + rnd() * 0.6;
-        const m = new THREE.Mesh(lumpGeo(1.35, h, Math.min(L, 6 - z) + 0.12), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95 }));
+        const m = new THREE.Mesh(lumpGeo(1.35, h, Math.min(L, 6 - z) + 0.12), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95, kind: 'stone' }));
         m.position.set((rnd() - 0.5) * 0.1, h / 2 - 0.05, z + Math.min(L, 6 - z) / 2); m.rotation.y = (rnd() - 0.5) * 0.06; g.add(m);
         if (rnd() < 0.55) { const c2 = new THREE.Mesh(lumpGeo(1.0, 0.45, 1.0 + rnd() * 0.6), mat(cols[Math.floor(rnd() * cols.length)], { rough: 0.95 })); c2.position.set(0, h + 0.1, z + L / 2); g.add(c2); }
         z += L;
@@ -188,7 +188,7 @@ export function buildingModel(b) {
     }
     case 'gatepost': {
       const g = new THREE.Group();
-      const st = mat(0x8a8780, { rough: 0.95 }), cap = mat(0x6f6c66, { rough: 0.95 });
+      const st = mat(0x8a8780, { rough: 0.95, kind: 'stone' }), cap = mat(0x6f6c66, { rough: 0.95, kind: 'stone' });
       const p1 = new THREE.Mesh(lumpGeo(2.2, 4.4, 2.2), st); p1.position.y = 2.2; g.add(p1);
       const p2 = new THREE.Mesh(lumpGeo(2.6, 0.6, 2.6), cap); p2.position.y = 4.5; g.add(p2);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.4, 5), mat(0x4a3828)); pole.position.y = 6; g.add(pole);

@@ -1057,6 +1057,7 @@ export class Game {
       u.shallow.value.setHex(0x4fc4bf).lerp(new THREE.Color(0x5a6a3a), sw).lerp(new THREE.Color(0x3aa8b0), sea * (1 - sw));
       u.deep.value.setHex(0x0f4f63).lerp(new THREE.Color(0x2a3020), sw).lerp(new THREE.Color(0x0a3050), sea * (1 - sw));
       u.rain.value = this.weather;
+      u.murk.value = sw;
       const night = this.stage.nightAmt;
       u.night.value = night;
       if (this.stage.lightDir) u.moonDir.value.copy(this.stage.lightDir);

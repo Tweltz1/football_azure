@@ -96,7 +96,7 @@ export class Stage {
     const fogDay = new THREE.Color(0xa9c2d2).lerp(new THREE.Color(0xe0a878), warm * 0.7).lerp(new THREE.Color(0x9aa3a8), weather);
     this.fog.color.copy(fogDay).lerp(new THREE.Color(0x1a2a46), night);
     this.fog.density = REAL ? 0.0011 : 0; // clear air outdoors (Tyler: no fog); caves set their own
-    if (REAL) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.sun.color.setRGB(1, 0.9, 0.74); this.sky.material.uniforms.low.value.set(0xc9d8e2); this.sky.material.uniforms.top.value.set(0x4f7fb8); }
+    if (REAL) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.sun.color.setRGB(1, 0.9, 0.74); this.sky.material.uniforms.low.value.set(0xc9d8e2); this.sky.material.uniforms.top.value.set(0x3f72b4); this.sky.material.uniforms.sun.value.copy(this.sunDir); this.sky.material.uniforms.glow.value = 1; }
     this.renderer.toneMappingExposure = REAL ? EXPO * 1.15 : EXPO;
     this.sky.visible = night < 0.97;
     this.scene.background = this.nightSky;
