@@ -95,7 +95,8 @@ function head(K, S, P, T) {
     K.M(b, dome(1.722, P, 0.97, T), crest(T, 1.73));
     K.M(b, shellC(0, ZC, [[1.742, HX, HZ], [1.722, HX + 0.045, HZ + 0.045], [1.704, HX + 0.078, HZ + 0.078]], 0, Math.PI, 22, (p) => (p.y < 1.712 ? k(P, 1.3) : p.y > 1.735 ? k(P, 0.5) : P)));
     K.M(b, ringOf(10, (a) => rivet([Math.sin(a) * (HX * 0.985), 1.756, ZC + Math.cos(a) * (HZ * 0.985)], 0.007, k(P, 1.3))));
-    K.F(b, 1, shellC(0, ZC, [[1.735, HX - 0.002, HZ - 0.002], [1.62, HX + 0.002, HZ + 0.004], [1.545, 0.118, 0.132], [1.475, 0.165, 0.158], [1.425, 0.238, 0.192]], Math.PI, 2.36, 18, MAIL));
+    K.F(b, 1, shellC(0, ZC, [[1.735, HX - 0.002, HZ - 0.002], [1.62, HX + 0.002, HZ + 0.004], [1.55, 0.122, 0.14], [1.515, 0.112, 0.124]], Math.PI, 2.36, 18, MAIL));
+    K.F('chest', 1, tube([[0, 1.38, -0.012, 0.236, 0.186], [0, 1.42, -0.012, 0.19, 0.15], [0, 1.455, -0.012, 0.125, 0.118], [0, 1.495, -0.012, 0.104, 0.106], [0, 1.52, -0.012, 0.102, 0.106]], MAIL, { seg: 18, up: [0, 0, -1], sub: 3 }));
   } else if (S.helm === 'sallet') {
     // rounded skull with a swept tail, a visor with an eye slit, a chin guard and a plume
     K.M(b, dome(1.7, P), crest(T, 1.71, 0.008));
@@ -157,10 +158,12 @@ function pauldron(K, S, P, T, s) {
     K.M(b, ball([s * 0.262, 1.092, -0.014], [0.057, 0.05, 0.062], (p) => (Math.abs(p.y - 1.092) > 0.036 ? E : P), 10), ball([s * 0.318, 1.092, -0.006], [0.01, 0.046, 0.046], E, 8));
   }
 }
+// The forearm runs from the elbow out and forward to the wrist; cuffs follow that line.
+const fa = (s, y, r, r2 = r) => [s * (0.26 + (1.088 - y) * 0.083), y, -0.005 + (1.088 - y) * 0.06, r, r2];
 function vambrace(K, S, P, T, s) {
   const b = s > 0 ? 'foreArmL' : 'foreArmR', x = s * 0.26, E = k(T, 1.25);
-  K.M(b, tube([[x, 1.035, 0.004, 0.06], [x, 1.0, 0.004, 0.054], [x, 0.93, 0.004, 0.051], [x, 0.865, 0.004, 0.045], [x, 0.848, 0.004, 0.049]], (p) => (p.y > 1.01 || p.y < 0.862 ? E : Math.abs(p.z - 0.004) < 0.012 && s * (p.x - x) > 0 ? k(P, 1.2) : P), { seg: 10, sub: 2 }));
-  for (const y of [0.985, 0.9]) K.F(b, 0, shellC(x, 0.004, [[y + 0.009, 0.058, 0.058], [y - 0.009, 0.056, 0.056]], -s * Math.PI / 2, 1.5, 6, STRAP));
+  K.M(b, tube([fa(s, 1.035, 0.058), fa(s, 1.0, 0.053), fa(s, 0.93, 0.05), fa(s, 0.875, 0.044), fa(s, 0.858, 0.048)], (p) => (p.y > 1.01 || p.y < 0.872 ? E : P), { seg: 10, sub: 2 }));
+  for (const y of [0.985, 0.9]) { const c = fa(s, y, 0); K.F(b, 0, shellC(c[0], c[2], [[y + 0.009, 0.057 - (0.985 - y) * 0.06, 0.057 - (0.985 - y) * 0.06], [y - 0.009, 0.056 - (0.985 - y) * 0.06, 0.056 - (0.985 - y) * 0.06]], -s * Math.PI / 2, 1.5, 6, STRAP)); }
 }
 function body(K, S, P, T) {
   const D = k(P, 0.55), E = k(T, 1.25), z = -0.006;
@@ -285,10 +288,11 @@ function hide(K, slot, set, C) {
   const dark = k(C, 0.6), light = k(C, 1.25), fur = lin(0xb8b4a8), fx = set === 'bogscale' ? 2 : 0, z = -0.006;
   const glow = set === 'ashweave' ? lin(0xd8642a) : dark;
   if (slot === 'head') {
-    // a deep hood with a mantle over the shoulders
-    K.F('head', 0, tube([[0, 1.73, ZC - 0.006, 0.15, 0.19], [0, 1.79, ZC - 0.012, 0.142, 0.184], [0, 1.835, ZC - 0.022, 0.118, 0.158], [0, 1.868, ZC - 0.04, 0.074, 0.1], [0, 1.885, ZC - 0.07, 0.02, 0.03]], C, { seg: 16, up: [0, 0, -1] }));
-    K.F('head', 0, shellC(0, ZC - 0.006, [[1.745, 0.151, 0.192], [1.64, 0.152, 0.196], [1.55, 0.13, 0.15], [1.47, 0.175, 0.165], [1.405, 0.25, 0.2]], Math.PI, 2.3, 18, (p) => (p.y < 1.425 ? glow : C)));
-    K.F('head', 0, tube(Array.from({ length: 9 }, (_, i) => { const a = -2.3 + (i / 8) * 4.6 + Math.PI; const t = Math.abs(i - 4) / 4; return [Math.sin(a) * 0.153 * (1 - 0.1 * (1 - t)), 1.6 + 0.15 * (1 - t ** 2) + (t > 0.9 ? -0.02 : 0), ZC + Math.cos(a) * 0.196, 0.012]; }).map(([x, y, zz, r]) => [x, Math.max(1.56, y), zz, set === 'wolfhide' ? 0.022 : r]), set === 'wolfhide' ? fur : dark, { seg: 6, sub: 2 }));
+    // a hood that hugs the head, with a short cape over the shoulders
+    K.F('head', 0, tube([[0, 1.72, ZC - 0.004, 0.146, 0.184], [0, 1.785, ZC - 0.008, 0.14, 0.18], [0, 1.832, ZC - 0.016, 0.117, 0.156], [0, 1.862, ZC - 0.03, 0.074, 0.1], [0, 1.874, ZC - 0.05, 0.02, 0.03]], C, { seg: 16, up: [0, 0, -1] }));
+    K.F('head', 0, shellC(0, ZC - 0.004, [[1.735, 0.147, 0.186], [1.64, 0.146, 0.186], [1.56, 0.128, 0.156], [1.52, 0.118, 0.13]], Math.PI, 2.25, 18, C));
+    K.F('head', 0, tube(Array.from({ length: 9 }, (_, i) => { const a = Math.PI - 2.25 + (i / 8) * 4.5, t = Math.abs(i - 4) / 4; return [Math.sin(a) * 0.148, Math.max(1.535, 1.57 + 0.175 * (1 - t ** 2)), ZC + Math.cos(a) * 0.188, set === 'wolfhide' ? 0.02 : 0.011]; }), set === 'wolfhide' ? fur : dark, { seg: 6, sub: 2 }));
+    K.F('chest', 0, tube([[0, 1.335, -0.012, 0.236, 0.176], [0, 1.385, -0.012, 0.216, 0.158], [0, 1.43, -0.012, 0.15, 0.125], [0, 1.47, -0.012, 0.108, 0.108], [0, 1.5, -0.014, 0.1, 0.104]], (p) => (p.y < 1.352 ? glow : C), { seg: 18, up: [0, 0, -1], sub: 3 }));
   } else if (slot === 'body') {
     // a fitted jerkin with a stitched front, shoulder pieces and a belt
     const j = tube([[0, 0.93, z, 0.208, 0.174], [0, 0.99, z, 0.196, 0.162], [0, 1.1, z, 0.208, 0.172], [0, 1.25, z + 0.004, 0.224, 0.186], [0, 1.35, z, 0.214, 0.166], [0, 1.41, z, 0.132, 0.12], [0, 1.44, z, 0.098, 0.1]],
@@ -299,7 +303,7 @@ function hide(K, slot, set, C) {
     K.M('hips', box(0.046, 0.042, 0.01, [0, 0.981, z + 0.174], BRASS));
     for (const s of [-1, 1]) {
       const b = s > 0 ? 'upperArmL' : 'upperArmR';
-      K.F(b, fx, ball([s * 0.228, 1.39, -0.004], [0.074, 0.05, 0.084], (p) => (p.y < 1.372 ? glow : C), 10), lame(s * 0.238, -0.004, 1.38, 1.3, 0.064, 0.074, s * Math.PI / 2, 1.7, 10, C, glow, 0.006));
+      K.F(b, fx, tube([[s * 0.215, 1.405, -0.005, 0.062, 0.066], [s * 0.226, 1.37, -0.005, 0.064, 0.068], [s * 0.234, 1.31, -0.005, 0.058, 0.06], [s * 0.238, 1.285, -0.005, 0.06, 0.062]], (p) => (p.y < 1.298 ? glow : C), { seg: 10, sub: 3 }));
       if (set === 'wolfhide') K.F(b, 0, ball([s * 0.225, 1.425, -0.004], [0.08, 0.04, 0.09], fur, 8));
       if (set === 'studded') K.M(b, [-1, 0, 1].map((i) => rivet([s * 0.312, 1.345, i * 0.045 - 0.004], 0.009, lin(0x9a9da0))));
     }
@@ -315,21 +319,21 @@ function hide(K, slot, set, C) {
   } else if (slot === 'hands') {
     for (const s of [-1, 1]) {
       const b = s > 0 ? 'foreArmL' : 'foreArmR', x = s * 0.26;
-      K.F(b, fx, tube([[x, 1.01, 0.004, 0.057], [x, 0.98, 0.004, 0.053], [x, 0.9, 0.004, 0.049], [x, 0.845, 0.004, 0.047], [x, 0.83, 0.004, 0.051]], (p) => (p.y > 0.995 || p.y < 0.846 ? glow : C), { seg: 10, sub: 2 }));
-      K.F(b, 0, [0, 1, 2, 3].map((i) => box(0.004, 0.005, 0.03, [x + s * 0.052 * (1 - i * 0.03), 0.96 - i * 0.03, 0.004], light, [0.5 * (i % 2 ? 1 : -1), 0, 0])));
+      K.F(b, fx, tube([fa(s, 1.0, 0.052), fa(s, 0.975, 0.049), fa(s, 0.92, 0.046), fa(s, 0.872, 0.042), fa(s, 0.858, 0.045)], (p) => (p.y > 0.985 || p.y < 0.872 ? glow : C), { seg: 10, sub: 2 }));
+      K.F(b, 0, [0, 1, 2].map((i) => { const c = fa(s, 0.955 - i * 0.03, 0); return box(0.004, 0.005, 0.028, [c[0] + s * (0.049 - i * 0.002), c[1], c[2]], light, [0.5 * (i % 2 ? 1 : -1), 0, 0]); }));
     }
   }
 }
 function robe(K, slot, set, C) {
   const T = set === 'linen' ? lin(0x8a6a3a) : set === 'mooncloth' ? lin(0xd0d4dc) : lin(0xe2b23c), dark = k(C, 0.62), z = -0.006;
   if (slot === 'head') {
-    // a wide brim and a tall crown that leans back
-    K.F('head', 0, shellC(0, ZC, [[1.772, 0.128, 0.165], [1.752, 0.25, 0.28], [1.744, 0.31, 0.335]], 0, Math.PI, 22, (p) => (Math.hypot(p.x, p.z) > 0.3 ? dark : C)));
-    K.F('head', 0, tube([[0, 1.755, ZC, 0.14, 0.176], [0, 1.83, ZC - 0.006, 0.11, 0.136], [0, 1.94, ZC - 0.04, 0.07, 0.08], [0, 2.04, ZC - 0.11, 0.036, 0.04], [0, 2.085, ZC - 0.19, 0.008, 0.008]], (p) => (p.y < 1.8 ? T : C), { seg: 14, up: [0, 0, -1], sub: 3 }));
-    K.M('head', box(0.04, 0.036, 0.008, [0, 1.782, ZC + 0.172], BRASS));
+    // a hat pulled down to the brow: a dipping brim and a tall crown that bends over near the tip
+    K.F('head', 0, shellC(0, ZC, [[1.762, 0.134, 0.17], [1.742, 0.215, 0.25], [1.715, 0.29, 0.322]], 0, Math.PI, 22, (p) => (Math.hypot(p.x, p.z) > 0.28 ? dark : C)));
+    K.F('head', 0, tube([[0, 1.728, ZC, 0.146, 0.183], [0, 1.775, ZC, 0.14, 0.176], [0, 1.86, ZC, 0.108, 0.134], [0, 1.96, ZC - 0.01, 0.07, 0.082], [0, 2.045, ZC - 0.035, 0.038, 0.042], [0, 2.09, ZC - 0.08, 0.014, 0.014], [0, 2.1, ZC - 0.11, 0.004, 0.004]], (p) => (p.y < 1.795 && p.y > 1.752 ? T : C), { seg: 16, up: [0, 0, -1], sub: 3 }));
+    K.M('head', box(0.04, 0.034, 0.008, [0, 1.774, ZC + 0.178], BRASS));
   } else if (slot === 'body') {
     // a mantle over the shoulders, a trimmed collar and a sash
-    K.F('chest', 0, tube([[0, 1.3, z, 0.262, 0.2], [0, 1.36, z, 0.25, 0.186], [0, 1.41, z, 0.16, 0.13], [0, 1.46, z, 0.1, 0.1], [0, 1.5, z - 0.004, 0.1, 0.104]], (p) => (p.y < 1.325 || p.y > 1.47 ? T : C), { seg: 20, up: [0, 0, -1], sub: 3 }));
+    K.F('chest', 0, tube([[0, 1.3, z, 0.238, 0.184], [0, 1.35, z, 0.232, 0.176], [0, 1.4, z, 0.19, 0.146], [0, 1.44, z, 0.125, 0.115], [0, 1.47, z, 0.1, 0.102], [0, 1.495, z - 0.004, 0.097, 0.101]], (p) => (p.y < 1.318 || p.y > 1.478 ? T : C), { seg: 20, up: [0, 0, -1], sub: 3 }));
     K.F('hips', 0, shellC(0, z, [[1.02, 0.2, 0.167], [0.95, 0.207, 0.173]], 0, Math.PI, 20, T), warp(box(0.07, 0.3, 0.008, [0.06, 0.82, z + 0.176], (p) => (p.y < 0.7 ? k(T, 0.8) : T)), (p) => { p.z += (0.97 - p.y) * 0.06; }));
     K.M('chest', ball([0, 1.4, z + 0.132], [0.022, 0.022, 0.012], BRASS, 8));
   }
