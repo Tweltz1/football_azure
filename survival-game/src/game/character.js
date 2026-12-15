@@ -4,6 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Animator } from './anim.js';
+import { makePaintTexture } from '../world/textures.js';
 
 // Every person in the game (you, townsfolk, bandits) is the same sculpted body:
 // a faceted figure with a defined jaw, cheekbones and brow, skinned to a 20-bone
@@ -38,6 +39,27 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
   BASE = BASES.man;
   HAIR = {};
   hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; smooth(m); } }); HAIR[o.name.slice(5)] = o; } });
+}
+
+// Surface detail for people, sampled on the resting body so it moves with them: woven cloth with soft
+// folds, strands in hair, leather creases on boots and belts, and faint uneven tone on skin.
+function weave(m) {
+  if (m.userData.weave || m.name === 'metal') return;
+  m.userData.weave = true;
+  const kind = m.name === 'hair' ? 'hair' : m.name === 'skin' || m.name === 'lip' ? 'skin' : m.name === 'shirt' || m.name === 'pants' ? 'cloth' : 'leather';
+  const body = {
+    hair: 'float st = texture2D(weaveMap, vec2(p.x * 9.0 + p.z * 7.0, p.y * 0.9)).g; diffuseColor.rgb *= 0.62 + 0.76 * st;',
+    skin: 'float mo = texture2D(weaveMap, p.xy * 2.2 + p.z).b; diffuseColor.rgb *= vec3(0.96 + 0.08 * mo, 0.93 + 0.12 * mo, 0.92 + 0.14 * mo);',
+    cloth: 'float th = sin(p.x * 420.0 + p.z * 380.0) * sin(p.y * 400.0); float fold = texture2D(weaveMap, vec2(p.x * 2.4 + p.z * 1.7, p.y * 0.7)).g; diffuseColor.rgb *= (0.93 + 0.07 * th) * (0.72 + 0.5 * fold);',
+    leather: 'float cr = texture2D(weaveMap, p.xy * 3.1 + p.z * 2.3).b; diffuseColor.rgb *= 0.7 + 0.55 * cr;',
+  }[kind];
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.weaveMap = { value: makePaintTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRestP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRestP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRestP; uniform sampler2D weaveMap;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vRestP; ${body} }`);
+  };
+  m.customProgramCacheKey = () => 'weave-' + kind;
 }
 
 // The sculpted models come faceted; weld each part and give it rounded normals for the realistic look.
@@ -196,6 +218,8 @@ export class Character {
     if (L.belt != null) set('belt', L.belt);
     // Flat blocks of colour, no sheen.
     for (const m of Object.values(this.mats)) if (m.name !== 'metal') { m.flatShading = !REAL; m.roughness = REAL ? 0.8 : 1; m.metalness = 0; m.needsUpdate = true; }
+    if (REAL) for (const m of Object.values(this.mats)) weave(m);
+    if (REAL) { this.mats.skin && (this.mats.skin.roughness = 0.62); this.hairMat.roughness = 0.55; }
     this.#hair();
     if (this.gear) this.setGear(this.gear);
   }
