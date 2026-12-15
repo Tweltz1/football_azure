@@ -195,7 +195,7 @@ export class UI {
     for (const e of g.entities.list) {
       if (Math.abs(e.x - g.pos.x) > 75 || Math.abs(e.z - g.pos.z) > 75) continue;
       if (e.kind === 'npc') dot(e.x, e.z, e.def.inn ? '#f0d060' : '#f2f2f2', 3);
-      else if (e.kind === 'monster' && !e.dead) dot(e.x, e.z, '#e05040', 2.5);
+      else if (e.kind === 'monster' && !e.dead) dot(e.x, e.z, e.def.aggro ? '#e03a2c' : '#f0c860', e.def.aggro ? 3 : 2);
     }
     for (const gi of g.groundItems) dot(gi.x, gi.z, '#ff4fd8', 2);
     for (const o of g.net?.others?.values?.() || []) dot(o.x, o.z, '#ffffff', 3.5);

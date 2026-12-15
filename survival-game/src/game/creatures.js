@@ -64,7 +64,23 @@ export function creatureModel(def) {
     case 'hare': { quad(0.6, 0.35, 0.35, 0.18, [0.25, 0.25, 0.25]); for (const sx of [-1, 1]) B(body, 0.06, 0.3, 0.06, c, [sx * 0.07, 0.75, 0.38]); height = 0.8; break; }
     case 'boar': { const h = quad(1.3, 0.75, 0.7, 0.45, [0.5, 0.45, 0.45]); B(body, 0.05, 0.16, 0.05, 0xe8e0d0, [0.15, 0.75, 1.05]); B(body, 0.05, 0.16, 0.05, 0xe8e0d0, [-0.15, 0.75, 1.05]); void h; height = 1.3; break; }
     case 'wolf': { quad(1.4, 0.55, 0.55, 0.7, [0.42, 0.42, 0.55]); B(body, 0.12, 0.12, 0.7, c, [0, 1.1, -0.95]).rotation.x = -0.5; for (const sx of [-1, 1]) B(body, 0.1, 0.18, 0.06, c, [sx * 0.13, 1.45, 0.9]); height = 1.5; break; }
-    case 'crab': { B(body, 1.0, 0.35, 0.75, c, [0, 0.4, 0]); for (const sx of [-1, 1]) { B(body, 0.3, 0.2, 0.3, c, [sx * 0.65, 0.5, 0.45]); for (let i = 0; i < 3; i++) B(body, 0.5, 0.06, 0.06, c, [sx * 0.6, 0.2, -0.2 + i * 0.2]); } height = 0.8; break; }
+    case 'crab': {
+      // Wide domed shell, eye stalks, two raised claws in front and three walking legs a side.
+      const dark = new THREE.Color(c).multiplyScalar(0.7).getHex(), pale = new THREE.Color(c).lerp(new THREE.Color(0xf0d8b0), 0.55).getHex();
+      B(body, 1.1, 0.3, 0.8, c, [0, 0.5, 0]); B(body, 0.8, 0.16, 0.56, c, [0, 0.72, -0.02]); B(body, 0.9, 0.12, 0.66, pale, [0, 0.33, 0]);
+      for (const sx of [-1, 1]) {
+        B(body, 0.05, 0.22, 0.05, dark, [sx * 0.2, 0.78, 0.36]); B(body, 0.1, 0.1, 0.1, 0x14100e, [sx * 0.2, 0.92, 0.36]);
+        const arm = B(body, 0.14, 0.14, 0.5, dark, [sx * 0.62, 0.62, 0.5]); arm.rotation.set(-0.5, sx * 0.5, 0);
+        B(body, 0.34, 0.3, 0.42, c, [sx * 0.78, 0.88, 0.82]); B(body, 0.12, 0.1, 0.3, pale, [sx * 0.78, 0.7, 0.98]);
+        for (let i = 0; i < 3; i++) {
+          const p = new THREE.Group(); p.position.set(sx * 0.52, 0.48, 0.12 - i * 0.24); body.add(p);
+          const up = B(p, 0.4, 0.09, 0.09, dark, [sx * 0.18, 0.04, 0]); up.rotation.z = sx * 0.5;
+          const lo = B(p, 0.09, 0.44, 0.09, dark, [sx * 0.38, -0.2, 0]); lo.rotation.z = sx * 0.2;
+          legs.push(p);
+        }
+      }
+      height = 1.0; break;
+    }
     case 'troll': case 'golem': {
       const g = def.look === 'golem';
       B(body, 1.6, 1.8, 1.0, c, [0, 2.2, 0], g ? { rough: 1 } : {});

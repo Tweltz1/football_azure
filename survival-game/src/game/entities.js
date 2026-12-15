@@ -128,10 +128,11 @@ export class Entities {
       const def = MONSTERS[sp.m];
       for (let k = 0; k < sp.n; k++) {
         let x = sp.x, z = sp.z;
-        for (let t = 0; t < 30; t++) {
-          const a = r() * 6.28, d = Math.sqrt(r()) * sp.r;
+        // Shore animals (crabs, seals) keep to the beach: low ground beside the water.
+        for (let t = 0; t < (def.shore ? 90 : 30); t++) {
+          const a = r() * 6.28, d = Math.sqrt(r()) * sp.r * (def.shore && t > 45 ? 2 : 1);
           x = sp.x + Math.cos(a) * d; z = sp.z + Math.sin(a) * d;
-          if (standable(x, z)) break;
+          if (standable(x, z) && (!def.shore || t > 80 || height(x, z) < 2.2)) break;
         }
         // Never leave a monster in the sea or on a cliff the player can't walk to.
         if (!standable(x, z)) [x, z] = nearestStandable(sp.x, sp.z);

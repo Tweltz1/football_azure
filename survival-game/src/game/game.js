@@ -214,6 +214,7 @@ export class Game {
     const shape = item(id)?.shape;
     if (shape === 'bow') { m.rotation.set(Math.PI / 2, 0, Math.PI / 2); m.position.set(0, -0.02, 0.0); }
     else if (shape === 'harpoon' && this.activity) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
+    else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
     else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
     this.me.setTool(m, shape);
   }
