@@ -224,3 +224,13 @@ body.panel-open .calls, body.creating .calls { display: none; }
 .tut-hint { margin-top: 6px; font-size: 13px; color: var(--gold, #f2c45a); opacity: 0.85; }
 .tut-hint.open { color: var(--text); opacity: 1; }
 .d-hint { margin: 10px 0 2px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); color: var(--text); font-size: 14px; line-height: 1.4; }
+
+/* Conversations: a window onto the speaker beside their words. The game draws the face into the window. */
+.d-row { display: flex; align-items: flex-end; gap: 8px; width: min(660px, 100%); }
+.d-row .dialog { flex: 1; min-width: 0; width: auto; }
+.d-face { flex: none; width: 108px; height: 132px; border: 3px solid var(--panel); border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.d-name.you { color: var(--text); text-align: right; }
+.d-row.mine .d-text { text-align: right; }
+@media (max-width: 520px) { .d-face { width: 84px; height: 104px; } }
+body:has(.dialog-wrap:not(.hidden)) .log, body:has(.dialog-wrap:not(.hidden)) .tabs { visibility: hidden; }
+body:has(.dialog-wrap:not(.hidden)) .edge-pointer { visibility: hidden; }

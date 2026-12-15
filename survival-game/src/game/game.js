@@ -18,6 +18,7 @@ import { Character, DEFAULT_LOOK } from './character.js';
 import { FollowCamera } from './camera.js';
 import { Input } from './input.js';
 import { PlayerState, Events, cap } from './state.js';
+import { smallTalk } from '../data/smalltalk.js';
 import { Entities, animateCreature } from './entities.js';
 import { RES } from './resources.js';
 import { QuestLog } from './quests.js';
@@ -389,7 +390,7 @@ export class Game {
       if (opt.bank) return this.ui.openBank();
       if (opt.trade) return this.ui.openShop(SHOPS[ent.def.shop]);
       ent.talking = true; this.talkingTo = ent;
-      ent.obj.rotation.y = Math.atan2(this.pos.x - ent.x, this.pos.z - ent.z);
+      if (!ent.def.sit) ent.obj.rotation.y = Math.atan2(this.pos.x - ent.x, this.pos.z - ent.z);
       if (ent.def.tutor) { ent.talking = false; return this.tutorial.talkOrla(ent.name); }
       if (ent.def.ferry) { ent.talking = false; return this.tutorial.talkTeg(ent.name); }
       const q = this.quests.talk(ent.def.id);
@@ -435,6 +436,7 @@ export class Game {
         }
         if (ent.def.errand) c.push(...this.errandChoices(ent, done, menu));
         if (ent.def.shop) c.push({ label: 'Show me your wares', run: () => { done(); this.ui.openShop(SHOPS[ent.def.shop]); } });
+        c.push({ label: 'How are things?', run: () => this.ui.dialog({ name, lines: [smallTalk(ent)], choices: menu() }) });
         c.push({ label: 'Goodbye', run: done });
         return c;
       };
@@ -876,14 +878,42 @@ export class Game {
     if (R && !this.room) this.camOut = { pitch: c.pitch, dist: c.dist, lift: c.lift, min: c.minDist };
     if (R) { c.pitch = 0.74; c.lift = 0.04; c.minDist = 5; c.dist = Math.max(R.w, R.d) * (innerHeight > innerWidth ? 0.85 : 0.7); c.first = true; }
     else if (this.camOut) { Object.assign(c, { pitch: this.camOut.pitch, dist: this.camOut.dist, lift: this.camOut.lift, minDist: this.camOut.min }); c.first = true; this.camOut = null; }
-    this.room = R || null;
+    this.room = R || null; if (!R) this.roomBlocks = null;
     if (!R) { if (this.roomLight) this.roomLight.visible = false; return; }
     const m = roomModel(R);
-    if (!R.blocked) { R.blocked = true; for (const b of m.blocks) { if (b.r) this.grid.addCircle(R.x + b.x, R.z + b.z, b.r); else this.grid.addRect(R.x + b.x, R.z + b.z, b.w, b.d); } }
+    this.roomBlocks = m.blocks;
+    if (!R.blocked) { R.blocked = true; for (const b of m.blocks) { if (b.soft) continue; if (b.r) this.grid.addCircle(R.x + b.x, R.z + b.z, b.r); else this.grid.addRect(R.x + b.x, R.z + b.z, b.w, b.d); } }
     m.group.position.set(R.x, POCKET.y, R.z); this.stage.scene.add(m.group); this.roomObj = m.group;
     if (!this.roomLight) { this.roomLight = new THREE.PointLight(0xffc890, 60, 40, 1.4); this.stage.scene.add(this.roomLight); }
     this.roomLight.visible = true; this.roomLight.color.setHex(m.warm || 0xffc890); this.roomLight.intensity = 55 * (m.power || 1);
     this.roomLight.position.set(R.x + m.light[0], POCKET.y + m.light[1], R.z + m.light[2]);
+  }
+  // Indoors, furniture is solid: a point inside a table, stool or bench is moved to its nearest edge.
+  // Returns [x, z, moved].
+  pushOut(x, z, rad = 0.28) {
+    const R = this.room, B = this.roomBlocks; if (!R || !B) return [x, z, false];
+    let moved = false;
+    for (let pass = 0; pass < 2; pass++) for (const b of B) {
+      const dx = x - (R.x + b.x), dz = z - (R.z + b.z);
+      if (b.r) {
+        const d = Math.hypot(dx, dz), m = b.r + rad;
+        if (d < m) { const k = d > 1e-4 ? m / d : 0; x = R.x + b.x + (k ? dx * k : m); z = R.z + b.z + dz * k; moved = true; }
+      } else {
+        const c = Math.cos(b.ry || 0), s = Math.sin(b.ry || 0), lx = dx * c - dz * s, lz = dx * s + dz * c, hx = b.w / 2 + rad, hz = b.d / 2 + rad;
+        if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
+          let nx = lx, nz = lz;
+          if (hx - Math.abs(lx) < hz - Math.abs(lz)) nx = Math.sign(lx || 1) * hx; else nz = Math.sign(lz || 1) * hz;
+          x = R.x + b.x + nx * c + nz * s; z = R.z + b.z - nx * s + nz * c; moved = true;
+        }
+      }
+    }
+    return [x, z, moved];
+  }
+  // A spot indoors a person could stand on: inside the walls and clear of the furniture.
+  roomFree(x, z) {
+    const R = this.room; if (!R) return true;
+    if (Math.abs(x - R.x) > R.w / 2 - 1 || Math.abs(z - R.z) > R.d / 2 - 1) return false;
+    return !this.pushOut(x, z, 0.45)[2];
   }
   // Where to walk to reach a spot: the spot itself, or the door that leads towards it.
   route(at) {
@@ -993,6 +1023,15 @@ export class Game {
         const dx = n.x - this.pos.x, dz = n.z - this.pos.z, d = Math.hypot(dx, dz);
         if (d <= left) { this.pos.x = n.x; this.pos.z = n.z; left -= d; this.path.shift(); }
         else { this.pos.x += dx / d * left; this.pos.z += dz / d * left; left = 0; this.me.root.rotation.y = lerpAngle(this.me.root.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 14)); }
+      }
+      if (this.room) {
+        // step round stools, benches and tables; a spot under one counts as reached from beside it
+        const p = this.pushOut(this.pos.x, this.pos.z);
+        if (p[2]) {
+          this.pos.x = p[0]; this.pos.z = p[1]; this.bumpT = (this.bumpT || 0) + dt;
+          const n = this.path[0];
+          if (n && (Math.hypot(n.x - p[0], n.z - p[1]) < 0.9 || this.bumpT > 1.2)) { this.path.shift(); this.bumpT = 0; }
+        } else this.bumpT = 0;
       }
       this.me.state = this.player.d.run ? 'run' : 'walk';
       this.me.moveSpeed = this.player.d.run ? RUN : WALK;

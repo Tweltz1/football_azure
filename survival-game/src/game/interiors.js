@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mat } from './models.js';
 import { armourModel } from './armour.js';
 import { mulberry32 } from '../world/noise.js';
+import { INN_TABLES } from '../data/interiors.js';
 
 // The insides of buildings (rooms are listed in data/interiors.js). A room is built the first time you walk in.
 // Walls are one-sided and face inwards, so from wherever the camera sits you look into the room like a cut-away
@@ -27,6 +28,9 @@ class Kit {
   panel(w, h, c, pos, ry = 0, o) { this.add(new THREE.PlaneGeometry(w, h), mat(c, o), pos, [0, ry, 0]); }
   rect(x, z, w, d) { this.blocks.push({ x, z, w, d }); }
   ring(x, z, r) { this.blocks.push({ x, z, r }); }
+  // Small things you bump into and step round, too small for the walk grid to know about.
+  soft(x, z, r) { this.blocks.push({ x, z, r, soft: true }); }
+  softRect(x, z, w, d, ry = 0) { this.blocks.push({ x, z, w, d, ry, soft: true }); }
   done() {
     const g = new THREE.Group();
     for (const { m, geos } of this.slots.values()) { const mesh = new THREE.Mesh(mergeGeometries(geos, false), m); mesh.castShadow = !m.emissiveIntensity; mesh.receiveShadow = true; mesh.raycast = () => {}; g.add(mesh); }
@@ -83,7 +87,7 @@ function table(K, x, z, r = 0.85, block = true) {
   K.cyl(r, r, 0.07, PALE, [x, 0.78, z], undefined, 14); K.cyl(0.09, 0.14, 0.74, DARK, [x, 0.38, z]); K.cyl(0.42, 0.46, 0.05, DARK, [x, 0.03, z]);
   if (block) K.ring(x, z, r);
 }
-function stool(K, x, z) { K.cyl(0.2, 0.2, 0.05, WOOD, [x, 0.46, z]); for (let i = 0; i < 3; i++) K.cyl(0.025, 0.03, 0.45, DARK, [x + Math.cos(i * 2.1) * 0.13, 0.22, z + Math.sin(i * 2.1) * 0.13], undefined, 5); }
+function stool(K, x, z) { K.soft(x, z, 0.2); K.cyl(0.2, 0.2, 0.05, WOOD, [x, 0.46, z]); for (let i = 0; i < 3; i++) K.cyl(0.025, 0.03, 0.45, DARK, [x + Math.cos(i * 2.1) * 0.13, 0.22, z + Math.sin(i * 2.1) * 0.13], undefined, 5); }
 function mug(K, x, y, z) { K.cyl(0.05, 0.045, 0.11, 0x8a6a3a, [x, y + 0.055, z], undefined, 7); K.cyl(0.046, 0.046, 0.012, 0xe8e0c8, [x, y + 0.112, z], undefined, 7); }
 function barrel(K, x, z, s = 1, lying = false, y = 0) {
   const rot = lying ? [0, 0, Math.PI / 2] : null, c = [x, y + (lying ? 0.42 * s : 0.5 * s), z];
@@ -133,10 +137,10 @@ function counter(K, x, z, w, d = 0.9) {
   for (let t = -w / 2 + 0.5; t < w / 2; t += 1.0) K.box(0.06, 0.8, d + 0.02, DARK, [x + t, 0.5, z]);
   K.rect(x, z, w + 0.3, d + 0.4);
 }
-function bench(K, x, z, len, ry = 0) { const c = Math.cos(ry), s = Math.sin(ry); K.box(len, 0.07, 0.34, WOOD, [x, 0.46, z], undefined, [0, ry, 0]); for (const t of [-len / 2 + 0.25, len / 2 - 0.25]) K.box(0.08, 0.44, 0.3, DARK, [x + t * c, 0.22, z - t * s], undefined, [0, ry, 0]); }
+function bench(K, x, z, len, ry = 0) { K.softRect(x, z, len, 0.34, ry); const c = Math.cos(ry), s = Math.sin(ry); K.box(len, 0.07, 0.34, WOOD, [x, 0.46, z], undefined, [0, ry, 0]); for (const t of [-len / 2 + 0.25, len / 2 - 0.25]) K.box(0.08, 0.44, 0.3, DARK, [x + t * c, 0.22, z - t * s], undefined, [0, ry, 0]); }
 function longTable(K, x, z, len, ry = 0, set = true) {
   const c = Math.cos(ry), s = Math.sin(ry), at = (t, o) => [x + t * c + o * s, 0, z - t * s + o * c];
-  K.box(len, 0.08, 0.95, PALE, [x, 0.8, z], undefined, [0, ry, 0]);
+  K.box(len, 0.08, 0.95, PALE, [x, 0.8, z], undefined, [0, ry, 0]); K.softRect(x, z, len, 0.95, ry);
   for (const t of [-len / 2 + 0.3, len / 2 - 0.3]) { const p = at(t, 0); K.box(0.12, 0.76, 0.8, DARK, [p[0], 0.38, p[2]], undefined, [0, ry, 0]); }
   for (const o of [-0.8, 0.8]) { const p = at(0, o); bench(K, p[0], p[2], len - 0.3, ry); }
   if (set) for (let t = -len / 2 + 0.6; t < len / 2 - 0.3; t += 0.9) for (const o of [-0.27, 0.27]) { const p = at(t, o); K.cyl(0.13, 0.1, 0.02, 0xc8c2b4, [p[0], 0.85, p[2]], undefined, 9); const q = at(t + 0.25, o * 0.7); mug(K, q[0], 0.84, q[2]); }
@@ -227,7 +231,7 @@ function inn(K, R) {
   hearth(K, W / 4, -D / 2, 3.4, H); rug(K, W / 4, -D / 2 + 3, 3.4, 2.2, 0x7a2a22);
   K.box(0.9, 0.5, 0.5, DARK, [W / 4 - 1.6, 2.95, -D / 2 + 0.6]); K.add(new THREE.ConeGeometry(0.2, 0.5, 4), mat(0xb8b0a0), [W / 4 - 1.6, 3.4, -D / 2 + 0.6]);
   // tables and stools
-  for (const [x, z] of [[2.2, -1.2], [6.2, 1.2], [-0.4, 2.4]]) { table(K, x, z); for (let i = 0; i < 4; i++) stool(K, x + Math.cos(i * 1.57 + 0.5) * 1.25, z + Math.sin(i * 1.57 + 0.5) * 1.25); mug(K, x + 0.3, 0.82, z + 0.2); mug(K, x - 0.25, 0.82, z - 0.3); candle(K, x, 0.82, z); }
+  for (const [x, z] of INN_TABLES) { table(K, x, z); for (let i = 0; i < 4; i++) stool(K, x + Math.cos(i * 1.57 + 0.5) * 1.25, z + Math.sin(i * 1.57 + 0.5) * 1.25); mug(K, x + 0.3, 0.82, z + 0.2); mug(K, x - 0.25, 0.82, z - 0.3); candle(K, x, 0.82, z); }
   longTable(K, 4.6, D / 2 - 2.3, 4.6);
   for (const [x, z] of [[-W / 2 + 1, D / 2 - 1], [-W / 2 + 1.9, D / 2 - 0.9]]) { barrel(K, x, z); K.ring(x, z, 0.5); }
   crate(K, W / 2 - 0.8, -D / 2 + 0.8); crate(K, W / 2 - 0.9, -D / 2 + 1.7, 0.55, 0, 0.4); K.rect(W / 2 - 0.85, -D / 2 + 1.2, 1.2, 2);
