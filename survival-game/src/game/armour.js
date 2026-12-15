@@ -1,15 +1,35 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { tube, blob, paint } from './animals.js';
+import { tube, paint } from './animals.js';
 
-// Worn armour, shaped to the body: a skull-cap helm with a nose bar and neck guard, a cuirass with a
-// drawn-in waist and plate skirt, layered shoulder guards, bracers, greaves with knee cops and a
-// round domed shield. Built in the body's rest pose (metres, y up, +x the wearer's left); each piece
-// rides one bone. Plates are painted white and trims darker, so the metal's own colour tints them.
+// Worn armour, built in code in the body's rest pose (metres, y up, +x the wearer's left, +z forward).
+// Every set is its own design: a bronze scout's cap and strip skirt, an iron footman's kettle helm
+// over mail, a steel knight's visored helm and full harness, and three rarer suits beyond those.
+// A suit is many overlapping plates with darker tucked edges, trim, rivets, straps and buckles, so it
+// reads as worked metal instead of one smooth shell. Each part rides one bone.
 
-const W = [1, 1, 1], TRIM = [0.55, 0.55, 0.56], DARK = [0.32, 0.3, 0.28], BRIGHT = [1.25, 1.25, 1.25];
-const band = (y, list, c0 = W) => { for (const [a, b, c] of list) if (y >= a && y <= b) return c; return c0; };
+const lin = (hex) => new THREE.Color(hex).toArray();
+const k = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
+const VOID = [0.012, 0.012, 0.014];
+const LEATHER = lin(0x5a3a22), STRAP = lin(0x3e2814), MAIL = lin(0x7d8187), BRASS = lin(0xc9a24a);
 
+// plate, trim, cloth and which shapes each metal wears
+const STYLES = {
+  bronze: { plate: 0xa86c32, trim: 0x8a5426, cloth: 0x7a2e24, helm: 'cap', lames: 1, shield: 'round' },
+  iron: { plate: 0x8f9296, trim: 0x55585c, cloth: 0x3a4a5a, helm: 'kettle', lames: 2, shield: 'heater', mail: true },
+  steel: { plate: 0x8c949c, trim: 0xc9a24a, cloth: 0x2a4a8a, helm: 'sallet', lames: 3, shield: 'heater', mail: true, full: true, plume: 0xa82a26 },
+  duskite: { plate: 0x242e58, trim: 0xd0d4dc, cloth: 0x1a1c3a, helm: 'barbute', lames: 3, shield: 'kite', full: true, ribs: true },
+  emberite: { plate: 0x6e2016, trim: 0xdcae3c, cloth: 0x241614, helm: 'crested', lames: 4, shield: 'kite', full: true, flare: 0.02 },
+  starmetal: { plate: 0xc8c2a4, trim: 0xe2b23c, cloth: 0xf2f0ea, helm: 'great', lames: 4, shield: 'kite', full: true, tabard: true, plume: 0xf6f4ee },
+};
+const HIDE_SETS = ['leather', 'studded', 'wolfhide', 'bogscale', 'ashweave'], ROBE_SETS = ['linen', 'mooncloth', 'starweave'];
+// Which design an item wears: a metal's own suit, a hide set or a robe set.
+export function styleOf(id) {
+  const pre = id.split('_')[0];
+  return STYLES[pre] ? pre : HIDE_SETS.includes(pre) ? 'hide:' + pre : ROBE_SETS.includes(pre) ? 'robe:' + pre : null;
+}
+
+// ---------- shapes ----------
 function both(g) {
   // Thin shells are seen from inside too (the back of a shield, under a neck guard).
   const b = g.clone(), idx = b.index.array;
@@ -17,79 +37,356 @@ function both(g) {
   const N = b.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i));
   return mergeGeometries([g, b], false);
 }
-function shell(rows, a0, a1, n, col) {
-  // rows: [y, rx, rz, zc]; angle 0 faces forward (+z).
+// A band of plate round an upright axis at (cx, cz). rows: [y, rx, rz]; angle 0 faces forward, pi/2 the wearer's left.
+function shellC(cx, cz, rows, mid, half, n, col) {
   const pos = [], idx = [];
-  for (const [y, rx, rz, zc = 0] of rows) for (let j = 0; j <= n; j++) { const a = a0 + ((a1 - a0) * j) / n; pos.push(Math.sin(a) * rx, y, Math.cos(a) * rz + zc); }
+  for (const [y, rx, rz = rx] of rows) for (let j = 0; j <= n; j++) { const a = mid - half + (2 * half * j) / n; pos.push(cx + Math.sin(a) * rx, y, cz + Math.cos(a) * rz); }
   for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n; j++) { const p = i * (n + 1) + j, q = p + n + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return both(paint(g, col));
 }
-const box = (w, h, d, p, col) => { const g = new THREE.BoxGeometry(w, h, d); g.deleteAttribute('uv'); g.translate(...p); return paint(g, col); };
+// One overlapping plate: tucked and shadowed at the top, flared with a bright worked edge at the bottom.
+function lame(cx, cz, y0, y1, rx, rz, mid, half, n, c, edge, flare = 0.012) {
+  const h = y0 - y1;
+  return shellC(cx, cz, [[y0, rx - 0.003, rz - 0.003], [y0 - h * 0.3, rx + flare * 0.35, rz + flare * 0.35], [y1 + h * 0.16, rx + flare * 0.9, rz + flare * 0.9], [y1, rx + flare, rz + flare]], mid, half, n,
+    (p) => (p.y > y0 - h * 0.1 ? k(c, 0.42) : p.y < y1 + h * 0.08 ? edge : c));
+}
+const rivet = (p, r, c) => { const g = new THREE.SphereGeometry(r, 5, 3); g.deleteAttribute('uv'); g.translate(...p); return paint(g, c); };
+const ball = (p, r, c, seg = 10) => { const g = new THREE.SphereGeometry(1, seg, Math.max(5, seg - 3)); g.deleteAttribute('uv'); g.scale(...(Array.isArray(r) ? r : [r, r, r])); g.translate(...p); g.computeVertexNormals(); return paint(g, c); };
+const box = (w, h, d, p, c, rot, seg = 1) => { const g = new THREE.BoxGeometry(w, h, d, seg, seg, 1); g.deleteAttribute('uv'); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); g.translate(...p); return paint(g, c); };
+function warp(g, fn) { const P = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { fn(v.fromBufferAttribute(P, i)); P.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; }
+function flat(pts, c, z = 0) { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))); g.deleteAttribute('uv'); g.translate(0, 0, z); return paint(g, c); }
+const ringOf = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.PI * 2, i));
 
-function helm() {
-  const zc = -0.008;
-  const parts = [tube([[0, 1.682, zc, 0.137, 0.174], [0, 1.74, zc, 0.136, 0.172], [0, 1.785, zc, 0.122, 0.156], [0, 1.82, zc, 0.09, 0.116], [0, 1.84, zc, 0.05, 0.064], [0, 1.848, zc, 0.01, 0.012]],
-    (p) => band(p.y, [[1.67, 1.705, TRIM]]), { seg: 16, up: [0, 0, -1] })];
-  // neck guard round the back and sides, cheek plates, nose bar, and a low ridge over the crown
-  parts.push(shell([[1.695, 0.139, 0.176, zc], [1.645, 0.139, 0.176, zc], [1.6, 0.146, 0.182, zc]], Math.PI * 0.5, Math.PI * 1.5, 14, (p) => band(p.y, [[1.59, 1.612, TRIM]])));
-  for (const s of [-1, 1]) parts.push(shell([[1.695, 0.139, 0.176, zc], [1.65, 0.137, 0.172, zc], [1.615, 0.13, 0.164, zc]], s > 0 ? Math.PI * 0.3 : Math.PI * 1.5, s > 0 ? Math.PI * 0.5 : Math.PI * 1.7, 4, (p) => band(p.y, [[1.59, 1.615, TRIM]])));
-  parts.push(box(0.024, 0.1, 0.012, [0, 1.645, 0.168], TRIM));
-  parts.push(tube([[0, 1.7, 0.168, 0.008], [0, 1.8, 0.12, 0.01], [0, 1.85, zc, 0.011], [0, 1.8, -0.135, 0.01], [0, 1.7, -0.18, 0.008]], TRIM, { seg: 5, up: [1, 0, 0] }));
-  return mergeGeometries(parts.map((g) => (g.index ? g : g)), false);
+// A set under construction: parts collect per bone, metal apart from leather, cloth and mail.
+function kit() {
+  const o = {};
+  const at = (bone) => (o[bone] ||= { metal: [], soft: [] });
+  const M = (bone, ...gs) => at(bone).metal.push(...gs.flat().filter(Boolean));
+  // fx: 0 leather or cloth, 1 mail, 2 scales
+  const F = (bone, fx, ...gs) => { for (const g of gs.flat().filter(Boolean)) { g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(fx), 1)); at(bone).soft.push(g); } };
+  const done = () => Object.entries(o).map(([bone, e]) => ({ bone, metal: e.metal.length ? mergeGeometries(e.metal, false) : null, soft: e.soft.length ? mergeGeometries(e.soft, false) : null }));
+  return { M, F, done };
+}
+const HX = 0.141, HZ = 0.179, ZC = -0.008;   // a helm's half width and depth over the head
+function dome(y0, c, sx = 1, band = null) {
+  const r = [[0, 1, 1], [0.06, 0.99, 0.99], [0.105, 0.89, 0.9], [0.14, 0.66, 0.67], [0.16, 0.36, 0.37], [0.168, 0.07, 0.07]];
+  return tube(r.map(([dy, a, b]) => [0, y0 + dy, ZC, HX * a * sx, HZ * b * sx]), (p) => (band && p.y < y0 + 0.03 ? band : c), { seg: 18, up: [0, 0, -1] });
+}
+const crest = (c, y0 = 1.7, r = 0.009) => tube([[0, y0, 0.172, r * 0.8], [0, y0 + 0.11, 0.12, r], [0, y0 + 0.158, ZC, r * 1.1], [0, y0 + 0.11, -0.136, r], [0, y0, -0.184, r * 0.8]], c, { seg: 5, up: [1, 0, 0] });
+function plume(c, tall = 0.12) {
+  const out = [];
+  for (const [dx, s] of [[0, 1], [-0.022, 0.86], [0.022, 0.86]]) out.push(tube([[dx, 1.845, -0.04, 0.012], [dx, 1.85 + tall * s, -0.085, 0.03 * s], [dx * 1.6, 1.86 + tall * s, -0.19, 0.042 * s], [dx * 1.8, 1.8 + tall * 0.4 * s, -0.285, 0.034 * s], [dx, 1.7, -0.31, 0.012]],
+    (p) => k(c, 0.72 + 0.5 * Math.max(0, Math.min(1, (p.y - 1.7) / (0.2 + tall)))), { seg: 7, sub: 3 }));
+  return out;
 }
 
-function chest() {
-  const col = (p, n) => {
-    let c = band(p.y, [[0.985, 1.02, DARK], [0.94, 0.95, TRIM], [0.895, 0.905, TRIM], [1.405, 1.45, TRIM]]);
-    // a raised keel down the breast and the seam at each side catch the eye
-    if (c === W && Math.abs(p.x) < 0.012 && p.z > 0 && p.y > 1.03) c = BRIGHT;
-    if (c === W && Math.abs(p.z) < 0.014 && p.y > 1.03 && p.y < 1.3) c = TRIM;
-    return c;
-  };
-  const z = -0.006;
-  return tube([[0, 0.875, z, 0.21, 0.172], [0, 0.9, z, 0.212, 0.176], [0, 0.99, z, 0.192, 0.158], [0, 1.1, z, 0.208, 0.172], [0, 1.25, z + 0.006, 0.226, 0.19], [0, 1.35, z, 0.214, 0.166], [0, 1.41, z, 0.13, 0.12], [0, 1.445, z, 0.092, 0.095]], col, { seg: 18, up: [0, 0, -1], sub: 3 });
+// ---------- head ----------
+function head(K, S, P, T) {
+  const D = k(P, 0.55), b = 'head';
+  if (S.helm === 'cap') {
+    // open cap with a riveted brow band, nose bar, leather cheek and neck flaps
+    K.M(b, dome(1.69, P), lame(0, ZC, 1.716, 1.672, HX + 0.002, HZ + 0.002, 0, Math.PI, 20, T, k(T, 1.5), 0.004), box(0.024, 0.105, 0.012, [0, 1.638, 0.172], P), rivet([0, 1.862, ZC], 0.014, T));
+    K.M(b, ringOf(12, (a) => rivet([Math.sin(a) * (HX + 0.007), 1.694, ZC + Math.cos(a) * (HZ + 0.007)], 0.0075, k(P, 1.25))));
+    for (const s of [-1, 1]) K.F(b, 0, shellC(0, ZC, [[1.69, HX, HZ], [1.64, HX - 0.001, HZ - 0.003], [1.585, HX - 0.012, HZ - 0.016]], s * 1.42, 0.5, 5, (p) => (p.y < 1.6 ? STRAP : LEATHER)));
+    K.F(b, 0, shellC(0, ZC, [[1.69, HX, HZ], [1.63, HX + 0.002, HZ + 0.004], [1.585, HX + 0.01, HZ + 0.014]], Math.PI, 0.95, 8, (p) => (p.y < 1.6 ? STRAP : LEATHER)));
+  } else if (S.helm === 'kettle') {
+    // wide-brimmed iron hat over a mail hood that falls onto the shoulders
+    K.M(b, dome(1.722, P, 0.97, T), crest(T, 1.73));
+    K.M(b, shellC(0, ZC, [[1.742, HX, HZ], [1.722, HX + 0.045, HZ + 0.045], [1.704, HX + 0.078, HZ + 0.078]], 0, Math.PI, 22, (p) => (p.y < 1.712 ? k(P, 1.3) : p.y > 1.735 ? k(P, 0.5) : P)));
+    K.M(b, ringOf(10, (a) => rivet([Math.sin(a) * (HX * 0.985), 1.756, ZC + Math.cos(a) * (HZ * 0.985)], 0.007, k(P, 1.3))));
+    K.F(b, 1, shellC(0, ZC, [[1.735, HX - 0.002, HZ - 0.002], [1.62, HX + 0.002, HZ + 0.004], [1.545, 0.118, 0.132], [1.475, 0.165, 0.158], [1.425, 0.238, 0.192]], Math.PI, 2.36, 18, MAIL));
+  } else if (S.helm === 'sallet') {
+    // rounded skull with a swept tail, a visor with an eye slit, a chin guard and a plume
+    K.M(b, dome(1.7, P), crest(T, 1.71, 0.008));
+    K.M(b, shellC(0, ZC, [[1.705, HX, HZ], [1.66, HX + 0.004, HZ + 0.022], [1.622, HX + 0.008, HZ + 0.06]], Math.PI, 1.55, 12, (p) => (p.y < 1.632 ? T : P)));
+    K.M(b, shellC(0, ZC, [[1.742, HX + 0.004, HZ + 0.004], [1.7, HX + 0.007, HZ + 0.008], [1.648, HX + 0.004, HZ + 0.005], [1.636, HX + 0.004, HZ + 0.005]], 0, 1.6, 14, (p) => (p.y < 1.642 || p.y > 1.738 ? T : P)));
+    K.F(b, 0, shellC(0, ZC, [[1.701, HX + 0.0095, HZ + 0.0105], [1.689, HX + 0.0095, HZ + 0.0105]], 0, 0.95, 10, VOID));
+    K.M(b, shellC(0, ZC, [[1.618, 0.124, 0.166], [1.565, 0.118, 0.156], [1.505, 0.128, 0.142]], 0, 1.15, 10, (p) => (p.y > 1.608 ? T : P)));
+    for (const s of [-1, 1]) K.M(b, rivet([s * (HX + 0.006), 1.695, ZC + 0.02], 0.012, T));
+    K.M(b, tube([[0, 1.835, -0.05, 0.012], [0, 1.87, -0.045, 0.01]], T, { seg: 6, sub: 1 }));
+    K.F(b, 0, plume(lin(S.plume)));
+  } else {
+    // closed helms: the face is cut as dark openings edged in trim
+    const great = S.helm === 'great';
+    const body = great
+      ? tube([[0, 1.535, ZC, 0.152, 0.187], [0, 1.6, ZC, 0.15, 0.185], [0, 1.7, ZC, 0.148, 0.184], [0, 1.8, ZC, 0.144, 0.179], [0, 1.838, ZC, 0.13, 0.163], [0, 1.856, ZC, 0.088, 0.108], [0, 1.862, ZC, 0.01, 0.012]], (p) => (p.y < 1.552 ? T : P), { seg: 20, up: [0, 0, -1], sub: 2 })
+      : tube([[0, 1.55, ZC, 0.154, 0.19], [0, 1.6, ZC, 0.145, 0.181], [0, 1.69, ZC, 0.143, 0.181], [0, 1.76, ZC, 0.14, 0.177], [0, 1.805, ZC, 0.125, 0.16], [0, 1.84, ZC, 0.092, 0.118], [0, 1.86, ZC, 0.05, 0.064], [0, 1.868, ZC, 0.01, 0.012]], (p) => (p.y < 1.566 ? T : P), { seg: 20, up: [0, 0, -1] });
+    K.M(b, body);
+    const R = great ? [0.152, 0.188] : [0.147, 0.185];
+    const strip = (y0, y1, mid, half, off, c) => shellC(0, ZC, [[y0, R[0] + off, R[1] + off], [y1, R[0] + off, R[1] + off]], mid, half, Math.max(3, Math.round(half * 10)), c);
+    if (great) {
+      // a gold cross on the face with an eye slit either side and breath holes below
+      K.M(b, strip(1.83, 1.545, 0, 0.11, 0.003, T), strip(1.712, 1.684, 0, 1.0, 0.003, T));
+      for (const s of [-1, 1]) K.F(b, 0, strip(1.732, 1.718, s * 0.5, 0.33, 0.004, VOID));
+      K.F(b, 0, [-1, 1].flatMap((s) => [0, 1, 2, 3, 4, 5].map((i) => { const a = s * (0.3 + (i % 3) * 0.16), y = 1.64 - Math.floor(i / 3) * 0.035; return rivet([Math.sin(a) * (R[0] + 0.002), y, ZC + Math.cos(a) * (R[1] + 0.002)], 0.0075, VOID); })));
+      K.M(b, lame(0, ZC, 1.83, 1.798, 0.146, 0.182, 0, Math.PI, 20, T, k(T, 1.4), 0.003), ringOf(8, (a) => rivet([Math.sin(a) * 0.149, 1.842, ZC + Math.cos(a) * 0.185], 0.014, k(T, 1.3))));
+      K.F(b, 0, plume(lin(S.plume), 0.2));
+    } else {
+      // a T-shaped opening; the dearer suit adds a tall fin over the crown
+      K.M(b, strip(1.716, 1.664, 0, 0.72, 0.003, T), strip(1.69, 1.553, 0, 0.2, 0.003, T));
+      K.F(b, 0, strip(1.707, 1.673, 0, 0.64, 0.0045, VOID), strip(1.69, 1.56, 0, 0.125, 0.0045, VOID));
+      K.M(b, crest(T, 1.71), ringOf(10, (a, i) => (i === 0 ? null : rivet([Math.sin(a) * 0.1445, 1.745, ZC + Math.cos(a) * 0.1815], 0.0075, k(T, 1.2)))));
+      if (S.helm === 'crested') {
+        const pos = [], idx = [], col = [], n = 12;
+        for (let i = 0; i <= n; i++) { const a = -0.75 + (i / n) * 2.75, hgt = 0.05 + 0.1 * Math.sin((i / n) * Math.PI) ** 0.7; for (const [r, c] of [[0.166, D], [0.166 + hgt, T]]) { pos.push(0, 1.7 + Math.cos(a) * r, ZC - Math.sin(a) * r * 1.12); col.push(...c); } }
+        for (let i = 0; i < n; i++) { const p = i * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        K.M(b, both(g));
+      }
+    }
+  }
 }
 
-function pauldron(s) {
-  const parts = [blob([s * 0.232, 1.395, -0.004], [0.078, 0.05, 0.088], (p) => (p.y < 1.378 ? TRIM : W), null, 12)];
-  parts.push(blob([s * 0.256, 1.352, -0.004], [0.06, 0.046, 0.076], (p) => (p.y < 1.33 ? TRIM : W), null, 10));
-  parts.push(blob([s * 0.264, 1.31, -0.004], [0.052, 0.04, 0.066], (p) => (p.y < 1.29 ? TRIM : W), null, 10));
-  return mergeGeometries(parts, false);
+// ---------- body ----------
+function pauldron(K, S, P, T, s) {
+  const b = s > 0 ? 'upperArmL' : 'upperArmR', E = k(T, 1.25), n = S.lames, big = S.full ? 1.08 : 1;
+  // shoulder cap, then lames stepping down the arm
+  K.M(b, warp(ball([s * 0.232, 1.398, -0.004], [0.086 * big, 0.052 * big, 0.096 * big], (p) => (p.y < 1.385 ? E : p.y > 1.43 ? k(P, 1.12) : P), 12), (p) => { if (S.flare && p.y > 1.4) p.y += Math.max(0, s * (p.x - s * 0.2)) * 0.5; }));
+  for (let i = 0; i < n; i++) {
+    const y0 = 1.392 - i * 0.043;
+    K.M(b, lame(s * (0.238 + i * 0.007), -0.004, y0, y0 - 0.058, 0.072 * big - i * 0.004, 0.084 * big - i * 0.005, s * Math.PI / 2, 1.8, 10, P, i === n - 1 ? E : k(P, 1.3), 0.01 + (S.flare || 0)));
+  }
+  K.M(b, rivet([s * 0.3, 1.4, 0.03], 0.009, E), rivet([s * 0.3, 1.4, -0.04], 0.009, E));
+  if (S.tabard) K.M(b, ball([s * 0.312, 1.4, -0.004], [0.012, 0.03, 0.03], E, 8));
+  if (S.mail) K.F(b, 1, tube([[s * 0.222, 1.38, -0.004, 0.064], [s * 0.24, 1.25, -0.004, 0.06], [s * 0.256, 1.12, -0.004, 0.056]], MAIL, { seg: 10, sub: 2 }));
+  else if (!S.full) K.F(b, 0, tube([[s * 0.232, 1.31, -0.004, 0.058], [s * 0.24, 1.262, -0.004, 0.057]], (p) => STRAP, { seg: 10, sub: 1 }));
+  if (S.full) {
+    // upper arm plate and a winged elbow cop
+    K.M(b, tube([[s * 0.243, 1.262, -0.004, 0.06], [s * 0.247, 1.24, -0.004, 0.057], [s * 0.254, 1.15, -0.004, 0.053], [s * 0.257, 1.125, -0.004, 0.056]], (p) => (p.y > 1.25 || p.y < 1.135 ? E : P), { seg: 10, sub: 2 }));
+    K.M(b, ball([s * 0.262, 1.092, -0.014], [0.057, 0.05, 0.062], (p) => (Math.abs(p.y - 1.092) > 0.036 ? E : P), 10), ball([s * 0.318, 1.092, -0.006], [0.01, 0.046, 0.046], E, 8));
+  }
 }
-function bracer(s) {
-  const x = s * 0.26;
-  return tube([[x, 1.03, 0.004, 0.058, 0.058], [x, 1.0, 0.004, 0.053, 0.054], [x, 0.93, 0.004, 0.05, 0.05], [x, 0.865, 0.004, 0.044, 0.045], [x, 0.85, 0.004, 0.047, 0.048]], (p) => band(p.y, [[1.0, 1.04, TRIM], [0.845, 0.87, TRIM]]), { seg: 10, sub: 2 });
+function vambrace(K, S, P, T, s) {
+  const b = s > 0 ? 'foreArmL' : 'foreArmR', x = s * 0.26, E = k(T, 1.25);
+  K.M(b, tube([[x, 1.035, 0.004, 0.06], [x, 1.0, 0.004, 0.054], [x, 0.93, 0.004, 0.051], [x, 0.865, 0.004, 0.045], [x, 0.848, 0.004, 0.049]], (p) => (p.y > 1.01 || p.y < 0.862 ? E : Math.abs(p.z - 0.004) < 0.012 && s * (p.x - x) > 0 ? k(P, 1.2) : P), { seg: 10, sub: 2 }));
+  for (const y of [0.985, 0.9]) K.F(b, 0, shellC(x, 0.004, [[y + 0.009, 0.058, 0.058], [y - 0.009, 0.056, 0.056]], -s * Math.PI / 2, 1.5, 6, STRAP));
 }
-function greave(s) {
-  const x = s * 0.084;
-  const parts = [tube([[x, 0.47, 0.006, 0.066, 0.07], [x, 0.38, 0.0, 0.068, 0.074], [x, 0.26, 0.004, 0.056, 0.06], [x, 0.17, 0.006, 0.05, 0.054], [x, 0.155, 0.006, 0.054, 0.058]], (p, n) => (band(p.y, [[0.15, 0.175, TRIM]]) === TRIM ? TRIM : Math.abs(p.x - x) < 0.01 && p.z > 0 ? BRIGHT : W), { seg: 10, sub: 2 })];
-  parts.push(blob([x, 0.495, 0.05], [0.058, 0.064, 0.04], (p) => (Math.hypot(p.x - x, p.y - 0.495) > 0.045 ? TRIM : W), null, 10));
-  return mergeGeometries(parts, false);
+function body(K, S, P, T) {
+  const D = k(P, 0.55), E = k(T, 1.25), z = -0.006;
+  // breastplate: a swelling chest with a raised keel, trimmed at the neck and waist
+  const cuirass = tube([[0, 0.985, z, 0.197, 0.163], [0, 1.03, z, 0.197, 0.163], [0, 1.1, z, 0.21, 0.174], [0, 1.25, z + 0.006, 0.228, 0.192], [0, 1.35, z, 0.216, 0.168], [0, 1.41, z, 0.135, 0.122], [0, 1.447, z, 0.096, 0.098]],
+    (p) => (p.y > 1.408 || p.y < 1.004 ? E : Math.abs(p.x) < 0.014 && p.z > 0 ? k(P, 1.22) : Math.abs(p.z - z) < 0.016 && p.y < 1.3 ? D : P), { seg: 22, up: [0, 0, -1], sub: 3 });
+  warp(cuirass, (p) => { if (p.z > 0 && p.y < 1.4) { const by = Math.max(0, 1 - ((p.y - 1.2) / 0.2) ** 2); p.z += by * (0.02 * Math.max(0, 1 - (p.x / 0.14) ** 2) + 0.008 * Math.max(0, 1 - Math.abs(p.x) / 0.03)); } });
+  K.M('chest', cuirass);
+  K.M('chest', ringOf(14, (a) => rivet([Math.sin(a) * 0.2, 1.018, z + Math.cos(a) * 0.166], 0.0075, k(P, 1.3))));
+  if (S.full) {
+    // a second plate over the belly rising to a point, and a neck guard
+    const pl = lame(0, z, 1.13, 1.0, 0.218, 0.21, 0, 1.15, 16, P, E, 0.002);
+    K.M('chest', warp(pl, (p) => { if (p.y > 1.08) p.y += 0.045 * Math.max(0, 1 - Math.abs(p.x) / 0.15) - 0.02; }));
+    K.M('chest', tube([[0, 1.418, z, 0.142, 0.128], [0, 1.452, z, 0.104, 0.104], [0, 1.5, z - 0.004, 0.084, 0.092], [0, 1.514, z - 0.004, 0.09, 0.098]], (p) => (p.y > 1.498 ? E : P), { seg: 16, up: [0, 0, -1], sub: 2 }));
+  }
+  if (S.ribs) for (const s of [-1, 1]) for (const t of [0.35, 0.72]) K.M('chest', tube([[s * 0.02, 1.19, 0.2, 0.005], [s * (0.03 + t * 0.07), 1.27, 0.216 - t * 0.01, 0.006], [s * (0.05 + t * 0.12), 1.345, 0.176 - t * 0.03, 0.005]], E, { seg: 5, sub: 3 }));
+  // leather shoulder straps with buckles, and side straps under the arms
+  for (const s of [-1, 1]) {
+    K.F('chest', 0, tube([[s * 0.118, 1.36, 0.148, 0.018, 0.005], [s * 0.126, 1.408, 0.09, 0.018, 0.005], [s * 0.128, 1.42, 0, 0.018, 0.005], [s * 0.126, 1.4, -0.1, 0.018, 0.005]], STRAP, { seg: 6, sub: 2, up: [s, 0, 0] }));
+    K.M('chest', box(0.034, 0.022, 0.008, [s * 0.118, 1.368, 0.151], BRASS, [-0.5, 0, 0]));
+    for (const y of [1.08, 1.2]) { const r = y > 1.15 ? [0.228, 0.19] : [0.21, 0.173]; K.F('chest', 0, shellC(0, z, [[y + 0.011, r[0] + 0.004, r[1] + 0.004], [y - 0.011, r[0] + 0.003, r[1] + 0.003]], s * Math.PI / 2, 0.45, 5, STRAP)); K.M('chest', box(0.008, 0.028, 0.026, [s * (r[0] + 0.007), y, z + 0.03], BRASS)); }
+  }
+  // belt and buckle on the hips, then the skirt of plates (or leather strips on the lightest suit)
+  K.F('hips', 0, shellC(0, z, [[1.0, 0.203, 0.169], [0.962, 0.206, 0.172]], 0, Math.PI, 20, (p) => (p.y > 0.99 ? k(LEATHER, 0.7) : LEATHER)));
+  K.M('hips', box(0.05, 0.046, 0.01, [0, 0.981, z + 0.174], BRASS), box(0.026, 0.024, 0.012, [0, 0.981, z + 0.176], k(BRASS, 0.45)));
+  if (S.helm === 'cap') {
+    K.F('hips', 0, ringOf(14, (a, i) => { const g = box(0.062, 0.17, 0.008, [0, 0.882, 0], i % 2 ? LEATHER : k(lin(S.cloth), 1), [0.1, 0, 0]); g.rotateY(a); g.translate(Math.sin(a) * 0.207, 0, z + Math.cos(a) * 0.174); return g; }));
+    K.M('hips', ringOf(14, (a) => rivet([Math.sin(a) * 0.218, 0.822, z + Math.cos(a) * 0.185], 0.009, P)));
+  } else {
+    if (S.mail) K.F('hips', 1, shellC(0, z, [[0.99, 0.2, 0.166], [0.9, 0.222, 0.186], [0.78, 0.238, 0.2]], 0, Math.PI, 22, MAIL));
+    const nf = Math.min(3, S.lames);
+    for (let i = 0; i < nf; i++) K.M('hips', lame(0, z, 0.972 - i * 0.04, 0.918 - i * 0.04, 0.204 + i * 0.008, 0.17 + i * 0.008, 0, Math.PI, 22, P, i === nf - 1 ? E : k(P, 1.3), 0.008 + (S.flare || 0) * 0.5));
+    if (S.full) for (const s of [-1, 1]) {
+      // hanging thigh plates
+      const y = 0.972 - nf * 0.04;
+      for (let i = 0; i < 2; i++) K.M('hips', lame(s * 0.098, 0.004, y - i * 0.07 + 0.012, y - i * 0.07 - 0.08, 0.092, 0.1 + nf * 0.006, s * 0.3, 1.05, 8, P, i ? E : k(P, 1.3), 0.006 + (S.flare || 0) * 0.6));
+    }
+    if (S.tabard) {
+      // a white cloth panel front and back, hemmed in gold
+      const C = lin(S.cloth);
+      for (const f of [1, -1]) K.F('hips', 0, warp(box(0.17, 0.4, 0.006, [0, 0.79, z + f * 0.208], (p) => (p.y < 0.63 || Math.abs(p.x) > 0.07 ? k(T, 0.9) : C), null, 8), (p) => { p.z += f * (0.99 - p.y) * 0.1; }));
+    }
+  }
+  for (const s of [-1, 1]) { pauldron(K, S, P, T, s); if (S.full) vambrace(K, S, P, T, s); }
 }
-function shield() {
-  // Round and domed, facing out from the left forearm: boards under an iron rim, boss and rivets.
-  const R = 0.5, r = 0.24, th = Math.asin(r / R);
-  const cap = new THREE.SphereGeometry(R, 22, 6, 0, Math.PI * 2, 0, th); cap.deleteAttribute('uv'); cap.translate(0, -R * Math.cos(th), 0); cap.rotateX(Math.PI / 2);
-  const face = both(paint(cap, (p) => { const d = Math.hypot(p.x, p.y); return d > r * 0.9 ? TRIM : Math.abs(((p.x + 1) * 9) % 1 - 0.5) > 0.44 ? DARK : W; }));
-  const parts = [face, blob([0, 0, R * (1 - Math.cos(th)) - 0.006], [0.062, 0.062, 0.045], TRIM, null, 10)];
-  for (let i = 0; i < 8; i++) parts.push(blob([Math.cos(i * 0.785) * r * 0.78, Math.sin(i * 0.785) * r * 0.78, 0.03], 0.011, BRIGHT, null, 5));
-  const g = mergeGeometries(parts, false); g.rotateY(Math.PI / 2); g.translate(0.332, 0.93, 0.015);
+
+// ---------- legs ----------
+function legs(K, S, P, T) {
+  const E = k(T, 1.25);
+  for (const s of [-1, 1]) {
+    const x = s * 0.084, sh = s > 0 ? 'shinL' : 'shinR', th = s > 0 ? 'thighL' : 'thighR';
+    // shin plate with a keel, a knee cop with a side wing, straps round the calf
+    K.M(sh, tube([[x, 0.465, 0.006, 0.066, 0.07], [x, 0.38, 0, 0.068, 0.075], [x, 0.26, 0.004, 0.056, 0.061], [x, 0.17, 0.006, 0.05, 0.055], [x, 0.152, 0.006, 0.055, 0.06]], (p) => (p.y < 0.168 || p.y > 0.452 ? E : Math.abs(p.x - x) < 0.011 && p.z > 0 ? k(P, 1.22) : p.z < -0.03 ? k(P, 0.6) : P), { seg: 12, sub: 2 }));
+    K.M(sh, ball([x, 0.498, 0.05], [0.06, 0.066, 0.042], (p) => (Math.hypot(p.x - x, p.y - 0.498) > 0.046 ? E : P), 10));
+    if (S.lames > 1) K.M(sh, ball([x + s * 0.062, 0.498, 0.012], [0.01, 0.048, 0.048], E, 8), lame(x, 0.01, 0.462, 0.42, 0.064, 0.072, 0, 1.4, 8, P, E, 0.005));
+    for (const y of [0.4, 0.24]) K.F(sh, 0, shellC(x, 0.002, [[y + 0.01, 0.07 - (0.4 - y) * 0.07, 0.076 - (0.4 - y) * 0.07], [y - 0.01, 0.069 - (0.4 - y) * 0.07, 0.075 - (0.4 - y) * 0.07]], Math.PI, 1.3, 6, STRAP));
+    if (S.full) {
+      // thigh plate over the front, lames above the knee, straps behind
+      K.M(th, shellC(s * 0.09, 0.004, [[0.845, 0.094, 0.1], [0.83, 0.097, 0.103], [0.72, 0.089, 0.095], [0.615, 0.079, 0.085], [0.6, 0.082, 0.088]], s * 0.35, 1.95, 12, (p) => (p.y > 0.835 || p.y < 0.612 ? E : Math.abs(p.x - s * 0.095) < 0.012 && p.z > 0.05 ? k(P, 1.2) : P)));
+      K.M(th, lame(s * 0.088, 0.006, 0.61, 0.555, 0.08, 0.087, s * 0.2, 1.6, 8, P, E, 0.006));
+      for (const y of [0.78, 0.66]) K.F(th, 0, shellC(s * 0.09, 0.004, [[y + 0.011, 0.094 - (0.78 - y) * 0.08, 0.1 - (0.78 - y) * 0.08], [y - 0.011, 0.093 - (0.78 - y) * 0.08, 0.099 - (0.78 - y) * 0.08]], Math.PI + s * 0.35, 1.25, 6, STRAP));
+    } else if (S.mail) K.F(th, 1, tube([[s * 0.094, 0.84, 0, 0.09, 0.095], [s * 0.09, 0.7, 0.002, 0.082, 0.088], [s * 0.086, 0.56, 0.006, 0.07, 0.076]], MAIL, { seg: 10, sub: 2 }));
+  }
+}
+
+// ---------- shield ----------
+function shield(K, S, P, T) {
+  const E = k(T, 1.25), kind = S.shield, parts = { metal: [], soft: [] };
+  const H = kind === 'round' ? 0.5 : kind === 'heater' ? 0.58 : 0.7, W = kind === 'round' ? 0.25 : kind === 'heater' ? 0.225 : 0.21, curve = kind === 'round' ? 0.55 : 1.5;
+  const hw = (v) => (kind === 'round' ? W * Math.sqrt(Math.max(0, 1 - (2 * v - 1) ** 2))
+    : kind === 'heater' ? (v < 0.3 ? W : W * Math.max(0, 1 - ((v - 0.3) / 0.7) ** 2) ** 0.62)
+      : (v < 0.16 ? W * Math.sqrt(1 - ((0.16 - v) / 0.16) ** 2 * 0.72) : W * Math.max(0, 1 - (v - 0.16) / 0.84) ** 0.8));
+  const zAt = (x, y) => -curve * x * x - (kind === 'round' ? curve * y * y : 0);
+  const rows = 16, cols = 10, pos = [], idx = [];
+  for (let i = 0; i <= rows; i++) { const v = i / rows, y = H / 2 - v * H, w = hw(v); for (let j = 0; j <= cols; j++) { const x = (-1 + (2 * j) / cols) * w; pos.push(x, y, zAt(x, y)); } }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const p = i * (cols + 1) + j, q = p + cols + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+  const face = new THREE.BufferGeometry(); face.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); face.setIndex(idx); face.computeVertexNormals();
+  // the field: boards on the plain shields, enamel or dark plate on the rare ones
+  const wood = lin(0x6e4a2a), field = { bronze: wood, iron: lin(0x4e3a28), steel: lin(S.cloth), duskite: k(P, 0.5), emberite: lin(S.cloth), starmetal: lin(S.cloth) }[S.name];
+  const metalField = S.name === 'duskite' || S.name === 'emberite';
+  parts[metalField ? 'metal' : 'soft'].push(both(paint(face, (p) => k(field, 0.86 + 0.28 * Math.abs(Math.sin(p.x * 46 + 0.6))))));
+  // rim: a bead of metal round the whole edge
+  const edge = [];
+  for (let i = 0; i <= 24; i++) { const v = i / 24; edge.push([-hw(v), H / 2 - v * H]); }
+  for (let i = 23; i >= 0; i--) { const v = i / 24; edge.push([hw(v), H / 2 - v * H]); }
+  if (kind !== 'round') edge.push([0, H / 2], edge[0]); else edge.push(edge[0]);
+  parts.metal.push(tube(edge.map(([x, y]) => [x, y, zAt(x, y) + 0.002, 0.011]), E, { seg: 6, sub: 1 }));
+  const on = (g) => warp(g, (p) => { p.z += zAt(p.x, p.y) + 0.007; });
+  const stud = (x, y, r = 0.01, c = k(P, 1.3)) => rivet([x, y, zAt(x, y) + 0.008], r, c);
+  if (kind === 'round') {
+    parts.metal.push(ball([0, 0, 0.012], [0.07, 0.07, 0.05], (p) => (Math.hypot(p.x, p.y) > 0.056 ? E : P), 12), ...ringOf(10, (a) => stud(Math.cos(a) * 0.2, Math.sin(a) * 0.2)));
+    parts.metal.push(on(flat(ringOf(24, (a) => [Math.cos(a) * 0.135, Math.sin(a) * 0.135]), k(T, 1.1))), on(flat(ringOf(24, (a) => [Math.cos(a) * 0.118, Math.sin(a) * 0.118]), field, 0.002)));
+  } else if (S.name === 'iron') {
+    // iron-bound boards: an upright bar and a cross bar, riveted
+    parts.metal.push(on(box(0.05, H * 0.9, 0.004, [0, 0.012, 0], P)), on(box(W * 1.9, 0.05, 0.004, [0, 0.12, 0.001], P)));
+    for (const [x, y] of [[0, 0.24], [0, 0], [0, -0.14], [-0.15, 0.12], [0.15, 0.12], [-0.075, 0.12], [0.075, 0.12]]) parts.metal.push(stud(x, y, 0.012));
+  } else if (S.name === 'steel') {
+    // blue field, a white chevron and a brass stud in each corner
+    const a = 0.19, d = 0.15, t = 0.07, w = W - 0.014;
+    parts.soft.push(on(flat([[-w, a], [0, a - d], [w, a], [w, a - t], [0, a - d - t], [-w, a - t]], lin(0xe8e6e0))));
+    for (const [x, y] of [[-0.18, 0.255], [0.18, 0.255], [0, -0.2]]) parts.metal.push(stud(x, y, 0.012, E));
+  } else if (S.name === 'duskite') {
+    // a silver crescent moon
+    const pts = []; for (let i = 0; i <= 18; i++) { const an = (49.9 + (260.2 * i) / 18) * Math.PI / 180; pts.push([Math.cos(an) * 0.13, Math.sin(an) * 0.13 + 0.08]); }
+    for (let i = 0; i <= 14; i++) { const an = (288.8 - (217.6 * i) / 14) * Math.PI / 180; pts.push([0.05 + Math.cos(an) * 0.105, Math.sin(an) * 0.105 + 0.08]); }
+    parts.metal.push(on(flat(pts, E)), stud(0.05, -0.16, 0.012, E), stud(-0.03, -0.25, 0.009, E));
+  } else if (S.name === 'emberite') {
+    // a gold flame
+    parts.metal.push(on(flat([[0, -0.13], [0.085, -0.07], [0.105, 0.02], [0.07, 0.1], [0.082, 0.2], [0.03, 0.14], [0, 0.26], [-0.035, 0.13], [-0.082, 0.18], [-0.07, 0.08], [-0.105, 0.01], [-0.085, -0.07]].map(([x, y]) => [x, y + 0.04]), E)));
+    parts.metal.push(on(flat([[0, -0.06], [0.04, -0.02], [0.035, 0.05], [0, 0.13], [-0.035, 0.05], [-0.04, -0.02]].map(([x, y]) => [x, y + 0.03]), k(P, 1.1), 0.002)));
+  } else {
+    // a gold eight-pointed star on white
+    parts.metal.push(on(flat(ringOf(16, (an, i) => { const r = i % 2 ? 0.05 : i % 4 ? 0.105 : 0.16; return [Math.sin(an) * r, Math.cos(an) * r + 0.07]; }), E)), stud(0, 0.07, 0.016, k(E, 1.2)));
+  }
+  // faces out from the left forearm
+  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.335, kind === 'kite' ? 0.9 : 0.94, 0.015); return g; };
+  K.M('foreArmL', parts.metal.map(place)); K.F('foreArmL', 0, parts.soft.map(place));
+}
+
+// ---------- hide and cloth sets ----------
+function hide(K, slot, set, C) {
+  const dark = k(C, 0.6), light = k(C, 1.25), fur = lin(0xb8b4a8), fx = set === 'bogscale' ? 2 : 0, z = -0.006;
+  const glow = set === 'ashweave' ? lin(0xd8642a) : dark;
+  if (slot === 'head') {
+    // a deep hood with a mantle over the shoulders
+    K.F('head', 0, tube([[0, 1.73, ZC - 0.006, 0.15, 0.19], [0, 1.79, ZC - 0.012, 0.142, 0.184], [0, 1.835, ZC - 0.022, 0.118, 0.158], [0, 1.868, ZC - 0.04, 0.074, 0.1], [0, 1.885, ZC - 0.07, 0.02, 0.03]], C, { seg: 16, up: [0, 0, -1] }));
+    K.F('head', 0, shellC(0, ZC - 0.006, [[1.745, 0.151, 0.192], [1.64, 0.152, 0.196], [1.55, 0.13, 0.15], [1.47, 0.175, 0.165], [1.405, 0.25, 0.2]], Math.PI, 2.3, 18, (p) => (p.y < 1.425 ? glow : C)));
+    K.F('head', 0, tube(Array.from({ length: 9 }, (_, i) => { const a = -2.3 + (i / 8) * 4.6 + Math.PI; const t = Math.abs(i - 4) / 4; return [Math.sin(a) * 0.153 * (1 - 0.1 * (1 - t)), 1.6 + 0.15 * (1 - t ** 2) + (t > 0.9 ? -0.02 : 0), ZC + Math.cos(a) * 0.196, 0.012]; }).map(([x, y, zz, r]) => [x, Math.max(1.56, y), zz, set === 'wolfhide' ? 0.022 : r]), set === 'wolfhide' ? fur : dark, { seg: 6, sub: 2 }));
+  } else if (slot === 'body') {
+    // a fitted jerkin with a stitched front, shoulder pieces and a belt
+    const j = tube([[0, 0.93, z, 0.208, 0.174], [0, 0.99, z, 0.196, 0.162], [0, 1.1, z, 0.208, 0.172], [0, 1.25, z + 0.004, 0.224, 0.186], [0, 1.35, z, 0.214, 0.166], [0, 1.41, z, 0.132, 0.12], [0, 1.44, z, 0.098, 0.1]],
+      (p) => (p.y > 1.405 || p.y < 0.945 ? glow : Math.abs(p.x) < 0.012 && p.z > 0 ? dark : Math.abs(Math.abs(p.x) - 0.11) < 0.012 && p.z > 0 ? k(C, 0.82) : C), { seg: 22, up: [0, 0, -1], sub: 3 });
+    K.F('chest', fx, j);
+    K.F('chest', 0, [0, 1, 2, 3].flatMap((i) => [box(0.05, 0.006, 0.006, [0, 1.06 + i * 0.075, z + 0.168 + (i === 2 ? 0.016 : i === 1 || i === 3 ? 0.01 : 0)], light, [0, 0, 0.5]), box(0.05, 0.006, 0.006, [0, 1.06 + i * 0.075, z + 0.168 + (i === 2 ? 0.016 : i === 1 || i === 3 ? 0.01 : 0)], light, [0, 0, -0.5])]));
+    K.F('hips', 0, shellC(0, z, [[1.0, 0.203, 0.169], [0.962, 0.206, 0.172]], 0, Math.PI, 20, STRAP));
+    K.M('hips', box(0.046, 0.042, 0.01, [0, 0.981, z + 0.174], BRASS));
+    for (const s of [-1, 1]) {
+      const b = s > 0 ? 'upperArmL' : 'upperArmR';
+      K.F(b, fx, ball([s * 0.228, 1.39, -0.004], [0.074, 0.05, 0.084], (p) => (p.y < 1.372 ? glow : C), 10), lame(s * 0.238, -0.004, 1.38, 1.3, 0.064, 0.074, s * Math.PI / 2, 1.7, 10, C, glow, 0.006));
+      if (set === 'wolfhide') K.F(b, 0, ball([s * 0.225, 1.425, -0.004], [0.08, 0.04, 0.09], fur, 8));
+      if (set === 'studded') K.M(b, [-1, 0, 1].map((i) => rivet([s * 0.312, 1.345, i * 0.045 - 0.004], 0.009, lin(0x9a9da0))));
+    }
+    if (set === 'wolfhide') K.F('chest', 0, tube(ringOf(10, (a) => [Math.sin(a) * 0.125, 1.425 + Math.cos(a) * 0.012, z + Math.cos(a) * 0.115, 0.03]).concat([[0, 1.437, z + 0.115, 0.03]]), fur, { seg: 6, sub: 2 }));
+    if (set === 'studded') K.M('chest', [-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => rivet([s * 0.11, 1.06 + i * 0.075, z + 0.162 + (i === 2 ? 0.014 : i % 2 ? 0.008 : 0)], 0.009, lin(0x9a9da0)))));
+  } else if (slot === 'legs') {
+    for (const s of [-1, 1]) {
+      const x = s * 0.084, sh = s > 0 ? 'shinL' : 'shinR', th = s > 0 ? 'thighL' : 'thighR';
+      K.F(th, fx, shellC(s * 0.09, 0.004, [[0.84, 0.093, 0.099], [0.72, 0.088, 0.094], [0.6, 0.078, 0.084], [0.57, 0.08, 0.086]], s * 0.5, 1.9, 12, (p) => (p.y < 0.585 || p.y > 0.828 ? glow : C)));
+      K.F(sh, 0, ball([x, 0.498, 0.046], [0.056, 0.06, 0.038], (p) => (Math.hypot(p.x - x, p.y - 0.498) > 0.044 ? glow : C), 10));
+      for (const y of [0.78, 0.66]) K.F(th, 0, shellC(s * 0.09, 0.004, [[y + 0.01, 0.094 - (0.78 - y) * 0.08, 0.1 - (0.78 - y) * 0.08], [y - 0.01, 0.093 - (0.78 - y) * 0.08, 0.099 - (0.78 - y) * 0.08]], Math.PI + s * 0.5, 1.3, 6, STRAP));
+    }
+  } else if (slot === 'hands') {
+    for (const s of [-1, 1]) {
+      const b = s > 0 ? 'foreArmL' : 'foreArmR', x = s * 0.26;
+      K.F(b, fx, tube([[x, 1.01, 0.004, 0.057], [x, 0.98, 0.004, 0.053], [x, 0.9, 0.004, 0.049], [x, 0.845, 0.004, 0.047], [x, 0.83, 0.004, 0.051]], (p) => (p.y > 0.995 || p.y < 0.846 ? glow : C), { seg: 10, sub: 2 }));
+      K.F(b, 0, [0, 1, 2, 3].map((i) => box(0.004, 0.005, 0.03, [x + s * 0.052 * (1 - i * 0.03), 0.96 - i * 0.03, 0.004], light, [0.5 * (i % 2 ? 1 : -1), 0, 0])));
+    }
+  }
+}
+function robe(K, slot, set, C) {
+  const T = set === 'linen' ? lin(0x8a6a3a) : set === 'mooncloth' ? lin(0xd0d4dc) : lin(0xe2b23c), dark = k(C, 0.62), z = -0.006;
+  if (slot === 'head') {
+    // a wide brim and a tall crown that leans back
+    K.F('head', 0, shellC(0, ZC, [[1.772, 0.128, 0.165], [1.752, 0.25, 0.28], [1.744, 0.31, 0.335]], 0, Math.PI, 22, (p) => (Math.hypot(p.x, p.z) > 0.3 ? dark : C)));
+    K.F('head', 0, tube([[0, 1.755, ZC, 0.14, 0.176], [0, 1.83, ZC - 0.006, 0.11, 0.136], [0, 1.94, ZC - 0.04, 0.07, 0.08], [0, 2.04, ZC - 0.11, 0.036, 0.04], [0, 2.085, ZC - 0.19, 0.008, 0.008]], (p) => (p.y < 1.8 ? T : C), { seg: 14, up: [0, 0, -1], sub: 3 }));
+    K.M('head', box(0.04, 0.036, 0.008, [0, 1.782, ZC + 0.172], BRASS));
+  } else if (slot === 'body') {
+    // a mantle over the shoulders, a trimmed collar and a sash
+    K.F('chest', 0, tube([[0, 1.3, z, 0.262, 0.2], [0, 1.36, z, 0.25, 0.186], [0, 1.41, z, 0.16, 0.13], [0, 1.46, z, 0.1, 0.1], [0, 1.5, z - 0.004, 0.1, 0.104]], (p) => (p.y < 1.325 || p.y > 1.47 ? T : C), { seg: 20, up: [0, 0, -1], sub: 3 }));
+    K.F('hips', 0, shellC(0, z, [[1.02, 0.2, 0.167], [0.95, 0.207, 0.173]], 0, Math.PI, 20, T), warp(box(0.07, 0.3, 0.008, [0.06, 0.82, z + 0.176], (p) => (p.y < 0.7 ? k(T, 0.8) : T)), (p) => { p.z += (0.97 - p.y) * 0.06; }));
+    K.M('chest', ball([0, 1.4, z + 0.132], [0.022, 0.022, 0.012], BRASS, 8));
+  }
+}
+
+const cache = new Map();
+// The parts worn in one slot: [{ bone, metal, soft }], shapes in the man's rest pose. colour only matters for hide and cloth.
+export function armourFor(style, slot, color = 0x888888) {
+  if (!style) return [];
+  const key = `${style}|${slot}|${style.includes(':') ? color : ''}`;
+  if (cache.has(key)) return cache.get(key);
+  const K = kit(), [fam, set] = style.split(':');
+  if (fam === 'hide') hide(K, slot, set, lin(color));
+  else if (fam === 'robe') robe(K, slot, set, lin(color));
+  else {
+    const S = { ...STYLES[fam], name: fam }, P = lin(S.plate), T = lin(S.trim);
+    if (slot === 'head') head(K, S, P, T); else if (slot === 'body') body(K, S, P, T); else if (slot === 'legs') legs(K, S, P, T); else if (slot === 'shield') shield(K, S, P, T);
+  }
+  const out = K.done();
+  cache.set(key, out);
+  return out;
+}
+
+// Metal takes its shine from a small painted sky; leather, cloth and mail share one soft material
+// that draws mail rings and scales where a part asks for them.
+export const METAL = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.88, roughness: 0.34, envMapIntensity: 0.6 });
+export const SOFT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.82 });
+SOFT.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fx; varying float vFx; varying vec3 vRestP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = fx; vRestP = position;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFx; varying vec3 vRestP;').replace('#include <color_fragment>', `#include <color_fragment>
+    if (vFx > 0.5) {
+      float f = vFx > 1.5 ? 120.0 : 250.0;
+      vec2 q = vec2((vRestP.x + vRestP.z * 0.7) * f, vRestP.y * f);
+      float row = floor(q.y / 3.14159);
+      q.x += mod(row, 2.0) * 1.5708;
+      float far = smoothstep(0.7, 2.0, max(fwidth(q.x), fwidth(q.y)));
+      float pat = vFx > 1.5 ? 0.5 + 0.75 * fract(q.y / 3.14159) * (0.55 + 0.45 * abs(sin(q.x))) : 0.42 + 0.95 * abs(sin(q.x)) * abs(sin(q.y));
+      diffuseColor.rgb *= mix(pat, 0.86, far);
+    }`);
+};
+SOFT.customProgramCacheKey = () => 'armour-soft';
+export function armourEnv(renderer) {
+  if (METAL.envMap) return;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, '#9fc0e6'); g.addColorStop(0.42, '#e6eef6'); g.addColorStop(0.5, '#f4efe2'); g.addColorStop(0.56, '#6e6a58'); g.addColorStop(1, '#2c2a24');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 64);
+  const sun = x.createRadialGradient(40, 16, 0, 40, 16, 14); sun.addColorStop(0, 'rgba(255,250,235,1)'); sun.addColorStop(1, 'rgba(255,250,235,0)');
+  x.fillStyle = sun; x.fillRect(0, 0, 128, 64);
+  const tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  METAL.envMap = pm.fromEquirectangular(tex).texture; METAL.needsUpdate = true;
+  pm.dispose(); tex.dispose();
+}
+// A slot's parts as one model, for pack pictures.
+export function armourModel(style, slot, color) {
+  const g = new THREE.Group();
+  for (const pc of armourFor(style, slot, color)) { if (pc.metal) g.add(new THREE.Mesh(pc.metal, METAL)); if (pc.soft) g.add(new THREE.Mesh(pc.soft, SOFT)); }
   return g;
-}
-
-let cache = null;
-// name -> { geo, rest }: rest is where the piece's bone sits in the rest pose.
-export function armourPieces() {
-  if (cache) return cache;
-  const arm = (s) => [s * 0.26, 1.088, -0.005], sh = (s) => [s * 0.219, 1.383, -0.005], shin = (s) => [s * 0.084, 0.491, 0.01];
-  cache = {
-    armour_helm: { geo: helm(), rest: [0, 1.53, 0] },
-    armour_chest: { geo: chest(), rest: [0, 1.175, -0.01] },
-    armour_pauldronL: { geo: pauldron(1), rest: sh(1) }, armour_pauldronR: { geo: pauldron(-1), rest: sh(-1) },
-    armour_bracerL: { geo: bracer(1), rest: arm(1) }, armour_bracerR: { geo: bracer(-1), rest: arm(-1) },
-    armour_greaveL: { geo: greave(1), rest: shin(1) }, armour_greaveR: { geo: greave(-1), rest: shin(-1) },
-    weapon_shield: { geo: shield(), rest: arm(1) },
-  };
-  return cache;
 }
