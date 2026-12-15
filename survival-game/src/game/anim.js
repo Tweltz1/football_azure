@@ -293,25 +293,26 @@ function gaitPose(phase, run, v) {
   const legPhase = (q) => {
     // q: 0..TAU for one leg. Front contact at 0, push-off near PI, swing through back to front.
     const s = Math.sin(q);
-    const thigh = -s * stride;                                    // forward when sin > 0
-    const swing = Math.max(0, Math.sin(q - Math.PI - 0.35));      // knee lifts while the foot travels forward
-    const knee = (run ? 0.35 : 0.06) + swing * (run ? 1.9 : 1.05) + Math.max(0, Math.sin(q - 0.2)) * (run ? 0.35 : 0.1);
+    const thigh = -s * stride - (run ? 0.26 : 0.05);              // forward when sin > 0; the knee drives further forward than the leg trails
+    const swing = Math.max(0, Math.cos(q - (TAU - 0.35))) ** 2;   // knee folds as the thigh passes under the body, then opens for the next step
+    const knee = (run ? 0.3 : 0.05) + swing * (run ? 1.75 : 1.0) + Math.max(0, Math.sin(q - 0.2)) * (run ? 0.3 : 0.1);
     const foot = -Math.cos(q) * (run ? 0.1 : 0.18) * 0 + (Math.sin(q + 0.6) > 0.85 ? -0.18 : 0) + Math.max(0, -Math.sin(q - 0.5)) * 0.35 - swing * 0.2;
     return [thigh, knee, foot];
   };
   const [tL, kL, fL] = legPhase(p + Math.PI / 2);
   const [tR, kR, fR] = legPhase(p + Math.PI / 2 + Math.PI);
-  const armS = run ? 0.75 : stride * 0.85;
+  const armS = run ? 0.8 : stride * 0.8;
+  const cw = Math.cos(p);   // left leg is forward when cw > 0, so the left arm is back
   const bounce = Math.abs(Math.cos(p));
   return {
-    hips: [run ? 0.05 : 0, sw * (run ? 0.12 : 0.12), -Math.cos(p) * (run ? 0.02 : 0.04)],
-    spine: [run ? 0.2 : 0.04, -sw * (run ? 0.1 : 0.08), Math.cos(p) * 0.02],
-    chest: [run ? 0.08 : 0.02, -sw * (run ? 0.12 : 0.1), 0],
-    neck: [run ? -0.12 : -0.02, sw * 0.08, 0], head: [run ? -0.08 : 0, sw * 0.05, 0],
+    hips: [run ? 0.05 : 0, -cw * (run ? 0.1 : 0.08), sw * (run ? 0.02 : 0.03)],
+    spine: [run ? 0.2 : 0.04, cw * (run ? 0.08 : 0.05), -sw * 0.015],
+    chest: [run ? 0.08 : 0.02, cw * (run ? 0.12 : 0.08), 0],
+    neck: [run ? -0.12 : -0.02, -cw * 0.07, 0], head: [run ? -0.08 : 0, -cw * 0.05, 0],
     thighL: [tL, 0.04, 0.02], shinL: [kL, 0, 0], footL: [fL, 0, 0],
     thighR: [tR, -0.04, -0.02], shinR: [kR, 0, 0], footR: [fR, 0, 0],
-    upperArmL: [sw * armS, 0, run ? 0.12 : 0.0], foreArmL: [run ? -1.4 - sw * 0.25 : -0.2 - Math.max(0, sw) * 0.45, 0, 0], handL: [0, 0, 0.1],
-    upperArmR: [-sw * armS, 0, run ? -0.12 : 0.0], foreArmR: [run ? -1.4 + sw * 0.25 : -0.2 - Math.max(0, -sw) * 0.45, 0, 0], handR: [0, 0, -0.1],
+    upperArmL: [cw * armS + (run ? 0.22 : 0.04), 0, run ? 0.1 : 0.0], foreArmL: [run ? -1.5 + cw * 0.3 : -0.22 - Math.max(0, -cw) * 0.4, 0, 0], handL: [0, 0, 0.1],
+    upperArmR: [-cw * armS + (run ? 0.22 : 0.04), 0, run ? -0.1 : 0.0], foreArmR: [run ? -1.5 - cw * 0.3 : -0.22 - Math.max(0, cw) * 0.4, 0, 0], handR: [0, 0, -0.1],
     drop: (run ? 0.07 : 0.03) - bounce * (run ? 0.07 : 0.03),
   };
 }

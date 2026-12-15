@@ -6,6 +6,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildSky, sunVector } from '../world/sky.js';
 import { FIRE } from '../world/fire.js';
 
+const Q = new URLSearchParams(location.search);
+const SUN = +(Q.get('sun') || 3), HEMI = +(Q.get('hemi') || 1.6), EXPO = +(Q.get('expo') || 1);
 // Renderer, camera, sky, sun, fog and post effects. Time of day drives the light.
 export class Stage {
   constructor(canvas, { shot = false, quality = 'high' } = {}) {
@@ -16,7 +18,7 @@ export class Stage {
     this.lite = quality !== 'high';
     r.setPixelRatio(Math.min(window.devicePixelRatio, this.lite ? 1.25 : 2));
     r.setSize(innerWidth, innerHeight);
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 0.55;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -45,10 +47,6 @@ export class Stage {
     this.scene.add(this.stars);
     this.nightSky = new THREE.Color(0x0d1830);
 
-    this.pmrem = new THREE.PMREMGenerator(r);
-    this.envScene = new THREE.Scene();
-    this.envSky = buildSky();
-    this.envScene.add(this.envSky);
 
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.lite ? 0 : 4 });
     this.composer = new EffectComposer(r, rt);
@@ -83,40 +81,26 @@ export class Stage {
     const warm = 1 - THREE.MathUtils.smoothstep(elev, 3, 26);
     this.sunDir.copy(sunVector(Math.max(elev, -10), az));
     const u = this.sky.material.uniforms;
-    u.sunPosition.value.copy(this.sunDir);
-    u.turbidity.value = 4.5 + weather * 8;
-    u.rayleigh.value = 1.4 + weather * 1.5;
+    u.grey.value = weather;
     // Moon: opposite side of the sky, cool and soft.
     this.lightDir = night > 0.5 ? sunVector(38, az + 180) : this.sunDir;
     const moon = THREE.MathUtils.smoothstep(night, 0.5, 0.9);
-    const sunI = 3.2 * dayAmt * (1 - weather * 0.2);
+    const sunI = SUN * dayAmt * (1 - weather * 0.2);
     this.sun.intensity = night > 0.5 ? 0.9 * moon * (1 - weather * 0.6) : sunI;
     if (night > 0.5) this.sun.color.setRGB(0.62, 0.74, 1.0);
     else this.sun.color.setRGB(1, 0.94 - warm * 0.28, 0.85 - warm * 0.5);
-    this.hemi.intensity = 0.34 + 0.2 * dayAmt;
+    this.hemi.intensity = HEMI * (0.6 + 0.4 * dayAmt);
     this.hemi.color.setRGB(lerp(0.36, 0.75, dayAmt), lerp(0.46, 0.85, dayAmt), lerp(0.72, 0.93, dayAmt));
     this.hemi.groundColor.setRGB(lerp(0.1, 0.3, dayAmt), lerp(0.12, 0.34, dayAmt), lerp(0.16, 0.2, dayAmt));
     const fogDay = new THREE.Color(0xa9c2d2).lerp(new THREE.Color(0xe0a878), warm * 0.7).lerp(new THREE.Color(0x9aa3a8), weather);
     this.fog.color.copy(fogDay).lerp(new THREE.Color(0x1a2a46), night);
-    this.fog.density = 0.00035 + weather * 0.0006 + night * 0.00015;
-    this.renderer.toneMappingExposure = 0.5 + night * 0.35;
+    this.fog.density = 0; // clear air outdoors (Tyler: no fog); caves set their own
+    this.renderer.toneMappingExposure = EXPO;
     this.sky.visible = night < 0.97;
     this.scene.background = this.nightSky;
     this.stars.material.opacity = THREE.MathUtils.smoothstep(night, 0.55, 1) * (1 - weather);
     this.stars.visible = this.stars.material.opacity > 0.01;
     this.nightAmt = night;
-    this.envDirty = true;
-  }
-
-  refreshEnv() {
-    if (!this.envDirty) return;
-    this.envDirty = false;
-    const u = this.envSky.material.uniforms, s = this.sky.material.uniforms;
-    for (const k of ['sunPosition', 'turbidity', 'rayleigh']) u[k].value = s[k].value.clone ? s[k].value.clone() : s[k].value;
-    this.envRT?.dispose();
-    this.envRT = this.pmrem.fromScene(this.envScene, 0, 1, 20000);
-    this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.15 + 0.25 * (1 - this.nightAmt);
   }
 
   followShadow(target) {
@@ -126,11 +110,12 @@ export class Stage {
     this.sun.target.position.set(tx, target.y, tz);
     this.sun.position.set(tx, target.y, tz).addScaledVector(this.lightDir || this.sunDir, 800);
     this.stars.position.copy(this.camera.position);
+    this.sky.position.copy(this.camera.position);
   }
 
   render() {
-    this.refreshEnv();
-    this.composer.render();
+    // Phones draw straight to the screen: fewer moving parts, the same colours on every device.
+    if (this.lite) this.renderer.render(this.scene, this.camera); else this.composer.render();
   }
 }
 
