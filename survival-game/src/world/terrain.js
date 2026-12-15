@@ -8,6 +8,8 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   mat.userData.focus = { value: new THREE.Vector3(0, 0, 0) }; // xz focus, z = hide radius
   // Near and far share this hook's source, so give them separate shader programs.
+  // Far hills are lit as crisp facets, to match the chunky look up close.
+  mat.flatShading = far;
   mat.customProgramCacheKey = () => (far ? 'terrain-far' : 'terrain-near');
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detailTex };

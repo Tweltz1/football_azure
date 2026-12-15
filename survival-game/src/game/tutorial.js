@@ -132,8 +132,8 @@ export class Tutorial {
     const ui = this.g.ui;
     if (this.active && this.step.id !== 'ferry') {
       return ui.dialog({ name, lines: ['Not yet. Orla would have my oars if I took you over half trained.'], choices: [
-        { label: 'Skip the training and go now', run: () => ui.dialog({ name, lines: ['Suit yourself. You can always ask folk on the mainland.'], choices: [
-          { label: 'Take the ferry', run: () => this.ferry(name) }, { label: 'Stay and train', run: () => {} }] }) },
+        { label: 'Skip the training and go now', run: () => ui.dialog({ name, lines: ['Right you are, hop in. You can always ask folk on the mainland how things work.'], choices: [
+          { label: 'Take the ferry now', run: () => this.ferry(name) }, { label: 'Stay and train after all', run: () => {} }] }) },
         { label: 'I will keep training', run: () => {} }] });
     }
     ui.dialog({ name, lines: ['Across to the lakeside camp? Hop in, mind the oars.'], choices: [

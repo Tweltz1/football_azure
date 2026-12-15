@@ -226,7 +226,7 @@ export class Entities {
     this.blobGeo ||= new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
     this.blobMat ||= new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false });
     const b = new THREE.Mesh(this.blobGeo, this.blobMat); b.scale.setScalar(r); b.position.y = 0.04; b.userData.keep = true; b.raycast = () => {};
-    root.add(b);
+    root.add(b); root.userData.blob = b;
   }
 
   // A house is dozens of boards, beams and shingles. Join the ones that share a material so it
@@ -296,6 +296,12 @@ export class Entities {
       // Far things leave the scene altogether, so the thousands of them cost nothing each frame.
       if (near !== (e.inScene ?? true) && (e.inScene === false || e.obj.parent === this.root)) { near ? this.root.add(e.obj) : this.root.remove(e.obj); e.inScene = near; }
       if (!near) continue;
+      // Phones: people and creatures close to you cast a real shadow; the rest keep a cheap dark patch.
+      const blob = e.obj.userData.blob;
+      if (blob) {
+        const close = Math.abs(e.x - px) < 26 && Math.abs(e.z - pz) < 26;
+        if (close !== !!e.realShadow) { e.realShadow = close; blob.visible = !close; e.obj.traverse((o) => { if (o.isMesh && !o.userData.keep) o.castShadow = close; }); }
+      }
       if (e.kind === 'node') {
         if (e.depleted > 0) {
           e.depleted -= dt;

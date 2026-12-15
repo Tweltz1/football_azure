@@ -93,7 +93,9 @@ export class Guide {
       const coins = p.kind === 'town' ? 25 : 15;
       g.player.add('coins', coins);
       g.ui.banner(p.name, FOUND_LINE[p.kind] || 'A new place.', 'found');
-      g.ui.message(`You found ${p.name}. ${n} of ${PLACES.length} places found. You pocket ${coins} coins you spot in the grass.`, 'good');
+      const where = { town: 'A local presses a welcome gift into your hand:', cave: 'Something glints by the cave mouth:', place: 'You spot something left behind here:' }[p.kind]
+        || ['You spot something in the grass:', 'Tucked under a stone you find', 'Someone dropped a purse here:', 'Half buried in the dirt you find'][n % 4];
+      g.ui.message(`You found ${p.name}. ${n} of ${PLACES.length} places found. ${where} ${coins} coins.`, 'good');
       g.events.emit('quests');
       break;
     }
