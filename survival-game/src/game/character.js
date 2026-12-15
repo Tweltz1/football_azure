@@ -38,14 +38,32 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
   hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) m.castShadow = true; }); HAIR[o.name.slice(5)] = o; } });
 }
 
+// Solid, easy-to-tell-apart clothing colours, so every figure reads at a glance.
+const SHIRTS = [0x2f6f8f, 0x8a2f2a, 0x3a7a3a, 0x7a4a9a, 0xb8862a, 0x2a4a8a, 0xa85a2a, 0x4a8a8a, 0x8a8a3a, 0x9a3a6a, 0xd8d0b8, 0x4a4a52, 0x6a3a22, 0x2a6a5a];
+const PANTS = [0x4a4038, 0x3a3028, 0x2a3a5a, 0x3a5a3a, 0x5a2a2a, 0x6a5a3a, 0x2a2a30, 0x7a6a50];
+export const HATS = ['none', 'straw', 'cap', 'pointed', 'band', 'hood'];
+const hatMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true, ...o });
+function hatModel(kind, color) {
+  const g = new THREE.Group(); g.name = 'hat';
+  const M = (geo, c, pos, o) => { const m = new THREE.Mesh(geo, hatMat(c, o)); m.position.set(...pos); m.castShadow = true; g.add(m); return m; };
+  const dark = new THREE.Color(color).multiplyScalar(0.6).getHex();
+  if (kind === 'straw') { M(new THREE.CylinderGeometry(0.25, 0.27, 0.025, 9), 0xc8a85a, [0, 0.245, 0]); M(new THREE.CylinderGeometry(0.11, 0.135, 0.1, 8), 0xc8a85a, [0, 0.3, 0]); M(new THREE.CylinderGeometry(0.137, 0.137, 0.03, 8), dark, [0, 0.265, 0]); }
+  else if (kind === 'cap') { M(new THREE.CylinderGeometry(0.1, 0.145, 0.1, 8), color, [0, 0.29, -0.01]); M(new THREE.BoxGeometry(0.2, 0.02, 0.13), dark, [0, 0.25, 0.17]); }
+  else if (kind === 'pointed') { M(new THREE.CylinderGeometry(0.2, 0.21, 0.025, 9), color, [0, 0.25, 0]); const c = M(new THREE.ConeGeometry(0.14, 0.36, 7), color, [0, 0.43, -0.02]); c.rotation.x = -0.18; M(new THREE.CylinderGeometry(0.143, 0.143, 0.035, 7), 0xd8b040, [0, 0.275, 0]); }
+  else if (kind === 'band') { M(new THREE.CylinderGeometry(0.142, 0.142, 0.055, 9), color, [0, 0.215, -0.005]); const k = M(new THREE.BoxGeometry(0.05, 0.12, 0.03), color, [0.06, 0.16, -0.16]); k.rotation.z = 0.4; }
+  else if (kind === 'hood') { const h = M(new THREE.IcosahedronGeometry(0.175, 1), color, [0, 0.165, -0.035]); h.scale.set(1, 1.08, 1.08); M(new THREE.CylinderGeometry(0.17, 0.2, 0.09, 8), color, [0, 0.03, -0.02]); }
+  return g;
+}
+
 function hashLook(seed) {
   let h = 2166136261;
   for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const r = (n) => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h >>> 0) % 1000) / 1000 * n; };
   const body = ['man', 'woman', 'man', 'woman', 'stocky'][Math.floor(r(5))];
   const styles = body === 'woman' ? ['long', 'tied', 'bun', 'curly', 'swept', 'long'] : ['short', 'swept', 'buzz', 'curly', 'tied', 'short', 'none'];
-  return { body, skin: SKINS[Math.floor(r(SKINS.length))], hair: HAIRS[Math.floor(r(HAIRS.length))], style: styles[Math.floor(r(styles.length))], beard: body !== 'woman' && r(1) < 0.3,
-    build: 0.96 + r(0.1), tall: body === 'woman' ? 0.93 + r(0.05) : 0.97 + r(0.06), pants: [0x4a4038, 0x3a3028, 0x504a44, 0x3a3a44][Math.floor(r(4))] };
+  return { body, skin: SKINS[Math.floor(r(SKINS.length))], hair: HAIRS[Math.floor(r(HAIRS.length))], style: styles[Math.floor(r(styles.length))], beard: body !== 'woman' && r(1) < 0.42,
+    build: 0.96 + r(0.1), tall: body === 'woman' ? 0.93 + r(0.05) : 0.97 + r(0.06), pants: PANTS[Math.floor(r(PANTS.length))], shirt: SHIRTS[Math.floor(r(SHIRTS.length))],
+    hat: r(1) < 0.45 ? HATS[1 + Math.floor(r(HATS.length - 1))] : 'none', hatColor: SHIRTS[Math.floor(r(SHIRTS.length))], belt: [0x3a2a1a, 0x6a1a1a, 0x1a1a1a, 0x8a6a2a][Math.floor(r(4))] };
 }
 
 export class Character {
@@ -92,7 +110,7 @@ export class Character {
     this.anim = new Animator(this.bones, { hipsY: this.bones.hips.position.y });
     if (old) { this.anim.state = old.state; this.anim.t = old.t; }
     this.hairMat = (this.mats.hair ||= new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85, flatShading: true }));
-    this.hairNow = null; this.hairMeshes = [];
+    this.hairNow = null; this.hatNow = null; this.hatMesh = null; this.hairMeshes = [];
     if (this.gear) this.setGear(this.gear);
   }
 
@@ -110,8 +128,16 @@ export class Character {
       }
       this.hairNow = key;
     }
+    const hat = this.gear?.head ? 'none' : (L.hat || 'none'), hk = hat + (L.hatColor || 0);
+    if (hk !== this.hatNow) {
+      if (this.hatMesh) this.hatMesh.parent?.remove(this.hatMesh);
+      this.hatMesh = hat !== 'none' ? hatModel(hat, L.hatColor ?? 0x6a3a22) : null;
+      if (this.hatMesh) this.bones.head.add(this.hatMesh);
+      this.hatNow = hk;
+    }
     // A helmet hides the hair on top but leaves a beard.
-    this.hairMeshes.forEach((m) => { m.visible = !(this.gear?.head && !m.name.includes('beard')); });
+    const covered = this.gear?.head || (this.hatMesh && hat !== 'band');
+    this.hairMeshes.forEach((m) => { m.visible = !(covered && !m.name.includes('beard')); });
   }
 
   // Change body, colours, hair and build in place (used by the character creator).
@@ -127,6 +153,16 @@ export class Character {
     // A touch stockier with a larger head, so people read clearly from the far camera.
     this.model.scale.set((L.build || 1) * 1.12, L.tall || 1, (L.build || 1) * 1.12);
     this.bones.head?.scale.setScalar(1.16);
+    // Chunky, broad-shouldered figures: thick limbs, wide chest, big hands and feet.
+    const B = this.bones, w = L.body === 'woman' ? 0.9 : 1;
+    for (const k of ['upperArmL', 'upperArmR']) B[k]?.scale.set(1 + 0.34 * w, 1, 1 + 0.34 * w);
+    for (const k of ['thighL', 'thighR']) B[k]?.scale.set(1 + 0.24 * w, 1, 1 + 0.24 * w);
+    for (const k of ['clavL', 'clavR']) B[k]?.scale.set(1 + 0.1 * w, 1.12, 1.12);
+    for (const k of ['handL', 'handR']) B[k]?.scale.setScalar(1.12);
+    for (const k of ['footL', 'footR']) B[k]?.scale.set(1.1, 1, 1.12);
+    if (L.belt != null) set('belt', L.belt);
+    // Flat blocks of colour, no sheen.
+    for (const m of Object.values(this.mats)) if (m.name !== 'metal') { m.flatShading = true; m.roughness = 1; m.metalness = 0; m.needsUpdate = true; }
     this.#hair();
     if (this.gear) this.setGear(this.gear);
   }
