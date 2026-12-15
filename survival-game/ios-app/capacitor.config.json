@@ -1,0 +1,11 @@
+{
+  "appId": "com.weltzcraft.hearthreach",
+  "appName": "Hearthreach",
+  "webDir": "../dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#101612",
+    "appendUserAgent": "HearthreachApp"
+  },
+  "backgroundColor": "#101612"
+}

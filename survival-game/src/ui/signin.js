@@ -1,5 +1,6 @@
 import { openCreator } from './creator.js';
 import { GAME_NAME } from '../config.js';
+import { IN_APP } from '../net/account.js';
 import { PlayerState, SAVE_KEY, newSave } from '../game/state.js';
 
 // Title screen: sign in (Apple, Google, email) or play on this device only.
@@ -113,12 +114,13 @@ export async function titleScreen(game, account) {
 
     const start = () => {
       show(
-        el('button', { class: 'tbtn apple', onclick: () => account.signInWith('apple') }, appleLogo(), 'Continue with Apple'),
-        el('button', { class: 'tbtn', onclick: () => account.signInWith('google') }, 'Continue with Google'),
+        // The iPhone app signs in by email for now: web sign-in pages cannot hand back to an app.
+        ...(IN_APP ? [] : [el('button', { class: 'tbtn apple', onclick: () => account.signInWith('apple') }, appleLogo(), 'Continue with Apple'),
+        el('button', { class: 'tbtn', onclick: () => account.signInWith('google') }, 'Continue with Google')]),
         el('button', { class: 'tbtn', onclick: () => emailStep('in') }, 'Continue with email'),
         el('button', { class: 'link', onclick: enterGuest }, 'Play without an account'),
         el('p', { class: 'sub' }, 'Signing in keeps your character on every device.'),
-        el('p', { class: 'fine' }, 'By playing you agree to the ', el('a', { href: '/terms', target: '_blank' }, 'terms'), ' and ', el('a', { href: 'privacy.html', target: '_blank' }, 'privacy policy'), '. You must be 13 or older to make an account.'));
+        el('p', { class: 'fine' }, 'By playing you agree to the ', el('a', { href: IN_APP ? 'https://weltzcraft.com/terms' : '/terms', target: '_blank' }, 'terms'), ' and ', el('a', { href: IN_APP ? 'https://weltzcraft.com/hearthreach/privacy.html' : 'privacy.html', target: '_blank' }, 'privacy policy'), '. You must be 13 or older to make an account.'));
     };
 
     if (user && params.has('set-password')) setPassword();

@@ -9,7 +9,9 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'lakebound-auth', flowType: 'pkce' },
 });
 
-const returnTo = () => location.origin + location.pathname;
+// Inside the iPhone app the page has no web address, so email links come back to the website.
+export const IN_APP = typeof navigator !== 'undefined' && /HearthreachApp/.test(navigator.userAgent);
+const returnTo = () => (IN_APP ? 'https://weltzcraft.com/hearthreach/' : location.origin + location.pathname);
 export const NAME_RULE = /^[A-Za-z0-9 ]{3,16}$/;
 
 export class Account {
