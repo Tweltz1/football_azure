@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { slope } from './heightfield.js';
+import { REAL } from '../config.js';
 import { groundColor, pathDist } from './biome.js';
 
 // Ground cover that follows the player: grass tufts, flowers, ferns, pebbles and the odd stump
@@ -27,11 +28,13 @@ function upNormals(g) { const n = g.attributes.normal; for (let i = 0; i < n.cou
 function tuftGeometry() {
   const pos = [], col = [];
   const r = (i) => hash(i, 7, 3);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + r(i) * 0.6, lean = 0.1 + r(i + 9) * 0.2, h = 0.26 + r(i + 20) * 0.3, w = 0.1;
+  // Thin blades in a loose clump (the realistic look); the chunky look used nine broad ones.
+  const N = REAL ? 12 : 9;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + r(i) * 1.4, lean = 0.08 + r(i + 9) * 0.22, h = (REAL ? 0.2 : 0.26) + r(i + 20) * 0.3, w = REAL ? 0.035 : 0.1;
     const rad = 0.06 + r(i + 30) * 0.22, bx = Math.cos(a) * rad, bz = Math.sin(a) * rad, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
     pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, bx + Math.cos(a) * lean, h, bz + Math.sin(a) * lean);
-    col.push(0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 1.3, 1.38, 1.1);
+    if (REAL) col.push(0.8, 0.82, 0.8, 0.8, 0.82, 0.8, 1.12, 1.18, 0.98); else col.push(0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 1.3, 1.38, 1.1);
   }
   return upNormals(geo(pos, col));
 }

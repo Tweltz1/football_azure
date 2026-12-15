@@ -1,11 +1,38 @@
 import * as THREE from 'three';
+import { REAL } from '../config.js';
 import { item } from '../data/items.js';
+import { makePaintTexture } from '../world/textures.js';
 
 const matCache = new Map();
 export function mat(color, { metal = 0, rough = 0.75, emissive = 0 } = {}) {
   const k = `${color}|${metal}|${rough}|${emissive}`;
-  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, flatShading: true, emissive: emissive ? color : 0, emissiveIntensity: emissive }));
+  if (!matCache.has(k)) {
+    const m = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, flatShading: !REAL, emissive: emissive ? color : 0, emissiveIntensity: emissive });
+    if (REAL && !metal && !emissive) grain(m);
+    matCache.set(k, m);
+  }
   return matCache.get(k);
+}
+
+// Surface detail for plain-coloured props: wood gets grain running along it, stone and plaster get
+// mottling, so nothing is a flat block of colour. Sampled in the model's own space so it stays put.
+function grain(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.grainMap = { value: makePaintTexture() };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrainP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrainP; uniform sampler2D grainMap;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float wood = smoothstep(0.03, 0.12, c.r - c.b) * step(c.g, c.r) * step(c.b, c.g);
+          vec2 q = vGrainP.xy + vGrainP.z * vec2(0.71, 0.37);
+          float streak = texture2D(grainMap, q * vec2(2.6, 0.22)).g;
+          float mottle = texture2D(grainMap, q * 0.55).b * 0.6 + texture2D(grainMap, q * 0.13 + 0.3).b * 0.4;
+          diffuseColor.rgb *= mix(0.8 + 0.4 * mottle, 0.66 + 0.68 * streak, wood);
+        }`);
+  };
+  m.customProgramCacheKey = () => 'grain';
 }
 const M = (geo, color, opts, pos = [0, 0, 0], rot = [0, 0, 0]) => {
   const m = new THREE.Mesh(geo, mat(color, opts));

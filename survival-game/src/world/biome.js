@@ -31,7 +31,7 @@ const col = (h) => new THREE.Color(h);
 const P = {
   grass: col(0x41611f), grassDry: col(0x7a7d3c), forest: col(0x2c3f22),
   sand: col(0xa89a74), wetSand: col(0x6f6a55), lakeBed: col(0x8f8a6c),
-  rock: col(0x6a6158), rockDark: col(0x3f3a35), cliff: col(0x8c7863), snow: col(0xf2f5f8),
+  rock: col(0x8a8479), rockDark: col(0x676158), cliff: col(0x8c7863), snow: col(0xf2f5f8),
   field1: col(0xa8893a), field2: col(0x7a5c3c), field3: col(0x5a7a26), meadow: col(0x4d6c24),
   tundra: col(0x6b7258), moss: col(0x4d5a3a),
   seaGrass: col(0x5a8a34), dune: col(0xbcac80),

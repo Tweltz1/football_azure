@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { REAL } from '../config.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Animator } from './anim.js';
@@ -26,7 +28,7 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
   const [hair, ...bodies] = await Promise.all([loader.loadAsync(dir + 'hairstyles.glb'), ...Object.values(BODIES).map((f) => loader.loadAsync(`${dir}${f}.glb`))]);
   Object.keys(BODIES).forEach((k, i) => {
     const sc = bodies[i].scene;
-    sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; smooth(o); } });
     const sword = sc.getObjectByName('weapon_sword');
     // Held items sit where the sculpted sword's grip was.
     sc.userData.grip = sword ? sword.position.clone() : new THREE.Vector3(0, -0.06, 0.02);
@@ -35,14 +37,29 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
   });
   BASE = BASES.man;
   HAIR = {};
-  hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) m.castShadow = true; }); HAIR[o.name.slice(5)] = o; } });
+  hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; smooth(m); } }); HAIR[o.name.slice(5)] = o; } });
+}
+
+// The sculpted models come faceted; weld each part and give it rounded normals for the realistic look.
+function smooth(mesh) {
+  if (!REAL) return;
+  const g = mesh.geometry.clone(); g.deleteAttribute('normal');
+  // Baked per-face colour would keep the facets apart: share one averaged colour per point first.
+  const C = g.attributes.color, P = g.attributes.position;
+  if (C) {
+    const sum = new Map(), key = (i) => `${Math.round(P.getX(i) * 1e4)},${Math.round(P.getY(i) * 1e4)},${Math.round(P.getZ(i) * 1e4)}`;
+    for (let i = 0; i < P.count; i++) { const k = key(i), e = sum.get(k) || sum.set(k, [0, 0, 0, 0]).get(k); e[0] += C.getX(i); e[1] += C.getY(i); e[2] += C.getZ(i); e[3]++; }
+    for (let i = 0; i < P.count; i++) { const e = sum.get(key(i)); C.setXYZ(i, e[0] / e[3], e[1] / e[3], e[2] / e[3]); }
+  }
+  const w = mergeVertices(g, 1e-4); w.computeVertexNormals();
+  mesh.geometry = w;
 }
 
 // Solid, easy-to-tell-apart clothing colours, so every figure reads at a glance.
 const SHIRTS = [0x2f6f8f, 0x8a2f2a, 0x3a7a3a, 0x7a4a9a, 0xb8862a, 0x2a4a8a, 0xa85a2a, 0x4a8a8a, 0x8a8a3a, 0x9a3a6a, 0xd8d0b8, 0x4a4a52, 0x6a3a22, 0x2a6a5a];
 const PANTS = [0x4a4038, 0x3a3028, 0x2a3a5a, 0x3a5a3a, 0x5a2a2a, 0x6a5a3a, 0x2a2a30, 0x7a6a50];
 export const HATS = ['none', 'straw', 'cap', 'pointed', 'band', 'hood'];
-const hatMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true, ...o });
+const hatMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: !REAL, ...o });
 function hatModel(kind, color) {
   const g = new THREE.Group(); g.name = 'hat';
   const M = (geo, c, pos, o) => { const m = new THREE.Mesh(geo, hatMat(c, o)); m.position.set(...pos); m.castShadow = true; g.add(m); return m; };
@@ -109,7 +126,7 @@ export class Character {
     const old = this.anim;
     this.anim = new Animator(this.bones, { hipsY: this.bones.hips.position.y });
     if (old) { this.anim.state = old.state; this.anim.t = old.t; }
-    this.hairMat = (this.mats.hair ||= new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85, flatShading: true }));
+    this.hairMat = (this.mats.hair ||= new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85, flatShading: !REAL }));
     this.hairNow = null; this.hatNow = null; this.hatMesh = null; this.earMeshes = null; this.furMeshes = null; this.hairMeshes = [];
     if (this.gear) this.setGear(this.gear);
   }
@@ -162,15 +179,15 @@ export class Character {
     const L = this.look;
     if ((L.body || 'man') !== (this.bodyKind || 'man')) this.#build();
     const set = (name, c) => this.mats[name]?.color.setHex(c);
-    set('skin', L.skin); this.mats.skin?.color.multiplyScalar(0.8);
+    set('skin', L.skin); this.mats.skin?.color.multiplyScalar(REAL ? 0.95 : 0.8);
     set('shirt', L.shirt); set('pants', L.pants); set('boots', L.boots);
     this.hairMat.color.setHex(L.hair);
     this.mats.lip?.color.setHex(new THREE.Color(L.skin).multiplyScalar(0.6).getHex());
     // A touch stockier with a larger head, so people read clearly from the far camera.
-    this.model.scale.set((L.build || 1) * 1.12, L.tall || 1, (L.build || 1) * 1.12);
-    this.bones.head?.scale.setScalar(L.headScale || 1.16);
+    this.model.scale.set((L.build || 1) * (REAL ? 1 : 1.12), L.tall || 1, (L.build || 1) * (REAL ? 1 : 1.12));
+    this.bones.head?.scale.setScalar(L.headScale || (REAL ? 1 : 1.16));
     // Chunky, broad-shouldered figures: thick limbs, wide chest, big hands and feet.
-    const B = this.bones, w = L.body === 'woman' ? 0.9 : 1;
+    const B = this.bones, w = REAL ? 0 : L.body === 'woman' ? 0.9 : 1;
     for (const k of ['upperArmL', 'upperArmR']) B[k]?.scale.set(1 + 0.34 * w, L.fur ? 1.16 : 1, 1 + 0.34 * w);
     for (const k of ['thighL', 'thighR']) B[k]?.scale.set(1 + 0.24 * w, 1, 1 + 0.24 * w);
     for (const k of ['clavL', 'clavR']) B[k]?.scale.set(1 + 0.1 * w, 1.12, 1.12);
@@ -178,7 +195,7 @@ export class Character {
     for (const k of ['footL', 'footR']) B[k]?.scale.set(1.1, 1, 1.12);
     if (L.belt != null) set('belt', L.belt);
     // Flat blocks of colour, no sheen.
-    for (const m of Object.values(this.mats)) if (m.name !== 'metal') { m.flatShading = true; m.roughness = 1; m.metalness = 0; m.needsUpdate = true; }
+    for (const m of Object.values(this.mats)) if (m.name !== 'metal') { m.flatShading = !REAL; m.roughness = REAL ? 0.8 : 1; m.metalness = 0; m.needsUpdate = true; }
     this.#hair();
     if (this.gear) this.setGear(this.gear);
   }
