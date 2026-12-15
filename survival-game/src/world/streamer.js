@@ -13,7 +13,8 @@ const NEAR_TREES = 1;            // chunks around focus that use full-detail tre
 
 // Loads terrain + scenery in 256 m pieces around the player, over a low-detail whole-map mesh.
 export class WorldStreamer {
-  constructor(scene, detailTex) {
+  constructor(scene, detailTex, { lite = false } = {}) {
+    this.ring = lite ? 2 : RING;   // phones load a smaller patch of detailed ground
     this.scene = scene;
     this.mat = makeTerrainMaterial(detailTex);
     this.farMat = makeTerrainMaterial(detailTex, { far: true });
@@ -47,7 +48,7 @@ export class WorldStreamer {
     this.focus.set(cx, cz);
     const want = new Set();
     const order = [];
-    for (let dz = -RING; dz <= RING; dz++) for (let dx = -RING; dx <= RING; dx++) {
+    for (let dz = -this.ring; dz <= this.ring; dz++) for (let dx = -this.ring; dx <= this.ring; dx++) {
       const k = this.key(cx + dx, cz + dz);
       want.add(k);
       if (!this.chunks.has(k)) order.push([cx + dx, cz + dz, Math.max(Math.abs(dx), Math.abs(dz))]);
@@ -70,13 +71,13 @@ export class WorldStreamer {
     // Hide the far mesh where detail chunks are loaded.
     let r = 1e9;
     const fx = this.focus.x, fz = this.focus.y;
-    for (let dz = -RING; dz <= RING; dz++) for (let dx = -RING; dx <= RING; dx++) {
+    for (let dz = -this.ring; dz <= this.ring; dz++) for (let dx = -this.ring; dx <= this.ring; dx++) {
       if (!this.chunks.has(this.key(fx + dx, fz + dz))) {
         const cxm = (fx + dx + 0.5) * CHUNK, czm = (fz + dz + 0.5) * CHUNK;
         r = Math.min(r, Math.hypot(cxm - this.focusPos.x, czm - this.focusPos.z) - CHUNK * 0.75);
       }
     }
-    if (r === 1e9) r = RING * CHUNK + CHUNK * 0.4;
+    if (r === 1e9) r = this.ring * CHUNK + CHUNK * 0.4;
     this.farMat.userData.focus.value.set(this.focusPos.x, this.focusPos.z, Math.max(0, r));
   }
 
