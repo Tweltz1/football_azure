@@ -106,6 +106,8 @@ def measure(path, want):
 if __name__ == '__main__':
     models, dst = sys.argv[1], sys.argv[2]
     new = lambda n: n in ('skin_peasant', 'peasant_arms', 'peasant_body', 'peasant_legs', 'peasant_feet')
-    fit = {'old': measure(models + '/look9a.glb', lambda n: True), 'man': measure(models + '/person-man.glb', new), 'woman': measure(models + '/person-woman.glb', new)}
+    bare = lambda n: n in ('skin_peasant', 'under_body', 'under_legs', 'peasant_feet')   # the body under armour
+    fit = {'old': measure(models + '/look9a.glb', lambda n: True), 'man': measure(models + '/person-man.glb', new), 'woman': measure(models + '/person-woman.glb', new),
+           'man_bare': measure(models + '/person-man.glb', bare), 'woman_bare': measure(models + '/person-woman.glb', bare)}
     json.dump({'K': K, 'SEG': SEG, **fit}, open(dst, 'w'), separators=(',', ':'))
     for k, v in fit.items(): print(k, 'skull', v['skull']['c'], [round(r[0], 3) for r in v['skull']['r']], [round(r[6], 3) for r in v['skull']['r']], 'trunk marks', v['trunk']['y'], 'chest row', [round(x, 3) for x in v['trunk']['r'][SEG * 4][::6]], 'arm', v['armL']['y'], 'leg', v['legL']['y'])
