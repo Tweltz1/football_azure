@@ -74,7 +74,7 @@ export function makeActivity(game, target, opt) {
   if (target?.kind === 'node' && d.type === 'tree') {
     const power = p.toolPower('wc');
     if (!power) return msg('You need an axe to chop this tree.');
-    if (p.level('woodcutting') < d.lvl) return msg(`You need Woodcutting level ${d.lvl} to chop a ${d.name.toLowerCase()}.`);
+    if (p.level('woodcutting') < d.lvl) return msg(`You need Woodcutting level ${d.lvl} to chop ${/^[aeiou]/i.test(target.name || d.name) ? 'an' : 'a'} ${(target.name || d.name).toLowerCase()}.`);
     if (target.depleted) return msg('There is only a stump left.');
     msg('You swing your axe at the tree.');
     return { anim: 'chop', every: 4, tick() {

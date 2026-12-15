@@ -138,11 +138,18 @@ export function floraAt(x, y, z, sl) {
   }
   if (w.ashen > 0.5) return d0 > 0.25 ? { kind: 'dead', density: 0.12 } : null;
   if (w.redrock > 0.5) return d0 > 0.1 ? { kind: 'cactus', density: 0.08 } : { kind: 'scrub', density: 0.05 };
-  if (w.mirefen > 0.5) return d0 > -0.1 ? { kind: d0 > 0.3 ? 'dead' : 'willow', density: 0.35 } : null;
-  if (w.harlow > 0.5) return d0 > 0.3 ? { kind: 'oak', density: 0.45 } : (d0 > 0.0 ? { kind: 'bush', density: 0.04 } : null);
-  if (w.saltreach > 0.5) return d0 > 0.15 ? { kind: 'pine', density: 0.4 } : (d0 > -0.1 ? { kind: 'bush', density: 0.05 } : null);
-  if (w.cragholt > 0.5) return y < 190 && d0 > 0.1 ? { kind: 'pine', density: 0.4 } : null;
+  // Trees grow in stands: d1 picks which kind takes a patch, so woods change as you walk through them.
+  const d1 = fbm(x * 0.019 + 31.7, z * 0.019 - 12.3, 2);
+  if (w.mirefen > 0.5) return d0 > -0.1 ? { kind: d0 > 0.3 ? 'dead' : d1 > 0.25 ? 'birch' : 'willow', density: 0.35 } : null;
+  if (w.harlow > 0.5) return d0 > 0.3 ? { kind: d1 > 0.22 ? 'maple' : d1 < -0.25 ? 'birch' : 'oak', density: 0.45 } : (d0 > 0.0 ? (d1 > 0.3 ? { kind: 'poplar', density: 0.14 } : { kind: 'bush', density: 0.04 }) : null);
+  if (w.saltreach > 0.5) return d0 > 0.15 ? { kind: d1 > 0.3 ? 'fir' : 'pine', density: 0.4 } : (d0 > -0.1 ? { kind: 'bush', density: 0.05 } : null);
+  if (w.cragholt > 0.5) return y < 190 && d0 > 0.1 ? { kind: d1 > 0.1 ? 'spruce' : d1 < -0.3 ? 'pine' : 'fir', density: 0.4 } : null;
   if (y > 240) return null;
   const dens = d0 + 0.25 - (y > 160 ? (y - 160) / 120 : 0);
-  return dens > 0 ? { kind: d0 > 0.45 && y < 40 ? 'oak' : 'pine', density: Math.min(1, dens * 1.4) } : null;
+  if (dens <= 0) return null;
+  let kind;
+  if (d0 > 0.4 && y < 45) kind = d1 > 0.25 ? 'maple' : d1 < -0.2 ? 'birch' : 'oak';
+  else if (y > 110) kind = d1 > 0 ? 'spruce' : 'fir';
+  else kind = d1 > 0.3 ? 'spruce' : d1 > 0.05 ? 'fir' : d1 < -0.35 && y < 60 ? 'birch' : 'pine';
+  return { kind, density: Math.min(1, dens * 1.4) };
 }
