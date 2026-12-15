@@ -328,9 +328,10 @@ function robe(K, slot, set, C) {
   const T = set === 'linen' ? lin(0x8a6a3a) : set === 'mooncloth' ? lin(0xd0d4dc) : lin(0xe2b23c), dark = k(C, 0.62), z = -0.006;
   if (slot === 'head') {
     // a hat pulled down to the brow: a dipping brim and a tall crown that bends over near the tip
-    K.F('head', 0, shellC(0, ZC, [[1.762, 0.134, 0.17], [1.742, 0.215, 0.25], [1.715, 0.29, 0.322]], 0, Math.PI, 22, (p) => (Math.hypot(p.x, p.z) > 0.28 ? dark : C)));
-    K.F('head', 0, tube([[0, 1.728, ZC, 0.146, 0.183], [0, 1.775, ZC, 0.14, 0.176], [0, 1.86, ZC, 0.108, 0.134], [0, 1.96, ZC - 0.01, 0.07, 0.082], [0, 2.045, ZC - 0.035, 0.038, 0.042], [0, 2.09, ZC - 0.08, 0.014, 0.014], [0, 2.1, ZC - 0.11, 0.004, 0.004]], (p) => (p.y < 1.795 && p.y > 1.752 ? T : C), { seg: 16, up: [0, 0, -1], sub: 3 }));
-    K.M('head', box(0.04, 0.034, 0.008, [0, 1.774, ZC + 0.178], BRASS));
+    K.F('head', 0, shellC(0, ZC, [[1.744, 0.122, 0.154], [1.728, 0.205, 0.24], [1.702, 0.285, 0.317]], 0, Math.PI, 22, (p) => (Math.hypot(p.x, p.z) > 0.275 ? dark : C)));
+    // the crown is as wide as the head it sits on, and a band inside closes it against the hair
+    K.F('head', 0, tube([[0, 1.706, ZC, 0.112, 0.143], [0, 1.714, ZC, 0.126, 0.159], [0, 1.76, ZC, 0.124, 0.157], [0, 1.845, ZC, 0.1, 0.126], [0, 1.945, ZC - 0.01, 0.066, 0.078], [0, 2.03, ZC - 0.035, 0.036, 0.04], [0, 2.075, ZC - 0.08, 0.014, 0.014], [0, 2.085, ZC - 0.11, 0.004, 0.004]], (p) => (p.y < 1.78 && p.y > 1.738 ? T : C), { seg: 16, up: [0, 0, -1], sub: 3 }));
+    K.M('head', box(0.04, 0.034, 0.008, [0, 1.759, ZC + 0.158], BRASS));
   } else if (slot === 'body') {
     // a mantle over the shoulders, a trimmed collar and a sash
     K.F('chest', 0, tube([[0, 1.3, z, 0.238, 0.184], [0, 1.35, z, 0.232, 0.176], [0, 1.4, z, 0.19, 0.146], [0, 1.44, z, 0.125, 0.115], [0, 1.47, z, 0.1, 0.102], [0, 1.495, z - 0.004, 0.097, 0.101]], (p) => (p.y < 1.318 || p.y > 1.478 ? T : C), { seg: 20, up: [0, 0, -1], sub: 3 }));

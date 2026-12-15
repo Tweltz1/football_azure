@@ -198,7 +198,8 @@ export class Character {
       this.hatNow = hk;
     }
     // A helmet hides the hair on top but leaves a beard.
-    const covered = this.gear?.head || (this.hatMesh && hat !== 'band');
+    // A cloth hat sits on the hair, so the hair still shows around it; helms and hoods cover it.
+    const covered = (this.gear?.head && !String(this.gear.head.style).startsWith('robe:')) || (this.hatMesh && hat !== 'band');
     this.hairMeshes.forEach((m) => { m.visible = !(covered && !m.name.includes('beard')); });
   }
 
