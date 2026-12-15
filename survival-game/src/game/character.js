@@ -46,8 +46,18 @@ function fit(obj, bone, body = 'man', snug = 1) {
 function fittedArmour(style, slot, color, body) {
   const key = `${style}|${slot}|${color}|${body}`; if (FITTED.has(key)) return FITTED.get(key);
   const out = armourFor(style, slot, color).map((pc) => { const o = { bone: pc.bone };
-    for (const k of ['metal', 'soft']) o[k] = pc[k] ? (slot === 'shield' ? carry(pc[k].clone(), body, pc.bone) : refit(pc[k].clone(), body, pc.bone, 'model', slot === 'head' && style.startsWith('robe:') ? 3 : 1)) : null; return o; });
+    for (const k of ['metal', 'soft']) o[k] = pc[k] ? (slot === 'shield' ? carry(pc[k].clone(), body, pc.bone) : refit(pc[k].clone(), body, pc.bone, 'model', slot === 'head' && style.startsWith('robe:') ? 1.4 : 1)) : null; return o; });
   FITTED.set(key, out); return out;
+}
+// Hair is drawn only below a height in the head's own space (see cut above).
+function hairCut(m, cut) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uCut = cut;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHy = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHy; uniform float uCut;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vHy > uCut) discard;');
+  };
+  m.customProgramCacheKey = () => 'haircut';
+  return m;
 }
 const BASES = {};
 let HAIR = null, BASE = null;
@@ -78,6 +88,7 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
       if (n === 'skin') { m.map = TEX[`skin-${k}.jpg`]; m.roughness = 0.6; }
       else if (n === 'eye') { m.map = TEX['eye.png']; m.roughness = 0.2; }
       else if (n.startsWith('brow')) { m.map = TEX[`hair-${n.slice(4)}.jpg`]; m.normalMap = TEX[`hair-${n.slice(4)}-n.jpg`]; }
+      else if (n === 'under') { m.map = null; m.color.setHex(0x3d3a38); m.roughness = 0.95; }
       else if (OUTFITS.includes(n)) { m.map = TEX[`${n}-1.jpg`]; m.normalMap = TEX[`${n}-n.jpg`]; m.roughnessMap = TEX[`${n}-orm.jpg`]; m.aoMap = TEX[`${n}-orm.jpg`]; m.roughness = 1; m.side = THREE.DoubleSide; }
       m.needsUpdate = true;
     } });
@@ -138,6 +149,12 @@ function smooth(mesh) {
 const SHIRTS = [0x2f6f8f, 0x8a2f2a, 0x3a7a3a, 0x7a4a9a, 0xb8862a, 0x2a4a8a, 0xa85a2a, 0x4a8a8a, 0x8a8a3a, 0x9a3a6a, 0xd8d0b8, 0x4a4a52, 0x6a3a22, 0x2a6a5a];
 const PANTS = [0x4a4038, 0x3a3028, 0x2a3a5a, 0x3a5a3a, 0x5a2a2a, 0x6a5a3a, 0x2a2a30, 0x7a6a50];
 export const HATS = ['none', 'straw', 'cap', 'pointed', 'band', 'hood'];
+// A whole set of armour as worn gear, for people who are not the player: suit('steel'), suit('hide:leather', ['body']).
+export function suit(style, slots = ['head', 'body', 'legs']) {
+  const soft = style.includes(':'), color = { 'robe:starweave': 0x6a1e2a, 'robe:mooncloth': 0x2a3a6a, 'robe:linen': 0xb8a878, 'hide:leather': 0x7a5a36 }[style] ?? 0x8a6a42, gear = {};
+  for (const s of slots) gear[s] = { style, metal: !soft, color };
+  return gear;
+}
 const hatMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: !REAL, ...o });
 function hatModel(kind, color) {
   const g = new THREE.Group(); g.name = 'hat';
@@ -146,6 +163,12 @@ function hatModel(kind, color) {
   if (kind === 'straw') { M(new THREE.CylinderGeometry(0.25, 0.27, 0.025, 9), 0xc8a85a, [0, 0.245, 0]); M(new THREE.CylinderGeometry(0.11, 0.135, 0.1, 8), 0xc8a85a, [0, 0.3, 0]); M(new THREE.CylinderGeometry(0.137, 0.137, 0.03, 8), dark, [0, 0.265, 0]); }
   else if (kind === 'cap') { M(new THREE.CylinderGeometry(0.1, 0.145, 0.1, 8), color, [0, 0.29, -0.01]); M(new THREE.BoxGeometry(0.2, 0.02, 0.13), dark, [0, 0.25, 0.17]); }
   else if (kind === 'pointed') { M(new THREE.CylinderGeometry(0.2, 0.21, 0.025, 9), color, [0, 0.25, 0]); const c = M(new THREE.ConeGeometry(0.14, 0.36, 7), color, [0, 0.43, -0.02]); c.rotation.x = -0.18; M(new THREE.CylinderGeometry(0.143, 0.143, 0.035, 7), 0xd8b040, [0, 0.275, 0]); }
+  else if (kind === 'crown') {
+    // a gold circlet with points and stones
+    const gold = { metalness: 0.85, roughness: 0.3 };
+    M(new THREE.CylinderGeometry(0.146, 0.142, 0.05, 14, 1, true), color, [0, 0.235, -0.005], { ...gold, side: THREE.DoubleSide });
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; M(new THREE.ConeGeometry(0.022, i % 2 ? 0.05 : 0.085, 4), color, [Math.sin(a) * 0.144, 0.26 + (i % 2 ? 0.025 : 0.042), -0.005 + Math.cos(a) * 0.144], gold); if (!(i % 2)) M(new THREE.SphereGeometry(0.014, 6, 5), [0xb02a3a, 0x2a6ab0][(i / 2) % 2], [Math.sin(a) * 0.15, 0.235, -0.005 + Math.cos(a) * 0.15], { roughness: 0.15 }); }
+  }
   else if (kind === 'band') { M(new THREE.CylinderGeometry(0.142, 0.142, 0.055, 9), color, [0, 0.215, -0.005]); const k = M(new THREE.BoxGeometry(0.05, 0.12, 0.03), color, [0.06, 0.16, -0.16]); k.rotation.z = 0.4; }
   else if (kind === 'hood') { const h = M(new THREE.IcosahedronGeometry(0.175, 1), color, [0, 0.165, -0.035]); h.scale.set(1, 1.08, 1.08); M(new THREE.CylinderGeometry(0.17, 0.2, 0.09, 8), color, [0, 0.03, -0.02]); }
   return g;
@@ -203,8 +226,9 @@ export class Character {
       model.traverse((o) => {
         if (!o.isMesh || !o.isSkinnedMesh) return;
         const lo = o.name.endsWith('_lo'), n = lo ? o.name.slice(0, -3) : o.name, [a, b] = n.split('_');
-        const outfit = OUTFITS.includes(a) ? a : a === 'skin' ? b : null, part = OUTFITS.includes(a) ? b : a;
+        const outfit = OUTFITS.includes(a) ? a : a === 'skin' ? b : null, part = OUTFITS.includes(a) ? b : a === 'under' ? n : a;
         if (OUTFITS.includes(a)) o.material = (this.partMats[n] ||= o.material.clone());
+        if (a === 'under') o.material = (this.underMat ||= o.material.clone());
         this.parts.push({ o, lo, outfit, part });
       });
       this.lod = { lo: true };
@@ -243,7 +267,7 @@ export class Character {
         if (REAL && n === 'buzzed' && this.bodyKind === 'woman') n = 'buzzedfemale';
         if (!n || !H?.[n]) continue;
         const m = H[n].clone(); if (n0 !== style) m.name = 'hair_beard';
-        m.traverse((o) => { if (o.isMesh) o.material = REAL ? (this.hairMats[o.material.name] ||= Object.assign(o.material.clone(), { color: this.hairMat.color })) : this.hairMat; });
+        m.traverse((o) => { if (o.isMesh) o.material = REAL ? (this.hairMats[o.material.name] ||= hairCut(Object.assign(o.material.clone(), { color: this.hairMat.color }), (this.cut ||= { value: 9 }))) : this.hairMat; });
         this.bones.head.add(m); this.hairMeshes.push(m);
       }
       this.hairNow = key;
@@ -272,13 +296,20 @@ export class Character {
         this.hatMesh = new THREE.Group();
         for (const pc of fittedArmour('hide:leather', 'head', L.hatColor ?? 0x6a3a22, this.fitBody)) if (pc.bone === 'head' && pc.soft) { const m = new THREE.Mesh(pc.soft, SOFT); m.castShadow = true; this.hatMesh.add(m); }
         this.bones.head.add(this.hatMesh);
-      } else if (this.hatMesh) { this.hatMesh = fit(this.hatMesh, 'head', this.fitBody, 3); this.bones.head.add(this.hatMesh); }
+      } else if (this.hatMesh) { this.hatMesh = fit(this.hatMesh, 'head', this.fitBody, 1.4); this.bones.head.add(this.hatMesh); }
       this.hatNow = hk;
     }
     // A helmet hides the hair on top but leaves a beard.
     // A cloth hat sits on the hair, so the hair still shows around it; helms and hoods cover it.
     const covered = (this.gear?.head && !String(this.gear.head.style).startsWith('robe:')) || (this.hatMesh && (hat === 'hood' || !REAL && hat !== 'band')) || this.hooded;
     this.hairMeshes.forEach((m) => { m.visible = !(covered && !m.name.includes('beard')); });
+    // Under a cloth hat the hair shows below the band and is cut away above it, so the hat sits on the head, not on the hair.
+    if (this.cut) {
+      let low = 9; const box = new THREE.Box3();
+      const see = (o) => o?.traverse((m) => { if (m.isMesh && m.geometry.attributes.position.count > 200) { m.geometry.computeBoundingBox(); box.copy(m.geometry.boundingBox); low = Math.min(low, box.min.y + m.position.y); } });
+      if (!covered) { if (this.hatMesh && hat !== 'band') see(this.hatMesh); if (String(this.gear?.head?.style).startsWith('robe:')) for (const o of this.worn.head?.objs || []) if (o.parent === this.bones.head) see(o); }
+      this.cut.value = low < 9 ? low + 0.035 : 9;
+    }
   }
 
   // Change body, colours, hair and build in place (used by the character creator).
@@ -339,15 +370,20 @@ export class Character {
   }
 
   get fitBody() { return this.bodyKind === 'woman' ? 'woman' : 'man'; }
+  // [body, legs]: is the close suit worn there instead of the loose clothes?
+  #under(g) { const a = (x) => !!x?.style && !String(x.style).startsWith('robe:'); return [a(g.body), a(g.legs)]; }
   // Hang each worn slot's parts on their bones; a slot is only rebuilt when what is worn there changes.
   #wear(gear) {
+    const [ub, ul] = this.#under(gear);
     for (const slot of ['head', 'body', 'legs', 'hands', 'shield']) {
-      const g = gear[slot], key = g?.style ? `${g.style}|${g.color}|${this.fitBody}` : '';
+      // armour over the close suit is fitted to the bare body; over loose clothes, to the clothes
+      const body = this.fitBody + ((slot === 'legs' ? ul : slot === 'head' ? ub && !String(gear.head?.style).startsWith('robe:') : ub) ? '_bare' : '');
+      const g = gear[slot], key = g?.style ? `${g.style}|${g.color}|${body}` : '';
       if (this.worn[slot]?.key === key) continue;
       for (const o of this.worn[slot]?.objs || []) o.parent?.remove(o);
       const objs = []; this.worn[slot] = { key, objs };
       if (!key) continue;
-      for (const pc of fittedArmour(g.style, slot, g.color, this.fitBody)) {
+      for (const pc of fittedArmour(g.style, slot, g.color, body)) {
         const bone = this.bones[pc.bone]; if (!bone) continue;
         const grp = new THREE.Group();
         for (const [geo, mat] of [[pc.metal, METAL], [pc.soft, SOFT]]) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.entity = this.root.userData.entity; grp.add(m); }
@@ -360,13 +396,19 @@ export class Character {
   #dress() {
     const L = this.look, g = this.gear || {}, outfit = OUTFITS.includes(L.outfit) ? L.outfit : 'peasant', ex = L.extras ?? 0;
     const armoured = !!g.body?.style, legArm = !!g.legs?.style;
+    // Under plate, mail or leather the loose clothes come off and a close padded suit shows in the gaps.
+    const [ub, ul] = this.#under(g);
     for (const p of this.parts) {
       let on = p.lo === !this.detail && (p.outfit === outfit || !p.outfit);
       if (p.lo && (p.part === 'eyes' || p.part === 'brows')) on = false;   // too small to see from afar
       const xi = EXTRAS.indexOf(p.part);
       if (on && xi >= 0) on = !!((ex >> xi) & 1) && !(p.part === 'hood' && (g.head || (L.hat && L.hat !== 'none'))) && !(armoured && (p.part === 'pauldron' || p.part === 'belt')) && !(g.hands?.style && p.part === 'bracer') && !(legArm && p.part === 'kneepads');
+      if (p.part === 'under_body') on = on && ub; else if (p.part === 'under_legs') on = on && ul;
+      else if (ub && p.outfit && (p.part === 'body' || p.part === 'arms' || p.part === 'bracer')) on = false;
+      else if (ul && p.outfit && p.part === 'legs') on = false;
       p.o.visible = on;
     }
+    if (this.underMat) this.underMat.color.setHex(g.body?.metal || (!ub && g.legs?.metal) ? 0x3d3a38 : 0x6e5a44);
     this.hooded = !!this.parts.find((p) => p.part === 'hood' && p.o.visible);
     const soft = (c, k = 0.35) => _c.setHex(c).lerp(_w, k);
     const shirt = g.body && !g.body.metal ? g.body.color ?? L.shirt : L.shirt, pants = g.legs && !g.legs.metal ? g.legs.color ?? L.pants : L.pants;

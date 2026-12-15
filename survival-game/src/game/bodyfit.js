@@ -38,10 +38,12 @@ const co = [0, 0], cn = [0, 0];
 // Returns a function that moves a point [x, y, z] of a part made on the first sculpt's bone onto the given body.
 export function fitter(body, bone, snug = 1) {
   const key = REGION[bone], O = FIT.old[key], N = (FIT[body] || FIT.man)[key], kind = bone === 'head' ? 'head' : key.replace(/[LR]$/, '');
-  const loose = LOOSE[kind], tight = SNUG[kind] * snug;
+  // over the close suit, limb plates stand a little further off so the suit never shows through them
+  const loose = LOOSE[kind], tight = SNUG[kind] * snug + (String(body).endsWith('_bare') && (kind === 'leg' || kind === 'arm') ? 0.007 : 0);
   // how the body's girth compares where the part runs out past the end of the limb (above the crown of the head)
   const mean = (R, i) => R.r[i].reduce((a, b) => a + b, 0) / K, last = O.r.length - 1 - SEG;
   const G = mean(N, last) / mean(O, last);
+  const floor = String(body).endsWith('_bare') && kind !== 'head' ? (kind === 'trunk' ? 0.007 : 0.009) : 0;
   const ease = (off, g) => (off <= 0 ? off : off < loose ? off * tight / loose : tight + (off - loose) * g);
   const SO = FIT.old.skull, SN = (FIT[body] || FIT.man).skull, skull = bone === 'head';
   return (p) => {
@@ -56,7 +58,9 @@ export function fitter(body, bone, snug = 1) {
     centre(O, u, co); centre(N, u, cn);
     const dx = p[0] - co[0], dz = p[2] - co[1], ang = Math.atan2(dx, dz), rho = Math.hypot(dx, dz);
     const ro = radius(O, u, ang), rn = radius(N, u, ang), g = (rn + 0.03) / (ro + 0.03);
-    const off = rho - ro, r2 = off <= 0 ? rho * rn / Math.max(ro, 1e-4) : rn + ease(off, g);
+    const off = rho - ro; let r2 = off <= 0 ? rho * rn / Math.max(ro, 1e-4) : rn + ease(off, g);
+    // nothing worn over the close suit may dip into it: keep the layers in the order they were made, a little off the body
+    if (floor && off > -0.03) r2 = Math.max(r2, rn + floor + Math.max(0, Math.min(off, 0.02)) * 0.5);
     p[0] = cn[0] + Math.sin(ang) * r2; p[2] = cn[1] + Math.cos(ang) * r2;
     p[1] = height(N, u) + (over > 0 ? ease(over, G) : over);
     return p;

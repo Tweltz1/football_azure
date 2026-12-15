@@ -62,6 +62,17 @@ def person(key, body_file, outfits):
             if 'Hair' in m['mat'] or 'Eye' in m['mat']:
                 if outfit != outfits[0][0]: continue
                 j, w = top4(WG); meshes.append({'name': 'brows' if 'Hair' in m['mat'] else 'eyes', 'pos': P * SCALE, 'nrm': Nn, 'uv': UV, 'joints': j, 'weights': w, 'prims': [(('brow' + m['mat'][-1]) if 'Hair' in m['mat'] else 'eye', tri)]}); continue
+            if outfit == outfits[0][0]:
+                # the bare body under armour, as a close padded suit: trunk and arms, and the legs, without head, hands or feet
+                cw = (WG[tri[:, 0]] + WG[tri[:, 1]] + WG[tri[:, 2]]) / 3; cy = P[tri].mean(1)[:, 1]
+                head = (cw[:, BIX['head']] + cw[:, BIX['neck']] > 0.6) & (cy > Jb['neck'][1] + 0.035)
+                hand = cw[:, BIX['handL']] + cw[:, BIX['handR']] > 0.45
+                foot = cw[:, BIX['footL']] + cw[:, BIX['footR']] > 0.5
+                leg = cw[:, [BIX[k] for k in ('thighL', 'thighR', 'shinL', 'shinR')]].sum(1) > 0.5
+                for nm, sel in (('under_body', ~head & ~hand & ~foot & ~leg), ('under_legs', leg & ~foot)):
+                    idx = tri[sel]; used = np.unique(idx); re = -np.ones(len(P), int); re[used] = np.arange(len(used))
+                    j, w = top4(WG[used])
+                    meshes.append({'name': nm, 'pos': (P[used] + Nn[used] * 0.004) * SCALE, 'nrm': Nn[used], 'uv': UV[used], 'joints': j, 'weights': w, 'prims': [('under', re[idx])]})
             d, _ = tree.query(P); upper = WG[:, UPPER].sum(1) > 0.5
             bare = (d > 0.035) & upper
             bare |= (WG[:, BIX['head']] + WG[:, BIX['neck']] > 0.6) & (P[:, 1] > Jb['neck'][1] - 0.02)
@@ -78,7 +89,7 @@ def person(key, body_file, outfits):
         used = np.unique(t); re = -np.ones(len(m['pos']), int); re[used] = np.arange(len(used))
         lo.append({**m, 'name': m['name'] + '_lo', 'pos': m['pos'][used], 'nrm': m['nrm'][used], 'uv': m['uv'][used], 'joints': m['joints'][used], 'weights': m['weights'][used], 'prims': [(m['prims'][0][0], re[t])]})
     bones = [{'name': n, 'parent': p, 'pos': Jb[n] * SCALE} for n, p in BONES]
-    mats = {k: (1, 1, 1) for k in ('skin', 'eye', 'brow1', 'brow2', 'peasant', 'ranger')}
+    mats = {k: (1, 1, 1) for k in ('skin', 'eye', 'brow1', 'brow2', 'peasant', 'ranger', 'under')}
     write_glb(f'{OUT}/person-{key}.glb', meshes + lo, bones, mats)
     print(key, {m['name']: len(m['prims'][0][1]) for m in meshes}, 'lo', sum(len(m['prims'][0][1]) for m in lo))
     print('  joints', {k: np.round(v * SCALE, 3).tolist() for k, v in Jb.items()})
