@@ -86,6 +86,9 @@ export class Game {
     this.standAt = (x, z, r = 0.45) => {
       let y = this.groundAt(x, z);
       for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) y = Math.max(y, this.groundAt(x + dx, z + dz));
+      // indoors, steps and daises lift whoever stands on them
+      const R = z > POCKET.z - 14 ? this.roomAt(x, z) : null;
+      if (R?.floors) for (const f of R.floors) if (Math.abs(x - R.x - f.x) <= f.w / 2 && Math.abs(z - R.z - f.z) <= f.d / 2) y = Math.max(y, POCKET.y + f.y);
       return y;
     };
     this.entities = new Entities(this);

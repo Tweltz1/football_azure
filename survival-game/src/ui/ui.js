@@ -627,9 +627,12 @@ export class UI {
     }
     if (!st) { this.tutBox.className = 'tut hidden'; return; }
     this.tutBox.innerHTML = '';
-    this.tutBox.append(
-      h('div', { class: 'tut-head' }, h('span', { class: 'tut-title' }, st.title), h('span', { class: 'tut-n' }, st.tag || `${st.n} of ${st.of}`)),
-      h('div', { class: 'tut-text' }, st.text));
+    // The card can be tucked away to just its title, and opened again with a tap. Remembered between visits.
+    const small = localStorage.getItem('hr-quest-card') === 'small';
+    const toggle = h('button', { class: 'tut-x', 'aria-label': small ? 'Show the quest card' : 'Hide the quest card', onclick: (e) => { e.stopPropagation(); localStorage.setItem('hr-quest-card', small ? 'big' : 'small'); this.tutorial(st); } }, small ? 'Show' : 'Hide');
+    this.tutBox.append(h('div', { class: 'tut-head' }, h('span', { class: 'tut-title' }, st.title), small ? null : h('span', { class: 'tut-n' }, st.tag || `${st.n} of ${st.of}`), toggle));
+    if (small) { this.tutBox.onclick = () => toggle.click(); this.tutBox.className = 'tut small tappable'; return; }
+    this.tutBox.append(h('div', { class: 'tut-text' }, st.text));
     // Tap the quest card for a nudge. It never spells the whole answer out, and it changes as you get on.
     if (st.hint) {
       const row = h('div', { class: 'tut-hint' }, 'Tap for a hint');

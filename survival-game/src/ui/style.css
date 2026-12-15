@@ -234,3 +234,8 @@ body.panel-open .calls, body.creating .calls { display: none; }
 @media (max-width: 520px) { .d-face { width: 84px; height: 104px; } }
 body:has(.dialog-wrap:not(.hidden)) .log, body:has(.dialog-wrap:not(.hidden)) .tabs { visibility: hidden; }
 body:has(.dialog-wrap:not(.hidden)) .edge-pointer { visibility: hidden; }
+/* the quest card's hide/show control, and the card tucked away to its title */
+.tut-head .tut-n { margin-left: auto; }
+.tut-x { pointer-events: auto; border: 0; background: none; color: rgba(255,255,255,0.6); font: 600 12px -apple-system, system-ui, sans-serif; padding: 6px 0 6px 10px; margin: -6px 0; cursor: pointer; }
+.tut.small { width: auto; max-width: min(340px, calc(100vw - 150px)); padding: 7px 12px; }
+.tut.small .tut-head { margin-bottom: 0; }

@@ -61,6 +61,8 @@ export function buildInteriors(BUILDINGS) {
     const b = { type: 'castle', x: k.x, z: k.z, rot: 0, name: k.name };
     buildings.push(b);
     const hall = { id: k.id + '_hall', name: `${k.name}, great hall`, kind: 'hall', theme: 'hall', ...take(2), at: b };
+    // the two steps up to the thrones (room coordinates; the room model builds the same boxes)
+    hall.floors = [{ x: 0, z: -hall.d / 2 + 2.3, w: 10, d: 4.6, y: 0.22 }, { x: 0, z: -hall.d / 2 + 1.7, w: 7.6, d: 3.4, y: 0.46 }];
     const upper = { id: k.id + '_upper', name: `${k.name}, royal rooms`, kind: 'hall', theme: 'chambers', ...take(2), at: b };
     const top = { id: k.id + '_top', name: `${k.name}, treasury`, kind: 'hall', theme: 'treasury', ...take(1), at: b };
     hall.outside = { x: k.x, z: k.z + 13.4 }; hall.land = { x: k.x, z: k.z + 17 };
