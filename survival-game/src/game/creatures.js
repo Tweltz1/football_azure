@@ -30,7 +30,7 @@ export function creatureModel(def) {
   const c = def.color;
   if (def.look === 'human' || def.look === 'knight') {
     const ch = new Character({ seed: def.name + Math.random(), shirt: c, pants: def.look === 'knight' ? 0x2a2220 : 0x3a3028, hair: 0x2a1a10, skin: def.look === 'knight' ? 0x3a3434 : 0xd8a882 });
-    return { root: ch.root, character: ch, height: 2.1 };
+    return { root: ch.root, character: ch, height: 2.1, speed: def.speed };
   }
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const legs = [];
@@ -180,6 +180,7 @@ export function creatureModel(def) {
 export function animateCreature(model, state, t) {
   if (model.character) {
     model.character.state = state;
+    model.character.moveSpeed = model.speed || 1.8;
     model.character.update(1 / 60);
     return;
   }

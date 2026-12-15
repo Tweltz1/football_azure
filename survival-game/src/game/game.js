@@ -228,7 +228,7 @@ export class Game {
     for (const gi of this.groundItems) objs.push(gi.obj);
     const hits = this.raycaster.intersectObjects(objs, true);
     let ent = null, hitDist = Infinity;
-    for (const h of hits) { let o = h.object; while (o && !o.userData.entity && !o.userData.ground) o = o.parent; if (o) { ent = o.userData.entity || o.userData.ground; hitDist = h.distance; break; } }
+    for (const h of hits) { if (!Number.isFinite(h.distance)) continue; let o = h.object; while (o && !o.userData.entity && !o.userData.ground) o = o.parent; if (o) { ent = o.userData.entity || o.userData.ground; hitDist = h.distance; break; } }
     // Ground
     const near = [];
     for (const c of this.streamer.chunks.values()) if (Math.max(Math.abs(c.cx - this.streamer.focus.x), Math.abs(c.cz - this.streamer.focus.y)) <= 1) near.push(c.mesh);

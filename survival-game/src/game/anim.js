@@ -330,7 +330,7 @@ export class Animator {
   #target(s, ctx) {
     const t = this.t;
     switch (s) {
-      case 'walk': case 'run': return gaitPose(this.phase, s === 'run', ctx.speed);
+      case 'walk': case 'run': return gaitPose(this.phase, s === 'run', Number.isFinite(ctx.speed) ? ctx.speed : s === 'run' ? 6.2 : 3.4);
       case 'chop': return CHOP.at(t);
       case 'mine': return MINE.at(t);
       case 'fish': {
@@ -365,7 +365,7 @@ export class Animator {
       this.state = state;
     }
     this.t += dt;
-    const v = ctx.speed ?? (state === 'run' ? 6.2 : 3.4);
+    const v = Number.isFinite(ctx.speed) ? ctx.speed : state === 'run' ? 6.2 : 3.4;
     if (state === 'walk' || state === 'run') {
       const stride = state === 'run' ? 2.6 : 1.15 + 0.12 * v;   // metres per full cycle (two steps)
       this.phase += dt * (v / stride) * TAU;
