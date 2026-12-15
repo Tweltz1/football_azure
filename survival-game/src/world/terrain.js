@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { height } from './heightfield.js';
 import { groundColor, floraAt } from './biome.js';
+import { makePaintTexture } from './textures.js';
 
 // Shared terrain material: vertex colors + triplanar detail + rock bump.
 export function makeTerrainMaterial(detailTex, { far = false } = {}) {
@@ -10,6 +11,7 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
   mat.customProgramCacheKey = () => (far ? 'terrain-far' : 'terrain-near');
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detailTex };
+    shader.uniforms.paintMap = { value: makePaintTexture() };
     shader.uniforms.focus = mat.userData.focus;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;\nuniform vec3 focus;')
@@ -21,7 +23,7 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
         }` : '#include <begin_vertex>')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nuniform sampler2D paintMap;\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 bw = abs(vWNrm); bw = pow(bw, vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
         vec4 tx = texture2D(detailMap, vWPos.zy * vec2(0.03, 0.045));
@@ -32,6 +34,11 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
         float steep = 1.0 - bw.y;
         float strata = mix(1.0, 0.86 + 0.22 * (tx.g * bw.x + tz.g * bw.z) / max(0.001, bw.x + bw.z), steep);
         diffuseColor.rgb *= (0.74 + 0.52 * d.r) * strata * (0.82 + 0.36 * fine.b);
+        {
+          // Painted tufts, specks and pebbles on the flat ground, at two sizes so the tiling never shows.
+          float t1 = texture2D(paintMap, vWPos.xz * 0.12).b, t2 = texture2D(paintMap, vWPos.zx * 0.031 + 0.37).b;
+          diffuseColor.rgb *= mix(1.0, (0.58 + 0.84 * t1) * (0.8 + 0.4 * t2), bw.y);
+        }
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 1.0, 0.86), smoothstep(0.55, 0.8, texture2D(detailMap, vWPos.xz * 0.006).r) * bw.y);
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

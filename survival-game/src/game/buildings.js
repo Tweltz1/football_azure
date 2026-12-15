@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat } from './models.js';
 import { mulberry32 } from '../world/noise.js';
+import { height } from '../world/heightfield.js';
 import { surface, rockGeometry } from '../world/surfaces.js';
 
 function roofGeo(w, d, h) {
@@ -196,6 +197,20 @@ export function buildingModel(b) {
       for (const z of [-3, 0, 3]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.25, 6), wood); p2.position.set(0, 0.6, z); g.add(p2); }
       for (const y of [0.45, 0.95]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 6.2, 6), wood); rail.rotation.x = Math.PI / 2; rail.position.set(0.04, y, 0); g.add(rail); }
       shadowAll(g); return { group: g, w: 0.4, d: 6 };
+    }
+    case 'footprints': {
+      // A short run of huge bare footprints pressed into the ground, heading the way b.rot points.
+      const g = new THREE.Group(), m = mat(0x1c150c, { rough: 1 });
+      for (let i = 0; i < 7; i++) {
+        const sx = i % 2 ? 0.5 : -0.5, z = i * 1.7 - 5;
+        const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+        // sit each print on the ground under it, so the trail follows the slope
+        const y = height(b.x + sx * c + z * s, b.z - sx * s + z * c) - height(b.x, b.z);
+        const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.3, 8), m); sole.scale.set(1, 1, 2.1); sole.position.set(sx, y - 0.1, z); g.add(sole);
+        for (let t = 0; t < 4; t++) { const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.3, 6), m); toe.position.set(sx + (t - 1.5) * 0.15, y - 0.1, z + 0.74 + (t === 0 || t === 3 ? -0.06 : 0)); g.add(toe); }
+      }
+      g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+      return { group: g, w: 0, d: 0 };
     }
     case 'milestone': {
       const g = new THREE.Group();

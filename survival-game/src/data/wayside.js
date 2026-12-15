@@ -10,15 +10,15 @@ const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, '
 
 // What lives and grows in each region. Animals are calm, monsters are not.
 const LAND = {
-  mirrormere: { animals: ['rabbit', 'grouse', 'deer', 'toad', 'boar'], monsters: ['boar', 'wolf'], res: ['pine', 'oak', 'berry', 'herb', 'copper', 'tin', 'flax'], bring: [['pine_logs', 8], ['raw_perch', 5], ['berries', 6], ['copper_ore', 6], ['meat', 4]] },
-  harlow: { animals: ['grouse', 'deer', 'rabbit', 'boar'], monsters: ['bandit', 'thornback', 'wolf'], res: ['oak', 'wheat', 'flax', 'berry', 'herb', 'iron', 'maple'], bring: [['oak_logs', 8], ['flour', 6], ['flax', 10], ['iron_ore', 5], ['bread', 4]] },
-  saltreach: { animals: ['deer', 'seal', 'gull', 'crab', 'rabbit'], monsters: ['pirate', 'wolf', 'bandit'], res: ['pine', 'maple', 'herb', 'berry', 'iron', 'coal'], bring: [['raw_cod', 5], ['sea_salt', 6], ['maple_logs', 6], ['cod', 4]] },
+  mirrormere: { animals: ['rabbit', 'grouse', 'deer', 'toad', 'boar'], monsters: ['brambling', 'brambling', 'boar', 'wolf'], res: ['pine', 'oak', 'berry', 'herb', 'copper', 'tin', 'flax'], bring: [['pine_logs', 8], ['raw_perch', 5], ['berries', 6], ['copper_ore', 6], ['meat', 4]] },
+  harlow: { animals: ['grouse', 'deer', 'rabbit', 'boar'], monsters: ['bandit', 'thornback', 'wolf', 'brambling_raider', 'brambling'], res: ['oak', 'wheat', 'flax', 'berry', 'herb', 'iron', 'maple'], bring: [['oak_logs', 8], ['flour', 6], ['flax', 10], ['iron_ore', 5], ['bread', 4]] },
+  saltreach: { animals: ['deer', 'grouse', 'gull', 'boar', 'rabbit'], monsters: ['pirate', 'wolf', 'bandit'], res: ['pine', 'maple', 'herb', 'berry', 'iron', 'coal'], bring: [['raw_cod', 5], ['sea_salt', 6], ['maple_logs', 6], ['cod', 4]] },
   cragholt: { animals: ['goat', 'grouse', 'deer'], monsters: ['wolf', 'bear', 'ridgecat', 'troll', 'golem'], res: ['pine', 'iron', 'coal', 'silver', 'gold', 'gem_rock'], bring: [['iron_ore', 8], ['coal_ore', 6], ['iron_bar', 4], ['silver_ore', 4]] },
   mirefen: { animals: ['toad', 'deer'], monsters: ['wisp', 'lurker', 'wolf'], res: ['willow', 'bog_lily', 'herb', 'ironwood'], bring: [['willow_logs', 8], ['raw_eel', 5], ['bog_scales', 3]] },
   redrock: { animals: ['goat', 'thornback'], monsters: ['scorpion', 'raider'], res: ['gold', 'duskite', 'coal', 'iron'], bring: [['gold_ore', 5], ['duskite_ore', 4], ['stew', 3]] },
   ashen: { animals: ['goat'], monsters: ['hound', 'knight', 'drake'], res: ['emberbark', 'obsidian', 'coal', 'emberite'], bring: [['obsidian', 4], ['emberbark_logs', 6], ['ash_pelt', 3]] },
 };
-const WILD = { animals: ['deer', 'goat', 'grouse', 'rabbit', 'boar'], monsters: ['wolf', 'bear', 'bandit', 'ridgecat'], res: ['pine', 'oak', 'maple', 'iron', 'coal', 'copper', 'tin', 'berry', 'herb'] };
+const WILD = { animals: ['deer', 'goat', 'grouse', 'rabbit', 'boar'], monsters: ['wolf', 'bear', 'bandit', 'ridgecat', 'brambling_raider'], res: ['pine', 'oak', 'maple', 'iron', 'coal', 'copper', 'tin', 'berry', 'herb'] };
 
 const NAMES = ['Alder', 'Bess', 'Corin', 'Dalla', 'Edrick', 'Fenna', 'Garrow', 'Hilde', 'Ives', 'Jory', 'Kessa', 'Lorn', 'Mabry', 'Nell', 'Osric', 'Petra', 'Quill', 'Runa', 'Sten', 'Tamsin', 'Ulric', 'Vesna', 'Wend', 'Yara', 'Brannoc', 'Cade', 'Doreth', 'Ansel', 'Mirin', 'Hob', 'Sorrel', 'Tolly', 'Gwen', 'Harl', 'Isolde', 'Jessa', 'Kell', 'Merrit', 'Odo', 'Perrin'];
 const SHIRTS = [0x6a4a3a, 0x3a5a6a, 0x5a6a3a, 0x7a3a3a, 0x4a4a6a, 0x8a7a4a, 0x3a6a5a, 0x6a3a5a, 0x505050, 0x9a6a3a];

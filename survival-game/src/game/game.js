@@ -214,6 +214,7 @@ export class Game {
     const shape = item(id)?.shape;
     if (shape === 'bow') { m.rotation.set(Math.PI / 2, 0, Math.PI / 2); m.position.set(0, -0.02, 0.0); }
     else if (shape === 'harpoon' && this.activity) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
+    else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
     else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
     this.me.setTool(m, shape);
   }
@@ -227,7 +228,7 @@ export class Game {
     for (const gi of this.groundItems) objs.push(gi.obj);
     const hits = this.raycaster.intersectObjects(objs, true);
     let ent = null, hitDist = Infinity;
-    for (const h of hits) { let o = h.object; while (o && !o.userData.entity && !o.userData.ground) o = o.parent; if (o) { ent = o.userData.entity || o.userData.ground; hitDist = h.distance; break; } }
+    for (const h of hits) { if (!Number.isFinite(h.distance)) continue; let o = h.object; while (o && !o.userData.entity && !o.userData.ground) o = o.parent; if (o) { ent = o.userData.entity || o.userData.ground; hitDist = h.distance; break; } }
     // Ground
     const near = [];
     for (const c of this.streamer.chunks.values()) if (Math.max(Math.abs(c.cx - this.streamer.focus.x), Math.abs(c.cz - this.streamer.focus.y)) <= 1) near.push(c.mesh);
@@ -866,7 +867,7 @@ export class Game {
   onRoad(x = this.pos.x, z = this.pos.z) { return isRoad(x, z); }
 
   ghostBlockers() {
-    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['props', 'dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay']));
+    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['props', 'dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay', 'footprints']));
     if ((this.ghostAt || 0) > this.time) return;
     this.ghostAt = this.time + 0.15;
     if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.1, depthWrite: false }); this.ghosts = new Set(); }

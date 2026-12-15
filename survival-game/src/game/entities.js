@@ -128,10 +128,11 @@ export class Entities {
       const def = MONSTERS[sp.m];
       for (let k = 0; k < sp.n; k++) {
         let x = sp.x, z = sp.z;
-        for (let t = 0; t < 30; t++) {
-          const a = r() * 6.28, d = Math.sqrt(r()) * sp.r;
+        // Shore animals (crabs, seals) keep to the beach: low ground beside the water.
+        for (let t = 0; t < (def.shore ? 90 : 30); t++) {
+          const a = r() * 6.28, d = Math.sqrt(r()) * sp.r * (def.shore && t > 45 ? 2 : 1);
           x = sp.x + Math.cos(a) * d; z = sp.z + Math.sin(a) * d;
-          if (standable(x, z)) break;
+          if (standable(x, z) && (!def.shore || t > 80 || height(x, z) < 2.2)) break;
         }
         // Never leave a monster in the sea or on a cliff the player can't walk to.
         if (!standable(x, z)) [x, z] = nearestStandable(sp.x, sp.z);
@@ -284,10 +285,13 @@ export class Entities {
 
   update(dt, t, px, pz) {
     this.#wildTick(dt);
+    const creating = !!this.g.titleView?.creator;
     for (const e of this.list) {
       const far = e.baked ? 240 : e.kind === 'building' && !SMALL.has(e.def.type) ? 520 : this.g.stage.lite ? 125 : 170;
       const near = Math.abs(e.x - px) < far && Math.abs(e.z - pz) < far;
-      e.obj.visible = near && !(e.kind === 'monster' && e.dead > 0 && e.def.respawn > 0 && e.state === 'gone');
+      e.obj.visible = near && !(e.kind === 'monster' && e.dead > 0 && e.def.respawn > 0 && e.state === 'gone')
+        // Nobody else stands in the picture while you design your character.
+        && !(creating && (e.kind === 'npc' || e.kind === 'monster') && Math.abs(e.x - px) < 16 && Math.abs(e.z - pz) < 16);
       // Far things leave the scene altogether, so the thousands of them cost nothing each frame.
       if (near !== (e.inScene ?? true) && (e.inScene === false || e.obj.parent === this.root)) { near ? this.root.add(e.obj) : this.root.remove(e.obj); e.inScene = near; }
       if (!near) continue;

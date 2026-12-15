@@ -91,3 +91,32 @@ export function makeSoftDot(size = 64) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// Hand-painted detail, one pattern per channel, all tileable:
+// R leaf and needle dabs for foliage, G vertical bark streaks, B grass tufts, specks and pebbles for the ground.
+let _paint = null;
+export function makePaintTexture(size = 256) {
+  if (_paint) return _paint;
+  let seed = 1234; const r = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const layer = (draw) => {
+    const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+    x.fillStyle = '#808080'; x.fillRect(0, 0, size, size);
+    // draw every shape nine times so it wraps cleanly at the edges
+    const wrap = (fn) => { for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) { x.save(); x.translate(ox, oy); fn(x); x.restore(); } };
+    draw(x, wrap);
+    return x.getImageData(0, 0, size, size).data;
+  };
+  const g = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+  const leaf = layer((x, wrap) => { for (let i = 0; i < 520; i++) { const px = r() * size, py = r() * size, w = 5 + r() * 7, h = 9 + r() * 10, a = (r() - 0.5) * 1.2, v = r() < 0.5 ? 60 + r() * 50 : 170 + r() * 70; wrap((c) => { c.translate(px, py); c.rotate(a); c.fillStyle = g(v | 0, 0.85); c.beginPath(); c.moveTo(0, -h / 2); c.quadraticCurveTo(w / 2, 0, 0, h / 2); c.quadraticCurveTo(-w / 2, 0, 0, -h / 2); c.fill(); }); } });
+  const bark = layer((x, wrap) => { for (let i = 0; i < 150; i++) { const px = r() * size, py = r() * size, h = 30 + r() * 70, w = 2 + r() * 4, v = r() < 0.6 ? 40 + r() * 50 : 180 + r() * 50, bend = (r() - 0.5) * 8; wrap((c) => { c.strokeStyle = g(v | 0, 0.9); c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + bend, py + h / 2, px, py + h); c.stroke(); }); } });
+  const turf = layer((x, wrap) => {
+    for (let i = 0; i < 90; i++) { const px = r() * size, py = r() * size, rad = 8 + r() * 16, v = r() < 0.5 ? 95 : 160; wrap((c) => { c.fillStyle = g(v, 0.35); c.beginPath(); c.ellipse(px, py, rad, rad * 0.7, r() * 3, 0, 7); c.fill(); }); }
+    for (let i = 0; i < 700; i++) { const px = r() * size, py = r() * size, h = 5 + r() * 8, lean = (r() - 0.5) * 6, v = r() < 0.45 ? 40 + r() * 40 : 190 + r() * 60; wrap((c) => { c.strokeStyle = g(v | 0, 0.9); c.lineWidth = 1.3 + r(); c.lineCap = 'round'; c.beginPath(); c.moveTo(px, py); c.lineTo(px + lean, py - h); c.stroke(); }); }
+    for (let i = 0; i < 60; i++) { const px = r() * size, py = r() * size, rad = 1.5 + r() * 2.5; wrap((c) => { c.fillStyle = g(r() < 0.5 ? 50 : 225, 0.9); c.beginPath(); c.arc(px, py, rad, 0, 7); c.fill(); }); }
+  });
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) { data[i * 4] = leaf[i * 4]; data[i * 4 + 1] = bark[i * 4]; data[i * 4 + 2] = turf[i * 4]; data[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(data, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return (_paint = t);
+}

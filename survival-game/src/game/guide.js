@@ -54,7 +54,7 @@ export class Guide {
       if (Q.status(x.id) !== 'new' || Q.missingReqs(x).length) continue;
       const n = npcAt(x.start); if (!n) continue;
       const d = Math.hypot(n.x - pos.x, n.z - pos.z);
-      if (d < bd) { bd = d; best = { title: 'Work nearby', text: `${n.name} has a task for you: ${x.name}.`, at: n }; }
+      if (d < bd) { bd = d; best = { title: d < 250 ? 'Work nearby' : 'Next quest', text: `${n.name} has a task for you: ${x.name}.`, at: n }; }
     }
     return best;
   }

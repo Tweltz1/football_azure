@@ -9,6 +9,14 @@ import { EXTRA, XP_SCALE } from './questRewards.js';
 export const DIFF = ['Easy', 'Medium', 'Hard', 'Very hard', 'Legendary'];
 
 export const QUESTS = [
+  { id: 'tall_one', name: 'The Tall One', diff: 1, start: 'hobb', region: 'Cragholt Highlands',
+    steps: [
+      { npc: 'hobb', say: ['Three nights running, my drying rack is empty by morning. Fish gone, every one.', 'No bear did it. The prints are a yard long, with toes. They lead off north-east from my fire.', 'Follow them, will you? I am too old to go looking for whatever makes a track like that.'], hint: 'Talk to Old Hobb at his camp in the pines east of Cragholt.' },
+      { reach: { x: 700, z: -1780, r: 14 }, say: ['The prints are deep here, and far apart. Whatever made them is very tall and in no hurry.'], hint: 'Follow the giant footprints north-east from Hobb\'s fire.' },
+      { reach: { x: 860, z: -1900, r: 14 }, say: ['Fish bones, picked clean and stacked in a neat little pile. The trail turns towards the tall pines.'], hint: 'Keep following the footprints through the pines.' },
+      { npc: 'bigfoot', need: { perch: 3, berries: 5 }, say: ['He takes the food in one huge hand, sniffs it, and eats the lot.', 'Then he presses a tuft of his own fur into your palm, pats your head once, and sits back down among the pines.'], give: { fur_tuft: 1 }, hint: 'The trail ends in the tall pines to the north-east. Whatever left it likes fish: take 3 cooked perch and 5 redberries with you.' },
+      { npc: 'hobb', say: ['Fur? Brown fur, long as my hand. Ha! I knew it. I knew it!', 'Leave him be. I will hang a fish out for him now and then. Seems only neighbourly.'], hint: 'Take the tuft of fur back to Old Hobb.' },
+    ], reward: { xp: { cooking: 1200, woodcutting: 1200, fishing: 800 }, coins: 600 } },
   { id: 'first_light', name: 'First Light', diff: 0, start: 'ada', region: 'Mirrormere',
     steps: [
       { npc: 'ada', say: ['You look like you could use a fire. Everyone could.', 'Chop me three pine logs. The pines by the shore will do.'], hint: 'Talk to Ada at the south shore camp.' },

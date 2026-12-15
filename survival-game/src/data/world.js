@@ -20,6 +20,8 @@ export const TOWNS = [
 // Buildings: type decides model + what you can do there.
 // cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
 export const BUILDINGS = [
+  // Hobb's camp in the northern pines and the trail of giant footprints leading away from it.
+  { type: 'tent', x: 514, z: -1612, rot: 2.2 }, { type: 'footprints', x: 540, z: -1640, rot: 2.27 }, { type: 'footprints', x: 600, z: -1690, rot: 2.30 }, { type: 'footprints', x: 700, z: -1780, rot: 2.21 }, { type: 'footprints', x: 780, z: -1840, rot: 2.21 }, { type: 'footprints', x: 860, z: -1900, rot: 0.96 }, { type: 'footprints', x: 910, z: -1865, rot: 0.73 },
   // Southern islands
   { type: 'dock', x: 1150, z: 3084, rot: 0, len: 26 }, { type: 'hut', x: 1120, z: 3150, rot: 0.4, name: "Nessa's hut" }, { type: 'lighthouse', x: 1200, z: 3300, rot: 0 },
   { type: 'dock', x: -750, z: 3114, rot: 0, len: 26 }, { type: 'tent', x: -760, z: 3175, rot: 0.8 }, { type: 'ruin', x: -790, z: 3330, rot: 1.2, name: 'Wreckers\' hall' },
@@ -83,6 +85,8 @@ export const BUILDINGS = [
 
 // People. q = quest ids they hand out; shop = shop they run; talk = idle lines.
 export const NPCS = [
+  { id: 'hobb', name: 'Old Hobb', x: 525, z: -1617, look: { shirt: 0x6a3a22, hair: 0xd8d0c0, beard: true, hat: 'cap', hatColor: 0x3a5a3a, body: 'stocky' }, talk: ['Something tall walks these woods at night. I have seen the prints.', 'Forty years cutting pine and I never lost a fish to a bear that walked upright.'] },
+  { id: 'bigfoot', name: 'Bigfoot', x: 950, z: -1820, stay: true, look: { body: 'stocky', skin: 0x3a2a1e, shirt: 0x6a4a2c, pants: 0x6a4a2c, boots: 0x5a3e24, belt: 0x6a4a2c, hair: 0x6a4a2c, hairOn: false, beard: true, hat: 'none', fur: true, tall: 1.45, build: 1.4, headScale: 1.05 }, talk: ['He watches you, very still, and makes a low rumbling sound.', 'He sniffs the air and looks at your pack.'] },
   { id: 'boat_gull', name: 'Boatman Fenn', x: 1150, z: 3100, look: { shirt: 0x3a5a6a, hair: 0x8a6a3a }, talk: ['Wind is fair. It usually is, out here.'] },
   { id: 'boat_wreck', name: 'Boatwoman Sal', x: -750, z: 3125, look: { shirt: 0x4a3a2a, hair: 0x2a1a10 }, talk: ['I row in, I row out. I do not stay after dark.'] },
   { id: 'boat_cinder', name: 'Boatman Ivo', x: 320, z: 3530, look: { shirt: 0x5a2a1a, hair: 0x1a1a1a }, talk: ['Mind the steam. The ground here breathes.'] },
@@ -177,7 +181,7 @@ export const STATIONS = [
   { kind: 'furnace', x: 304, z: 2372 }, { kind: 'anvil', x: 296, z: 2372 },
   { kind: 'furnace', x: 2294, z: 2212 }, { kind: 'anvil', x: 2286, z: 2214 },
   { kind: 'furnace', x: -2174, z: -2122 }, { kind: 'anvil', x: -2166, z: -2122 },
-  { kind: 'campfire', x: 12, z: 198 },
+  { kind: 'campfire', x: 12, z: 198 }, { kind: 'campfire', x: 522, z: -1622 },
   { kind: 'spinning_wheel', x: 2055, z: 222 }, { kind: 'tanner', x: 2010, z: 170 },
   { kind: 'meteor', x: -2510, z: -1890 },
 ];
@@ -191,7 +195,9 @@ export const SPAWNS = [
   { m: 'rabbit', x: -58, z: 14, n: 4, r: 12 },
   { m: 'rabbit', x: 120, z: 300, n: 5, r: 60 }, { m: 'toad', x: -150, z: 120, n: 5, r: 50 },
   { m: 'boar', x: 480, z: -120, n: 5, r: 70 }, { m: 'wolf', x: -380, z: -280, n: 5, r: 70 },
-  { m: 'bandit', x: 1100, z: 230, n: 4, r: 60 }, { m: 'boar', x: 1700, z: 420, n: 4, r: 70 }, { m: 'bandit', x: 1950, z: 800, n: 4, r: 70 },
+  { m: 'bandit', x: 1100, z: 230, n: 4, r: 60 },
+  // Brambling camp in the hills north-east of Brookhollow, with their chief.
+  { m: 'brambling', x: 640, z: -260, n: 5, r: 30 }, { m: 'brambling_raider', x: 660, z: -290, n: 3, r: 18 }, { m: 'snagtooth', x: 665, z: -295, n: 1, r: 4 }, { m: 'boar', x: 1700, z: 420, n: 4, r: 70 }, { m: 'bandit', x: 1950, z: 800, n: 4, r: 70 },
   { m: 'wolf', x: -250, z: -1300, n: 5, r: 80 }, { m: 'troll', x: -280, z: -2350, n: 4, r: 50 }, { m: 'golem', x: 450, z: -2350, n: 3, r: 50 },
   { m: 'crab', x: -11, z: 2412, n: 6, r: 80 }, { m: 'pirate', x: 600, z: 2413, n: 4, r: 60 },
   { m: 'toad', x: -1800, z: 300, n: 5, r: 80 }, { m: 'lurker', x: -2300, z: 300, n: 5, r: 120 }, { m: 'witch', x: -2380, z: 674, n: 1, r: 5 },
@@ -231,6 +237,7 @@ export const HAND_PLACED_SPAWNS = SPAWNS.length - WAYSIDE.spawns.length;
 // Places a player can discover by walking to them: towns, old stones, ruins, wells, shrines, caves.
 import { CAVE_MOUTHS, PVP_ZONES } from './travel.js';
 export const PLACES = [
+  { id: 'tall_pines', name: 'The Tall Pines', x: 950, z: -1820, r: 30, kind: 'place' },
   ...TOWNS.map((t) => ({ id: 'town_' + t.id, name: t.name, x: t.x, z: t.z, r: 70, kind: 'town' })),
   ...CAVE_MOUTHS.filter((c) => !c.inside).map((c) => ({ id: 'cave_' + c.cave, name: c.name, x: c.x, z: c.z, r: 25, kind: 'cave' })),
   ...PVP_ZONES.map((c) => ({ id: 'ring_' + c.id, name: c.name, x: c.x, z: c.z, r: c.r, kind: 'ring' })),
