@@ -120,6 +120,29 @@ export function buildingModel(b) {
       g.add(M(new THREE.ConeGeometry(3.8, 2.6, 4), 0x8a8a4a, [0, 5.1, 0])).rotation.y = Math.PI / 4;
       shadowAll(g); return { group: g, w: 5, d: 5 };
     }
+    case 'burrow': {
+      // A Brambling home: a turf mound with a round door, one lit window and a crooked chimney.
+      const g = new THREE.Group(), k = b.big ? 1.45 : 1;
+      const mound = M(new THREE.SphereGeometry(3.3 * k, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), b.color || 0x4f6a2a, [0, -0.1, 0]); mound.scale.y = 0.82; g.add(mound);
+      const porch = M(new THREE.CylinderGeometry(1.25 * k, 1.35 * k, 0.9, 7), 0x6f6c66, [0, 1.0 * k, 2.75 * k]); porch.rotation.x = Math.PI / 2; g.add(porch);
+      const door = M(new THREE.CylinderGeometry(0.95 * k, 0.95 * k, 0.16, 8), b.big ? 0x5a4a2a : 0x8a3a22, [0, 1.0 * k, 3.22 * k]); door.rotation.x = Math.PI / 2; g.add(door);
+      g.add(M(new THREE.SphereGeometry(0.1, 5, 4), 0xd8b040, [0.5 * k, 1.0 * k, 3.33 * k]));
+      const win = M(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 6), 0xf2c860, [1.85 * k, 1.25 * k, 2.2 * k], { emissive: 0.8 }); win.rotation.set(Math.PI / 2, 0, -0.7); g.add(win);
+      const ch = M(new THREE.CylinderGeometry(0.26, 0.36, 1.7, 5), 0x6f6c66, [-1.3 * k, 2.75 * k, -0.5 * k]); ch.rotation.z = 0.18; g.add(ch);
+      g.add(M(new THREE.CylinderGeometry(0.36, 0.3, 0.22, 5), 0x4a4844, [-1.45 * k, 3.6 * k, -0.5 * k]));
+      for (const [x, z, s] of [[2.6, 1.6, 0.5], [-2.7, 1.2, 0.4], [-1.9, 2.3, 0.3]]) g.add(M(new THREE.DodecahedronGeometry(s, 0), 0x7a766e, [x * k, 0.2, z * k]));
+      shadowAll(g); return { group: g, w: 5.6 * k, d: 5.6 * k };
+    }
+    case 'mushrooms': {
+      // A garden patch of giant mushrooms, taller than the Bramblings who grow them.
+      const g = new THREE.Group();
+      for (const [x, z, h, c] of [[0, 0, 2.2, 0xb8402a], [1.3, 0.7, 1.3, 0xc8903a], [-1.1, 0.9, 1.6, 0xb8402a], [0.4, -1.3, 0.9, 0x8a5aa0]]) {
+        g.add(M(new THREE.CylinderGeometry(0.13 * h, 0.2 * h, h, 6), 0xe8dcc0, [x, h / 2, z]));
+        const cap = M(new THREE.SphereGeometry(0.62 * h, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), c, [x, h * 0.92, z]); cap.scale.y = 0.6; g.add(cap);
+        for (const a of [0.6, 2.7, 4.6]) g.add(M(new THREE.SphereGeometry(0.09 * h, 5, 3), 0xf4ecd8, [x + Math.sin(a) * 0.36 * h, h * 0.92 + 0.27 * h, z + Math.cos(a) * 0.36 * h]));
+      }
+      shadowAll(g); return { group: g, w: 3, d: 3 };
+    }
     case 'tent': {
       const g = new THREE.Group();
       const t = M(new THREE.ConeGeometry(2.8, 3.2, 6), b.color || 0xc8b89a, [0, 1.6, 0]); g.add(t);

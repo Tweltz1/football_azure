@@ -19,7 +19,12 @@ export const TOWNS = [
 
 // Buildings: type decides model + what you can do there.
 // cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
+// Small settlements that are not full towns: a trodden square, no stone wall, no carriage post.
+export const HAMLETS = [{ id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40 }];
+
 export const BUILDINGS = [
+  // Thistlewick Warren: the Bramblings' own town in the woods north-east of Brookhollow.
+  { type: 'fence', x: 550.0, z: -139.0, rot: 1.57, prop: true }, { type: 'fence', x: 556.4, z: -139.6, rot: 1.75, prop: true }, { type: 'fence', x: 562.6, z: -141.3, rot: 1.93, prop: true }, { type: 'fence', x: 568.5, z: -144.1, rot: 2.11, prop: true }, { type: 'fence', x: 573.7, z: -147.9, rot: 2.29, prop: true }, { type: 'fence', x: 578.1, z: -152.6, rot: 2.47, prop: true }, { type: 'fence', x: 581.7, z: -157.9, rot: 2.65, prop: true }, { type: 'fence', x: 584.2, z: -163.9, rot: 2.83, prop: true }, { type: 'fence', x: 585.7, z: -170.2, rot: 3.01, prop: true }, { type: 'fence', x: 586.0, z: -176.6, rot: 3.19, prop: true }, { type: 'fence', x: 585.1, z: -183.0, rot: 3.37, prop: true }, { type: 'fence', x: 583.1, z: -189.1, rot: 3.55, prop: true }, { type: 'fence', x: 580.0, z: -194.8, rot: 3.73, prop: true }, { type: 'fence', x: 576.0, z: -199.9, rot: 3.90, prop: true }, { type: 'fence', x: 571.2, z: -204.1, rot: 4.08, prop: true }, { type: 'fence', x: 565.6, z: -207.4, rot: 4.26, prop: true }, { type: 'fence', x: 559.6, z: -209.7, rot: 4.44, prop: true }, { type: 'fence', x: 553.2, z: -210.9, rot: 4.62, prop: true }, { type: 'fence', x: 546.8, z: -210.9, rot: 4.80, prop: true }, { type: 'fence', x: 540.4, z: -209.7, rot: 4.98, prop: true }, { type: 'fence', x: 534.4, z: -207.4, rot: 5.16, prop: true }, { type: 'fence', x: 528.8, z: -204.1, rot: 5.34, prop: true }, { type: 'fence', x: 524.0, z: -199.9, rot: 5.52, prop: true }, { type: 'fence', x: 520.0, z: -194.8, rot: 5.70, prop: true }, { type: 'fence', x: 516.9, z: -189.1, rot: 5.88, prop: true }, { type: 'fence', x: 514.9, z: -183.0, rot: 6.06, prop: true }, { type: 'fence', x: 514.0, z: -176.6, rot: 6.24, prop: true }, { type: 'fence', x: 514.3, z: -170.2, rot: 6.42, prop: true }, { type: 'fence', x: 515.8, z: -163.9, rot: 6.60, prop: true }, { type: 'fence', x: 518.3, z: -157.9, rot: 6.78, prop: true }, { type: 'fence', x: 531.5, z: -144.1, rot: 7.32, prop: true }, { type: 'fence', x: 537.4, z: -141.3, rot: 7.49, prop: true }, { type: 'fence', x: 543.6, z: -139.6, rot: 7.67, prop: true }, { type: 'gatepost', x: 519.0, z: -155.5, rot: -0.83, color: 0x5a8a2a, prop: true }, { type: 'gatepost', x: 528.0, z: -145.8, rot: -0.83, color: 0x5a8a2a, prop: true }, { type: 'gatearch', x: 523.5, z: -150.6, rot: -0.83, color: 0x5a8a2a, prop: true }, { type: 'burrow', x: 561.8, z: -185.8, rot: 5.46, color: 0x3f5a26, big: true }, { type: 'burrow', x: 553.1, z: -154.2, rot: 3.29, color: 0x4f6a2a }, { type: 'burrow', x: 569.5, z: -157.8, rot: 3.99, color: 0x5a6a2e }, { type: 'burrow', x: 570.9, z: -173.5, rot: 4.64, color: 0x46602a }, { type: 'burrow', x: 559.9, z: -199.0, rot: 5.89, color: 0x556a30 }, { type: 'burrow', x: 544.6, z: -195.3, rot: 6.54, color: 0x4a6428 }, { type: 'burrow', x: 528.7, z: -189.9, rot: 7.24, color: 0x526c2c }, { type: 'burrow', x: 529.0, z: -174.2, rot: 7.89, color: 0x4f6a2a }, { type: 'well', x: 556, z: -171 }, { type: 'mushrooms', x: 543, z: -191, rot: 1 }, { type: 'mushrooms', x: 569, z: -180, rot: 3 }, { type: 'mushrooms', x: 561, z: -158, rot: 5 }, { type: 'hay', x: 539, z: -172, prop: true }, { type: 'flowers', x: 547, z: -161, prop: true }, { type: 'flowers', x: 564, z: -190, prop: true }, { type: 'tent', x: 541, z: -184, rot: 0.9, color: 0xa8483a }, { type: 'tent', x: 560, z: -163, rot: 3.9, color: 0xc8a040 }, { type: 'cart', x: 536, z: -176, rot: 1.2 }, { type: 'logpile', x: 563, z: -186, rot: 0.4, prop: true }, { type: 'lamp', x: 546, z: -166, prop: true }, { type: 'lamp', x: 556, z: -183, prop: true }, { type: 'banner', x: 544, z: -179, color: 0x5a8a2a, prop: true }, { type: 'banner', x: 557, z: -168, color: 0x5a8a2a, prop: true }, { type: 'mushrooms', x: 566, z: -172 }, { type: 'mushrooms', x: 538, z: -168, rot: 2 }, { type: 'mushrooms', x: 552, z: -196, rot: 4 }, { type: 'signpost', x: 516, z: -140, rot: 0.8, text: 'Thistlewick Warren' },
   // Hobb's camp in the northern pines and the trail of giant footprints leading away from it.
   { type: 'tent', x: 514, z: -1612, rot: 2.2 }, { type: 'footprints', x: 540, z: -1640, rot: 2.27 }, { type: 'footprints', x: 600, z: -1690, rot: 2.30 }, { type: 'footprints', x: 700, z: -1780, rot: 2.21 }, { type: 'footprints', x: 780, z: -1840, rot: 2.21 }, { type: 'footprints', x: 860, z: -1900, rot: 0.96 }, { type: 'footprints', x: 910, z: -1865, rot: 0.73 },
   // Southern islands
@@ -85,6 +90,17 @@ export const BUILDINGS = [
 
 // People. q = quest ids they hand out; shop = shop they run; talk = idle lines.
 export const NPCS = [
+  // Thistlewick Warren
+  { id: 'mossgrub', name: 'Elder Mossgrub', x: 561, z: -186, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x6a3a8a, hat: 'pointed', hatColor: 0x6a3a8a, tall: 0.7 }, talk: ['Sit by the pot. Any friend of the stew is a friend of Thistlewick.', 'Not every Brambling raids. Most of us would rather garden.'] },
+  { id: 'pib', name: 'Pib', x: 552.5, z: -172, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0xc8a040, hat: 'cap', hatColor: 0xe8e0d0 }, talk: ['Do not touch the ladle. The ladle is mine.', 'A stew is never finished. It is only eaten.'] },
+  { id: 'nettle', name: 'Nettle', x: 543.5, z: -182, shop: 'warren_wares', look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0xa8483a, hat: 'band', hatColor: 0xc8a040 }, talk: ['Fair prices! Mostly fair. Fair for me.'] },
+  { id: 'grub', name: 'Gatekeeper Grub', x: 530, z: -153, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x5a5a5a, hat: 'hood', hatColor: 0x4a5a2a }, talk: ['Halt! Oh, you are tall. Tall folk may come in. Mind your head on everything.', 'If you met scouts on the way, those are not ours. Snagtooth took the rowdy ones north-east.'] },
+  { id: 'tansy', name: 'Tansy', x: 558, z: -166, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x3a7a8a, hat: 'straw' }, talk: ['I grow the biggest mushrooms in the valley. Nobody outside the warren has ever checked.', 'Is it true your houses have corners?'] },
+  { id: 'dob', name: 'Dob', x: 546, z: -190, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x8a5a2a }, talk: ['I dug half these burrows. The crooked half.', 'Brookhollow folk walk the lane now and then. They buy stew and bump their heads.'] },
+  { id: 'fizz', name: 'Little Fizz', x: 554, z: -180, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0xb05a8a, tall: 0.46, headScale: 1.7 }, talk: ['Are you a giant? You look like a giant.', 'I am going to be a gatekeeper. Or a mushroom.'] },
+  { id: 'burdock', name: 'Burdock', x: 562, z: -176, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x4a6a8a, hat: 'cap', hatColor: 0x6a4a2a }, talk: ['The well is deep. I know because I dropped my lunch in it.'] },
+  { id: 'sorrel', name: 'Sorrel', x: 540, z: -170, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0xb8902a, hat: 'straw' }, talk: ['Hay for the beds, mushrooms for the pot. A good day.'] },
+  { id: 'thimble', name: 'Thimble', x: 549, z: -186, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x7a2a4a, tall: 0.5, headScale: 1.65 }, talk: ['I can count to nine. After that it is just lots.'] },
   { id: 'hobb', name: 'Old Hobb', x: 525, z: -1617, look: { shirt: 0x6a3a22, hair: 0xd8d0c0, beard: true, hat: 'cap', hatColor: 0x3a5a3a, body: 'stocky' }, talk: ['Something tall walks these woods at night. I have seen the prints.', 'Forty years cutting pine and I never lost a fish to a bear that walked upright.'] },
   { id: 'bigfoot', name: 'Bigfoot', x: 950, z: -1820, stay: true, look: { body: 'stocky', skin: 0x3a2a1e, shirt: 0x6a4a2c, pants: 0x6a4a2c, boots: 0x5a3e24, belt: 0x6a4a2c, hair: 0x6a4a2c, hairOn: false, beard: true, hat: 'none', fur: true, tall: 1.45, build: 1.4, headScale: 1.05 }, talk: ['He watches you, very still, and makes a low rumbling sound.', 'He sniffs the air and looks at your pack.'] },
   { id: 'boat_gull', name: 'Boatman Fenn', x: 1150, z: 3100, look: { shirt: 0x3a5a6a, hair: 0x8a6a3a }, talk: ['Wind is fair. It usually is, out here.'] },
@@ -149,6 +165,7 @@ export const RESOURCES = [
   { kind: 'copper', x: -360, z: 60, n: 5, r: 18 }, { kind: 'tin', x: -350, z: 90, n: 5, r: 18 }, { kind: 'glimmer', x: -320, z: 120, n: 4, r: 14 },
   { kind: 'glimmer', x: 1700, z: -180, n: 3, r: 12 }, { kind: 'glimmer', x: -2000, z: 380, n: 4, r: 16 },
   { kind: 'berry', x: 200, z: 260, n: 6, r: 40 },
+  { kind: 'berry', x: 590, z: -150, n: 6, r: 14 },
   // Harlow
   { kind: 'oak', x: 1700, z: 300, n: 10, r: 80 }, { kind: 'maple', x: 2350, z: -150, n: 8, r: 70 },
   { kind: 'flax', x: 2100, z: 330, n: 10, r: 40 }, { kind: 'wheat', x: 1820, z: 260, n: 8, r: 40 },
@@ -174,6 +191,7 @@ export const RESOURCES = [
 
 // Fixed stations (not clusters).
 export const STATIONS = [
+  { kind: 'campfire', x: 550, z: -175 },
   { kind: 'furnace', x: -26, z: 6 }, { kind: 'anvil', x: -32, z: 8 }, { kind: 'hearth_chest', x: -50, z: 4 },
   { kind: 'furnace', x: 376, z: 14 }, { kind: 'anvil', x: 368, z: 14 },
   { kind: 'furnace', x: 1919, z: 110 }, { kind: 'anvil', x: 1911, z: 112 },
@@ -215,6 +233,7 @@ export const SPAWNS = [
 
 // Shops: item id -> price (0 = use item value). Shops buy anything at 40% value.
 export const SHOPS = {
+  warren_wares: { name: "Nettle's Odds", stock: ['stew', 'berry_pie', 'berries', 'bread', 'bait', 'feathers', 'leather', 'cloth', 'knife', 'tinderbox', 'sparks', 'arrow_shafts'] },
   brook_store: { name: "Tobin's Supplies", stock: ['bronze_axe', 'bronze_pickaxe', 'net', 'rod', 'bait', 'tinderbox', 'hammer', 'knife', 'chisel', 'jug', 'bread', 'bronze_dagger', 'sparks'] },
   harlow_arms: { name: 'Harlow Arms', stock: ['bronze_sword', 'iron_sword', 'iron_helm', 'iron_shield', 'iron_body', 'iron_legs', 'pine_bow', 'oak_bow', 'bronze_arrows', 'iron_arrows', 'iron_axe', 'iron_pickaxe'] },
   harlow_general: { name: 'Market Stall', stock: ['bread', 'flour', 'jug', 'thread', 'needle', 'feathers', 'berry_pie', 'tinderbox', 'sparks', 'cloth'] },
@@ -237,6 +256,7 @@ export const HAND_PLACED_SPAWNS = SPAWNS.length - WAYSIDE.spawns.length;
 // Places a player can discover by walking to them: towns, old stones, ruins, wells, shrines, caves.
 import { CAVE_MOUTHS, PVP_ZONES } from './travel.js';
 export const PLACES = [
+  { id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40, kind: 'town' },
   { id: 'tall_pines', name: 'The Tall Pines', x: 950, z: -1820, r: 30, kind: 'place' },
   ...TOWNS.map((t) => ({ id: 'town_' + t.id, name: t.name, x: t.x, z: t.z, r: 70, kind: 'town' })),
   ...CAVE_MOUTHS.filter((c) => !c.inside).map((c) => ({ id: 'cave_' + c.cave, name: c.name, x: c.x, z: c.z, r: 25, kind: 'cave' })),

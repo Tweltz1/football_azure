@@ -17,6 +17,19 @@ export const QUESTS = [
       { npc: 'bigfoot', need: { perch: 3, berries: 5 }, say: ['He takes the food in one huge hand, sniffs it, and eats the lot.', 'Then he presses a tuft of his own fur into your palm, pats your head once, and sits back down among the pines.'], give: { fur_tuft: 1 }, hint: 'The trail ends in the tall pines to the north-east. Whatever left it likes fish: take 3 cooked perch and 5 redberries with you.' },
       { npc: 'hobb', say: ['Fur? Brown fur, long as my hand. Ha! I knew it. I knew it!', 'Leave him be. I will hang a fish out for him now and then. Seems only neighbourly.'], hint: 'Take the tuft of fur back to Old Hobb.' },
     ], reward: { xp: { cooking: 1200, woodcutting: 1200, fishing: 800 }, coins: 600 } },
+  { id: 'warren_pot', name: 'A Pot for the Warren', diff: 0, start: 'pib', region: 'Mirrormere',
+    steps: [
+      { npc: 'pib', say: ['You! Tall one! Can you carry things? The pot is nearly empty and the whole warren eats at sundown.', 'Three cuts of raw meat and six redberries. Boars root about in the woods outside the fence, and the berry bushes are just east of it.', 'Do not cook the meat first. Cooking is my job. I have a hat for it.'], hint: 'Talk to Pib at the stew pot in Thistlewick Warren, north-east of Brookhollow.' },
+      { npc: 'pib', need: { raw_meat: 3, berries: 6 }, say: ['In it goes. Stir, stir, stir. Smell that? No, lower, you are too tall to smell it.', 'Take a few bowls for the road. Nettle will sell you more now that there is something to sell.'], give: { stew: 3 }, hint: 'Bring Pib 3 raw meat and 6 redberries. Boars live in the woods around the warren, and berry bushes grow just east of its fence.' },
+    ], reward: { xp: { cooking: 300, attack: 150 }, coins: 120 } },
+  { id: 'broken_oath', name: 'The Broken Oath', diff: 2, start: 'mossgrub', region: 'Mirrormere',
+    req: { quests: ['warren_pot'] },
+    steps: [
+      { npc: 'mossgrub', say: ['Every Brambling swears the same oath at the pot: take nothing you did not grow, dig or trade for.', 'Snagtooth broke it. He took our rowdiest young ones to a camp in the hills east of here and taught them to rob the road.', 'It shames the warren. Scatter his raiders, and then make him remember what he swore.'], hint: 'Talk to Elder Mossgrub in Thistlewick Warren.' },
+      { kill: 'brambling_raider', n: 4, hint: 'Defeat 4 Brambling raiders at the camp in the hills east of the warren.' },
+      { kill: 'snagtooth', n: 1, hint: 'Defeat Chief Snagtooth at the raider camp east of the warren.' },
+      { npc: 'mossgrub', say: ['He yielded? Good. The young ones will drift home once they are hungry. They always do.', 'You stood up for Thistlewick, tall one. Take this, and know there is a bowl here for you as long as the pot is warm.'], hint: 'Tell Elder Mossgrub that Snagtooth is beaten.' },
+    ], reward: { xp: { attack: 900, strength: 900, defence: 700 }, coins: 900 } },
   { id: 'first_light', name: 'First Light', diff: 0, start: 'ada', region: 'Mirrormere',
     steps: [
       { npc: 'ada', say: ['You look like you could use a fire. Everyone could.', 'Chop me three pine logs. The pines by the shore will do.'], hint: 'Talk to Ada at the south shore camp.' },

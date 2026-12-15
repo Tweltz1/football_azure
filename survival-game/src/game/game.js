@@ -730,7 +730,7 @@ export class Game {
   killMonster(m) {
     m.dead = m.def.respawn; m.state = 'dead'; m.target = null;
     this.combat = null; this.me.state = 'idle';
-    this.ui.message(`You defeat the ${m.def.name.toLowerCase()}.`);
+    this.ui.message(m.def.proper ? `You defeat ${m.def.name}.` : `You defeat the ${m.def.name.toLowerCase()}.`);
     for (const [id, q, ch] of m.def.drops) {
       if (Math.random() > ch) continue;
       const n = Array.isArray(q) ? q[0] + Math.floor(Math.random() * (q[1] - q[0] + 1)) : q;

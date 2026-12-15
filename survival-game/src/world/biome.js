@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import { fbm, noise, smoothstep } from './noise.js';
 import { regionWeights, roadInfo, seaBlend, seaIsleAt, caveAt } from './heightfield.js';
-import { TOWNS, BUILDINGS } from '../data/world.js';
+import { TOWNS, BUILDINGS, HAMLETS } from '../data/world.js';
 
 // Worn footpaths from each door to its town square, plus a trodden square.
 const PATHS = [];
 for (const b of BUILDINGS) {
   if (['dock', 'fort', 'ruin'].includes(b.type)) continue;
   let t = null, bd = 1e9;
-  for (const tw of TOWNS) { const d = Math.hypot(tw.x - b.x, tw.z - b.z); if (d < bd) { bd = d; t = tw; } }
-  if (!t || bd > 140) continue;
+  for (const tw of [...TOWNS, ...HAMLETS]) { const d = Math.hypot(tw.x - b.x, tw.z - b.z); if (d < bd) { bd = d; t = tw; } }
+  if (!t || bd > (t.r || 140) || b.prop || b.type === 'mushrooms') continue;
   const r = b.rot || 0, off = b.small ? 5.5 : ({ inn: 7, chapel: 7, bank: 6, mill: 5, tower: 4, lighthouse: 4 })[b.type] || 5.5;
   PATHS.push([b.x + Math.sin(r) * off, b.z + Math.cos(r) * off, t.x, t.z]);
 }
 function pathDist(x, z) {
   let best = 1e9;
   for (const t of TOWNS) { const d = Math.hypot(x - t.x, z - t.z) - 11; if (d < best) best = d; }
+  for (const t of HAMLETS) { const d = Math.hypot(x - t.x, z - t.z) - 6; if (d < best) best = d; }
   if (best > 160) return best;
   for (const [ax, az, bx, bz] of PATHS) {
     const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
