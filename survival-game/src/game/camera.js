@@ -34,12 +34,19 @@ export class FollowCamera {
     this.smoothTarget.lerp(this.target, 1 - Math.exp(-dt * 10));
     const t = this.smoothTarget;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    const x = t.x + Math.sin(this.yaw) * cp * this.dist;
-    const z = t.z + Math.cos(this.yaw) * cp * this.dist;
-    let y = t.y + sp * this.dist;
+    // Never sit inside a house: if the camera's spot is within a building's walls, come in closer until it is clear.
+    let dist = this.dist;
+    if (this.inside) {
+      const sy = Math.sin(this.yaw) * cp, cy = Math.cos(this.yaw) * cp;
+      if (sp * dist < 9 && this.inside(t.x + sy * dist, t.z + cy * dist)) { for (let k = 1; k <= 12 && dist > 1.6; k++) { dist = this.dist * (1 - k / 13); if (!this.inside(t.x + sy * dist, t.z + cy * dist)) break; } dist = Math.max(1.6, dist - 0.6); }
+    }
+    this.shown = dist = this.shown && !this.first ? this.shown + (dist - this.shown) * Math.min(1, dt * 12) : dist;
+    const x = t.x + Math.sin(this.yaw) * cp * dist;
+    const z = t.z + Math.cos(this.yaw) * cp * dist;
+    let y = t.y + sp * dist;
     const ground = this.heightAt(x, z);
     y = Math.max(y, Math.max(ground, 0) + 1.5);
     this.camera.position.set(x, y, z);
-    this.camera.lookAt(t.x, t.y + this.dist * (this.lift || 0), t.z);
+    this.camera.lookAt(t.x, t.y + dist * (this.lift || 0), t.z);
   }
 }

@@ -128,6 +128,7 @@ export class Game {
     this.events.on('equip', () => this.updateHeldTool());
 
     this.cam = new FollowCamera(st.camera, (x, z) => this.streamer.heightAt(x, z));
+    this.cam.inside = (x, z) => !this.room && this.grid.tallAt(x, z);
     this.quests = new QuestLog(this);
     this.tutorial = new Tutorial(this);
     this.tutorial.start();
@@ -879,6 +880,7 @@ export class Game {
     if (R) { c.pitch = 0.74; c.lift = 0.04; c.minDist = 5; c.dist = Math.max(R.w, R.d) * (innerHeight > innerWidth ? 0.85 : 0.7); c.first = true; }
     else if (this.camOut) { Object.assign(c, { pitch: this.camOut.pitch, dist: this.camOut.dist, lift: this.camOut.lift, minDist: this.camOut.min }); c.first = true; this.camOut = null; }
     this.room = R || null; if (!R) this.roomBlocks = null;
+    this.undergrowth.show(!R);   // no grass or flowers on a room's floor
     if (!R) { if (this.roomLight) this.roomLight.visible = false; return; }
     const m = roomModel(R);
     this.roomBlocks = m.blocks;

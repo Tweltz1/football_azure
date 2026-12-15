@@ -67,6 +67,11 @@ function shell(K, R, { H = 3.6, stone = false } = {}) {
   // the dark around the room
   const dark = new THREE.Mesh(new THREE.BoxGeometry(W + 60, 40, D + 60), new THREE.MeshBasicMaterial({ color: 0x0b0a09, side: THREE.BackSide, fog: false }));
   dark.position.y = 20 - 0.12; K.extra.push(dark);
+  // and dark ground outside the walls, so the land the room rests on never shows at the edge of the view
+  const rim = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => new THREE.Vector2(a * (W / 2 + 30), b * (D / 2 + 30))));
+  rim.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => new THREE.Vector2(a * (W / 2 - 0.05), b * (D / 2 - 0.05)))));
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(rim).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b0a09, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }));
+  ground.position.y = 0.05; K.extra.push(ground);
   return { H };
 }
 function windowOn(K, R, side, t, y = 2.15, w = 1.1, h = 1.3) {

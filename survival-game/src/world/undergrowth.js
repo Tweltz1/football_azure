@@ -147,6 +147,7 @@ export class Undergrowth {
   }
 
   // Call each frame with the player's position. Refills a few cells per frame so there is never a stall.
+  show(on) { for (const m of Object.values(this.mesh)) m.visible = on; }
   update(x, z, budget = 24) {
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), h = (this.N - 1) / 2;
     if (cx !== this.center[0] || cz !== this.center[1]) {

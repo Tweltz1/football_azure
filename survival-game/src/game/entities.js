@@ -17,6 +17,8 @@ const BAKED = new Set(['wall', 'fence', 'milestone', 'boulder', 'lamp', 'logpile
 const CELL = 128;
 const SMALL = new Set(['props', 'wall', 'banner', 'carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
 // Everything you can see and tap in the world, besides the ground.
+// Buildings whose walls the camera must not end up inside.
+const TALL = /^(cabin|shop|inn|hut|smithy|chapel|lighthouse|tower|mill|castle|burrow)$/;
 export class Entities {
   constructor(game) {
     this.g = game;
@@ -61,7 +63,8 @@ export class Entities {
           this.g.grid.addRect(b.x + x * c + z * s, b.z - x * s + z * c, w, d, b.rot);
         }
       } else if (m.w) {
-        this.g.grid.addRect(b.x, b.z, m.w, m.d, b.rot || 0);
+        const o = this.g.grid.addRect(b.x, b.z, m.w, m.d, b.rot || 0);
+        if (TALL.test(b.type)) this.g.grid.talls.push(o);
       }
       this.reserved.push({ x: b.x, z: b.z, r: Math.max(m.w, m.d, 8) * 0.8 + 6 });
       if (m.group.userData.spin) this.spinners = [...(this.spinners || []), m.group.userData.spin];
