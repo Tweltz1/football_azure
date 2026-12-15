@@ -21,6 +21,7 @@ import { Entities, animateCreature } from './entities.js';
 import { RES } from './resources.js';
 import { QuestLog } from './quests.js';
 import { itemModel } from './models.js';
+import { styleOf, armourEnv } from './armour.js';
 import { item, TIERS, SPELLS } from '../data/items.js';
 import { PEOPLE, INNKEEPER, ABOUT, pick } from '../data/dialogue.js';
 import { Tutorial } from './tutorial.js';
@@ -40,6 +41,7 @@ const WALK = 3.4, RUN = 6.2;
 export class Game {
   constructor(stage, ui) {
     this.stage = stage; this.ui = ui; ui.game = this;
+    armourEnv(stage.renderer);
     this.events = new Events();
     this.player = PlayerState.load(this.events);
     this.time = 0; this.tickAcc = 0; this.ticks = 0;
@@ -137,7 +139,8 @@ export class Game {
       onZoom: (f) => this.cam.zoom(f),
     });
     this.raycaster = new THREE.Raycaster();
-    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 20), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.62, 24), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, fog: false }));
+    this.marker.renderOrder = 20;
     this.marker.rotation.x = -Math.PI / 2; this.marker.visible = false; this.marker.layers.set(1);
     st.scene.add(this.marker);
     this.depth.update(this.pos.x, this.pos.z, true);
@@ -153,7 +156,7 @@ export class Game {
     const eq = this.player.d.equip, gear = {};
     for (const slot of ['head', 'body', 'legs', 'hands', 'feet', 'shield']) {
       const it = eq[slot] && item(eq[slot].id);
-      if (it) gear[slot] = { color: it.color, metal: TIERS.some((t) => it.id.startsWith(t.id + '_')) };
+      if (it) gear[slot] = { color: it.color, metal: TIERS.some((t) => it.id.startsWith(t.id + '_')), style: styleOf(it.id) };
     }
     const key = JSON.stringify(gear);
     if (key !== this.gearKey) { this.gearKey = key; this.me.setGear(gear); }

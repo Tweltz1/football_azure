@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { armourPieces } from './armour.js';
+import { armourFor, METAL, SOFT } from './armour.js';
 import { REAL } from '../config.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -16,7 +16,6 @@ export const HAIRS = [0x2a1a10, 0x4a2e1a, 0x6a4024, 0x9a6a3a, 0xc89a5a, 0xd8d0c0
 export const CLOTHES = [0x2f6f8f, 0x8a3a2a, 0x3f6a3a, 0x6a4a8a, 0x8a6a2a, 0x3a3a44, 0xb8a888, 0x2a5a5a, 0x7a4a2a, 0x8a2a4a];
 export const DEFAULT_LOOK = { skin: 0xe0b08a, hair: 0x5a3a22, shirt: 0x2f6f8f, pants: 0x4a4038, boots: 0x3a2a1e, hairOn: true, build: 1, tall: 1, body: 'man', style: 'short', beard: false };
 
-const ARMOUR_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.42 });
 const CARRY = Number(typeof location !== 'undefined' && new URLSearchParams(location.search).get('carry')) || 1.9;
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'upperArmL', 'foreArmL', 'handL', 'clavR', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 const ARMOUR = { head: ['armour_helm'], body: ['armour_chest', 'armour_pauldronL', 'armour_pauldronR'], hands: ['armour_bracerL', 'armour_bracerR'], legs: ['armour_greaveL', 'armour_greaveR'], shield: ['weapon_shield'] };
@@ -25,6 +24,7 @@ const BODIES = { man: 'look9a', woman: 'look9a-woman', stocky: 'look9a-stocky' }
 export const HAIR_STYLES = ['short', 'swept', 'long', 'tied', 'curly', 'bun', 'buzz', 'none'];
 const BASES = {};
 let HAIR = null, BASE = null;
+const REST = {};
 // Load the bodies and hairstyles once, before anyone is built.
 export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`) {
   if (BASE) return;
@@ -40,6 +40,9 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
     BASES[k] = sc;
   });
   BASE = BASES.man;
+  // Where each bone of the man sits at rest: armour is shaped there and hung on the bone.
+  BASE.updateMatrixWorld(true);
+  BASE.traverse((o) => { if (o.isSkinnedMesh && !REST.hips) o.skeleton.bones.forEach((b, i) => { REST[b.name] = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[i].clone().invert()); }); });
   HAIR = {};
   hair.scene.traverse((o) => { if (o.name?.startsWith('hair_')) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; smooth(m); } }); HAIR[o.name.slice(5)] = o; } });
 }
@@ -135,13 +138,7 @@ export class Character {
       if (o.name && (o.name.startsWith('armour_') || o.name === 'weapon_shield' || o.name === 'hair')) this.piece[o.name] = o;
       if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
     });
-    // The realistic look wears armour shaped in code (armour.js) in place of the sculpted shells.
-    if (REAL) for (const [name, def] of Object.entries(armourPieces())) {
-      const o = this.piece[name]; if (!o) continue;
-      const bone = o.parent, g = new THREE.Group(); g.name = name; g.position.set(-def.rest[0], -def.rest[1], -def.rest[2]);
-      const m = new THREE.Mesh(def.geo, ARMOUR_MAT); m.castShadow = true; g.add(m);
-      bone.remove(o); bone.add(g); this.piece[name] = g;
-    }
+    this.worn = {};
     // Armour pieces get private materials so each can take its metal's colour.
     for (const [name, o] of Object.entries(this.piece)) {
       if (name === 'hair') { o.visible = false; continue; }
@@ -245,7 +242,8 @@ export class Character {
         mm.metalness = g.metal ? (REAL ? 0.3 : 0.55) : 0; mm.roughness = g.metal ? (REAL ? 0.46 : 0.42) : 0.85;
       }
     });
-    for (const [slot, names] of Object.entries(ARMOUR)) for (const n of names) {
+    if (REAL) this.#wear(gear);
+    else for (const [slot, names] of Object.entries(ARMOUR)) for (const n of names) {
       const o = this.piece[n]; if (!o) continue;
       const g = gear[slot];
       // Cloth and leather on the body and legs show as coloured clothes, not plate.
@@ -253,9 +251,26 @@ export class Character {
       if (o.visible) tint(o, g);
     }
     this.mats.shirt?.color.setHex(gear.body && !gear.body.metal ? gear.body.color ?? L.shirt : L.shirt);
-    this.mats.pants?.color.setHex(gear.legs ? new THREE.Color(gear.legs.color ?? L.pants).multiplyScalar(gear.legs.metal ? 0.55 : 1).getHex() : L.pants);
+    this.mats.pants?.color.setHex(gear.legs ? (gear.legs.metal ? (REAL ? 0x3a3c40 : new THREE.Color(gear.legs.color ?? L.pants).multiplyScalar(0.55).getHex()) : gear.legs.color ?? L.pants) : L.pants);
     this.mats.boots?.color.setHex(gear.feet ? gear.feet.color ?? L.boots : L.boots);
     this.#hair();
+  }
+
+  // Hang each worn slot's parts on their bones; a slot is only rebuilt when what is worn there changes.
+  #wear(gear) {
+    for (const slot of ['head', 'body', 'legs', 'hands', 'shield']) {
+      const g = gear[slot], key = g?.style ? `${g.style}|${g.color}` : '';
+      if (this.worn[slot]?.key === key) continue;
+      for (const o of this.worn[slot]?.objs || []) o.parent?.remove(o);
+      const objs = []; this.worn[slot] = { key, objs };
+      if (!key) continue;
+      for (const pc of armourFor(g.style, slot, g.color)) {
+        const bone = this.bones[pc.bone], r = REST[pc.bone]; if (!bone || !r) continue;
+        const grp = new THREE.Group(); grp.position.set(-r.x, -r.y, -r.z);
+        for (const [geo, mat] of [[pc.metal, METAL], [pc.soft, SOFT]]) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.entity = this.root.userData.entity; grp.add(m); }
+        bone.add(grp); objs.push(grp);
+      }
+    }
   }
 
   // kind: the item's shape (axe, net, rod, bow, ...) so the animations can pick the right motion.

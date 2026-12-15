@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { REAL } from '../config.js';
 import { item } from '../data/items.js';
 import { makePaintTexture } from '../world/textures.js';
+import { styleOf, armourModel } from './armour.js';
 
 const matCache = new Map();
 export function mat(color, { metal = 0, rough = 0.75, emissive = 0, kind = '' } = {}) {
@@ -128,6 +129,18 @@ const metal = { metal: 0.6, rough: 0.35 };
 // Build a small chunky 3D model for an item. Tools are built pointing up (+Y) from the grip.
 export function itemModel(id) {
   const it = item(id); const c = it.color; const g = new THREE.Group();
+  // Armour is pictured as the very parts you wear, so every set looks like itself in the pack.
+  const style = REAL && ['head', 'body', 'legs', 'shield'].includes(it.equip?.slot) && styleOf(id);
+  if (style) {
+    const m = armourModel(style, it.equip.slot, c);
+    if (m.children.length) {
+      if (it.equip.slot === 'shield') m.rotation.y = -Math.PI / 2;
+      m.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(m), ctr = bb.getCenter(new THREE.Vector3());
+      m.position.set(-ctr.x, -ctr.y, -ctr.z); g.add(m);
+      return g;
+    }
+  }
   switch (it.shape) {
     case 'axe': {
       // A felling axe at true size: a slim curved haft and a wedge head that thins to the cutting edge.
