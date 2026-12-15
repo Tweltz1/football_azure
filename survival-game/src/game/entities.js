@@ -9,8 +9,13 @@ import { Character } from './character.js';
 import { creatureModel, animateCreature } from './creatures.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, slope, isRoad } from '../world/heightfield.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const SMALL = new Set(['wall', 'banner', 'carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
+// Scenery nobody taps. Each 128 m square of it is baked into a few meshes, which is far cheaper
+// to draw than hundreds of separate fence posts and stones.
+const BAKED = new Set(['wall', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones', 'banner', 'gatepost', 'gatearch']);
+const CELL = 128;
+const SMALL = new Set(['props', 'wall', 'banner', 'carriage', 'cart', 'signpost', 'stones', 'shrine', 'well', 'tent', 'fence', 'milestone', 'boulder', 'lamp', 'logpile', 'hay', 'flowers', 'bones']);
 // Everything you can see and tap in the world, besides the ground.
 export class Entities {
   constructor(game) {
@@ -31,6 +36,13 @@ export class Entities {
       const y = this.#groundUnder(b.x, b.z, m.w, m.d, b.rot);
       m.group.position.set(b.x, b.type === 'dock' ? 0 : y - 0.25, b.z);
       m.group.rotation.y = b.rot || 0;
+      if (b.prop && BAKED.has(b.type)) {
+        if (m.w) this.g.grid.addRect(b.x, b.z, m.w, m.d, b.rot || 0);
+        this.reserved.push({ x: b.x, z: b.z, r: Math.max(m.w, m.d, 8) * 0.8 + 6 });
+        this.#bake(m.group, b.x, b.z);
+        continue;
+      }
+      this.#mergeStatic(m.group);
       this.root.add(m.group);
       const ent = { kind: 'building', def: b, obj: m.group, x: b.x, z: b.z, name: b.name || null };
       if (m.dock) {
@@ -59,6 +71,7 @@ export class Entities {
       if (b.locked) ent.locked = b.locked;
       this.list.push(ent);
     }
+    this.#finishBake();
     for (const st of STATIONS) this.#station(st.kind, st.x, st.z);
     this.root.add(dressTowns(this, TOWNS, BUILDINGS));
     // Resources
@@ -89,6 +102,7 @@ export class Entities {
       const y = this.g.standAt ? this.g.standAt(n.x, n.z) : height(n.x, n.z);
       ch.root.position.set(n.x, y, n.z);
       ch.root.rotation.y = r() * 6.28;
+      if (this.g.stage.lite) this.#softShadow(ch.root, 0.5);
       this.root.add(ch.root);
       const ent = { kind: 'npc', def: n, obj: ch.root, ch, x: n.x, z: n.z, home: { x: n.x, z: n.z }, name: n.name, wander: n.inn || n.shop || n.tutor || n.ferry || n.stay || n.patrol ? 0 : 5, patrolAt: 0, patrolDir: 1, t: r() * 5 };
       this.list.push(ent); this.npcs.push(ent);
@@ -122,6 +136,7 @@ export class Entities {
         // Never leave a monster in the sea or on a cliff the player can't walk to.
         if (!standable(x, z)) [x, z] = nearestStandable(sp.x, sp.z);
         const model = creatureModel(def);
+        if (this.g.stage.lite) this.#softShadow(model.root, 0.55 * (def.scale || 1));
         this.root.add(model.root);
         const ent = { kind: 'monster', id: sp.m, def, model, obj: model.root, x, z, home: { x, z }, hp: def.hp, state: 'idle', t: r() * 5, name: def.name, dead: 0, target: null, cool: 0 };
         model.root.position.set(x, height(x, z), z);
@@ -202,12 +217,79 @@ export class Entities {
     if (e.obj.userData.empty) e.obj.userData.empty.visible = true;
   }
 
+  // On phones people and animals get a soft dark patch under them, not a real shadow: a real one
+  // means drawing every one of them a second time.
+  #softShadow(root, r) {
+    root.traverse((o) => { o.castShadow = false; });
+    this.blobGeo ||= new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
+    this.blobMat ||= new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false });
+    const b = new THREE.Mesh(this.blobGeo, this.blobMat); b.scale.setScalar(r); b.position.y = 0.04; b.userData.keep = true; b.raycast = () => {};
+    root.add(b);
+  }
+
+  // A house is dozens of boards, beams and shingles. Join the ones that share a material so it
+  // draws in a handful of pieces. Anything that moves or is special is left alone.
+  #mergeStatic(group) {
+    if (group.userData.spin) return;
+    group.updateMatrixWorld(true);
+    const inv = group.matrixWorld.clone().invert(), slots = new Map(), mx = new THREE.Matrix4();
+    group.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.keep || o.children.length || !o.visible) return;
+      let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(name === 'uv' && o.material.map) && !(name === 'color' && o.material.vertexColors)) geo.deleteAttribute(name);
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      geo.applyMatrix4(mx.multiplyMatrices(inv, o.matrixWorld));
+      const k = o.material.uuid + (geo.attributes.uv ? 'u' : '') + (geo.attributes.color ? 'c' : '') + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : '');
+      let slot = slots.get(k); if (!slot) slots.set(k, (slot = { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, geos: [], from: [] }));
+      slot.geos.push(geo); slot.from.push(o);
+    });
+    for (const sl of slots.values()) {
+      if (sl.geos.length < 2) continue;
+      const merged = mergeGeometries(sl.geos, false); if (!merged) continue;
+      for (const o of sl.from) o.parent.remove(o);
+      const m = new THREE.Mesh(merged, sl.mat); m.castShadow = sl.cast; m.receiveShadow = sl.recv; group.add(m);
+    }
+  }
+
+  // Collect a prop's meshes, in world space, under its map square and material.
+  #bake(group, x, z) {
+    this.baking ||= new Map();
+    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    let cell = this.baking.get(key); if (!cell) this.baking.set(key, (cell = new Map()));
+    group.updateMatrixWorld(true);
+    group.traverse((o) => {
+      if (!o.isMesh || Array.isArray(o.material)) return;
+      let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(name === 'uv' && o.material.map) && !(name === 'color' && o.material.vertexColors)) geo.deleteAttribute(name);
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      geo.applyMatrix4(o.matrixWorld);
+      const k = o.material.uuid + (geo.attributes.uv ? 'u' : '') + (geo.attributes.color ? 'c' : '');
+      let slot = cell.get(k); if (!slot) cell.set(k, (slot = { mat: o.material, geos: [] }));
+      slot.geos.push(geo);
+    });
+  }
+  #finishBake() {
+    for (const [key, cell] of this.baking || []) {
+      const [ci, cj] = key.split(',').map(Number), g = new THREE.Group();
+      for (const { mat, geos } of cell.values()) {
+        const merged = mergeGeometries(geos, false);
+        for (const geo of merged ? [merged] : geos) { const m = new THREE.Mesh(geo, mat); m.castShadow = !this.g.stage.lite; m.receiveShadow = true; g.add(m); }
+        if (merged) geos.forEach((q) => q.dispose());
+      }
+      this.root.add(g);
+      this.list.push({ kind: 'building', def: { type: 'props' }, obj: g, x: (ci + 0.5) * CELL, z: (cj + 0.5) * CELL, name: null, baked: true });
+    }
+    this.baking = null;
+  }
+
   update(dt, t, px, pz) {
     this.#wildTick(dt);
     for (const e of this.list) {
-      const far = e.kind === 'building' && !SMALL.has(e.def.type) ? 700 : 300;
+      const far = e.baked ? 240 : e.kind === 'building' && !SMALL.has(e.def.type) ? 520 : this.g.stage.lite ? 125 : 170;
       const near = Math.abs(e.x - px) < far && Math.abs(e.z - pz) < far;
       e.obj.visible = near && !(e.kind === 'monster' && e.dead > 0 && e.def.respawn > 0 && e.state === 'gone');
+      // Far things leave the scene altogether, so the thousands of them cost nothing each frame.
+      if (near !== (e.inScene ?? true) && (e.inScene === false || e.obj.parent === this.root)) { near ? this.root.add(e.obj) : this.root.remove(e.obj); e.inScene = near; }
       if (!near) continue;
       if (e.kind === 'node') {
         if (e.depleted > 0) {

@@ -36,7 +36,7 @@ function flowerGeometry() {
   return g;
 }
 
-export function buildGrass(windUniform, playerUniform = { value: new THREE.Vector3(1e6, 0, 1e6) }) {
+export function buildGrass(windUniform, playerUniform = { value: new THREE.Vector3(1e6, 0, 1e6) }, blades = 60000) {
   const geo = tuftGeometry();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
   mat.onBeforeCompile = (sh) => {
@@ -54,7 +54,7 @@ export function buildGrass(windUniform, playerUniform = { value: new THREE.Vecto
         transformed.y *= mix(0.15, 1.0, smoothstep(0.6, 1.8, pd));`);
   };
   const spots = [];
-  for (let i = 0; i < 400000 && spots.length < 60000; i++) {
+  for (let i = 0; i < 400000 && spots.length < blades; i++) {
     const x = (rand() * 2 - 1) * 520, z = (rand() * 2 - 1) * 420;
     const r = lakeR(x, z);
     if (r > 1.75) continue;

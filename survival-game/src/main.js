@@ -13,7 +13,7 @@ const step = loading.querySelector('.step');
 const progress = (p, label) => { bar.style.width = `${Math.round(p * 100)}%`; if (label) step.textContent = label; };
 
 async function start() {
-  const quality = params.get('quality') || localStorage.getItem('lakebound-quality') || 'high';
+  const quality = params.get('quality') || localStorage.getItem('lakebound-quality') || (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600 ? 'balanced' : 'high');
   const stage = new Stage(document.getElementById('view'), { shot: params.has('shot'), quality });
   const ui = new UI(document.getElementById('ui'), stage);
   await loadCharacters();

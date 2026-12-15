@@ -46,7 +46,7 @@ export class Game {
   async init(progress = () => {}) {
     const st = this.stage;
     const detail = makeDetailTexture();
-    this.streamer = new WorldStreamer(st.scene, detail);
+    this.streamer = new WorldStreamer(st.scene, detail, { lite: st.lite });
     progress(0.1, 'Shaping the land');
     await frame();
     this.streamer.buildFar();
@@ -103,7 +103,7 @@ export class Game {
     st.scene.add(this.falls.group);
     this.wind = { value: 0 };
     this.grassPlayer = { value: new THREE.Vector3(1e6, 0, 1e6) };
-    for (const g of buildGrass(this.wind, this.grassPlayer)) st.scene.add(g);
+    for (const g of buildGrass(this.wind, this.grassPlayer, st.lite ? 20000 : 60000)) st.scene.add(g);
 
     // Player
     this.me = new Character(this.player.d.look || {});
@@ -866,7 +866,7 @@ export class Game {
   onRoad(x = this.pos.x, z = this.pos.z) { return isRoad(x, z); }
 
   ghostBlockers() {
-    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay']));
+    const FLAT_THINGS = Game.FLAT || (Game.FLAT = new Set(['props', 'dock', 'wall', 'fence', 'bridge', 'gatepost', 'gatearch', 'banner', 'flowers', 'hay']));
     if ((this.ghostAt || 0) > this.time) return;
     this.ghostAt = this.time + 0.15;
     if (!this.ghostMat) { this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.1, depthWrite: false }); this.ghosts = new Set(); }

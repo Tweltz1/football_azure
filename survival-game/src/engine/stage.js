@@ -12,7 +12,9 @@ export class Stage {
     const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: shot });
     this.renderer = r;
     this.quality = quality;
-    r.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.5));
+    // Phones and other slower devices: fewer pixels, no bloom, smaller shadow map.
+    this.lite = quality !== 'high';
+    r.setPixelRatio(Math.min(window.devicePixelRatio, this.lite ? 1.25 : 2));
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 0.55;
@@ -31,7 +33,7 @@ export class Stage {
 
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3.2);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(this.lite ? 1024 : 2048, this.lite ? 1024 : 2048);
     const sc = this.sun.shadow.camera;
     sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 10; sc.far = 1600;
     this.sun.shadow.bias = -0.0003;
@@ -48,13 +50,13 @@ export class Stage {
     this.envSky = buildSky();
     this.envScene.add(this.envSky);
 
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.lite ? 0 : 4 });
     this.composer = new EffectComposer(r, rt);
     this.composer.setPixelRatio(r.getPixelRatio());
     this.composer.setSize(innerWidth, innerHeight);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.14, 0.4, 1.6);
-    this.composer.addPass(this.bloom);
+    if (!this.lite) this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
     FIRE.viewH.value = innerHeight * r.getPixelRatio();
@@ -119,7 +121,7 @@ export class Stage {
 
   followShadow(target) {
     // Snap to texel grid to keep shadow edges stable while walking.
-    const snap = 140 / 2048 * 2;
+    const snap = 140 / (this.lite ? 1024 : 2048) * 2;
     const tx = Math.round(target.x / snap) * snap, tz = Math.round(target.z / snap) * snap;
     this.sun.target.position.set(tx, target.y, tz);
     this.sun.position.set(tx, target.y, tz).addScaledVector(this.lightDir || this.sunDir, 800);
