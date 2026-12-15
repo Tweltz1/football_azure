@@ -1,5 +1,6 @@
 import { NAME_RULE } from '../net/account.js';
-import { SKINS, HAIRS, CLOTHES, DEFAULT_LOOK, HAIR_STYLES } from '../game/character.js';
+import { SKINS, HAIRS, CLOTHES, DEFAULT_LOOK, HAIR_STYLES, BEARD_STYLES } from '../game/character.js';
+import { REAL } from '../config.js';
 
 // Character creator: pick a name and a look while your character stands in front of you.
 // Used when a new character starts and again from the menu to change your look.
@@ -14,8 +15,10 @@ const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const PANTS = [0x4a4038, 0x3a3028, 0x504a44, 0x3a3a44, 0x5a4a2a, 0x2a3a4a, 0x6a2a2a];
 const BOOTS = [0x3a2a1e, 0x1e1a18, 0x6a4a2a, 0x4a4a4a];
 const BODIES = [['Man', 'man'], ['Woman', 'woman'], ['Stocky', 'stocky']];
-const STYLES = HAIR_STYLES.map((s) => [s[0].toUpperCase() + s.slice(1), s]);
-const BEARD = [['No beard', false], ['Beard', true]];
+const HAIR_NAMES = { parted: 'Short', buzz: 'Cropped', none: 'Bald' };
+const STYLES = HAIR_STYLES.map((s) => [HAIR_NAMES[s] || s[0].toUpperCase() + s.slice(1), s]);
+const OUTFIT = [['Villager', 'peasant'], ['Ranger', 'ranger']], TONES = [['Green', 1], ['Dark', 2], ['Brown', 3]], HOODS = [['Hood down', 12], ['Hood up', 13]];
+const BEARD = [['No beard', false], ...BEARD_STYLES.map((b) => [b === 'beard' ? 'Full beard' : b[0].toUpperCase() + b.slice(1), b])];
 const BUILDS = [['Slim', 0.92], ['Medium', 1], ['Broad', 1.1]];
 const HEIGHTS = [['Short', 0.94], ['Medium', 1], ['Tall', 1.06]];
 // Names nobody may take, and words we do not allow inside a name.
@@ -66,6 +69,7 @@ export function openCreator(game, opts) {
         const b = el('button', { class: 'c-opt' + (Array.isArray(v) ? ' text' : ''), type: 'button', 'aria-label': `${label} ${Array.isArray(v) ? v[0] : ''}`, onclick: () => {
           look[key] = val;
           apply(); for (const c of set.children) c.classList.remove('on'); b.classList.add('on');
+          if (show) build();
         } }, Array.isArray(v) ? v[0] : '');
         if (!Array.isArray(v)) b.style.background = hex(v);
         if (look[key] === val) b.classList.add('on');
@@ -77,10 +81,11 @@ export function openCreator(game, opts) {
     const rows = el('div', { class: 'c-rows' });
     const build = () => {
       rows.innerHTML = '';
-      rows.append(row('Body', BODIES, 'body'), row('Skin', SKINS, 'skin'), row('Hair', STYLES, 'style'), row('Hair colour', HAIRS, 'hair'), row('Beard', BEARD, 'beard'), row('Top', CLOTHES, 'shirt'), row('Trousers', PANTS, 'pants'), row('Boots', BOOTS, 'boots'), row('Build', BUILDS, 'build'), row('Height', HEIGHTS, 'tall'));
+      rows.append(row('Body', BODIES, 'body'), row('Skin', SKINS, 'skin'), row('Hair', STYLES, 'style'), row('Hair colour', HAIRS, 'hair'), row('Beard', BEARD, 'beard'), ...(REAL ? [row('Clothes', OUTFIT, 'outfit', true), ...(look.outfit === 'ranger' ? [row('Cloth', TONES, 'tone'), row('Hood', HOODS, 'extras')] : [])] : []), row('Top', CLOTHES, 'shirt'), row('Trousers', PANTS, 'pants'), row('Boots', BOOTS, 'boots'), row('Build', BUILDS, 'build'), row('Height', HEIGHTS, 'tall'));
     };
     if (!HAIRS.includes(look.hair)) look.hair = HAIRS[1];
-    look.tall ||= 1; look.hairOn = true;
+    look.tall ||= 1; look.hairOn = true; look.outfit ||= 'peasant'; look.tone ||= 1; look.extras = look.extras & 1 ? 13 : 12;
+    if (REAL && !HAIR_STYLES.includes(look.style)) look.style = HAIR_STYLES[0];
     build(); apply();
 
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
