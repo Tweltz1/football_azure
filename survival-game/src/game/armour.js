@@ -285,7 +285,7 @@ function shield(K, S, P, T) {
     parts.metal.push(on(flat(ringOf(16, (an, i) => { const r = i % 2 ? 0.05 : i % 4 ? 0.105 : 0.16; return [Math.sin(an) * r, Math.cos(an) * r + 0.07]; }), E)), stud(0, 0.07, 0.016, k(E, 1.2)));
   }
   // faces out from the left forearm
-  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.378, kind === 'kite' ? 0.87 : 0.9, 0.015); return g; };
+  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.412, kind === 'kite' ? 0.84 : 0.87, 0.015); return g; };
   K.M('foreArmL', parts.metal.map(place)); K.F('foreArmL', 0, parts.soft.map(place));
 }
 

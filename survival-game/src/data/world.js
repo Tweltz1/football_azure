@@ -20,7 +20,8 @@ export const TOWNS = [
 // Buildings: type decides model + what you can do there.
 // cabin | inn | chapel | shop | smithy | mill | tower | hut | tent | dock | lighthouse | fort | ruin
 // Small settlements that are not full towns: a trodden square, no stone wall, no carriage post.
-export const HAMLETS = [{ id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40 }];
+import { KEEPS } from '../world/heightfield.js';
+export const HAMLETS = [{ id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40 }, ...KEEPS.map((k) => ({ id: k.id, name: k.name, x: k.x, z: k.z, r: k.r, keep: true }))];
 
 export const BUILDINGS = [
   // Thistlewick Warren: the Bramblings' own town in the woods north-east of Brookhollow.
@@ -246,8 +247,14 @@ export const SHOPS = {
 
 // Roadside and wilderness life, generated from the roads and terrain (see wayside.js).
 import { buildWayside } from './wayside.js';
+import { buildInteriors } from './interiors.js';
 import { MONSTERS } from './monsters.js';
+// Rooms behind the doors of inns and shops, and the keep with its court (see interiors.js).
+const INSIDE = buildInteriors(BUILDINGS);
+BUILDINGS.push(...INSIDE.buildings);
+export const ROOMS = INSIDE.rooms;
 const WAYSIDE = buildWayside(MONSTERS, [...BUILDINGS, ...NPCS, ...STATIONS]);
+NPCS.push(...INSIDE.npcs);
 NPCS.push(...WAYSIDE.npcs); SPAWNS.push(...WAYSIDE.spawns); RESOURCES.push(...WAYSIDE.resources);
 BUILDINGS.push(...WAYSIDE.buildings); STATIONS.push(...WAYSIDE.stations); Object.assign(SHOPS, WAYSIDE.shops);
 export const COACHES = WAYSIDE.coaches;
@@ -258,6 +265,7 @@ import { CAVE_MOUTHS, PVP_ZONES } from './travel.js';
 export const PLACES = [
   { id: 'thistlewick', name: 'Thistlewick Warren', x: 550, z: -175, r: 40, kind: 'town' },
   { id: 'tall_pines', name: 'The Tall Pines', x: 950, z: -1820, r: 30, kind: 'place' },
+  ...KEEPS.map((k) => ({ id: k.id, name: k.name, x: k.x, z: k.z + 20, r: 34, kind: 'castle' })),
   ...TOWNS.map((t) => ({ id: 'town_' + t.id, name: t.name, x: t.x, z: t.z, r: 70, kind: 'town' })),
   ...CAVE_MOUTHS.filter((c) => !c.inside).map((c) => ({ id: 'cave_' + c.cave, name: c.name, x: c.x, z: c.z, r: 25, kind: 'cave' })),
   ...PVP_ZONES.map((c) => ({ id: 'ring_' + c.id, name: c.name, x: c.x, z: c.z, r: c.r, kind: 'ring' })),

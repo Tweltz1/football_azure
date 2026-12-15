@@ -7,7 +7,8 @@ import { buildWaterfall } from '../world/waterfall.js';
 import { Undergrowth } from '../world/undergrowth.js';
 import { Clouds } from '../world/clouds.js';
 import { Wisps } from '../world/wisps.js';
-import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt } from '../world/heightfield.js';
+import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt, POCKET } from '../world/heightfield.js';
+import { roomModel } from './interiors.js';
 import { SEE_THROUGH, WIND as TREE_WIND } from '../world/trees.js';
 import { Guide } from './guide.js';
 import { Ambient } from '../world/ambient.js';
@@ -29,7 +30,7 @@ import { TRAVEL } from '../data/questRewards.js';
 import { WAYSTONES, DEEPWAY, WAYSTONE_SPARKS, DEEPWAY_FARE, pvpAt } from '../data/travel.js';
 import { QUESTS } from '../data/quests.js';
 import { MONSTERS } from '../data/monsters.js';
-import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS, COACHES } from '../data/world.js';
+import { TOWNS, RESPAWN, SPAWN, SHOPS, RESOURCES, SPAWNS, BUILDINGS, STATIONS, COACHES, ROOMS } from '../data/world.js';
 import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOptions, craftOptions, canMake } from './actions.js';
 
 // Forest tree kind -> [what chopping it gives, the name shown]. Spruce and fir are softwood like pine;
@@ -332,7 +333,7 @@ export class Game {
         const d = ent.def;
         const verb = d.type === 'tree' ? 'Chop' : d.type === 'rock' ? 'Mine' : d.type === 'fish' ? d.action : (d.verb || 'Pick');
         o.push({ label: `${verb} ${d.type === 'fish' ? '' : n}`.trim(), run: () => this.goDo(ent) });
-      } else if (ent.kind === 'station') o.push({ label: ent.res === 'cave_mouth' ? (ent.travel.inside ? 'Climb out' : `Enter ${n}`) : ent.res === 'hearth_chest' ? 'Open hearth chest' : ent.res === 'waystone' ? `Touch the ${n.toLowerCase()}` : ent.res === 'deepway' ? `Ride the ${n.toLowerCase()}` : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
+      } else if (ent.kind === 'station') o.push({ label: ent.label ? ent.label : ent.res === 'cave_mouth' ? (ent.travel.inside ? 'Climb out' : `Enter ${n}`) : ent.res === 'hearth_chest' ? 'Open hearth chest' : ent.res === 'waystone' ? `Touch the ${n.toLowerCase()}` : ent.res === 'deepway' ? `Ride the ${n.toLowerCase()}` : `${ent.def.action} at ${n.toLowerCase()}`, run: () => this.goDo(ent) });
       else if (ent.kind === 'npc') {
         o.push({ label: `Talk to ${n}`, run: () => this.goDo(ent, { talk: true }) });
         if (ent.def.inn) o.push({ label: 'Hearth chest', run: () => this.goDo(ent, { bank: true }) });
@@ -477,6 +478,20 @@ export class Game {
     if (kind === 'hearth_chest') return this.ui.openBank();
     if (kind === 'waystone') return this.waystone(ent);
     if (kind === 'deepway') return this.deepway(ent);
+    if (kind === 'door' || kind === 'stairs_up' || kind === 'stairs_down') {
+      const t = ent.travel;
+      return this.ui.fade(() => {
+        if (t.room) {
+          // into a room: just inside its door, or beside the stairs you came by
+          const R = ROOMS.find((r) => r.id === t.room), back = R.doors.find((d) => d.to === t.from);
+          this.showRoom(R);
+          if (back) this.teleport(R.x + back.lx + (back.lx < 0 ? 2.2 : -2.2), R.z + back.lz + 1.6); else this.teleport(R.x, R.z + R.d / 2 - 2.6);
+          this.cam.yaw = 0;
+        } else this.teleport(t.out.x, t.out.z);
+        this.envT = 0;
+        if (t.say) this.ui.message(t.say, 'good');
+      });
+    }
     if (kind === 'cave_mouth') {
       const c = ent.travel;
       return this.ui.fade(() => { this.teleport(c.to.x, c.to.z); this.ui.message(c.inside ? 'You climb back out into the daylight.' : `You duck into ${c.name}. Water drips somewhere in the dark.`, 'good'); });
@@ -852,6 +867,34 @@ export class Game {
     });
   }
 
+  // Put a room's model in the world (it is built the first time), and take the last one out.
+  showRoom(R) {
+    if (this.room === R) return;
+    if (this.roomObj) { this.stage.scene.remove(this.roomObj); this.roomObj = null; }
+    // Indoors the camera looks down from higher up, so the whole room and its door are in view.
+    const c = this.cam;
+    if (R && !this.room) this.camOut = { pitch: c.pitch, dist: c.dist, lift: c.lift, min: c.minDist };
+    if (R) { c.pitch = 0.74; c.lift = 0.04; c.minDist = 5; c.dist = Math.max(R.w, R.d) * (innerHeight > innerWidth ? 0.85 : 0.7); c.first = true; }
+    else if (this.camOut) { Object.assign(c, { pitch: this.camOut.pitch, dist: this.camOut.dist, lift: this.camOut.lift, minDist: this.camOut.min }); c.first = true; this.camOut = null; }
+    this.room = R || null;
+    if (!R) { if (this.roomLight) this.roomLight.visible = false; return; }
+    const m = roomModel(R);
+    if (!R.blocked) { R.blocked = true; for (const b of m.blocks) { if (b.r) this.grid.addCircle(R.x + b.x, R.z + b.z, b.r); else this.grid.addRect(R.x + b.x, R.z + b.z, b.w, b.d); } }
+    m.group.position.set(R.x, POCKET.y, R.z); this.stage.scene.add(m.group); this.roomObj = m.group;
+    if (!this.roomLight) { this.roomLight = new THREE.PointLight(0xffc890, 60, 40, 1.4); this.stage.scene.add(this.roomLight); }
+    this.roomLight.visible = true; this.roomLight.color.setHex(m.warm || 0xffc890); this.roomLight.intensity = 55 * (m.power || 1);
+    this.roomLight.position.set(R.x + m.light[0], POCKET.y + m.light[1], R.z + m.light[2]);
+  }
+  // Where to walk to reach a spot: the spot itself, or the door that leads towards it.
+  route(at) {
+    if (!at) return at;
+    const there = this.roomAt(at.x, at.z), here = this.room || null;
+    if (there === here) return at;
+    if (here) { const d = here.doors[0]; return { x: here.x + d.lx, z: here.z + d.lz }; }
+    return there.outside || { x: there.at.x, z: there.at.z + 13.4 };
+  }
+  roomAt(x, z) { return z > POCKET.z - 14 ? ROOMS.find((r) => Math.abs(x - r.x) <= r.w / 2 + 1 && Math.abs(z - r.z) <= r.d / 2 + 1) || null : null; }
+
   teleport(x, z) {
     const [i, j] = this.grid.toTile(x, z);
     let spot = null;
@@ -911,6 +954,7 @@ export class Game {
     for (const e of this.entities.list) {
       if (e.kind !== 'station' && e.kind !== 'building' && !(e.kind === 'node' && e.def.type !== 'fish')) continue;
       if (Math.abs(e.x - px) > 30 || Math.abs(e.z - pz) > 30 || !e.obj.visible || e.wild || FLAT_THINGS.has(e.def?.type)) continue;
+      if (e.res === 'door' || e.res === 'stairs_up' || e.res === 'stairs_down') continue; // always tappable
       const t = ((e.x - cam.x) * dx + (e.z - cam.z) * dz) / len2;
       if (t < 0.05 || t > 0.97) continue;
       const off = Math.hypot(cam.x + dx * t - e.x, cam.z + dz * t - e.z);
@@ -1020,11 +1064,13 @@ export class Game {
     this.falls.update(this.time);
     this.wind.value = this.time; TREE_WIND.value = this.time;
     this.grassPlayer.value.copy(this.pos);
-    this.clouds.update(dt, this.pos, !this.inCave);
-    this.wisps.update(dt, this.time, this.pos, !this.inCave);
-    if (!this.inCave) this.undergrowth.update(this.pos.x, this.pos.z, this.firstFrames ? 60 : 16);
+    this.clouds.update(dt, this.pos, !this.inCave && !this.room);
+    this.wisps.update(dt, this.time, this.pos, !this.inCave && !this.room);
+    if (!this.inCave && !this.room) this.undergrowth.update(this.pos.x, this.pos.z, this.firstFrames ? 60 : 16);
     this.#environment(dt);
-    this.cam.update(this.pos, dt);
+    // Indoors the camera leans towards the middle of the room, so the door behind you stays in view.
+    if (this.room) { const R = this.room, f = this.camFocus || (this.camFocus = new THREE.Vector3()); f.set(this.pos.x + (R.x - this.pos.x) * 0.3, this.pos.y, this.pos.z + (R.z + R.d * 0.1 - this.pos.z) * 0.45); this.cam.update(f, dt); }
+    else this.cam.update(this.pos, dt);
     if (this.titleView?.creator) {
       // Character creator: stand the camera in front of you, a little to one side.
       const tv = this.titleView, c = this.stage.camera, portrait = innerHeight > innerWidth;
@@ -1044,7 +1090,7 @@ export class Game {
     SEE_THROUGH.cam.value.copy(this.stage.camera.position);
     this.ghostBlockers();
     this.guide.update(dt);
-    this.ambient.update(dt, this.time, this.pos, this.hour, (x, z) => this.groundAt(x, z), this.weather, !!this.inCave || !!this.titleView);
+    this.ambient.update(dt, this.time, this.pos, this.hour, (x, z) => this.groundAt(x, z), this.weather, !!this.inCave || !!this.room || !!this.titleView);
     SEE_THROUGH.target.value.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
     this.stage.followShadow(this.pos);
     this.ui.frame(dt);
@@ -1056,6 +1102,8 @@ export class Game {
     const cave = this.pos.z < -900 && this.pos.x > 900 ? caveAt(this.pos.x, this.pos.z) : null;
     if (!!cave !== !!this.inCave) this.envT = 0;
     this.inCave = !!cave;
+    const room = this.roomAt(this.pos.x, this.pos.z);
+    if (room !== (this.room || null)) { this.envT = 0; this.showRoom(room); }
     const pvp = pvpAt(this.pos.x, this.pos.z);
     if ((pvp?.id || null) !== (this.inPvp || null) && !this.titleView) {
       this.ui.message(pvp ? `You step into ${pvp.name}. Other players can attack you here.` : 'You leave the fighting ground. Players cannot attack you out here.', pvp ? 'bad' : 'good');
@@ -1078,7 +1126,8 @@ export class Game {
     if (!this.envT || this.time - this.envT > 1.5 || this.titleView?.fresh) {
       if (this.titleView) this.titleView.fresh = false;
       this.envT = this.time;
-      this.stage.setTime(this.titleView?.creator ? 10.5 : this.titleView ? 17.4 : this.inCave ? 0 : this.hour, this.titleView || this.inCave ? 0 : this.weather);
+      this.stage.setTime(this.titleView?.creator ? 10.5 : this.titleView ? 17.4 : this.inCave ? 0 : this.room ? 12 : this.hour, this.titleView || this.inCave || this.room ? 0 : this.weather);
+      if (this.room) { this.stage.hemi.intensity *= 0.75; }
       if (this.inCave) { this.stage.fog.color.setHex(0x101318); this.stage.fog.density = 0.008; this.stage.hemi.intensity = 0.5; this.stage.hemi.color.setRGB(0.42, 0.5, 0.62); }
       const u = this.water.material.uniforms;
       const sw = (w.mirefen || 0), sea = Math.min(1, (w.saltreach || 0) * 1.2);
@@ -1091,7 +1140,7 @@ export class Game {
       if (this.stage.lightDir) u.moonDir.value.copy(this.stage.lightDir);
       import('./buildings.js').then(({ windowMat, lampMat }) => { windowMat.emissiveIntensity = night * 2.2; lampMat.emissiveIntensity = 0.15 + night * 2.6; });
       const onIsle = Math.hypot(this.pos.x - SPAWN.x, this.pos.z - SPAWN.z) < 60;
-      const reg = onIsle ? { id: 'isle', name: 'Lantern Isle' } : this.inCave ? { id: 'glimmerdeep', name: 'Glimmer Deep' } : (this.pos.z > 2900 && seaIsleAt(this.pos.x, this.pos.z)) || regionAt(this.pos.x, this.pos.z);
+      const reg = onIsle ? { id: 'isle', name: 'Lantern Isle' } : this.inCave ? { id: 'glimmerdeep', name: 'Glimmer Deep' } : this.room ? { id: this.room.id, name: this.room.name } : (this.pos.z > 2900 && seaIsleAt(this.pos.x, this.pos.z)) || regionAt(this.pos.x, this.pos.z);
       if (reg?.id !== this.region) { this.region = reg?.id; if (reg) this.ui.regionToast(reg.name); }
     }
   }

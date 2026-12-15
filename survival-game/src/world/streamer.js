@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, height } from './heightfield.js';
+import { WORLD, height, POCKET, pocketAt } from './heightfield.js';
 import { samplePatch, patchGeometry, makeTerrainMaterial } from './terrain.js';
 import { floraAt } from './biome.js';
 import { FLORA, treeMaterial } from './trees.js';
@@ -155,6 +155,7 @@ export class WorldStreamer {
   // Height matching the drawn terrain (bilinear on the chunk's 4 m grid).
   heightAt(x, z, chunk = this.chunkAt(x, z)) {
     if (!chunk) return height(x, z);
+    if (z > POCKET.z - 16 && pocketAt(x, z)) return POCKET.y; // room floors are flat right up to the walls
     const fx = (x - chunk.x0) / STEP, fz = (z - chunk.z0) / STEP;
     const i = Math.min(SEG - 1, Math.max(0, Math.floor(fx))), j = Math.min(SEG - 1, Math.max(0, Math.floor(fz)));
     const tx = fx - i, tz = fz - j, N = SEG + 1, h = chunk.h;

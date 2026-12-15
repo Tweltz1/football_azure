@@ -41,7 +41,7 @@ function nearestRegion(x, z) {
   for (const r of REGIONS) { const d = Math.hypot(x - r.x, z - r.z) / r.r1; if (d < bd) { bd = d; best = r; } }
   return bd < 1 ? best.id : null;
 }
-const QUIET = [[550, -175, 75]];   // hamlets: nothing generated on top of them
+const QUIET = [[550, -175, 75], [1950, 6, 75]];   // hamlets: nothing generated on top of them
 const nearTown = (x, z, r) => TOWN_AT.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < r) || QUIET.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < Math.min(r, tr));
 function ok(x, z) {
   if (height(x, z) < 1.4 || slope(x, z) > 0.13) return false;

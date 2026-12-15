@@ -91,6 +91,50 @@ export function buildingModel(b) {
       g.add(M(new THREE.BoxGeometry(9, 3, 0.3), 0x6a625a, [0, 1.8, -3.4]));
       shadowAll(g); return { group: g, w: 9, d: 7, open: true };
     }
+    case 'castle': {
+      // A stone keep: four round towers, a gatehouse, battlements all round, banners and flags.
+      const g = new THREE.Group(), W = 24, D = 20, H = 10, ST = { kind: 'stone' }, C1 = 0x8f8a80, C2 = 0x7a756c, C3 = 0x69655d;
+      const cloth = (w, h, c, p, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide })); m.position.set(...p); m.rotation.y = ry; g.add(m); return m; };
+      g.add(M(new THREE.BoxGeometry(W + 1.2, 1.2, D + 1.2), C3, [0, 0.3, 0], ST));
+      g.add(M(new THREE.BoxGeometry(W, H, D), C1, [0, H / 2 + 0.6, 0], ST));
+      for (let y = 2.2; y < H; y += 1.9) g.add(M(new THREE.BoxGeometry(W + 0.14, 0.14, D + 0.14), C2, [0, y, 0], ST));
+      g.add(M(new THREE.BoxGeometry(W + 0.8, 0.5, D + 0.8), C2, [0, H + 0.6, 0], ST));
+      // battlements along the wall tops
+      for (let x = -W / 2 + 0.6; x <= W / 2 - 0.4; x += 1.6) for (const z of [-D / 2 - 0.1, D / 2 + 0.1]) g.add(M(new THREE.BoxGeometry(0.9, 1.0, 0.6), C1, [x, H + 1.35, z], ST));
+      for (let z = -D / 2 + 0.6; z <= D / 2 - 0.4; z += 1.6) for (const x of [-W / 2 - 0.1, W / 2 + 0.1]) g.add(M(new THREE.BoxGeometry(0.6, 1.0, 0.9), C1, [x, H + 1.35, z], ST));
+      // an inner tower rising from the roof
+      g.add(M(new THREE.BoxGeometry(9, 5, 8), C1, [0, H + 3.1, -3], ST)); g.add(M(new THREE.BoxGeometry(9.6, 0.4, 8.6), C2, [0, H + 5.7, -3], ST));
+      for (let x = -4; x <= 4.1; x += 1.6) for (const z of [-7.1, 1.1]) g.add(M(new THREE.BoxGeometry(0.9, 0.9, 0.5), C1, [x, H + 6.3, z], ST));
+      for (let z = -6.2; z <= 0.5; z += 1.6) for (const x of [-4.6, 4.6]) g.add(M(new THREE.BoxGeometry(0.5, 0.9, 0.9), C1, [x, H + 6.3, z], ST));
+      // corner towers: two with slate caps, two open with battlements
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
+        const x = sx * W / 2, z = sz * D / 2, th = sz < 0 ? 16 : 13.5;
+        g.add(M(new THREE.CylinderGeometry(3.1, 3.4, th, 16), C1, [x, th / 2 + 0.3, z], ST)); g.add(M(new THREE.CylinderGeometry(3.6, 3.1, 0.7, 16), C2, [x, th + 0.5, z], ST));
+        for (let y = 3; y < th - 1; y += 3.2) g.add(M(new THREE.CylinderGeometry(3.22, 3.26, 0.16, 16), C2, [x, y, z], ST));
+        if (sz < 0) { g.add(M(new THREE.ConeGeometry(3.9, 5.2, 16), 0x3a4654, [x, th + 3.4, z], { rough: 0.6, kind: 'roof' })); g.add(M(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 5), 0x3a2a1a, [x, th + 7.2, z])); cloth(1.6, 0.9, i ? 0xa8262a : 0x2a4a8a, [x + 0.8, th + 8.0, z]); }
+        else for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const m = M(new THREE.BoxGeometry(1.0, 1.0, 0.6), C1, [x + Math.sin(a) * 3.3, th + 1.35, z + Math.cos(a) * 3.3], ST); m.rotation.y = a; g.add(m); }
+        // arrow slits and a lit window
+        for (const a of [sx * 0.9, sx * 2.2]) { const m = M(new THREE.BoxGeometry(0.22, 1.3, 0.2), 0x14120f, [x + Math.sin(a) * 3.2, th * 0.55, z + Math.cos(a) * 3.2 * sz]); m.rotation.y = a * sz; g.add(m); }
+      });
+      // gatehouse with a deep arch, a raised portcullis and the door (the way in is a door placed in front of this)
+      g.add(M(new THREE.BoxGeometry(8, 8.6, 3.2), C1, [0, 4.9, D / 2 + 1.4], ST)); g.add(M(new THREE.BoxGeometry(8.6, 0.4, 3.8), C2, [0, 9.3, D / 2 + 1.4], ST));
+      for (let x = -3.6; x <= 3.7; x += 1.8) g.add(M(new THREE.BoxGeometry(0.9, 0.9, 0.6), C1, [x, 9.95, D / 2 + 3.0], ST));
+      g.add(M(new THREE.BoxGeometry(3.6, 4.2, 0.4), 0x100e0c, [0, 2.7, D / 2 + 2.85])); { const arch = M(new THREE.CylinderGeometry(1.8, 1.8, 0.4, 16, 1, false, 0, Math.PI), 0x100e0c, [0, 4.8, D / 2 + 2.85]); arch.rotation.set(Math.PI / 2, 0, Math.PI / 2); g.add(arch); }
+      for (let x = -1.5; x <= 1.51; x += 0.5) g.add(M(new THREE.BoxGeometry(0.09, 1.5, 0.09), 0x2a2a2e, [x, 5.6, D / 2 + 3.05], { metal: 0.6, rough: 0.5 }));
+      for (const y of [5.2, 5.9]) g.add(M(new THREE.BoxGeometry(3.3, 0.09, 0.09), 0x2a2a2e, [0, y, D / 2 + 3.05], { metal: 0.6, rough: 0.5 }));
+      g.add(M(new THREE.BoxGeometry(5.4, 0.3, 2.2), C3, [0, 0.75, D / 2 + 3.8], ST));
+      for (const sx of [-1, 1]) {
+        cloth(1.5, 5.2, sx < 0 ? 0xa8262a : 0x2a4a8a, [sx * 2.9, 5.6, D / 2 + 3.06]); cloth(1.5, 0.3, 0xe2b23c, [sx * 2.9, 3.3, D / 2 + 3.07]);
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.3), lampMat); l.position.set(sx * 2.0, 3.2, D / 2 + 3.2); g.add(l);
+        // lit windows high on the front and sides
+        for (const [x, y, z, ry] of [[sx * 7.5, 6.5, D / 2 + 0.04, 0], [sx * 7.5, 3.4, D / 2 + 0.04, 0], [sx * (W / 2 + 0.04), 6.5, 3, sx * Math.PI / 2], [sx * (W / 2 + 0.04), 6.5, -4, sx * Math.PI / 2]]) {
+          const wg = new THREE.Group(); wg.position.set(x, y, z); wg.rotation.y = ry; wg.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.1), windowMat)); wg.add(M(new THREE.BoxGeometry(1.2, 0.16, 0.2), C3, [0, -0.95, 0.04], ST)); wg.add(M(new THREE.BoxGeometry(0.07, 1.7, 0.14), C3, [0, 0, 0.02], ST)); g.add(wg);
+        }
+      }
+      g.add(M(new THREE.CylinderGeometry(0.07, 0.07, 4, 5), 0x3a2a1a, [0, H + 8, -3])); cloth(2.4, 1.3, 0xe2b23c, [1.2, H + 9.2, -3]);
+      shadowAll(g);
+      return { group: g, w: W + 6.4, d: D + 6.4 };
+    }
     case 'chapel': {
       const r = house({ w: 7, d: 12, h: 4.6, wall: 0xd6cfc0, roof: 0x4a3f3a, logs: false });
       r.group.add(M(new THREE.BoxGeometry(2.6, 9, 2.6), 0xd6cfc0, [0, 4.9, 6.2]));

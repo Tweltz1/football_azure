@@ -33,6 +33,7 @@ export const SPURS = [
   [[346, -12], [420, -70], [480, -118], [525, -152], [546, -171]], // Brookhollow -> Thistlewick Warren
   [[1750, 160], [1850, 150], [1920, 150]],                      // Harlow, west gate
   [[1950, 500], [1960, 330], [1955, 215]],                      // Harlow, south gate
+  [[1950, 112], [1950, 62], [1950, 34]],                        // Harlow, north gate -> Harlow Keep
   [[120, -1800], [140, -1930], [150, -2015]],                   // Cragholt
   [[260, 1900], [240, 2150], [250, 2385]],                      // Gullport, north
   [[700, 2300], [450, 2380], [330, 2412]],                      // Gullport, east
@@ -219,6 +220,29 @@ function cave(x, z, h) {
   return h;
 }
 
+// Castles stand on a levelled yard.
+export const KEEPS = [{ id: 'harlow_keep', name: 'Harlow Keep', x: 1950, z: 6, r: 34 }];
+function keepYard(x, z, h) {
+  for (const k of KEEPS) {
+    const d = Math.hypot(x - k.x, z - k.z); if (d > k.r + 26) continue;
+    return lerp(k.y ?? (k.y = height(k.x, k.z + k.r + 40)), h, smoothstep(k.r, k.r + 26, d));
+  }
+  return h;
+}
+
+// Rooms. The inside of a building is its own small floor standing far out in the southern sea, out of sight of
+// every shore; a door takes you there and back. Three sizes, a row of each: [first x, step, how many, width, depth].
+export const POCKET = { z: 3990, y: 30, rows: [[-3950, 100, 18, 12, 10], [2450, 100, 8, 18, 14], [3290, 110, 7, 26, 20]] };
+export function pocketSpot(size, i) { const [x0, step, n, w, d] = POCKET.rows[size]; return i < n ? { x: x0 + i * step, z: POCKET.z, w, d } : null; }
+export function pocketAt(x, z) {
+  if (z < POCKET.z - 15 || z > POCKET.z + 15) return null;
+  for (const [x0, step, n, w, d] of POCKET.rows) {
+    const i = Math.round((x - x0) / step); if (i < 0 || i >= n) continue;
+    const px = x0 + i * step; if (Math.abs(x - px) <= w / 2 + 4.5 && Math.abs(z - POCKET.z) <= d / 2 + 4.5) return { x: px, z: POCKET.z, w, d };
+  }
+  return null;
+}
+
 // Islands off the south coast, reached by boat from Gullport.
 export const SEA_ISLES = [
   { id: 'gullrest', name: 'Gullrest Isle', x: 1150, z: 3250, r: 230 },
@@ -265,8 +289,10 @@ export function height(x, z) {
   }
   const sea = seaBlend(x, z);
   if (sea > 0) h = lerp(h, -16 + fbm(x * 0.004, z * 0.004, 3) * 4, sea);
+  if (z > POCKET.z - 15) return pocketAt(x, z) ? POCKET.y : h;
   if (z > 2900) h = seaIsle(x, z, h);
   else if (z < -900 && x > 900) h = cave(x, z, h);
+  else if (x > 1850 && x < 2050 && z > -100 && z < 100) h = keepYard(x, z, h);
   return h;
 }
 
