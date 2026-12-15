@@ -1,3 +1,4 @@
+import { doorModel, stairsModel } from './interiors.js';
 import * as THREE from 'three';
 import { pineGeometry, oakGeometry, mapleGeometry, willowGeometry, deadGeometry, treeMaterial, treeAtlas, bushGeometry, addSeeThrough } from '../world/trees.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -55,6 +56,9 @@ export const RES = {
   waystone: { type: 'station', name: 'Waystone', action: 'Touch' },
   deepway: { type: 'station', name: 'Deepway cart', action: 'Ride' },
   cave_mouth: { type: 'station', name: 'Cave mouth', action: 'Enter' },
+  door: { type: 'station', name: 'Door', action: 'Open' },
+  stairs_up: { type: 'station', name: 'Stairs', action: 'Climb' },
+  stairs_down: { type: 'station', name: 'Stairs', action: 'Go down' },
 };
 
 const geoCache = {};
@@ -245,6 +249,10 @@ function stationModel(kind) {
     add(new THREE.BoxGeometry(0.05, 0.3, 0.02), 0x5ff0e0, [0, 2.1, 0.47], { emissive: 2.4 });
     const glow = new THREE.PointLight(0x5ff0e0, 3, 7, 2); glow.position.set(0, 2.1, 0.9); g.add(glow);
     g.userData.rune = rune;
+  } else if (kind === 'door') {
+    g.add(doorModel());
+  } else if (kind === 'stairs_up' || kind === 'stairs_down') {
+    g.add(stairsModel(kind === 'stairs_up' ? 1 : -1));
   } else if (kind === 'cave_mouth') {
     // A rough opening in the rock with a lantern hung on a post.
     const arch = add(new THREE.TorusGeometry(1.9, 0.7, 5, 10, Math.PI), 0x5e5952, [0, 0.9, -1.0]);

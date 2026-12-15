@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS, HAMLETS } from '../data/world.js';
+import { BUILDINGS, NPCS, RESOURCES, STATIONS, SPAWNS, TOWNS, HAMLETS, ROOMS } from '../data/world.js';
 import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RES, buildResourceModel } from './resources.js';
 import { buildingModel } from './buildings.js';
 import { dressTowns } from './townprops.js';
-import { Character } from './character.js';
+import { Character, suit } from './character.js';
 import { creatureModel, animateCreature } from './creatures.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, slope, isRoad } from '../world/heightfield.js';
@@ -100,6 +100,7 @@ export class Entities {
     // People
     for (const n of NPCS) {
       const ch = new Character({ seed: n.id || n.name, ...(n.look || {}) });
+      if (n.wear) ch.setGear(suit(n.wear, n.look?.hat ? ['body', 'legs'] : undefined));
       const y = this.g.standAt ? this.g.standAt(n.x, n.z) : height(n.x, n.z);
       ch.root.position.set(n.x, y, n.z);
       ch.root.rotation.y = r() * 6.28;
@@ -121,6 +122,15 @@ export class Entities {
         const m = new THREE.Mesh(pole, poleM); m.position.y = 2; m.castShadow = true; g.add(m);
         const f = new THREE.Mesh(flag, flagM); f.position.set(0, 3.1, 0.48); f.rotation.y = Math.PI / 2; f.castShadow = true; g.add(f);
         this.root.add(g);
+      }
+    }
+    // Doors: one on the front of each building with a room behind it, and the ways out (and stairs) inside.
+    for (const R of ROOMS) {
+      if (R.outside) { const e = this.#station('door', R.outside.x, R.outside.z); e.travel = { room: R.id, say: `You step into ${R.name}.` }; e.name = R.name; e.label = 'Go inside'; e.obj.rotation.y = R.rot || 0; }
+      for (const d of R.doors) {
+        const kind = d.stairs ? (d.stairs > 0 ? 'stairs_up' : 'stairs_down') : 'door', e = this.#station(kind, R.x + d.lx, R.z + d.lz);
+        e.travel = typeof d.to === 'string' ? { room: d.to, from: R.id, say: d.say } : { out: d.to, say: d.say }; e.name = d.stairs ? 'Stairs' : 'Way out'; e.label = d.label; e.inside = R.id;
+        e.obj.rotation.y = d.stairs ? 0 : Math.PI;
       }
     }
     for (const c of CAVE_MOUTHS) { const e = this.#station('cave_mouth', c.x, c.z); e.travel = c; e.name = c.inside ? 'Way out' : c.name; e.obj.rotation.y = c.inside ? Math.PI : 0; }

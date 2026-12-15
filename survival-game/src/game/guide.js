@@ -7,7 +7,7 @@ import { NPCS, PLACES } from '../data/world.js';
 //  - old places that are named and counted the first time you walk up to them,
 //  - people who call out as you pass.
 
-const FOUND_LINE = { town: 'A town to trade, rest and find work in.', cave: 'A way down into the dark.', ring: 'Fighters test each other here.', stones: 'Old stones. Somebody raised them, long ago.', ruin: 'Whoever lived here left in a hurry.', well: 'The water is cold and sweet.', shrine: 'Travellers leave small things here for luck.' };
+const FOUND_LINE = { castle: 'The seat of the King and Queen. The gate stands open.', town: 'A town to trade, rest and find work in.', cave: 'A way down into the dark.', ring: 'Fighters test each other here.', stones: 'Old stones. Somebody raised them, long ago.', ruin: 'Whoever lived here left in a hurry.', well: 'The water is cold and sweet.', shrine: 'Travellers leave small things here for luck.' };
 const CALLS = {
   coach: ['Carriage to any town!', 'Save your legs, traveller.', 'Seats going spare. Where to?'],
   shop: ['Fresh bread, sharp arrows!', 'Have a look, no charge for looking.', 'I buy as well as sell.'],
@@ -74,12 +74,14 @@ export class Guide {
       this.#discover();
       this.#callOut();
     }
-    const a = this.cur?.at;
+    const a = this.g.route(this.cur?.at);   // through a door, if the target is in another room
     if (a) {
       const y = (a.obj ? a.obj.position.y + (a.model?.height || 2) : g.groundAt(a.x, a.z) + 2.2) + 0.9;
       ui.pointAt = { x: a.x, z: a.z, y: y - 0.6 };
       this.arrow.visible = Math.hypot(a.x - g.pos.x, a.z - g.pos.z) < 60;
-      this.arrow.position.set(a.x, y + Math.sin(g.time * 3) * 0.18, a.z);
+      // indoors the camera sits close to the door, so the arrow is small and low
+      const k = g.room ? 0.4 : 1; this.arrow.scale.setScalar(k);
+      this.arrow.position.set(a.x, y - (g.room ? 0.9 : 0) + Math.sin(g.time * 3) * 0.18 * k, a.z);
       this.arrow.rotation.y = g.time * 1.5;
     } else { ui.pointAt = null; this.arrow.visible = false; }
   }
