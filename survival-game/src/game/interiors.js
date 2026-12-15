@@ -95,11 +95,12 @@ function table(K, x, z, r = 0.85, block = true) {
 function stool(K, x, z) { K.soft(x, z, 0.2); K.cyl(0.2, 0.2, 0.05, WOOD, [x, 0.46, z]); for (let i = 0; i < 3; i++) K.cyl(0.025, 0.03, 0.45, DARK, [x + Math.cos(i * 2.1) * 0.13, 0.22, z + Math.sin(i * 2.1) * 0.13], undefined, 5); }
 function mug(K, x, y, z) { K.cyl(0.05, 0.045, 0.11, 0x8a6a3a, [x, y + 0.055, z], undefined, 7); K.cyl(0.046, 0.046, 0.012, 0xe8e0c8, [x, y + 0.112, z], undefined, 7); }
 function barrel(K, x, z, s = 1, lying = false, y = 0) {
+  if (!y) { if (lying) K.softRect(x, z, 0.85 * s, 0.6 * s); else K.soft(x, z, 0.36 * s); }
   const rot = lying ? [0, 0, Math.PI / 2] : null, c = [x, y + (lying ? 0.42 * s : 0.5 * s), z];
   K.cyl(0.36 * s, 0.36 * s, 1.0 * s, 0x7a5a36, c, undefined, 12, rot); K.cyl(0.42 * s, 0.42 * s, 0.5 * s, 0x86643c, c, undefined, 12, rot);
   for (const o of [-0.36, 0.36]) K.cyl(0.4 * s, 0.4 * s, 0.05 * s, IRON, lying ? [x + o * s, c[1], z] : [x, c[1] + o * s, z], METAL, 12, rot);
 }
-function crate(K, x, z, s = 0.7, y = 0, ry = 0) { K.box(s, s, s, 0x8a6a42, [x, y + s / 2, z], undefined, [0, ry, 0]); K.box(s + 0.03, 0.07, s + 0.03, DARK, [x, y + s - 0.06, z], undefined, [0, ry, 0]); K.box(s + 0.03, 0.07, s + 0.03, DARK, [x, y + 0.06, z], undefined, [0, ry, 0]); }
+function crate(K, x, z, s = 0.7, y = 0, ry = 0) { if (!y) K.softRect(x, z, s, s, ry); K.box(s, s, s, 0x8a6a42, [x, y + s / 2, z], undefined, [0, ry, 0]); K.box(s + 0.03, 0.07, s + 0.03, DARK, [x, y + s - 0.06, z], undefined, [0, ry, 0]); K.box(s + 0.03, 0.07, s + 0.03, DARK, [x, y + 0.06, z], undefined, [0, ry, 0]); }
 function sack(K, x, z, c = 0xb8a070, y = 0) { K.ball(0.3, c, [x, y + 0.26, z], undefined, [1, 0.9, 0.85]); K.ball(0.09, c, [x, y + 0.56, z], undefined, [1, 0.8, 1]); }
 function rug(K, x, z, w, d, c = RED, edge = BRASS) { K.box(w, 0.025, d, c, [x, 0.04, z]); K.box(w - 0.3, 0.027, d - 0.3, edge, [x, 0.041, z]); K.box(w - 0.5, 0.029, d - 0.5, c, [x, 0.042, z]); }
 function candle(K, x, y, z) { K.cyl(0.02, 0.022, 0.14, CREAM, [x, y + 0.07, z], undefined, 5); K.ball(0.028, 0xffc860, [x, y + 0.165, z], FIRE, [0.7, 1.4, 0.7]); }
@@ -110,6 +111,7 @@ function chandelier(K, x, y, z, r = 0.8, H = 3.6) {
 }
 function hearth(K, x, zWall, w = 3.2, H = 3.6, c = STONE) {
   const z = zWall + 0.45;
+  K.softRect(x, z, w, 1.0);
   K.box(w, 0.3, 1.3, STONE_D, [x, 0.15, z + 0.2], { kind: 'stone' });
   for (const s of [-1, 1]) K.box(0.6, 1.7, 0.9, c, [x + s * (w / 2 - 0.3), 1.15, z], { kind: 'stone' });
   K.box(w, 0.5, 0.9, c, [x, 2.25, z], { kind: 'stone' }); K.box(w + 0.3, 0.12, 1.1, DARK, [x, 2.56, z + 0.05]); K.box(w * 0.62, H - 2.6, 0.7, c, [x, 2.6 + (H - 2.6) / 2, z - 0.1], { kind: 'stone' });
@@ -121,6 +123,7 @@ function hearth(K, x, zWall, w = 3.2, H = 3.6, c = STONE) {
 }
 function shelves(K, x, zWall, w, goods, rnd, h = 2.3) {
   const z = zWall + 0.28;
+  K.softRect(x, z, w, 0.5);
   K.box(w, h, 0.06, DARK, [x, h / 2, zWall + 0.04]);
   for (const s of [-1, 1]) K.box(0.08, h, 0.5, DARK, [x + s * w / 2, h / 2, z]);
   for (let i = 0; i < 4; i++) {
@@ -138,6 +141,7 @@ const GOODS = {
   herbs: (K, x, y, z, r) => { K.cyl(0.07, 0.06, 0.16, 0x8a8a7a, [x, y + 0.08, z], undefined, 7); K.ball(0.08, [0x4a7a3a, 0x6a8a3a, 0x8a6aa8, 0xc8b040][Math.floor(r() * 4)], [x, y + 0.2, z], undefined, [1, 0.8, 1]); },
 };
 function counter(K, x, z, w, d = 0.9) {
+  K.softRect(x, z, w + 0.16, d + 0.16);
   K.box(w, 1.0, d, WOOD, [x, 0.5, z]); K.box(w + 0.16, 0.07, d + 0.16, PALE, [x, 1.03, z]); K.box(w + 0.04, 0.12, d + 0.04, DARK, [x, 0.06, z]);
   for (let t = -w / 2 + 0.5; t < w / 2; t += 1.0) K.box(0.06, 0.8, d + 0.02, DARK, [x + t, 0.5, z]);
   K.rect(x, z, w + 0.3, d + 0.4);
@@ -152,12 +156,14 @@ function longTable(K, x, z, len, ry = 0, set = true) {
   K.rect(x, z, Math.abs(c) * len + Math.abs(s) * 2.4 + 0.2, Math.abs(s) * len + Math.abs(c) * 2.4 + 0.2);
 }
 function bookcase(K, x, z, ry, w = 1.8, rnd) {
+  K.softRect(x, z, w, 0.45, ry);
   const c = Math.cos(ry), s = Math.sin(ry), at = (t, o) => [x + t * c + o * s, z - t * s + o * c];
   K.box(w, 2.4, 0.4, DARK, [x, 1.2, z], undefined, [0, ry, 0]);
   for (let i = 0; i < 4; i++) for (let t = -w / 2 + 0.14; t < w / 2 - 0.1;) { const bw = 0.05 + rnd() * 0.06, bh = 0.3 + rnd() * 0.14, p = at(t + bw / 2, 0.19); K.box(bw, bh, 0.06, [0x7a2a22, 0x2a4a6a, 0x3a5a3a, 0x8a6a2a, 0x4a3a5a, 0x2a2a30, 0xa8885a][Math.floor(rnd() * 7)], [p[0], 0.2 + i * 0.56 + bh / 2, p[1]], undefined, [0, ry, 0]); t += bw + 0.012; }
   K.rect(x, z, Math.abs(c) * w + Math.abs(s) * 0.6 + 0.2, Math.abs(s) * w + Math.abs(c) * 0.6 + 0.2);
 }
 function chest(K, x, z, ry = 0, open = false, gold = false) {
+  K.softRect(x, z, 0.9, 0.55, ry);
   K.box(0.9, 0.45, 0.55, 0x6a4a2a, [x, 0.25, z], undefined, [0, ry, 0]);
   for (const t of [-0.3, 0.3]) K.box(0.07, 0.48, 0.58, IRON, [x + t * Math.cos(ry), 0.25, z - t * Math.sin(ry)], METAL, [0, ry, 0]);
   if (open) { K.box(0.9, 0.1, 0.55, 0x6a4a2a, [x - Math.sin(ry) * 0.3, 0.72, z - Math.cos(ry) * 0.3], undefined, [-1.1, ry, 0]); if (gold) { K.ball(0.36, BRASS, [x, 0.42, z], GOLD, [1.05, 0.45, 0.6]); for (let i = 0; i < 5; i++) K.ball(0.05, [0xb02a3a, 0x2a6ab0, 0x2a9a5a, 0xe8e0f0][i % 4], [x - 0.25 + i * 0.12, 0.56 + (i % 2) * 0.03, z + (i % 3) * 0.06 - 0.05], { rough: 0.15 }); } }
@@ -165,12 +171,14 @@ function chest(K, x, z, ry = 0, open = false, gold = false) {
   K.ring(x, z, 0.55);
 }
 function brazier(K, x, z) {
+  K.soft(x, z, 0.3);
   for (let i = 0; i < 3; i++) K.cyl(0.025, 0.03, 1.1, IRON, [x + Math.cos(i * 2.1) * 0.16, 0.52, z + Math.sin(i * 2.1) * 0.16], METAL, 4, [Math.sin(i * 2.1) * 0.25, 0, -Math.cos(i * 2.1) * 0.25]);
   K.cyl(0.36, 0.2, 0.26, IRON, [x, 1.15, z], METAL, 10); K.ball(0.26, 0xff7a20, [x, 1.26, z], FIRE, [1, 0.4, 1]);
   for (const [dx, h] of [[-0.1, 0.4], [0.08, 0.55], [0, 0.32]]) K.add(new THREE.ConeGeometry(0.11, h, 5), mat(0xffa838, FIRE), [x + dx, 1.3 + h / 2, z + dx * 0.5]);
   K.ring(x, z, 0.45);
 }
 function pillar(K, x, z, H) {
+  K.soft(x, z, 0.6);
   K.cyl(0.42, 0.42, H - 1.0, 0x9a958a, [x, H / 2, z], { kind: 'stone' }, 12); K.box(1.15, 0.4, 1.15, 0x7e7a70, [x, 0.2, z], { kind: 'stone' }); K.cyl(0.52, 0.46, 0.22, 0x7e7a70, [x, 0.5, z], { kind: 'stone' }, 12);
   K.cyl(0.6, 0.44, 0.35, 0x7e7a70, [x, H - 0.55, z], { kind: 'stone' }, 12); K.box(1.2, 0.3, 1.2, 0x7e7a70, [x, H - 0.2, z], { kind: 'stone' });
   K.ring(x, z, 0.7);
@@ -182,6 +190,7 @@ function throne(K, x, z, c = RED) {
   K.rect(x, z - 0.1, 1.3, 1.2);
 }
 function armourStand(K, x, z, style, ry = 0) {
+  K.soft(x, z, 0.38);
   K.cyl(0.05, 0.06, 1.5, DARK, [x, 0.75, z]); K.box(0.7, 0.06, 0.7, DARK, [x, 0.03, z]); K.box(0.9, 0.06, 0.06, DARK, [x, 1.38, z], undefined, [0, ry, 0]);
   const g = new THREE.Group();
   for (const slot of ['body', 'head', 'legs']) g.add(armourModel(style, slot));
@@ -190,12 +199,14 @@ function armourStand(K, x, z, style, ry = 0) {
 }
 function bed(K, x, z, big = false) {
   const w = big ? 2.2 : 1.1, l = 2.3;
+  K.softRect(x, z, w + 0.16, l + 0.1);
   K.box(w + 0.16, 0.4, l + 0.1, DARK, [x, 0.35, z]); K.box(w, 0.26, l - 0.1, CREAM, [x, 0.66, z]); K.box(w + 0.04, 0.1, l * 0.62, big ? 0x2a4a8a : 0x7a3a2a, [x, 0.8, z + l * 0.17]); K.box(w + 0.2, 1.3, 0.14, DARK, [x, 0.9, z - l / 2]);
   for (let i = 0; i < (big ? 2 : 1); i++) K.box(0.7, 0.14, 0.42, 0xf0ece0, [x + (big ? (i ? 0.5 : -0.5) : 0), 0.84, z - l / 2 + 0.4]);
   if (big) { for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.cyl(0.06, 0.07, 2.6, DARK, [x + sx * (w / 2 + 0.05), 1.3, z + sz * (l / 2 - 0.02)], undefined, 6); K.box(w + 0.3, 0.1, l + 0.2, DARK, [x, 2.62, z]); K.box(w + 0.34, 0.4, 0.04, 0x2a4a8a, [x, 2.4, z + l / 2 + 0.02]); for (const sx of [-1, 1]) { K.box(0.04, 0.4, l + 0.2, 0x2a4a8a, [x + sx * (w / 2 + 0.1), 2.4, z]); K.box(0.05, 2.1, 0.5, 0x2a4a8a, [x + sx * (w / 2 + 0.08), 1.4, z - l / 2 + 0.3]); } }
   K.rect(x, z, w + 0.5, l + 0.4);
 }
 function desk(K, x, z, ry = 0) {
+  K.softRect(x, z, 1.7, 0.85, ry);
   K.box(1.7, 0.07, 0.85, PALE, [x, 0.8, z], undefined, [0, ry, 0]);
   for (const [a, b] of [[-0.75, -0.35], [0.75, -0.35], [-0.75, 0.35], [0.75, 0.35]]) K.box(0.08, 0.78, 0.08, DARK, [x + a * Math.cos(ry) + b * Math.sin(ry), 0.39, z - a * Math.sin(ry) + b * Math.cos(ry)]);
   K.box(0.5, 0.012, 0.36, 0xe8dcc0, [x - 0.2, 0.845, z], undefined, [0, ry + 0.2, 0]); K.box(0.3, 0.05, 0.22, 0x5a2a22, [x + 0.45, 0.865, z + 0.1], undefined, [0, ry - 0.3, 0]); candle(K, x + 0.6, 0.84, z - 0.25); K.cyl(0.035, 0.04, 0.07, 0x1a1a22, [x + 0.15, 0.87, z - 0.22], undefined, 6);

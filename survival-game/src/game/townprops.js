@@ -4,6 +4,7 @@ import { mat, petalsGeometry, leafClumpGeometry } from './models.js';
 import { lampMat } from './buildings.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, isRoad } from '../world/heightfield.js';
+import { WAYSTONES, DEEPWAY, CAVE_MOUTHS } from '../data/travel.js';
 
 // Town dressing: wells, market stalls, lamp posts, barrels, crates, fences, gardens,
 // hay bales, carts and benches. Everything in a town is baked into one mesh per
@@ -150,6 +151,8 @@ export function dressTowns(ent, towns, buildings) {
     const parts = [];
     const occ = buildings.filter((b) => Math.hypot(b.x - t.x, b.z - t.z) < 160 && b.type !== 'dock').map((b) => ({ x: b.x, z: b.z, r: (b.small ? FOOT.small : FOOT[b.type]) || 6 }));
     for (const n of ent.list) if (n.kind !== 'building' && Math.hypot(n.x - t.x, n.z - t.z) < 160) occ.push({ x: n.x, z: n.z, r: 2.5 });
+    // travel stops are placed after the towns are dressed: keep hay and carts off them (a mine cart's rails run 4 m out)
+    for (const s of [...WAYSTONES, ...DEEPWAY, ...CAVE_MOUTHS]) if (Math.hypot(s.x - t.x, s.z - t.z) < 170) occ.push({ x: s.x, z: s.z, r: 6 });
     const free = (x, z, r) => occ.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r);
     const place = (kind, x, z, ry, block = 1.2, extra) => {
       const rad = Math.max(0.8, (extra?.w || block || 1) * 0.6);
