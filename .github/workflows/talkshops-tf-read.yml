@@ -1,0 +1,26 @@
+name: Talk Shops toll-free verification read (one-off)
+# Read-only. Logs are public: prints status, sample messages and business field SHAPES (filled/length/domain), never personal values.
+on:
+  push:
+    branches: [claude/project-thread-kx5fnc]
+    paths: [".github/workflows/talkshops-tf-read.yml"]
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read
+        env:
+          KEY: ${{ secrets.TALKSHOPS_TELNYX_API_KEY }}
+          ID: b706134e-7cbc-5c42-8d5c-8e76f4a7a7d5
+        run: |
+          curl -sS -H "Authorization: Bearer $KEY" \
+            "https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID" > rec.json
+          jq '(.data // .) | {verificationStatus, reason, createdAt, updatedAt, useCase, useCaseSummary, messageVolume, productionMessageContent, optInWorkflow, optInWorkflowImageURLs, additionalInformation, isvReseller, helpMessageResponse, optInConfirmationResponse, optInKeywords, corporateWebsite, privacyPolicyURL, termsAndConditionURL, entityType, businessRegistrationType, businessRegistrationCountry, doingBusinessAs, businessState, businessCity, businessZip, businessCountry, webhookUrl}' rec.json
+          echo "--- business fields: key / filled / length / note"
+          jq -r '(.data // .) | to_entries[] | select(.key|test("business|Name|address|contact|email|phone|brn|Registration";"i")) | "\(.key)\t\(if .value==null or .value=="" then "EMPTY" else "set" end)\t\(.value|tostring|length)\t\(if (.key|test("email";"i")) and (.value|type)=="string" then (.value|split("@")[1]) else "" end)"' rec.json
+          echo "--- name checks"
+          jq -r '(.data // .) | "businessName==Tyler Weltzin: \(.businessName=="Tyler Weltzin")  contact first+last==Tyler Weltzin: \((.businessContactFirstName+" "+.businessContactLastName)=="Tyler Weltzin")  businessName has Talk: \(.businessName|tostring|test("talk";"i"))"' rec.json
+          echo "--- all keys"
+          jq -r '(.data // .) | keys | join(", ")' rec.json
+          curl -sS -H "Authorization: Bearer $KEY" \
+            "https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID/status_history" | jq -c '[.records // .data // . ] ' | head -c 3000 || true
