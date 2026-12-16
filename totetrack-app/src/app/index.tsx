@@ -6,6 +6,7 @@ import {
   FlatList,
   ScrollView,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +21,8 @@ import {
   ToteBadge,
 } from "../components/ui";
 import { useAuth } from "../lib/auth";
+import { useHousehold } from "../lib/household";
+import { useSync } from "../lib/sync";
 import { usePro } from "../lib/pro";
 import { itemCount, timeAgo, useTotes } from "../lib/store";
 import { SwipeRow } from "../components/SwipeRow";
@@ -41,6 +44,19 @@ export default function Home() {
   const [reporting, setReporting] = useState(false);
   const { session } = useAuth();
   const pro = usePro();
+  const sync = useSync();
+  const household = useHousehold();
+  const [refreshing, setRefreshing] = useState(false);
+  // Pull down to fetch the latest totes now (handy in a shared household), instead of waiting for the next sync.
+  const pullToRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await household.refresh().catch(() => {});
+      await sync.finishSync();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const attention = useMemo(() => reminderCount(reminders(totes)), [totes]);
 
   const report = async () => {
@@ -130,6 +146,11 @@ export default function Home() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          session ? (
+            <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={t.textMuted} />
+          ) : undefined
+        }
         data={rows}
         keyExtractor={(r) => r.tote.id}
         contentContainerStyle={{
