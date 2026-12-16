@@ -1,3 +1,4 @@
+import { loadClips } from './game/clips.js';
 import { loadCharacters } from './game/character.js';
 import { Stage } from './engine/stage.js';
 import { UI } from './ui/ui.js';
@@ -17,9 +18,17 @@ async function start() {
   const quality = params.get('quality') || localStorage.getItem('lakebound-quality') || (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600 ? 'balanced' : 'high');
   const stage = new Stage(document.getElementById('view'), { shot: params.has('shot'), quality });
   const ui = new UI(document.getElementById('ui'), stage);
-  await loadCharacters();
+  await Promise.all([loadCharacters(), loadClips()]);
   const game = new Game(stage, ui);
   window.game = game;
+  // iPhone Safari scrolls the page up to make room for the keyboard and can leave it there,
+  // shifting every button and window off the screen. The game never scrolls, so put it back.
+  const unshift = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
+  document.addEventListener('focusout', () => setTimeout(unshift, 50));
+  window.visualViewport?.addEventListener('resize', () => setTimeout(unshift, 50));
+  window.addEventListener('scroll', unshift);
+  // Safari ignores user-scalable=no, so a two-finger camera zoom could also zoom the page itself.
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
   await game.init(progress);
   ui.attach(game);
   if (!params.has('shot')) attachAudio(game);

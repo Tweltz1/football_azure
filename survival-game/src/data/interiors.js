@@ -113,7 +113,10 @@ export function buildInteriors(BUILDINGS) {
     const depth = inn ? (b.small ? 9 : 12) : 7;
     const id = `in_${rooms.length}`, name = b.name || (inn ? 'The inn' : 'The shop');
     const room = { id, name, kind: inn ? 'inn' : 'shop', theme: inn ? 'inn' : themeOf(b.shop), style: styleAt(b.x, b.z).room, ...spot, at: { x: b.x, z: b.z }, rot: b.rot || 0 };
-    room.outside = front(b, depth, 0.35); room.land = front(b, depth, 3.2);
+    // Houses up on stilts: the way in is at the foot of the ramp up to the porch.
+    const lift = { stilt: 1.7, canopy: 2.0 }[styleAt(b.x, b.z).house] || 0;
+    if (lift) { room.outside = front(b, depth, 5.6); room.land = front(b, depth, 8.4); room.raised = { len: 5.6, h: lift + 3.4 }; }
+    else { room.outside = front(b, depth, 0.35); room.land = front(b, depth, 3.2); }
     room.doors = [{ lx: 0, lz: spot.d / 2 - 0.3, to: room.land, label: 'Go outside', say: 'You step back out into the daylight.' }];
     rooms.push(room);
     if (inn) {
@@ -138,6 +141,7 @@ export function buildInteriors(BUILDINGS) {
     hall.floors = [{ x: 0, z: -hall.d / 2 + 2.3, w: 10, d: 4.6, y: 0.22 }, { x: 0, z: -hall.d / 2 + 1.7, w: 7.6, d: 3.4, y: 0.46 }];
     const gate = { reed: 16.4, sand: 15.4 }[k.style] || 13.4;
     hall.outside = keepFront(k, gate); hall.land = keepFront(k, gate + 3.6);
+    if (k.style === 'reed') hall.raised = { len: 8.4, h: 6 };   // the hall stands on stilts at the top of a long ramp
     hall.doors = [{ lx: 0, lz: hall.d / 2 - 0.3, to: hall.land, label: 'Go outside', say: 'The guards nod you out through the gate.' }];
     const C = COURTS[k.id]; hall.thrones = C.rulers.length;
     rooms.push(hall);

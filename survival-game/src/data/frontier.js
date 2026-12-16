@@ -48,7 +48,7 @@ export function buildFrontier() {
     npcs.push({ id: 'mo_tikka', name: 'Mo the climber', x: X - 14, z: Z + 22, look: { ...TIKKA, skin: 0x5aa84a, shirt: 0x6a3a22 }, talk: ['I live in the tallest tree. I come down for meals and arguments.'] });
     spawns.push({ m: 'parrot', x: X + 80, z: Z + 40, n: 5, r: 30 }, { m: 'jungle_hog', x: X - 120, z: Z + 90, n: 4, r: 30 }, { m: 'parrot', x: X - 200, z: Z - 80, n: 4, r: 30 });
     spawns.push({ m: 'jaguar', x: X - 260, z: Z + 220, n: 3, r: 30 }, { m: 'jungle_spider', x: X + 200, z: Z + 260, n: 4, r: 26 }, { m: 'croc', x: X - 330, z: Z + 420, n: 3, r: 30 }, { m: 'panther', x: X + 300, z: Z + 120, n: 2, r: 26 });
-    spawns.push({ m: 'vine_horror', x: X - 420, z: Z + 160, n: 2, r: 22 }, { m: 'old_mawgator', x: X - 460, z: Z + 520, n: 1, r: 6 });
+    spawns.push({ m: 'vine_horror', x: X - 420, z: Z + 160, n: 2, r: 22 }, { m: 'old_mawgator', x: X - 330, z: Z + 380, n: 1, r: 6 });
     resources.push({ kind: 'maple', x: X + 60, z: Z - 70, n: 6, r: 16 }, { kind: 'willow', x: X - 90, z: Z + 140, n: 5, r: 14 }, { kind: 'berry', x: X + 50, z: Z + 60, n: 5, r: 12 }, { kind: 'herb', x: X - 70, z: Z - 40, n: 5, r: 12 }, { kind: 'gold', x: X + 260, z: Z + 120, n: 4, r: 10 });
   }
   return { buildings, npcs, spawns, stations, resources };

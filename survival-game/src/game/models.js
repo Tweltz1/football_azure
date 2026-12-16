@@ -184,9 +184,10 @@ export function itemModel(id) {
     }
     case 'net': {
       // A landing net: wooden handle, a bent-wood hoop and a deep knotted bag hanging from it.
-      g.add(haft(0.6, 0.014, -0.12, WOOD), M(new THREE.TorusGeometry(0.19, 0.011, 6, 22), 0x7a5a36, {}, [0, 0.66, 0]));
+      // The handle is long enough to reach the water from the bank.
+      g.add(haft(1.4, 0.015, -0.12, WOOD), M(new THREE.TorusGeometry(0.19, 0.011, 6, 22), 0x7a5a36, {}, [0, 1.46, 0]));
       const bag = new THREE.SphereGeometry(0.185, 14, 9, 0, Math.PI); bag.scale(1, 1, 1.7); bag.rotateY(Math.PI);
-      const bm = new THREE.Mesh(bag, netMaterial(c)); bm.position.set(0, 0.66, 0); g.add(bm);
+      const bm = new THREE.Mesh(bag, netMaterial(c)); bm.position.set(0, 1.46, 0); g.add(bm);
       break;
     }
     case 'staff': {

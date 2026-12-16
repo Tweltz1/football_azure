@@ -197,6 +197,22 @@ export function roadInfo(x, z) {
   return { d: best, h: bh };
 }
 
+// The land is one big island: a rounded, ragged coast with bays and headlands, open sea all round.
+// islandN is 0 at the middle and 1 on the shoreline; past 1 is sea.
+const LAND = { cx: 0, cz: -150, rx: 3850, rn: 3750, p: 2.4 };
+export function islandN(x, z) {
+  const a = Math.atan2(z - LAND.cz, x - LAND.cx);
+  // Bays and headlands: slow wobble round the coast, plus a finer ragged edge.
+  const wob = 1 + noise(Math.cos(a) * 1.3 + 7, Math.sin(a) * 1.3 + 2) * 0.09 + noise(Math.cos(a) * 4 + 1, Math.sin(a) * 4 - 3) * 0.035 + noise(x * 0.004, z * 0.004) * 0.025;
+  const nx = Math.abs(x - LAND.cx) / LAND.rx, nz = Math.abs(z - LAND.cz) / LAND.rn;
+  return Math.pow(Math.pow(nx, LAND.p) + Math.pow(nz, LAND.p), 1 / LAND.p) / wob;
+}
+// Far-flung places are pulled in so everything stands on the island (n stays under `keep`).
+export function inland(x, z, keep = 0.84) {
+  const n = islandN(x, z); if (n <= keep) return null;
+  const k = keep / n; return { x: LAND.cx + (x - LAND.cx) * k, z: LAND.cz + (z - LAND.cz) * k };
+}
+
 const roadCache = new Map();
 function baseHeight(x, z, cache = false) {
   if (cache) {
@@ -215,9 +231,13 @@ function baseHeight(x, z, cache = false) {
     h = lerp(h, RF[r.id](x, z), w);
     wsum = Math.max(wsum, w);
   }
-  // Map edge: tall mountains except the open sea to the south.
-  const edge = Math.max(Math.abs(x), z < 0 ? -z : 0);
-  h += smoothstep(3300, 3900, edge) * 500;
+  // The coast: land runs down to a beach, then shelves away into open sea.
+  const n = islandN(x, z);
+  if (n > 0.9) {
+    const beach = 1.2 + fbm(x * 0.01, z * 0.01, 2) * 0.8;
+    h = lerp(h, Math.min(h, beach + (1 - n) * 120), smoothstep(0.9, 0.985, n));
+    h = lerp(h, -16 + fbm(x * 0.004, z * 0.004, 3) * 4, smoothstep(0.985, 1.06, n));
+  }
   return h;
 }
 
@@ -311,7 +331,9 @@ function seaIsle(x, z, h) {
 }
 
 export function seaBlend(x, z) {
-  return smoothstep(2520, 2780, z + noise(x * 0.0015, 3.3) * 180 + noise(x * 0.006, 1.7) * 40);
+  // Broad bays along the south shore, kept clear of Gullport's harbour.
+  const bay = noise(x * 0.0007, 8.1) * 240 * smoothstep(350, 900, Math.abs(x - 250));
+  return smoothstep(2520, 2780, z + noise(x * 0.0015, 3.3) * 180 + noise(x * 0.006, 1.7) * 40 + bay);
 }
 
 export function height(x, z) {

@@ -35,7 +35,8 @@ export class UI {
     this.hp = h('div', { class: 'hp' });
     this.runBtn = h('button', { class: 'chip', onclick: () => { const d = this.game.player.d; d.run = !d.run; this.refreshHud(); } });
     this.chatBtn = h('button', { class: 'chip hidden', onclick: () => this.openChat() }, 'Chat');
-    this.top = h('div', { class: 'top-left' }, this.hp, h('div', { class: 'top-row' }, this.runBtn, this.chatBtn));
+    this.worldBtn = h('button', { class: 'chip hidden', onclick: () => this.game.net?.openWorlds() }, 'World');
+    this.top = h('div', { class: 'top-left' }, this.hp, h('div', { class: 'top-row' }, this.runBtn, this.worldBtn, this.chatBtn));
     this.mini = h('canvas', { class: 'minimap', width: 192, height: 192 });
     this.compass = h('div', { class: 'compass' }, 'N');
     this.miniWrap = h('div', { class: 'mini-wrap' }, this.mini, this.compass);
@@ -604,8 +605,11 @@ export class UI {
   }
 
   // ----- Online -----
-  onlineReady() { this.chatBtn.classList.remove('hidden'); }
+  onlineReady() { this.chatBtn.classList.remove('hidden'); this.worldBtn.classList.remove('hidden'); }
   onlineChanged() {
+    // Always show which world you're in and how many others are with you.
+    const n = this.game.net;
+    if (n) { const others = n.others?.size || 0; this.worldBtn.textContent = n.world ? `${n.worldLabel()} · ${others ? others + 1 + ' here' : 'just you'}` : n.worldLabel(); }
     if (this.sheetKind === 'worlds') this.worldsSheet();
     else if (this.sheetKind === 'friends') this.friendsSheet(false);
     else if (this.tab === 'menu' && !this.panel.classList.contains('hidden')) this.renderMenu();
@@ -890,8 +894,11 @@ export class UI {
     this.modal.innerHTML = '';
     const grid = h('div', { class: 'grid' });
     const extra = QUESTS.filter((q) => q.unlock?.shop && SHOPS[q.unlock.shop.id] === shop && p.d.quests[q.id] === 'done').flatMap((q) => q.unlock.shop.items);
-    for (const id of [...shop.stock, ...extra]) {
-      const cell = h('button', { class: 'cell', onclick: () => this.buy(id) }, this.icon(id, 1), h('span', { class: 'price' }, fmt(this.price(id))));
+    const g = this.game;
+    for (const id of [...new Set([...shop.stock, ...extra, ...g.soldTo(shop)])]) {
+      const left = extra.includes(id) && !shop.stock.includes(id) ? Infinity : g.stockOf(shop, id);
+      const cell = h('button', { class: 'cell' + (left <= 0 ? ' out' : ''), onclick: () => this.buy(id) }, this.icon(id, 1), h('span', { class: 'price' }, fmt(this.price(id))),
+        left === Infinity ? null : h('span', { class: 'left' }, left > 0 ? String(left) : 'Sold out'));
       grid.append(cell);
     }
     this.modal.append(h('div', { class: 'sheet' }, h('div', { class: 'sheet-head' }, h('span', {}, shop.name), h('button', { class: 'chip', onclick: () => this.closeModal() }, 'Close')),
@@ -902,7 +909,11 @@ export class UI {
     const p = this.game.player, cost = this.price(id);
     if (p.count('coins') < cost) return this.message("You don't have enough coins.");
     if (!p.canAdd(id)) return this.message('Your pack is full.');
+    const shop = this.shopOpen, g = this.game, unlimited = !shop.stock.includes(id) && !g.soldTo(shop).includes(id);
+    const left = unlimited ? Infinity : g.stockOf(shop, id);
+    if (left <= 0) return this.message(`${shop.name} is sold out of that. Check back in a few minutes.`);
     p.remove('coins', cost); p.add(id, item(id).stack ? (id === 'bait' || id === 'feathers' || id === 'thread' ? 20 : 1) : 1);
+    if (!unlimited) g.setStockOf(shop, id, left - 1);
     this.renderShop();
   }
   sell(i) {
@@ -911,6 +922,8 @@ export class UI {
     const each = Math.max(1, Math.floor(it.value * 0.4));
     const n = it.stack ? s.n : 1;
     p.removeSlot(i, n); p.add('coins', each * n);
+    // What you sell goes on the shop's shelf for other players.
+    const shop = this.shopOpen; if (shop) this.game.setStockOf(shop, s.id, this.game.stockOf(shop, s.id) + Math.min(n, it.stack ? 200 : 20), true), this.game.net?.stockChanged(this.game.shopKey(shop), s.id, this.game.stockOf(shop, s.id));
     this.message(`Sold for ${each * n} coins.`);
     this.renderShop();
   }

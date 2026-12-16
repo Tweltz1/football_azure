@@ -129,11 +129,28 @@ export class Entities {
     }
     // Doors: one on the front of each building with a room behind it, and the ways out (and stairs) inside.
     for (const R of ROOMS) {
-      if (R.outside) { const e = this.#station('door', R.outside.x, R.outside.z); e.travel = { room: R.id, say: `You step into ${R.name}.` }; e.name = R.name; e.label = 'Go inside'; e.obj.rotation.y = R.rot || 0; }
+      if (R.outside) { const e = this.#station('door', R.outside.x, R.outside.z); e.travel = { room: R.id, say: `You step into ${R.name}.` }; e.name = R.name; e.label = 'Go inside'; e.obj.rotation.y = R.rot || 0;
+        // Up on stilts the real doors are at the top of the ramp: no door frame on the ground, just a
+        // see-through block over the ramp and doorway so a tap anywhere on them goes in.
+        if (R.raised) {
+          for (const c of e.obj.children) c.visible = false;
+          const hit = new THREE.Mesh(new THREE.BoxGeometry(3.4, R.raised.h, R.raised.len + 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+          hit.position.set(0, R.raised.h / 2, -R.raised.len / 2); e.obj.add(hit);
+        }
+      }
       for (const d of R.doors) {
         const kind = d.stairs ? (d.stairs > 0 ? 'stairs_up' : 'stairs_down') : 'door', e = this.#station(kind, R.x + d.lx, R.z + d.lz);
         e.travel = typeof d.to === 'string' ? { room: d.to, from: R.id, say: d.say } : { out: d.to, say: d.say }; e.name = d.stairs ? 'Stairs' : 'Way out'; e.label = d.label; e.inside = R.id;
         e.obj.rotation.y = d.stairs ? 0 : Math.PI;
+        // The front wall is cut away for the camera, so a door standing there would show its plain back
+        // across the view. The way out is a lit doormat at the threshold instead.
+        if (!d.stairs) {
+          for (const c of e.obj.children) c.visible = false;
+          const mat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.04, 1.1), new THREE.MeshStandardMaterial({ color: 0x6a2a22, roughness: 0.95 }));
+          mat.position.set(0, 0.03, 0.2); e.obj.add(mat);
+          const edge = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 0.12), new THREE.MeshStandardMaterial({ color: 0xffc878, emissive: 0xffa040, emissiveIntensity: 0.8 }));
+          edge.position.set(0, 0.035, -0.32); e.obj.add(edge);
+        }
       }
     }
     for (const c of CAVE_MOUTHS) { const e = this.#station('cave_mouth', c.x, c.z); e.travel = c; e.name = c.inside ? 'Way out' : c.name; e.obj.rotation.y = c.inside ? Math.PI : 0; }
@@ -225,8 +242,9 @@ export class Entities {
 
   isReserved(x, z) { return this.reserved.some((a) => Math.abs(a.x - x) < a.r && Math.abs(a.z - z) < a.r && Math.hypot(a.x - x, a.z - z) < a.r); }
 
-  deplete(e) {
+  deplete(e, remote = false) {
     e.depleted = e.def.respawn;
+    if (!remote) this.g?.net?.nodeGone(e);
     if (e.wild) return this.#wildDeplete(e);
     if (e.obj.userData.full) e.obj.userData.full.visible = false;
     if (e.obj.userData.empty) e.obj.userData.empty.visible = true;
@@ -332,6 +350,9 @@ export class Entities {
   }
 
   #npc(e, dt, t) {
+    // Stand on the ground as drawn: at start-up the ground nearby may not be built yet, and on rough
+    // ground the first guess can leave someone floating, so check again now and then.
+    if (!e.def.inside && !e.goal && (e.snapT = (e.snapT || 0) - dt) < 0) { e.snapT = 1.5 + Math.random(); e.obj.position.y = this.g.standAt(e.x, e.z); }
     if (e.def.sit) { e.ch.state = 'sit'; e.ch.update(dt); return; }
     if (e.talking) { e.ch.state = 'talk'; e.ch.update(dt); return; }
     e.t -= dt;

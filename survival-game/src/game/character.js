@@ -390,7 +390,7 @@ export class Character {
   // Hang each worn slot's parts on their bones; a slot is only rebuilt when what is worn there changes.
   #wear(gear) {
     const [ub, ul] = this.#under(gear);
-    for (const slot of ['head', 'body', 'legs', 'hands', 'shield']) {
+    for (const slot of ['head', 'body', 'legs', 'hands', 'feet', 'shield']) {
       // armour over the close suit is fitted to the bare body; over loose clothes, to the clothes
       const body = this.fitBody + ((slot === 'legs' ? ul : slot === 'head' ? ub && !String(gear.head?.style).startsWith('robe:') : ub) ? '_bare' : '');
       const g = gear[slot], key = g?.style ? `${g.style}|${g.color}|${body}` : '';
@@ -440,7 +440,9 @@ export class Character {
       const tone = o === 'peasant' ? (part === 'legs' ? 3 : part === 'feet' ? 1 : 1) : (L.tone || 1);
       m.map = TEX[`${o}-${tone}.jpg`];
       if (o === 'peasant') { if (part === 'body' || part === 'arms') m.color.copy(soft(shirt, 0.12)).multiplyScalar(1.7); else if (part === 'legs') m.color.copy(soft(pants, 0.45)).multiplyScalar(1.1); else m.color.setHex(0xffffff); }
-      else m.color.copy(part === 'body' || part === 'hood' || part === 'arms' ? soft(shirt, 0.75) : _c.setHex(0xffffff));
+      else m.color.copy(part === 'body' || part === 'hood' || part === 'arms' ? soft(shirt, String(g.body?.style).startsWith('robe:') ? 0.2 : 0.75) : _c.setHex(0xffffff));
+      // boots take the colour of the boots worn
+      if (part === 'feet' && g.feet?.color != null) m.color.copy(soft(g.feet.color, 0.25)).multiplyScalar(1.4);
     }
   }
 
@@ -464,7 +466,7 @@ export class Character {
   // state: idle | walk | run | chop | mine | fish | cook | light | smith | smelt | craft | pick | attack | shoot | cast | talk | dead
   update(dt) {
     const hold = HOLD_OF(this.toolKind);
-    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, hold });
+    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, hold, hitN: this.hitN || 0 });
     this.strikePhase = this.anim.cyclePhase();
     // Big brutes stoop: the back rounds forward and the head lifts to look ahead.
     if (this.look.hunch) { const k = this.look.hunch; this.bones.spine.rotation.x += k * 0.6; this.bones.chest.rotation.x += k * 0.4; this.bones.neck.rotation.x -= k * 0.5; this.bones.head.rotation.x -= k * 0.35; }

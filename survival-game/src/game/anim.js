@@ -10,6 +10,8 @@
 //
 // A pose is { bone: [x, y, z], drop, fwd } where drop lowers the hips (metres) and fwd shifts them forward.
 
+import { clipPose, seqPose } from './clips.js';
+
 export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'upperArmL', 'foreArmL', 'handL', 'clavR', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 
 const TAU = Math.PI * 2;
@@ -82,7 +84,7 @@ function clip(dur, keys, { loop = true, base = {} } = {}) {
 // Stances shared by several clips.
 const RELAX = { upperArmL: [0.03, 0, -0.04], upperArmR: [0.02, 0, 0.04], foreArmL: [-0.16, 0, 0], foreArmR: [-0.2, 0, 0], handL: [0, 0, 0.08], handR: [0, 0, -0.08] };
 const WIDE = { thighL: [0.06, 0.12, 0.1], thighR: [-0.12, -0.15, -0.1], shinL: [0.15, 0, 0], shinR: [0.2, 0, 0], footL: [-0.04, 0, -0.08], footR: [-0.05, 0, 0.08], drop: 0.05 };
-const KNEEL = { thighL: [-1.45, 0.1, 0.06], shinL: [1.6, 0, 0], footL: [-0.15, 0, 0], thighR: [0.15, 0, -0.06], shinR: [2.3, 0, 0], footR: [0.95, 0, 0], drop: 0.43, fwd: -0.02 };
+const KNEEL = { thighL: [-1.45, 0.1, 0.06], shinL: [1.6, 0, 0], footL: [-0.15, 0, 0], thighR: [0.15, 0, -0.06], shinR: [1.62, 0, 0], footR: [0.35, 0, 0], drop: 0.45, fwd: -0.02 };
 // Seated on a stool: thighs level, shins down, hands resting on the knees.
 const SIT = { thighL: [-1.5, 0.1, 0.07], thighR: [-1.5, -0.1, -0.07], shinL: [1.48, 0, 0], shinR: [1.52, 0, 0], footL: [0.02, 0, 0], footR: [0.02, 0, 0], upperArmL: [-0.42, 0, -0.06], upperArmR: [-0.4, 0, 0.06], foreArmL: [-0.75, 0, 0], foreArmR: [-0.8, 0, 0], hips: [0, 0, 0], drop: 0.37, fwd: -0.04 };
 const CROUCH = { thighL: [-1.2, 0.15, 0.15], shinL: [1.9, 0, 0], footL: [-0.6, 0, 0], thighR: [-1.0, -0.15, -0.15], shinR: [1.8, 0, 0], footR: [-0.7, 0, 0], drop: 0.42, fwd: -0.08 };
@@ -231,10 +233,10 @@ const PUNCH = clip(0.9, [
 const BOW_STANCE = { thighL: [-0.15, 0.5, 0.12], shinL: [0.12, 0, 0], thighR: [0.12, 0.5, -0.12], shinR: [0.1, 0, 0], hips: [0, 0.9, 0], spine: [0.02, 0.35, 0], chest: [0, 0.3, 0], head: [0, -1.35, 0], neck: [0, -0.15, 0], drop: 0.04 };
 const SHOOT = clip(1.7, [
   [0, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [1.2, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }],
-  [0.2, { ...BOW_STANCE, upperArmL: [-1.1, 0, 0.8], foreArmL: [-0.5, 0, 0], handL: [1.45, 0, 0], upperArmR: [-2.6, 0, 0.6], foreArmR: [-1.8, 0, 0], handR: [-0.4, 0, 0] }, 'smooth'],
+  [0.2, { ...BOW_STANCE, upperArmL: [-1.1, 0, 0.8], foreArmL: [-0.5, 0, 0], handL: [1.45, 0, 0], upperArmR: [0.35, 0, 0.25], foreArmR: [-0.7, 0, 0], handR: [0.3, 0, 0] }, 'smooth'],
   [0.35, { ...BOW_STANCE, upperArmL: [-1.5, 0, 1.2], foreArmL: [-0.1, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.3, 0, -0.6], foreArmR: [-1.7, 0, 0] }, 'smooth'],
-  [0.65, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.45, 0, 1.25], foreArmR: [-2.35, 0, 0], chest: [-0.02, 0.38, 0] }, 'out'],
-  [0.72, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.4, 0, 1.6], foreArmR: [-1.3, 0, 0], chest: [-0.04, 0.4, 0] }, 'snap'],
+  [0.65, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [0, 0, -1.8], foreArmR: [-2.5, 0, 0], handR: [0, 0, 0], chest: [-0.02, 0.38, 0] }, 'out'],
+  [0.72, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [0.1, 0, -1.95], foreArmR: [-1.5, 0, 0], handR: [0.2, 0, 0], chest: [-0.04, 0.4, 0] }, 'snap'],
   [1, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [1.2, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }, 'smooth'],
 ]);
 
@@ -354,8 +356,12 @@ export class Animator {
   #target(s, ctx) {
     const t = this.t;
     switch (s) {
-      case 'walk': case 'run': return gaitPose(this.phase, s === 'run', Number.isFinite(ctx.speed) ? ctx.speed : s === 'run' ? 6.2 : 3.4);
-      case 'chop': return CHOP.at(t);
+      case 'walk': case 'run': {
+        // The jog clip, driven by stride so the feet keep pace with the ground.
+        if (s === 'run') { const p = clipPose('Jog_Fwd_Loop', (this.phase / TAU) * 0.93, true); if (p) return p; }
+        return gaitPose(this.phase, s === 'run', Number.isFinite(ctx.speed) ? ctx.speed : s === 'run' ? 6.2 : 3.4);
+      }
+      case 'chop': return clipPose('TreeChopping_Loop', t * (0.97 / 1.55), true) || CHOP.at(t);
       case 'mine': return MINE.at(t);
       case 'fish': {
         if (ctx.tool === 'net') return FISH_NET.at(t);
@@ -367,11 +373,19 @@ export class Animator {
       case 'smith': return SMITH.at(t);
       case 'smelt': return SMELT.at(t);
       case 'craft': return CRAFT.at(t);
-      case 'pick': return PICK.at(t);
-      case 'attack': return ctx.tool === 'unarmed' ? PUNCH.at(t) : ctx.tool === 'greatsword' ? GREAT.at(t * (ctx.attackSpeed || 1)) : SLASH.at(t * (ctx.attackSpeed || 1));
-      case 'shoot': return SHOOT.at(t);
-      case 'cast': return CAST.at(t);
-      case 'dead': return DIE.at(t);
+      case 'pick': return clipPose('Farm_Harvest', t, true) || PICK.at(t);
+      // Attacks play once per hit (the game restarts t on each hit) and then hold the ready pose.
+      case 'attack': {
+        // Each hit plays one strike and its recovery: alternate jab and cross with fists, a
+        // stepping cut with a blade or haft, a big committed swing with a greatsword.
+        const n = ctx.hitN || 0;
+        const seq = ctx.tool === 'unarmed' ? [n % 2 ? 'Punch_Cross' : 'Punch_Jab'] : ctx.tool === 'greatsword' ? ['Sword_Regular_C'] : ['Sword_Regular_A', 'Sword_Regular_A_Rec'];
+        const p = seqPose(seq, t); if (p) return p;
+        const C = ctx.tool === 'unarmed' ? PUNCH : ctx.tool === 'greatsword' ? GREAT : SLASH; return C.at(Math.min(t, C.dur - 1e-3));
+      }
+      case 'shoot': return SHOOT.at(Math.min(t, SHOOT.dur - 1e-3));
+      case 'cast': return seqPose(['Spell_Simple_Enter', 'Spell_Simple_Shoot', 'Spell_Simple_Exit'], t) || CAST.at(Math.min(t, CAST.dur - 1e-3));
+      case 'dead': return clipPose('Death01', t) || DIE.at(t);
       case 'talk': return add(idlePose(t, this.seed), TALK.at(t + this.seed));
       case 'sit': { const p = idlePose(t, this.seed); return { ...p, ...SIT, spine: [0.06 + p.spine[0], p.spine[1], 0], drop: SIT.drop }; }
       default: return idlePose(t, this.seed);

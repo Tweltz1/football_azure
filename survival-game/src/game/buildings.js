@@ -261,19 +261,67 @@ export function buildingModel(b) {
       shadowAll(g); return { group: g, w: 3, d: len, dock: true };
     }
     case 'fort': {
-      const g = new THREE.Group(); const S = 46;
-      for (const [x, z, w, d] of [[0, -S / 2, S, 2], [0, S / 2, S, 2], [-S / 2, 0, 2, S], [S / 2, 0, 2, S]]) {
-        const gap = (z === S / 2);
-        if (gap) { g.add(M(new THREE.BoxGeometry(S / 2 - 4, 7, 2), 0x3a3634, [-S / 4 - 2, 3.5, z])); g.add(M(new THREE.BoxGeometry(S / 2 - 4, 7, 2), 0x3a3634, [S / 4 + 2, 3.5, z])); }
-        else g.add(M(new THREE.BoxGeometry(w, 7, d), 0x3a3634, [x, 3.5, z]));
+      // A dark basalt fort: coursed stone curtain walls with a walkway lip and battlements,
+      // round corner towers with slate cones, and a timber gate between two buttresses.
+      const g = new THREE.Group(), S = 46;
+      const rnd = mulberry32(Math.round((b.x * 17 + b.z * 5) * 10) >>> 0);
+      const cols = [0x3e3a37, 0x36322f, 0x45403b, 0x3a3532];
+      const stone = (c) => mat(c, { rough: 0.95, kind: 'stone' });
+      const wallRun = (x0, z0, x1, z1) => {
+        const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0), run = new THREE.Group();
+        run.position.set(x0, 0, z0); run.rotation.y = ang;
+        // three courses of big blocks, each course staggered
+        for (let c = 0; c < 3; c++) {
+          let z = c % 2 ? -0.8 : 0;
+          while (z < len) {
+            const L = Math.min(2.2 + rnd() * 1.4, len - z); if (L < 0.3) break;
+            const m = new THREE.Mesh(lumpGeo(2.2 - c * 0.12, 2.35, L + 0.08), stone(cols[Math.floor(rnd() * 4)]));
+            m.position.set(0, c * 2.3 + 1.17, z + L / 2); run.add(m); z += L;
+          }
+        }
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, len), stone(0x2e2a28)); lip.position.set(0, 7.0, len / 2); run.add(lip);
+        for (let z = 0.7; z < len - 0.5; z += 1.8) { const mr = new THREE.Mesh(lumpGeo(0.7, 1.1, 1.0), stone(cols[Math.floor(rnd() * 4)])); mr.position.set(0.95, 7.7, z); run.add(mr); }
+        g.add(run);
+      };
+      const h = S / 2;
+      wallRun(-h, -h, h, -h); wallRun(-h, -h, -h, h); wallRun(h, -h, h, h);
+      wallRun(-h, h, -4.5, h); wallRun(4.5, h, h, h);
+      // gate: buttresses, a lintel and a heavy plank door standing open
+      for (const sx of [-4.5, 4.5]) { const bt = new THREE.Mesh(lumpGeo(2.4, 8.4, 2.8), stone(0x332f2c)); bt.position.set(sx, 4.2, h); g.add(bt); }
+      const lin = new THREE.Mesh(lumpGeo(11.4, 1.4, 2.6), stone(0x302c29)); lin.position.set(0, 8.2, h); g.add(lin);
+      const wood = surface('bark', 0x4a3626);
+      for (const sx of [-1, 1]) { const door = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.2, 0.3), wood); door.position.set(sx * 5.4, 3.1, h + 1.9); door.rotation.y = sx * 1.3; g.add(door); }
+      for (const [x, z] of [[-h, -h], [h, -h], [-h, h], [h, h]]) {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.5, 11, 12), stone(0x34302d)); t.position.set(x, 5.5, z); g.add(t);
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.1, 0.5, 12), stone(0x2a2624)); ring.position.set(x, 11.2, z); g.add(ring);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, mr = new THREE.Mesh(lumpGeo(0.9, 1.1, 0.9), stone(cols[i % 4])); mr.position.set(x + Math.cos(a) * 3.05, 12, z + Math.sin(a) * 3.05); mr.rotation.y = -a; g.add(mr); }
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.6, 4.2, 12), mat(0x2a2d33, { rough: 0.8 })); cone.position.set(x, 14.6, z); g.add(cone);
+        for (const yy of [4, 7.5]) { const slit = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.1, 0.2), mat(0x0c0a09)); const a = Math.atan2(-z, -x) + Math.PI; slit.position.set(x + Math.cos(a) * 3.2, yy, z + Math.sin(a) * 3.2); slit.rotation.y = -a + Math.PI / 2; g.add(slit); }
       }
-      for (const [x, z] of [[-S / 2, -S / 2], [S / 2, -S / 2], [-S / 2, S / 2], [S / 2, S / 2]]) g.add(M(new THREE.CylinderGeometry(3, 3.4, 11, 8), 0x2e2a28, [x, 5.5, z]));
       shadowAll(g); return { group: g, w: 0, d: 0, walls: S };
     }
     case 'ruin': {
-      const g = new THREE.Group();
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const h = 2 + (i * 37 % 5); g.add(M(new THREE.BoxGeometry(1.2, h, 1.2), b.name ? 0x2a2220 : 0xb07a4a, [Math.cos(a) * 9, h / 2, Math.sin(a) * 9])); }
-      g.add(M(new THREE.CylinderGeometry(4, 4.4, 0.6, 8), b.name ? 0x2a2220 : 0xb88a5a, [0, 0.3, 0]));
+      // A fallen ring of old stone: broken column drums, a stretch of wall still standing,
+      // toppled blocks and rubble. Named ruins are dark and fire-stained; the rest weathered sandstone.
+      const g = new THREE.Group(), dark = !!b.name;
+      const rnd = mulberry32(Math.round((b.x * 11 + b.z * 3) * 10) >>> 0);
+      const cols = dark ? [0x3a3330, 0x2f2a27, 0x433b36] : [0xb48a5c, 0xa47c52, 0xc09a6a];
+      const stone = (c) => mat(c, { rough: 0.97, kind: 'stone' });
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2, x = Math.cos(a) * 9, z = Math.sin(a) * 9, drums = 1 + Math.floor(rnd() * 4);
+        if (rnd() < 0.2) { // toppled: drums lying in a row
+          for (let k = 0; k < 3; k++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.0, 10), stone(cols[k % 3])); d.rotation.set(Math.PI / 2, 0, rnd() * 0.3); d.rotation.y = a + 1.3; d.position.set(x + Math.cos(a + 1.3) * k * 1.05, 0.5, z - Math.sin(a + 1.3) * k * 1.05); g.add(d); }
+          continue;
+        }
+        const base = new THREE.Mesh(lumpGeo(1.6, 0.5, 1.6), stone(cols[0])); base.position.set(x, 0.25, z); g.add(base);
+        for (let k = 0; k < drums; k++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.5 - k * 0.02, 0.52 - k * 0.02, 1.05, 10), stone(cols[(i + k) % 3])); d.position.set(x, 1.0 + k * 1.06, z); d.rotation.y = rnd() * 3; g.add(d); }
+        if (drums >= 3 && rnd() < 0.5) { const cap = new THREE.Mesh(lumpGeo(1.4, 0.45, 1.4), stone(cols[1])); cap.position.set(x, 0.75 + drums * 1.06, z); cap.rotation.z = 0.1; g.add(cap); }
+      }
+      // a standing piece of wall with a gap where a window was
+      let z = -3;
+      for (const [L, hh] of [[2.0, 3.6], [1.6, 2.4], [2.2, 4.2], [1.4, 1.8]]) { const m = new THREE.Mesh(lumpGeo(0.9, hh, L), stone(cols[Math.floor(rnd() * 3)])); m.position.set(-5.5, hh / 2, z + L / 2); g.add(m); z += L; }
+      for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(lumpGeo(0.4 + rnd() * 0.7, 0.25 + rnd() * 0.4, 0.4 + rnd() * 0.7), stone(cols[i % 3])); const a = rnd() * 6.28, d = 3 + rnd() * 8; r.position.set(Math.cos(a) * d, 0.15, Math.sin(a) * d); r.rotation.y = rnd() * 3; g.add(r); }
+      const floor = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.4, 0.5, 10), stone(dark ? 0x2a2522 : 0xb88a5a)); floor.position.y = 0.2; g.add(floor);
       shadowAll(g); return { group: g, w: 0, d: 0 };
     }
     case 'wall': {

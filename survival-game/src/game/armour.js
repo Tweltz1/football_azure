@@ -15,6 +15,7 @@ const LEATHER = lin(0x5a3a22), STRAP = lin(0x3e2814), MAIL = lin(0x7d8187), BRAS
 
 // plate, trim, cloth and which shapes each metal wears
 const STYLES = {
+  dragonscale: { plate: 0x2f6a3e, trim: 0xc9a24a, cloth: 0x1a2a1a, helm: 'great', lames: 4, shield: 'kite', full: true, ribs: true },
   bronze: { plate: 0xa86c32, trim: 0x8a5426, cloth: 0x7a2e24, helm: 'cap', lames: 1, shield: 'round' },
   iron: { plate: 0x8f9296, trim: 0x55585c, cloth: 0x3a4a5a, helm: 'kettle', lames: 2, shield: 'heater', mail: true },
   steel: { plate: 0x8c949c, trim: 0xc9a24a, cloth: 0x2a4a8a, helm: 'sallet', lames: 3, shield: 'heater', mail: true, full: true, plume: 0xa82a26 },
@@ -248,8 +249,8 @@ function shield(K, S, P, T) {
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const p = i * (cols + 1) + j, q = p + cols + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
   const face = new THREE.BufferGeometry(); face.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); face.setIndex(idx); face.computeVertexNormals();
   // the field: boards on the plain shields, enamel or dark plate on the rare ones
-  const wood = lin(0x6e4a2a), field = { bronze: wood, iron: lin(0x4e3a28), steel: lin(S.cloth), duskite: k(P, 0.5), emberite: lin(S.cloth), starmetal: lin(S.cloth) }[S.name];
-  const metalField = S.name === 'duskite' || S.name === 'emberite';
+  const wood = lin(0x6e4a2a), field = { bronze: wood, iron: lin(0x4e3a28), steel: lin(S.cloth), duskite: k(P, 0.5), emberite: lin(S.cloth), starmetal: lin(S.cloth), dragonscale: k(P, 0.62) }[S.name];
+  const metalField = S.name === 'duskite' || S.name === 'emberite' || S.name === 'dragonscale';
   parts[metalField ? 'metal' : 'soft'].push(both(paint(face, (p) => k(field, 0.86 + 0.28 * Math.abs(Math.sin(p.x * 46 + 0.6))))));
   // rim: a bead of metal round the whole edge
   const edge = [];
@@ -280,12 +281,20 @@ function shield(K, S, P, T) {
     // a gold flame
     parts.metal.push(on(flat([[0, -0.13], [0.085, -0.07], [0.105, 0.02], [0.07, 0.1], [0.082, 0.2], [0.03, 0.14], [0, 0.26], [-0.035, 0.13], [-0.082, 0.18], [-0.07, 0.08], [-0.105, 0.01], [-0.085, -0.07]].map(([x, y]) => [x, y + 0.04]), E)));
     parts.metal.push(on(flat([[0, -0.06], [0.04, -0.02], [0.035, 0.05], [0, 0.13], [-0.035, 0.05], [-0.04, -0.02]].map(([x, y]) => [x, y + 0.03]), k(P, 1.1), 0.002)));
+  } else if (S.name === 'dragonscale') {
+    // rows of overlapping scales, each a raised green plate with a darker edge
+    for (let y = 0.27; y > -0.3; y -= 0.055) for (let x = -0.2 + ((Math.round(y / 0.055) & 1) ? 0.03 : 0); x <= 0.2; x += 0.06) {
+      if (y > H / 2 - 0.02 || y < -H / 2 + 0.03 || Math.abs(x) > hw((H / 2 - y) / H) - 0.03) continue;
+      parts.metal.push(warp(ball([x, y, 0], [0.03, 0.034, 0.008], (p) => (p.y < y - 0.02 ? k(P, 0.6) : k(P, 1.2)), 6), (p) => { p.z += zAt(p.x, p.y) + 0.006; }));
+    }
   } else {
     // a gold eight-pointed star on white
     parts.metal.push(on(flat(ringOf(16, (an, i) => { const r = i % 2 ? 0.05 : i % 4 ? 0.105 : 0.16; return [Math.sin(an) * r, Math.cos(an) * r + 0.07]; }), E)), stud(0, 0.07, 0.016, k(E, 1.2)));
   }
   // faces out from the left forearm
-  const place = (g) => { g.rotateY(Math.PI / 2); g.translate(0.412, kind === 'kite' ? 0.84 : 0.87, 0.015); return g; };
+  // a kite is turned on the arm so its point hangs down when the shield is raised across the body
+  const KITE_TURN = (typeof window !== 'undefined' && window.__KITE) ?? 1.35;
+  const place = (g) => { if (kind === 'kite') g.rotateZ(KITE_TURN); g.rotateY(Math.PI / 2); g.translate(0.412, kind === 'kite' ? 0.84 : 0.87, 0.015); return g; };
   K.M('foreArmL', parts.metal.map(place)); K.F('foreArmL', 0, parts.soft.map(place));
 }
 
@@ -328,6 +337,15 @@ function hide(K, slot, set, C) {
       const b = s > 0 ? 'foreArmL' : 'foreArmR', x = s * 0.26;
       K.F(b, fx, tube([fa(s, 1.0, 0.052), fa(s, 0.975, 0.049), fa(s, 0.92, 0.046), fa(s, 0.872, 0.042), fa(s, 0.858, 0.045)], (p) => (p.y > 0.985 || p.y < 0.872 ? glow : C), { seg: 10, sub: 2 }));
       K.F(b, 0, [0, 1, 2].map((i) => { const c = fa(s, 0.955 - i * 0.03, 0); return box(0.004, 0.005, 0.028, [c[0] + s * (0.049 - i * 0.002), c[1], c[2]], light, [0.5 * (i % 2 ? 1 : -1), 0, 0]); }));
+      // the glove itself over the back of the hand and the fingers
+      K.F(b, 0, tube([fa(s, 0.865, 0.034, 0.046), fa(s, 0.83, 0.03, 0.05), fa(s, 0.79, 0.027, 0.048), fa(s, 0.75, 0.024, 0.042), fa(s, 0.725, 0.016, 0.026)], (p) => (p.y > 0.85 ? dark : C), { seg: 10, sub: 2 }));
+    }
+  } else if (slot === 'feet') {
+    // boots: a shaft up the shin and leather over the foot
+    for (const s of [-1, 1]) {
+      const x = s * 0.1, sh = s > 0 ? 'shinL' : 'shinR', ft = s > 0 ? 'footL' : 'footR';
+      K.F(sh, fx, tube([[x, 0.34, 0.0, 0.056, 0.06], [x, 0.29, 0.0, 0.052, 0.058], [x, 0.18, 0.0, 0.05, 0.056], [x, 0.11, 0.004, 0.052, 0.06]], (p) => (p.y > 0.325 ? k(C, 0.45) : k(C, 0.7)), { seg: 12, sub: 2 }));
+      K.F(sh, fx, ball([x, 0.06, 0.06], [0.046, 0.05, 0.11], (p) => (p.y < 0.02 ? k(C, 0.35) : k(C, 0.7)), 12));
     }
   }
 }
@@ -344,6 +362,16 @@ function robe(K, slot, set, C) {
     K.F('chest', 0, tube([[0, 1.345, z, 0.208, 0.158], [0, 1.375, z, 0.2, 0.152], [0, 1.41, z, 0.176, 0.138], [0, 1.445, z, 0.124, 0.114], [0, 1.47, z, 0.1, 0.102], [0, 1.495, z - 0.004, 0.097, 0.101]], (p) => (p.y < 1.36 || p.y > 1.478 ? T : C), { seg: 20, up: [0, 0, -1], sub: 3 }));
     K.F('hips', 0, shellC(0, z, [[1.02, 0.2, 0.167], [0.95, 0.207, 0.173]], 0, Math.PI, 20, T), warp(box(0.07, 0.3, 0.008, [0.06, 0.82, z + 0.176], (p) => (p.y < 0.7 ? k(T, 0.8) : T)), (p) => { p.z += (0.97 - p.y) * 0.06; }));
     K.M('chest', ball([0, 1.4, z + 0.132], [0.022, 0.022, 0.012], BRASS, 8));
+    // the robe's body falls from the chest to the hips and flares a little below the sash
+    K.F('chest', 0, tube([[0, 1.36, z, 0.2, 0.152], [0, 1.25, z, 0.206, 0.166], [0, 1.1, z, 0.198, 0.16]], C, { seg: 22, up: [0, 0, -1], sub: 2 }));
+    K.F('hips', 0, tube([[0, 1.12, z, 0.198, 0.16], [0, 0.99, z, 0.205, 0.17], [0, 0.88, z, 0.218, 0.182], [0, 0.8, z, 0.226, 0.19]], (p) => (p.y < 0.81 ? k(C, 0.85) : C), { seg: 22, up: [0, 0, -1], sub: 2 }));
+  } else if (slot === 'legs') {
+    // the skirt of the robe, falling to the ankles in a panel round each leg so it moves when you walk
+    for (const s of [-1, 1]) {
+      const x = s * 0.1, th = s > 0 ? 'thighL' : 'thighR', sh = s > 0 ? 'shinL' : 'shinR';
+      K.F(th, 0, tube([[x, 0.86, -0.004, 0.11, 0.128], [x, 0.72, -0.004, 0.112, 0.13], [x, 0.55, 0, 0.11, 0.128]], C, { seg: 14, sub: 2 }));
+      K.F(sh, 0, tube([[x, 0.57, 0, 0.11, 0.128], [x, 0.36, 0.004, 0.116, 0.134], [x, 0.15, 0.01, 0.124, 0.142], [x, 0.13, 0.01, 0.124, 0.142]], (p) => (p.y < 0.17 ? T : C), { seg: 14, sub: 2 }));
+    }
   }
 }
 

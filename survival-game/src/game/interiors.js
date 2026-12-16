@@ -64,12 +64,12 @@ function shell(K, R, { H = 3.6, stone = false } = {}) {
     // flagstones
     const F = P.flags || [0x7e7a72, 0x878378, 0x747068];
     for (let i = 0; i < W / 1.5; i++) for (let j = 0; j < D / 1.5; j++) K.box(1.46, 0.08, 1.46, F[(i * 7 + j * 3 + ((i * j) % 2)) % 3], [-W / 2 + 0.75 + i * 1.5, -0.01, -D / 2 + 0.75 + j * 1.5], { kind: 'stone' });
-    K.box(W, 0.06, D, P.base ?? 0x4a4640, [0, -0.04, 0]);
+    K.box(W, 0.06, D, P.base ?? 0x4a4640, [0, -0.005, 0]);   // above the ground underneath, so no grass shows in the joints
   } else {
     // floorboards of uneven shades, running across the room
     const F = P.floor || [0x74532f, 0x6a4a2a, 0x7c5a34, 0x664626];
     for (let j = 0; j < D / 0.42; j++) K.box(W, 0.08, 0.4, F[Math.floor(rnd() * 4)], [0, -0.01, -D / 2 + 0.21 + j * 0.42]);
-    K.box(W, 0.06, D, 0x553a20, [0, -0.04, 0]);
+    K.box(W, 0.06, D, 0x553a20, [0, -0.005, 0]);
   }
   const low = P.low ?? (stone ? STONE_D : DARK), high = P.high ?? (stone ? STONE : PLASTER), lowH = stone ? 0.5 : 1.15;
   const band = P.band ?? (stone ? 0x55524a : WOOD), top = P.band ?? (stone ? 0x55524a : DARK), pier = P.post ?? P.pier ?? (stone ? 0x77736a : DARK), line = P.line ?? 0x6e6a62;
@@ -125,6 +125,9 @@ function sack(K, x, z, c = 0xb8a070, y = 0) { K.ball(0.3, c, [x, y + 0.26, z], u
 function rug(K, x, z, w, d, c = RED, edge = BRASS) { K.box(w, 0.025, d, c, [x, 0.04, z]); K.box(w - 0.3, 0.027, d - 0.3, edge, [x, 0.041, z]); K.box(w - 0.5, 0.029, d - 0.5, c, [x, 0.042, z]); }
 function candle(K, x, y, z) { K.cyl(0.02, 0.022, 0.14, CREAM, [x, y + 0.07, z], undefined, 5); K.ball(0.028, 0xffc860, [x, y + 0.165, z], FIRE, [0.7, 1.4, 0.7]); }
 function chandelier(K, x, y, z, r = 0.8, H = 3.6) {
+  // The rooms have no ceiling and the camera looks down from above it, so anything hung from the
+  // ceiling hangs right across the view. Rooms are lit by their fires, lamps and the room light instead.
+  if (!K.hangLights) return;
   K.add(new THREE.TorusGeometry(r, 0.035, 5, 16), mat(IRON, METAL), [x, y, z], [Math.PI / 2, 0, 0]);
   K.cyl(0.012, 0.012, H - y, IRON, [x, y + (H - y) / 2, z], METAL, 4);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; candle(K, x + Math.cos(a) * r, y, z + Math.sin(a) * r); K.cyl(0.008, 0.008, 0.9, IRON, [x + Math.cos(a) * r * 0.5, y + 0.4, z + Math.sin(a) * r * 0.5], METAL, 3, [Math.sin(a) * 0.72, 0, -Math.cos(a) * 0.72]); }

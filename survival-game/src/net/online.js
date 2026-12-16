@@ -4,6 +4,7 @@ import { cleanChat } from './chatfilter.js';
 import { Character } from '../game/character.js';
 import { heldModel, WALK, RUN } from '../game/game.js';
 import { item } from '../data/items.js';
+import { SHOPS } from '../data/world.js';
 
 // Online play: worlds, other players, chat, friends and trading.
 //
@@ -145,15 +146,104 @@ export class Online {
     ch.on('at', (m) => this.onAt(m));
     ch.on('say', (m) => this.onSay(m));
     ch.on('tr', (m) => this.onTrade(m));
+    ch.on('nd', (m) => this.onNode(m));
+    ch.on('mh', (m) => this.onMonster(m));
+    ch.on('hi', (m) => this.onHi(m));
+    ch.on('st', (m) => this.onState(m));
+    ch.on('sk', (m) => { const shop = SHOPS[m.s]; if (shop && m.k !== this.key) this.game.setStockOf(shop, m.i, m.n, true); });
     this.ch = ch;
+    this.freshWorld();
     try { await ch.open(this.me()); }
     catch (e) { this.status = 'offline'; this.world = 0; this.ch = null; this.ui.onlineChanged?.(); throw e; }
     this.status = 'on';
     localStorage.setItem('hr-world', String(w));
     this.lobby?.track({ name: this.name, world: w });
     this.sent.path = null; this.sent.beat = BEAT; // say where you are straight away
+    // Ask someone already here how the world stands: felled trees, empty rocks, hurt or dead monsters.
+    setTimeout(() => this.ch?.send('hi', { k: this.key }), this.local ? 200 : 900);
     this.ui.message(first ? `You're playing online in world ${w}.` : `You moved to world ${w}.`, 'good');
     this.ui.onlineChanged?.();
+  }
+
+  // ----- The shared world -----
+  // Everyone in a world sees the same felled trees, emptied rocks and fishing spots, and the same
+  // monsters: hurt them together, and a kill or respawn happens for everyone. Times travel as
+  // "seconds left", so phones with different clocks still agree.
+  nodeKey(e) { return `${Math.round(e.x * 10)},${Math.round(e.z * 10)}`; }
+  monKey(m) { return `${m.id}@${Math.round(m.home.x)},${Math.round(m.home.z)}`; }
+  freshWorld() {
+    // A new world starts as it stands for the people in it, so clear what this phone remembers.
+    const E = this.game.entities;
+    for (const e of E.list) if (e.kind === 'node' && e.depleted > 0) e.depleted = 1e-3;
+    if (E.wild) for (const e of E.wild.values()) if (e.depleted > 0) e.depleted = 1e-3;
+    for (const m of E.monsters) { if (m.dead > 0) m.dead = 1e-3; else m.hp = m.def.hp; m.foe = null; }
+    this.game.stock = null;
+  }
+  stockChanged(s, i, n) { if (this.ch && this.status === 'on') this.ch.send('sk', { k: this.key, s, i, n }); }
+  // You emptied a node: tell the world.
+  nodeGone(e) {
+    if (!this.ch || this.status !== 'on') return;
+    this.ch.send('nd', { k: this.key, x: r1(e.x), z: r1(e.z), t: Math.round(e.depleted) });
+  }
+  #findNode(x, z) {
+    const E = this.game.entities, key = `${Math.round(x * 10)},${Math.round(z * 10)}`;
+    const e = E.list.find((o) => o.kind === 'node' && Math.abs(o.x - x) < 0.3 && Math.abs(o.z - z) < 0.3) || E.wild?.get(key);
+    if (e) return e;
+    // A forest tree nobody has tapped on this phone yet: find it among the trees loaded nearby.
+    for (const c of this.game.streamer?.chunks?.values() || []) for (const f of c.flora || []) {
+      const i = f.list?.findIndex((t) => Math.abs(t[0] - x) < 0.15 && Math.abs(t[2] - z) < 0.15);
+      if (i >= 0 && this.game.wildKind?.(f)) { const [res, name] = this.game.wildKind(f); return E.wildTree(f, i, res, f.list[i][0], f.list[i][1], f.list[i][2], name); }
+    }
+    return null;
+  }
+  onNode(m) {
+    const e = this.#findNode(m.x, m.z); if (!e) return;
+    if (e.depleted > 0) { e.depleted = Math.max(e.depleted, m.t); return; }
+    this.game.entities.deplete(e, true); e.depleted = m.t;
+    // Someone else took the last of it from under you.
+    if (this.game.activity?.ent === e) this.game.stopAll?.();
+  }
+  // You hit a monster (or finished it).
+  monsterHit(m) {
+    if (!this.ch || this.status !== 'on') return;
+    this.ch.send('mh', { k: this.key, m: this.monKey(m), hp: Math.max(0, m.hp), x: r1(this.game.pos.x), z: r1(this.game.pos.z), mx: r1(m.x), mz: r1(m.z) });
+  }
+  #findMonster(key) { return this.game.entities.monsters.find((o) => this.monKey(o) === key); }
+  onMonster(d) {
+    const m = this.#findMonster(d.m); if (!m || m.dead) return;
+    m.hp = Math.min(m.hp, d.hp);
+    if (Math.hypot(m.x - d.mx, m.z - d.mz) > 3) { m.x = d.mx; m.z = d.mz; }
+    const o = this.others.get(d.k);
+    if (m.hp <= 0) { m.dead = m.def.respawn; m.state = 'dead'; m.target = null; m.foe = null; if (this.game.combat?.m === m) { this.game.combat = null; this.game.me.state = 'idle'; this.ui.message(`${o?.name || 'Someone'} finished the ${m.def.name.toLowerCase()}.`); } return; }
+    // It turns on whoever hit it (unless it is already after you).
+    if (o && m.target !== this.game) m.foe = { k: d.k, until: performance.now() + 8000 };
+  }
+  // Where a monster's remote foe stands, if it still has one.
+  foeOf(m) {
+    if (!m.foe) return null;
+    const o = this.others.get(m.foe.k);
+    if (!o || performance.now() > m.foe.until) { m.foe = null; return null; }
+    return o.ch.root.position;
+  }
+  onHi(d) {
+    if (d.k === this.key || !this.ch) return;
+    // The longest-standing player answers (lowest key among those already here), so the newcomer gets one reply.
+    const here = [this.key, ...this.others.keys()].filter((k) => k !== d.k).sort();
+    if (here[0] !== this.key) return;
+    const E = this.game.entities, n = [], mo = [];
+    for (const e of E.list) if (e.kind === 'node' && e.depleted > 1) n.push([r1(e.x), r1(e.z), Math.round(e.depleted)]);
+    if (E.wild) for (const e of E.wild.values()) if (e.depleted > 1) n.push([r1(e.x), r1(e.z), Math.round(e.depleted)]);
+    for (const m of E.monsters) if (m.dead > 1) mo.push([this.monKey(m), 0, Math.round(m.dead)]); else if (m.hp < m.def.hp) mo.push([this.monKey(m), m.hp, 0]);
+    this.ch.send('st', { k: this.key, to: d.k, n: n.slice(0, 400), m: mo.slice(0, 300), stock: this.game.stockState?.() || null });
+  }
+  onState(d) {
+    if (d.to !== this.key) return;
+    for (const [x, z, t] of d.n || []) this.onNode({ x, z, t });
+    for (const [key, hp, dead] of d.m || []) {
+      const m = this.#findMonster(key); if (!m) continue;
+      if (dead) { m.dead = dead; m.state = 'dead'; m.hp = 0; m.obj.visible = false; } else m.hp = Math.min(m.hp, hp);
+    }
+    if (d.stock) this.game.setStock?.(d.stock);
   }
 
   // Your look, gear or held tool changed: tell the world (at most once a second).
