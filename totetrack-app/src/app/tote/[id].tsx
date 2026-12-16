@@ -331,11 +331,22 @@ export default function ToteDetail() {
           <View style={{ alignItems: 'center' }}>
             <Text style={[styles.emptyItems, { color: t.textMuted }]}>
               {ToteNative
-                ? 'No items yet. Type above, or tap Snap to take a photo of the open tote and pick from what your iPhone sees.'
+                ? tote.insidePhotos?.length
+                  ? 'No items yet, so search can\'t find this tote. Let your iPhone name what\'s in your photo, then pick what to add.'
+                  : 'No items yet. Type above, or tap Snap to take a photo of the open tote and pick from what your iPhone sees.'
                 : 'No items yet. Type above and hit return to add things quickly.'}
             </Text>
+            {ToteNative && tote.insidePhotos?.length ? (
+              // Photos but no items: search has nothing to find. Let Snap name what's in the newest photo.
+              <Button
+                title="Name what's in your photo"
+                icon="sparkles"
+                onPress={() => router.push(`/tote/snap?id=${tote.id}&photo=${encodeURIComponent(tote.insidePhotos![0])}`)}
+                style={{ marginTop: 14, alignSelf: 'stretch' }}
+              />
+            ) : null}
             {ToteNative ? (
-              <Button title="Snap a photo of what's inside" icon="camera" variant="secondary" onPress={() => router.push(`/tote/snap?id=${tote.id}`)} style={{ marginTop: 14, alignSelf: 'stretch' }} />
+              <Button title="Snap a photo of what's inside" icon="camera" variant="secondary" onPress={() => router.push(`/tote/snap?id=${tote.id}`)} style={{ marginTop: 10, alignSelf: 'stretch' }} />
             ) : null}
           </View>
         ) : (

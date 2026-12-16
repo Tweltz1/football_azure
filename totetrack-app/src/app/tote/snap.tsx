@@ -12,6 +12,7 @@ import { usePro } from '../../lib/pro';
 import { suggestionsFrom } from '../../lib/snap';
 import { forgetLooks, loadLooks, matchLooks, rememberLooks } from '../../lib/snapLooks';
 import { applyMemory, forgetSnapMemory, type LearnedSuggestion, learnedCount, loadSnapMemory, rememberSnap, type SnapMemory } from '../../lib/snapMemory';
+import { photoUri } from '../../lib/photos';
 import { useTotes } from '../../lib/store';
 import { radius, useTheme } from '../../lib/theme';
 
@@ -20,7 +21,8 @@ type Suggestion = LearnedSuggestion & { on: boolean };
 const section = (s: Suggestion) => (s.from === 'text' ? 'text' : 'photo');
 
 export default function Snap() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // photo: the file name of one of the tote's inside photos to name instead of taking a new one.
+  const { id, photo: savedPhoto } = useLocalSearchParams<{ id: string; photo?: string }>();
   const t = useTheme();
   const store = useTotes();
   const tote = store.getTote(id);
@@ -37,22 +39,9 @@ export default function Snap() {
     loadSnapMemory().then(setMemory);
   }, []);
 
-  const take = useCallback(async (camera: boolean) => {
+  /** Reads one photo and lists what's in it (a new snap, or a photo already saved inside the tote). */
+  const analyze = useCallback(async (uri: string) => {
     if (!pro.canSnap) return setNeedPro(true);
-    if (camera) {
-      if (!cameraReady()) return noCameraAlert();
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access in Settings to snap your tote.');
-    }
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
-    let res: ImagePicker.ImagePickerResult;
-    try {
-      res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-    } catch (e) {
-      return Alert.alert(camera ? "Couldn't open the camera" : "Couldn't open your photos", e instanceof Error ? e.message : String(e));
-    }
-    if (res.canceled || !res.assets?.[0]) return;
-    const uri = res.assets[0].uri;
     setPhoto(uri);
     setSuggestions(null);
     setShowSkipped(false);
@@ -79,9 +68,33 @@ export default function Snap() {
     }
   }, [tote, pro]);
 
-  // Open the camera straight away.
+  const take = useCallback(async (camera: boolean) => {
+    if (!pro.canSnap) return setNeedPro(true);
+    if (camera) {
+      if (!cameraReady()) return noCameraAlert();
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access in Settings to snap your tote.');
+    }
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
+    let res: ImagePicker.ImagePickerResult;
+    try {
+      res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    } catch (e) {
+      return Alert.alert(camera ? "Couldn't open the camera" : "Couldn't open your photos", e instanceof Error ? e.message : String(e));
+    }
+    if (res.canceled || !res.assets?.[0]) return;
+    await analyze(res.assets[0].uri);
+  }, [pro, analyze]);
+
+  // Open the camera straight away, or read the saved photo this was opened for.
   useEffect(() => {
-    if (!ToteNative || !tote || !cameraReady()) return;
+    if (!ToteNative || !tote) return;
+    const saved = savedPhoto && tote.insidePhotos?.includes(savedPhoto) ? photoUri(savedPhoto) : undefined;
+    if (saved) {
+      const timer = setTimeout(() => analyze(saved), 0);
+      return () => clearTimeout(timer);
+    }
+    if (!cameraReady()) return;
     const timer = setTimeout(() => take(true), 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
