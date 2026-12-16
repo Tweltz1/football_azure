@@ -107,6 +107,7 @@ struct AppUpdateModifier: ViewModifier {
                 if let f = await AppUpdate.check(), !Task.isCancelled {
                     found = f
                     show = true
+                    LovingPrompt.shared.updateShowing = true
                 }
             }
             .alert(found?.kind == .required ? "Update Required" : "Update Available", isPresented: $show, presenting: found) { f in

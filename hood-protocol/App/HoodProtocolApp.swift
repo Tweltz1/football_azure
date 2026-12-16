@@ -3,10 +3,15 @@ import RogueEngine
 
 @main
 struct HoodProtocolApp: App {
+    @Environment(\.scenePhase) private var phase
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
+        }
+        .onChange(of: phase) { _, now in
+            LovingPrompt.shared.phase(now)
         }
     }
 }
@@ -33,6 +38,7 @@ struct RootView: View {
             } else {
                 HomeView { table = $0 }
                     .modifier(AppUpdateModifier())
+                    .modifier(LovingPromptModifier())
             }
         }
         .tint(Theme.accent)
