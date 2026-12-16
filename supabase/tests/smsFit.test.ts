@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gsmText, smsSegments, fitOne } from '../functions/_shared/smsFit.ts';
+import { gsmText, smsSegments, fitOne, branded } from '../functions/_shared/smsFit.ts';
 import { fillTemplate } from '../functions/_shared/shop.ts';
 import { SAY } from '../functions/_shared/shopGrow.ts';
 
@@ -46,6 +46,12 @@ test('walk-around, walk-through, booking and review texts fit one segment', () =
     const car = '2019 Chevrolet Silverado 2500HD';
     for (const t of [say.walkaround(shop, car, LINK + TOKEN), say.walk(shop, 'after', car, 14, 3, 2, LINK + TOKEN),
       say.booked('Christopher', shop, 'Tue, Nov 12 at 8:30 AM', LINK + TOKEN), say.review('Christopher', shop, 'https://g.page/r/CdA1b2C3d4E5f6g7/review')])
-      assert.equal(smsSegments(gsmText(t)), 1, `${t.length}: ${t}`);
+      assert.equal(smsSegments(branded(gsmText(t))), 1, `${t.length}: ${t}`);
   }
+});
+
+test('every text starts with the Talk Shops name once', () => {
+  assert.equal(branded('Ridgeline has your Civic.'), 'Talk Shops: Ridgeline has your Civic.');
+  assert.equal(branded('Talk Shops: your code is 123456.'), 'Talk Shops: your code is 123456.');
+  assert.equal(branded('Talk Shops demo: your estimate is ready.'), 'Talk Shops demo: your estimate is ready.');
 });
