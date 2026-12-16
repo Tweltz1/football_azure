@@ -203,6 +203,7 @@ const PICK = clip(1.8, [
 
 // Melee with a one-handed blade: guard, wind back, diagonal slash across, recover to guard.
 const GUARD = { thighL: [-0.3, 0.15, 0.1], shinL: [0.3, 0, 0], footL: [0.05, 0, 0], thighR: [0.2, -0.2, -0.1], shinR: [0.25, 0, 0], footR: [-0.1, 0, 0], drop: 0.07, hips: [0, -0.2, 0], spine: [0.08, 0.1, 0], chest: [0.06, 0.15, 0], head: [0.05, -0.05, 0], upperArmR: [-0.6, 0, -0.1], foreArmR: [-1.0, 0, 0], handR: [0.5, 0, 0], upperArmL: [-0.3, 0, 0.18], foreArmL: [-1.7, 0, 0], handL: [0.2, 0, 0] }; // free hand up by the chest, not reaching out
+const GUARD_FULL = { ...GUARD, drop: GUARD.drop || 0, fwd: GUARD.fwd || 0 };
 const SLASH = clip(1.1, [
   [0, GUARD],
   [0.38, { ...GUARD, spine: [-0.02, -0.25, 0], chest: [-0.06, -0.4, 0.05], head: [0.05, 0.4, 0], upperArmR: [-2.0, 0, 0.6], foreArmR: [-0.9, 0, 0], handR: [0.2, 0, 0], drop: 0.05 }, 'smooth'],
@@ -379,8 +380,15 @@ export class Animator {
         // Each hit plays one strike and its recovery: alternate jab and cross with fists, a
         // stepping cut with a blade or haft, a big committed swing with a greatsword.
         const n = ctx.hitN || 0;
-        const seq = ctx.tool === 'unarmed' ? [n % 2 ? 'Punch_Cross' : 'Punch_Jab'] : ctx.tool === 'greatsword' ? ['Sword_Regular_C'] : ['Sword_Regular_A', 'Sword_Regular_A_Rec'];
-        const p = seqPose(seq, t); if (p) return p;
+        if (ctx.tool === 'unarmed') { const p = clipPose(n % 2 ? 'Punch_Cross' : 'Punch_Jab', t); if (p) return p; }
+        else {
+          // The clips' own recovery rolls the wrist until the blade points back through the hip,
+          // so only the strike and the start of the recovery are used, then ease back to guard.
+          const cut = ctx.tool === 'greatsword' ? 1.0 : 0.6, ease = 0.25;
+          const at = (x) => ctx.tool === 'greatsword' ? clipPose('Sword_Heavy_Combo', x) : clipPose('Sword_Regular_A', x * (0.43 / 0.6));
+          const p = at(Math.min(t, cut));
+          if (p) return t <= cut ? p : mix(p, GUARD_FULL, smooth(Math.min(1, (t - cut) / ease)));
+        }
         const C = ctx.tool === 'unarmed' ? PUNCH : ctx.tool === 'greatsword' ? GREAT : SLASH; return C.at(Math.min(t, C.dur - 1e-3));
       }
       case 'shoot': return SHOOT.at(Math.min(t, SHOOT.dur - 1e-3));
@@ -413,6 +421,10 @@ export class Animator {
     // Stances: a shield is carried up across the body on the bent left arm, a blade held ready rather than dangling.
     if (ctx.shield && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     if (ctx.hold && HOLD_STATES[state]) { const k = HOLD_STATES[state], S = STANCE[ctx.hold]; pose = { ...pose }; for (const b of Object.keys(S)) { const a0 = get(pose, b), s0 = S[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
+    // Chopping: the clip's wrists roll the axe head round behind; keep both fists square on the haft.
+    if (state === 'chop') { pose = { ...pose }; pose.handR = [0, 0, 0]; pose.handL = [0, 0, 0]; }
+    // Casting with a staff: the spell hand gestures, the staff hand keeps the staff upright.
+    if (state === 'cast' && ctx.hold === 'staff') { pose = { ...pose }; for (const b of ['clavR', 'upperArmR', 'foreArmR', 'handR']) pose[b] = STANCE.staff[b] || [0, 0, 0]; }
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + dt / this.fadeDur);
       pose = mix(this.from, pose, smooth(this.fade));
