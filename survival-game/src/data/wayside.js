@@ -3,7 +3,7 @@
 // the roads, peddlers, carriage posts, herds, packs of monsters, resource
 // patches and landmarks, plus creatures and resources scattered through the wilds.
 
-import { KEEPS, ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad } from '../world/heightfield.js';
+import { KEEPS, ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad, islandN } from '../world/heightfield.js';
 import { mulberry32 } from '../world/noise.js';
 import { TOWN_FOLK, townAt } from './towns.js';
 import { FRONTIER_LAND, FRONTIER_RUMOURS } from './frontier.js';
@@ -50,7 +50,7 @@ const QUIET = [[550, -175, 75], [925, -455, 80], ...KEEPS.map((k) => [k.x, k.z, 
 const nearTown = (x, z, r) => TOWN_AT.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < r) || QUIET.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < Math.min(r, tr));
 function ok(x, z) {
   if (height(x, z) < 1.4 || slope(x, z) > 0.13) return false;
-  if (seaBlend(x, z) > 0 || caveAt(x, z) || z > 2650) return false;
+  if (seaBlend(x, z) > 0 || caveAt(x, z) || z > 2650 || islandN(x, z) > 0.88) return false;
   if (lakeR(x, z) < 1.08) return false;
   return true;
 }
@@ -199,7 +199,7 @@ export function buildWayside(MONSTERS, taken = []) {
 
   // The wilds: something to find every couple of hundred paces off the roads, and often a second
   // thing close by, so open country always has something on the horizon worth walking to.
-  const STEP = 220;
+  const STEP = 180; // closer together, so there is always something over the next rise
   const CAMPS = {
     hunter: { trade: 'the hunter', props: ['logpile', 'bones'], tent: 0x7a6a4a, life: 'animals', say: ['Deer come down to the grass at dusk. Sit still and they walk right past.', 'I dry the meat on that rack. Do not touch the rack.'] },
     woodcutter: { trade: 'the woodcutter', props: ['logpile', 'logpile'], tent: 0x6a7a5a, life: 'trees', say: ['I fell a tree a day and plant two. The forest is winning.', 'Mind your feet. The axe is sharper than it looks, and it looks sharp.'] },
@@ -208,9 +208,9 @@ export function buildWayside(MONSTERS, taken = []) {
   };
   const ROCKS = { mirrormere: ['copper', 'tin'], harlow: ['iron', 'copper'], saltreach: ['iron', 'coal'], cragholt: ['iron', 'coal', 'silver'], mirefen: ['iron'], redrock: ['gold', 'iron', 'duskite'], ashen: ['coal', 'obsidian'] };
   const TREES = { mirrormere: ['pine', 'oak'], harlow: ['oak', 'maple'], saltreach: ['pine', 'maple'], cragholt: ['pine'], mirefen: ['willow'], redrock: ['pine'], ashen: ['emberbark'] };
-  for (let gz = -3300; gz <= 2600; gz += STEP) for (let gx = -3300; gx <= 3300; gx += STEP) {
+  for (let gz = -3700; gz <= 2600; gz += STEP) for (let gx = -3800; gx <= 3800; gx += STEP) {
     const x0 = gx + (r() - 0.5) * STEP * 0.7, z0 = gz + (r() - 0.5) * STEP * 0.7, roll = r(), roll2 = r(), roll3 = r();
-    if (nearTown(x0, z0, 170) || roadDist(x0, z0) < 90) continue;
+    if (nearTown(x0, z0, 170) || roadDist(x0, z0) < 55) continue;
     const c = settle(x0, z0, 70); if (!c) continue;
     const reg = nearestRegion(c[0], c[1]), land = LAND[reg] || WILD;
     if (roll < 0.26) out.spawns.push({ m: pick(land.animals), x: c[0], z: c[1], n: 4 + Math.floor(roll2 * 3), r: 40 });

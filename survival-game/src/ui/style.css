@@ -31,6 +31,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 .log { position: absolute; left: calc(10px + var(--safe-l)); bottom: calc(62px + var(--safe-b)); max-width: min(440px, 60vw); pointer-events: none; transition: opacity 1.2s; }
 .log.fade { opacity: 0.35; }
 .line { font-size: 13.5px; text-shadow: 0 1px 3px rgba(0,0,0,0.9); padding: 1px 0; }
+/* A soft dark backing so the log reads over sand and snow. */
+.log { background: rgba(10, 12, 14, 0.32); border-radius: 8px; padding: 4px 8px; }
+.log:empty { display: none; }
 .line.good { color: var(--good); } .line.quest { color: var(--accent); }
 .xp-layer { position: absolute; right: calc(170px + var(--safe-r)); top: calc(24px + var(--safe-t)); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
 .xp { font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); animation: xpup 1.8s ease-out forwards; }
@@ -41,7 +44,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1418; tou
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, 8px) scale(0.96); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 .splats { position: fixed; inset: 0; pointer-events: none; }
 .splat { position: absolute; left: 0; top: 0; min-width: 26px; height: 26px; border-radius: 13px; padding: 0 6px; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
-.splat.hit { background: #b8352a; color: #fff; } .splat.miss { background: #2f5a8a; color: #fff; }
+.splat.hit { background: #c0392b; color: #fff; } .splat.miss { background: #3d6fa8; color: #fff; }
+.splat { box-shadow: 0 1px 4px rgba(0,0,0,0.7); text-shadow: 0 1px 1px rgba(0,0,0,0.6); font-size: 15px; }
 .mbar { position: absolute; left: 0; top: 0; width: 44px; height: 6px; background: #5a1a14; border-radius: 3px; overflow: hidden; }
 .mbar-fill { height: 100%; background: #6ac04a; }
 .use-bar { position: absolute; left: 50%; bottom: calc(74px + var(--safe-b, 0px)); max-width: calc(100vw - 24px); white-space: nowrap; transform: translateX(-50%); background: var(--panel); border-radius: var(--r); padding: 6px 6px 6px 12px; display: flex; gap: 10px; align-items: center; }
