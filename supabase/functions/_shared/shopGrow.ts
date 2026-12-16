@@ -85,7 +85,7 @@ export const langOf = (d: Pick<JobData, 'customer'>): Lang => (d.customer.lang =
 
 // Spanish texts are sent without the accents GSM texting lacks (á, í, ó, ú), so they stay one 160-character segment.
 export const TEMPLATES_ES = {
-  invited: '{shop}: registre su vehículo y suba fotos aquí: {link} Responda STOP para salir',
+  invited: 'Talk Shops para {shop}: registre su vehículo y suba fotos aquí: {link} Responda STOP para salir',
   checked_in: '{shop} ya tiene su {vehicle}. Sígalo aquí: {link} Responda STOP para salir',
   diagnosing: 'Hola {first}, estamos revisando su {vehicle} ahora.',
   approval: 'El presupuesto de su {vehicle} ({total}) está listo para aprobar: {link}',
@@ -96,7 +96,7 @@ export const TEMPLATES_ES = {
   picked_up: '¡Gracias por elegir {shop}! ¿Cómo lo hicimos? Responda STOP para salir.',
 } as const;
 export const SHORT_ES = {
-  invited: '{shop}: regístrese aquí: {link} Responda STOP para salir',
+  invited: 'Talk Shops para {shop}: regístrese aquí: {link} Responda STOP para salir',
   checked_in: '{shop} ya tiene su vehículo: {link} Responda STOP para salir',
   diagnosing: 'Estamos revisando su vehículo ahora.',
   approval: 'Su presupuesto ({total}) está listo para aprobar: {link}',
@@ -116,7 +116,8 @@ export const SAY = {
     note: (car: string, shop: string, text: string, link: string) => fitOne([`Update on your ${car} from ${shop}: ${text} Details: ${link}`, `${shop}: ${text} ${link}`]),
     walk: (shop: string, kind: 'before' | 'after', car: string, good: number, soon: number, now: number, link: string) =>
       fitOne([`${shop} finished the ${kind === 'before' ? 'check-in' : 'after-repair'} walk-through of your ${car}: ${[`${good} good`, soon ? `${soon} to keep an eye on` : '', now ? `${now} that need${now === 1 ? 's' : ''} attention now` : ''].filter(Boolean).join(', ')}. Full report: ${link}`,
-        `${shop} ${kind === 'before' ? 'check-in' : 'after-repair'} walk-through: ${[`${good} good`, soon ? `${soon} to watch` : '', now ? `${now} need${now === 1 ? 's' : ''} attention` : ''].filter(Boolean).join(', ')}. ${link}`]),
+        `${shop} ${kind === 'before' ? 'check-in' : 'after-repair'} walk-through: ${[`${good} good`, soon ? `${soon} to watch` : '', now ? `${now} need${now === 1 ? 's' : ''} attention` : ''].filter(Boolean).join(', ')}. ${link}`,
+        `${shop}: ${[`${good} good`, soon ? `${soon} to watch` : '', now ? `${now} need${now === 1 ? 's' : ''} attention` : ''].filter(Boolean).join(', ')}. ${link}`]),
     review: (first: string, shop: string, url: string) => fitOne([`Thanks for choosing ${shop}, ${first}! If we earned it, would you leave us a quick review? ${url}`, `Thanks for choosing ${shop}! Would you leave us a quick review? ${url}`]),
     reviewTail: (url: string) => ` Leave us a review: ${url}`,
     // Sent with the STOP line added after it, like the estimate reminder.
@@ -137,7 +138,8 @@ export const SAY = {
     note: (car: string, shop: string, text: string, link: string) => fitOne([`Novedades sobre su ${car} de ${shop}: ${text} Detalles: ${link}`, `${shop}: ${text} ${link}`]),
     walk: (shop: string, kind: 'before' | 'after', car: string, good: number, soon: number, now: number, link: string) =>
       fitOne([`${shop} terminó la revisión ${kind === 'before' ? 'de entrada' : 'después de la reparación'} de su ${car}: ${[`${good} bien`, soon ? `${soon} para vigilar` : '', now ? `${now} que necesita${now === 1 ? '' : 'n'} atención ya` : ''].filter(Boolean).join(', ')}. Informe: ${link}`,
-        `${shop}, revisión ${kind === 'before' ? 'de entrada' : 'final'}: ${[`${good} bien`, soon ? `${soon} para vigilar` : '', now ? `${now} urgente${now === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')}. ${link}`]),
+        `${shop}, revisión ${kind === 'before' ? 'de entrada' : 'final'}: ${[`${good} bien`, soon ? `${soon} para vigilar` : '', now ? `${now} urgente${now === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')}. ${link}`,
+        `${shop}: ${[`${good} bien`, soon ? `${soon} para vigilar` : '', now ? `${now} urgente${now === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')}. ${link}`]),
     review: (first: string, shop: string, url: string) => fitOne([`¡Gracias por elegir ${shop}, ${first}! Si quedó contento, ¿nos dejaría una reseña rápida? ${url}`, `¡Gracias por elegir ${shop}! ¿Nos dejaría una reseña? ${url}`]),
     reviewTail: (url: string) => ` Déjenos una reseña: ${url}`,
     remind: (shop: string, when: string, phone: string) => fitOne([`Recordatorio: su cita en ${shop} es mañana, ${when}.${phone ? ` Para cambiarla llame al ${phone}.` : ''} Responda STOP para salir.`, `Recordatorio: cita en ${shop} mañana, ${when}. Responda STOP para salir.`]).replace(/ Responda STOP para salir\.$/, ''),

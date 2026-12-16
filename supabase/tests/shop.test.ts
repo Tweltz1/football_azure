@@ -934,12 +934,12 @@ test('Spanish: stage texts, the customer page language and switching back', asyn
   const dan = w.as('owner-es');
   await dan('POST', 'shop/me', { name: 'Taller Ridgeline' });
   const job = (await dan('POST', 'shop/jobs', { ...checkIn, customer: { ...checkIn.customer, lang: 'es' } }))?.body as { id: string; link: string };
-  assert.match(w.texts.at(-1)!.body, /^Taller Ridgeline ya tiene su 2018 Honda Civic/);
+  assert.match(w.texts.at(-1)!.body, /^Talk Shops: Taller Ridgeline ya tiene su 2018 Honda Civic/);
   const preview = (await dan('POST', `shop/jobs/${job.id}/preview`, { stage: 'parts' }))?.body as { text: string };
   assert.match(preview.text, /llegan pronto/);
   assert.equal(((await w.as(null)('GET', `shop/c/${job.link.split('?c=')[1]}`))?.body as { lang: string }).lang, 'es');
   await dan('POST', `shop/jobs/${job.id}/customer`, { name: 'Maria Delgado', phone: '(555) 013-6620', preference: 'sms', consent: true, lang: 'en' });
-  assert.match(((await dan('POST', `shop/jobs/${job.id}/preview`, { stage: 'parts' }))?.body as { text: string }).text, /^Taller Ridgeline: Parts for your/);
+  assert.match(((await dan('POST', `shop/jobs/${job.id}/preview`, { stage: 'parts' }))?.body as { text: string }).text, /^Talk Shops for Taller Ridgeline: Parts for your/);
 });
 
 test('online booking: public form, spam limits, accept makes an invited car with the details filled in', async () => {
@@ -965,10 +965,10 @@ test('online booking: public form, spam limits, accept makes an invited car with
   assert.equal(acc.job.stage, 'invited');
   assert.equal(acc.job.intakeReceived, true);
   assert.equal(acc.job.vehicle.make, 'Toyota');
-  assert.match(w.texts.at(-1)!.body, /^Hola Lee, Ridgeline confirm[oó] su cita para el Thu, Nov 12 at 9:00 AM/);
+  assert.match(w.texts.at(-1)!.body, /^Talk Shops: Hola Lee, Ridgeline confirm[oó] su cita para el Thu, Nov 12 at 9:00 AM/);
   await dan('POST', `shop/bookings/${list[1].id}`, { action: 'decline', send: true, text: 'Sorry, we are full that day. Please call us.' });
   assert.equal(((await dan('GET', 'shop/bookings'))?.body as { rows: unknown[] }).rows.length, 0);
-  assert.equal(w.texts.at(-1)!.body, 'Sorry, we are full that day. Please call us.');
+  assert.equal(w.texts.at(-1)!.body, 'Talk Shops: Sorry, we are full that day. Please call us.');
   // Turning booking off closes the link; a new link replaces the old one.
   await dan('POST', 'shop/me', { name: 'Ridgeline', grow: { bookingOn: false } });
   assert.equal((await pub('GET', `shop/book/${token}`))?.status, 404);
@@ -1010,7 +1010,7 @@ test('appointment scheduling: open times, picked slot fills up, instant booking 
   assert.equal(list[0].data.time, 'morning');
   const acc = (await dan('POST', `shop/bookings/${list[0].id}`, { action: 'accept', when: at }))?.body as { job: { id: string; appointment: string } };
   assert.equal(acc.job.appointment, at);
-  assert.match(w.texts.at(-1)!.body, /^Hi Lee, Ridgeline confirmed your appointment for Mon, Nov 9 at 9:00 AM/);
+  assert.match(w.texts.at(-1)!.body, /^Talk Shops: Hi Lee, Ridgeline confirmed your appointment for Mon, Nov 9 at 9:00 AM/);
   // A reminder is waiting for the day before.
   const job = w.jobs.get(acc.job.id)!;
   assert.equal(job.data.followups?.[0].kind, 'appointment');
@@ -1020,7 +1020,7 @@ test('appointment scheduling: open times, picked slot fills up, instant booking 
   // Automatic reminders wait for daytime (8am to 9pm shop time): 11pm in Chicago sends nothing, even when one is due.
   assert.equal((await runCron(w.deps, new Date('2026-11-09T04:30:00Z'), { info() {}, warn() {}, error() {} })).reminders, 0, 'held overnight');
   assert.equal((await runCron(w.deps, new Date('2026-11-09T14:10:00Z'), { info() {}, warn() {}, error() {} })).reminders, 1);
-  assert.equal(w.texts.at(-1)!.body, 'Reminder: your appointment at Ridgeline is tomorrow, Mon, Nov 9 at 9:00 AM. To change it, call 715-555-0100. Reply STOP to opt out.');
+  assert.equal(w.texts.at(-1)!.body, 'Talk Shops: Reminder: your appointment at Ridgeline is tomorrow, Mon, Nov 9 at 9:00 AM. To change it, call 715-555-0100. Reply STOP to opt out.');
 
   // Instant booking: the car lands on the Bay right away.
   await dan('POST', 'shop/me', { name: 'Ridgeline', phone: '715-555-0100', grow: { schedule: { ...schedule, auto: true } } });
@@ -1028,7 +1028,7 @@ test('appointment scheduling: open times, picked slot fills up, instant booking 
   const r = (await pub('POST', `shop/book/${token}`, { ...form, customer: { ...form.customer, name: 'Ana Ruiz', phone: '555-201-7777', lang: 'es' }, slot: next }))?.body as { confirmed: boolean; when: string; link: string };
   assert.equal(r.confirmed, true);
   assert.match(r.link, /^https:\/\/talkshops\.app\/\?c=/);
-  assert.match(w.texts.at(-1)!.body, /^Hola Ana, Ridgeline confirm/);
+  assert.match(w.texts.at(-1)!.body, /^Talk Shops: Hola Ana, Ridgeline confirm/);
   assert.equal(((await dan('GET', 'shop/bookings'))?.body as { rows: unknown[] }).rows.length, 0);
   assert.ok([...w.jobs.values()].some((j) => j.data.appointment === next && j.data.customer.name === 'Ana Ruiz'));
   // A day off drops out; pausing hides every time and turns new bookings away, and booked cars stay.
@@ -1152,7 +1152,7 @@ test('rescheduling: the shop moves an appointment, the customer replies YES or p
   assert.equal(moved.appointment, tue10);
   assert.equal(moved.reschedule.waiting, true);
   assert.equal(moved.reschedule.from, first);
-  assert.match(w.texts.at(-1)!.body, /^Hi Lee, Ridgeline moved your appointment to Tue, Nov 10 at 10:00 AM\. Reply YES to confirm or pick another time: https:\/\/talkshops\.app\/\?c=/);
+  assert.match(w.texts.at(-1)!.body, /^Talk Shops: Ridgeline moved your appointment to Tue, Nov 10 at 10:00 AM\. Reply YES or pick another time: https:\/\/talkshops\.app\/\?c=/);
   const fu = w.jobs.get(job.id)!.data.followups!;
   assert.equal(fu.filter((f) => f.kind === 'appointment' && !f.canceledAt).length, 1);
   assert.equal(fu.find((f) => f.kind === 'appointment' && !f.canceledAt)!.due, '2026-11-09T16:00:00.000Z');
@@ -1295,7 +1295,7 @@ test('audit fixes: shop name on every text, no STOP line in emails, staff emails
   assert.doesNotMatch(emails.at(-1)!, /STOP/);
   assert.ok(emails.at(-1)!.includes(job.link));
   const preview = (await dan('POST', `shop/jobs/${job.id}/preview`, { stage: 'parts', eta: 'Tuesday' }))?.body as { text: string };
-  assert.equal(preview.text, 'North Auto: Parts for your 2018 Honda Civic are ordered, due Tuesday.');
+  assert.equal(preview.text, 'Talk Shops for North Auto: Parts for your 2018 Honda Civic are ordered, due Tuesday.');
   // A walk-through saved by an older version with the staff email as its signer.
   w.jobs.get(job.id)!.data.walkthroughs = { before: { t: '2026-11-07T15:00:00Z', by: 'tech@shop.example', items: [] } };
   const page = (await w.as(null)('GET', `shop/c/${job.link.split('?c=')[1]}`))?.body as { walkthroughs: { before: { by: string } } };
@@ -1459,7 +1459,7 @@ test('Telnyx sends texts, explains refusals, and is chosen over Twilio when its 
   assert.equal(sent.delivery, 'sent');
   assert.equal(call!.url, 'https://api.telnyx.com/v2/messages');
   assert.equal((call!.init.headers as Record<string, string>).Authorization, 'Bearer KEY1');
-  assert.deepEqual(JSON.parse(call!.init.body as string), { from: '+15550001111', to: '+15550000000', text: 'hi' });
+  assert.deepEqual(JSON.parse(call!.init.body as string), { from: '+15550001111', to: '+15550000000', text: 'Talk Shops: hi' });
   await createTelnyxSender('KEY1', '40017f8e-0000-4000-8000-000000000000', fake).send('+15550000000', 'hi');
   assert.equal(JSON.parse(call!.init.body as string).messaging_profile_id, '40017f8e-0000-4000-8000-000000000000');
   await createSmsSender(env({ TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_FROM: '+1555' }), fake).send('+15550000000', 'hi');
