@@ -262,6 +262,26 @@ from public.playoff_feedback where status = 'new' order by created_at desc limit
 """
 
 
+# Hearthreach "Report player" taps (chat or behaviour). The game tells players we look at these, so they go in the owner email.
+GAME_REPORTS = f"""
+select to_char(r.created_at at time zone 'America/Chicago', 'Mon DD, HH12:MI AM') as made, r.created_at > now() - interval '1 day' as is_new,
+  r.target_name, coalesce(r.said, '') as said, r.world, {NAME_OF} as reporter
+from public.lakebound_reports r join auth.users u on u.id = r.reporter
+where r.created_at > now() - interval '14 days' order by r.created_at desc limit 100
+"""
+
+
+def game_reports_block():
+    rows = query(GAME_REPORTS)
+    if not isinstance(rows, list):
+        return "", {"error": "query"}
+    counts = {"last_day": sum(1 for r in rows if r.get("is_new")), "last_14_days": len(rows)}
+    if not rows:
+        return "", counts
+    cells = [[r["made"], r["target_name"], r["said"], r["world"], mask(r["reporter"])] for r in rows]
+    return f"<h3>Hearthreach player reports, last 14 days ({len(cells)})</h3>" + table(["Sent (Central)", "Player reported", "What they said", "World", "Reported by"], cells), counts
+
+
 def feedback_block():
     """Showdown "Send feedback" messages not handled yet (status new). The daily review marks them done."""
     rows = query(FEEDBACK)
@@ -285,6 +305,11 @@ try:
 except Exception as error:  # the email still goes out without this table
     HOUSE_HTML, HOUSE_COUNTS = "", {"error": type(error).__name__}
 TOTES_HTML += HOUSE_HTML
+try:
+    GAME_HTML, GAME_COUNTS = game_reports_block()
+except Exception as error:  # the email still goes out without this table
+    GAME_HTML, GAME_COUNTS = "", {"error": type(error).__name__}
+TOTES_HTML = GAME_HTML + TOTES_HTML
 TOTES_COUNTS = dict(TOTES_COUNTS, **HOUSE_COUNTS)
 try:
     FEEDBACK_HTML, FEEDBACK_COUNTS = feedback_block()
@@ -305,4 +330,4 @@ sent = post("https://api.resend.com/emails", RESEND, {
     "from": "Weltzcraft Reports <reports@weltzcraft.com>", "to": [TO],
     "subject": f"New leagues and accounts, {STAMP}: {len(new_leagues)} leagues, {len(accounts)} accounts (last {span})", "html": page})
 print("NEW_SIGNUPS_EMAIL_JSON " + json.dumps({"sent": bool(sent.get("id")), "days": DAYS, "new_leagues": len(new_leagues), "hearthreach_players": sum(1 for a in everyone if a.get("hearthreach")),
-                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone), "totetrack": TOTES_COUNTS, "showdown_feedback": FEEDBACK_COUNTS}))
+                                              "leagues_total": len(leagues), "new_accounts": len(accounts), "accounts_listed": len(everyone), "totetrack": TOTES_COUNTS, "showdown_feedback": FEEDBACK_COUNTS, "hearthreach_reports": GAME_COUNTS}))
