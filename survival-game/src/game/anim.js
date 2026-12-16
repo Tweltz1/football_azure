@@ -208,6 +208,15 @@ const SLASH = clip(1.1, [
   [0.66, { ...GUARD, thighL: [-0.48, 0.15, 0.1], shinL: [0.48, 0, 0], spine: [0.2, 0.32, 0], chest: [0.24, 0.45, -0.05], head: [0.1, -0.45, 0], upperArmR: [-0.85, 0, -0.75], foreArmR: [-0.4, 0, 0], handR: [0.9, 0, 0], drop: 0.13, fwd: 0.1 }, 'out'],
   [1, GUARD, 'smooth'],
 ]);
+// Greatsword: both hands on the grip, lifted over the right shoulder and brought down through the target.
+const G2 = (x, z, f, h = 0) => ({ upperArmR: [x, 0, z], foreArmR: [f, 0, 0], handR: [h, 0, 0], upperArmL: [x, 0, -z], foreArmL: [f, 0, 0], handL: [h, 0, 0] });
+const GREAT = clip(1.3, [
+  [0, { ...GUARD, ...G2(-0.55, 0.42, -1.25, 0.3) }],
+  [0.4, { ...GUARD, spine: [-0.06, -0.3, 0], chest: [-0.1, -0.35, 0], head: [0.05, 0.35, 0], ...G2(-2.4, 0.6, -1.3, 0.2), drop: 0.05 }, 'smooth'],
+  [0.56, { ...GUARD, thighL: [-0.5, 0.15, 0.1], shinL: [0.5, 0, 0], spine: [0.28, 0.2, 0], chest: [0.25, 0.3, 0], head: [0.05, -0.3, 0], ...G2(-1.1, 0.38, -0.35, 0.9), drop: 0.16, fwd: 0.14 }, 'in'],
+  [0.7, { ...GUARD, thighL: [-0.48, 0.15, 0.1], shinL: [0.48, 0, 0], spine: [0.26, 0.2, 0], chest: [0.22, 0.3, 0], ...G2(-0.8, 0.4, -0.4, 0.9), drop: 0.15, fwd: 0.12 }, 'out'],
+  [1, { ...GUARD, ...G2(-0.55, 0.42, -1.25, 0.3) }, 'smooth'],
+]);
 // Unarmed: a straight punch with the right, guard up.
 const PUNCH_GUARD = { ...GUARD, upperArmR: [-0.6, 0, -0.2], foreArmR: [-2.0, 0, 0], upperArmL: [-0.7, 0, -0.2], foreArmL: [-2.0, 0, 0] };
 const PUNCH = clip(0.9, [
@@ -221,12 +230,12 @@ const PUNCH = clip(0.9, [
 // Bow (held in the left hand): reach back for an arrow, nock, draw to the cheek, loose.
 const BOW_STANCE = { thighL: [-0.15, 0.5, 0.12], shinL: [0.12, 0, 0], thighR: [0.12, 0.5, -0.12], shinR: [0.1, 0, 0], hips: [0, 0.9, 0], spine: [0.02, 0.35, 0], chest: [0, 0.3, 0], head: [0, -1.35, 0], neck: [0, -0.15, 0], drop: 0.04 };
 const SHOOT = clip(1.7, [
-  [0, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [0, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }],
-  [0.2, { ...BOW_STANCE, upperArmL: [-1.1, 0, 0.8], foreArmL: [-0.5, 0, 0], upperArmR: [-2.6, 0, 0.6], foreArmR: [-1.8, 0, 0], handR: [-0.4, 0, 0] }, 'smooth'],
-  [0.35, { ...BOW_STANCE, upperArmL: [-1.5, 0, 1.2], foreArmL: [-0.1, 0, 0], upperArmR: [-1.3, 0, -0.6], foreArmR: [-1.7, 0, 0] }, 'smooth'],
-  [0.65, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], upperArmR: [-1.45, 0, 1.25], foreArmR: [-2.35, 0, 0], chest: [-0.02, 0.38, 0] }, 'out'],
-  [0.72, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], upperArmR: [-1.4, 0, 1.6], foreArmR: [-1.3, 0, 0], chest: [-0.04, 0.4, 0] }, 'snap'],
-  [1, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [0, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }, 'smooth'],
+  [0, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [1.2, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }],
+  [0.2, { ...BOW_STANCE, upperArmL: [-1.1, 0, 0.8], foreArmL: [-0.5, 0, 0], handL: [1.45, 0, 0], upperArmR: [-2.6, 0, 0.6], foreArmR: [-1.8, 0, 0], handR: [-0.4, 0, 0] }, 'smooth'],
+  [0.35, { ...BOW_STANCE, upperArmL: [-1.5, 0, 1.2], foreArmL: [-0.1, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.3, 0, -0.6], foreArmR: [-1.7, 0, 0] }, 'smooth'],
+  [0.65, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.45, 0, 1.25], foreArmR: [-2.35, 0, 0], chest: [-0.02, 0.38, 0] }, 'out'],
+  [0.72, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.4, 0, 1.6], foreArmR: [-1.3, 0, 0], chest: [-0.04, 0.4, 0] }, 'snap'],
+  [1, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [1.2, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }, 'smooth'],
 ]);
 
 // Spell: gather the power at the chest, then push both palms out at the target.
@@ -353,7 +362,7 @@ export class Animator {
       case 'smelt': return SMELT.at(t);
       case 'craft': return CRAFT.at(t);
       case 'pick': return PICK.at(t);
-      case 'attack': return ctx.tool === 'unarmed' ? PUNCH.at(t) : SLASH.at(t * (ctx.attackSpeed || 1));
+      case 'attack': return ctx.tool === 'unarmed' ? PUNCH.at(t) : ctx.tool === 'greatsword' ? GREAT.at(t * (ctx.attackSpeed || 1)) : SLASH.at(t * (ctx.attackSpeed || 1));
       case 'shoot': return SHOOT.at(t);
       case 'cast': return CAST.at(t);
       case 'dead': return DIE.at(t);

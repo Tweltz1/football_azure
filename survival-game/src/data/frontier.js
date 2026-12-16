@@ -28,7 +28,7 @@ export function buildFrontier() {
     npcs.push({ id: 'brandr', name: 'Brandr the ice-cutter', x: X - 10, z: Z + 20, look: { ...FROST, beard: 'beard', shirt: 0x3a4a5a }, talk: ['I cut blocks from the lake and haul them down to Harlow. They pay me in grain. The grain freezes.', 'Never lick the anvil up here. Ask me how I know.'] });
     npcs.push({ id: 'sigrun', name: 'Sigrun the guide', x: X + 22, z: Z + 26, look: { ...FROST, body: 'woman', beard: false, style: 'buns', shirt: 0x4a5a3a }, talk: ['I take climbers up the peak. Most of them come back down. The fast way, mostly.', 'If the wind sings, turn round. The yeti are out.'] });
     // what lives on the mountain
-    spawns.push({ m: 'snow_hare', x: X - 120, z: Z + 60, n: 5, r: 30 }, { m: 'ibex', x: X + 180, z: Z - 120, n: 4, r: 30 }, { m: 'ibex', x: X - 160, z: Z - 200, n: 4, r: 30 });
+    spawns.push({ m: 'snow_hare', x: X - 120, z: Z + 60, n: 5, r: 30 }, { m: 'ibex', x: X + 180, z: Z - 120, n: 4, r: 30 }, { m: 'elk', x: X - 160, z: Z - 200, n: 4, r: 30 }, { m: 'snow_leopard', x: X + 120, z: Z - 380, n: 2, r: 26 });
     spawns.push({ m: 'frost_wolf', x: X + 240, z: Z - 260, n: 4, r: 30 }, { m: 'frost_wolf', x: X - 260, z: Z - 160, n: 4, r: 30 });
     spawns.push({ m: 'ice_troll', x: X + 360, z: Z - 420, n: 3, r: 26 }, { m: 'yeti', x: X + 300, z: Z - 600, n: 2, r: 22 }, { m: 'rime_wyrm', x: 2480, z: -2380, n: 1, r: 6 });
     resources.push({ kind: 'silver', x: X + 120, z: Z - 160, n: 5, r: 10 }, { kind: 'gold', x: X + 200, z: Z - 340, n: 4, r: 10 }, { kind: 'coal', x: X - 90, z: Z - 110, n: 5, r: 10 }, { kind: 'pine', x: X - 60, z: Z + 90, n: 6, r: 16 });
@@ -47,7 +47,7 @@ export function buildFrontier() {
     npcs.push({ id: 'tiki_pell', name: 'Pell-Pell', x: X + 10, z: Z + 18, look: { ...TIKKA, skin: 0x8a5ac8, shirt: 0xe8e0c0 }, talk: ['I counted the parrots. There are more parrots than numbers.', 'The jaguars are fine. They only eat the slow ones. I am very fast.'] });
     npcs.push({ id: 'mo_tikka', name: 'Mo the climber', x: X - 14, z: Z + 22, look: { ...TIKKA, skin: 0x5aa84a, shirt: 0x6a3a22 }, talk: ['I live in the tallest tree. I come down for meals and arguments.'] });
     spawns.push({ m: 'parrot', x: X + 80, z: Z + 40, n: 5, r: 30 }, { m: 'jungle_hog', x: X - 120, z: Z + 90, n: 4, r: 30 }, { m: 'parrot', x: X - 200, z: Z - 80, n: 4, r: 30 });
-    spawns.push({ m: 'jaguar', x: X - 260, z: Z + 220, n: 3, r: 30 }, { m: 'jungle_spider', x: X + 200, z: Z + 260, n: 4, r: 26 }, { m: 'croc', x: X - 330, z: Z + 420, n: 3, r: 30 });
+    spawns.push({ m: 'jaguar', x: X - 260, z: Z + 220, n: 3, r: 30 }, { m: 'jungle_spider', x: X + 200, z: Z + 260, n: 4, r: 26 }, { m: 'croc', x: X - 330, z: Z + 420, n: 3, r: 30 }, { m: 'panther', x: X + 300, z: Z + 120, n: 2, r: 26 });
     spawns.push({ m: 'vine_horror', x: X - 420, z: Z + 160, n: 2, r: 22 }, { m: 'old_mawgator', x: X - 460, z: Z + 520, n: 1, r: 6 });
     resources.push({ kind: 'maple', x: X + 60, z: Z - 70, n: 6, r: 16 }, { kind: 'willow', x: X - 90, z: Z + 140, n: 5, r: 14 }, { kind: 'berry', x: X + 50, z: Z + 60, n: 5, r: 12 }, { kind: 'herb', x: X - 70, z: Z - 40, n: 5, r: 12 }, { kind: 'gold', x: X + 260, z: Z + 120, n: 4, r: 10 });
   }
@@ -59,7 +59,7 @@ export const FRONTIER_MONSTERS = {
   snow_hare: { name: 'Snow hare', level: 2, hp: 5, atk: 1, str: 1, def: 1, speed: 1.7, look: 'hare', color: 0xf0f0f4, aggro: false, respawn: 20, drops: [['bones', 1, 1], ['raw_meat', 1, 1]] },
   ibex: { name: 'Ibex', level: 12, hp: 22, atk: 9, str: 10, def: 9, speed: 2.1, look: 'goat', color: 0x8a7a6a, aggro: false, respawn: 30, drops: [['bones', 1, 1], ['raw_meat', [1, 2], 1], ['cowhide', 1, 0.6]] },
   frost_wolf: { name: 'Frost wolf', level: 32, hp: 50, atk: 30, str: 30, def: 26, speed: 2.6, look: 'wolf', color: 0xe8ecf0, aggro: true, respawn: 40, drops: [['bones', 1, 1], ['wolf_pelt', 1, 0.7], ['coins', [20, 90], 0.7]] },
-  ice_troll: { name: 'Ice troll', level: 48, hp: 100, atk: 46, str: 50, def: 44, speed: 1.6, look: 'troll', color: 0xa8c8d8, aggro: true, respawn: 60, drops: [['bones', 1, 1], ['coins', [80, 260], 0.8], ['silver_ore', [1, 3], 0.5], ['uncut_sapphire', 1, 0.03]] },
+  ice_troll: { name: 'Ice troll', level: 48, hp: 100, atk: 46, str: 50, def: 44, speed: 1.6, look: 'troll', humanoid: { tusks: true, hunch: 0.3, bare: true, skin: 0x9ab4c4, tall: 1.6, build: 1.8, headScale: 1.1, ears: true, hairOn: true, style: 'long', hair: 0xe8f0f4, beard: 'beard', extras: 4, belt: 0x5a6a74, pants: 0x8a8a84 }, color: 0xa8c8d8, aggro: true, respawn: 60, drops: [['bones', 1, 1], ['coins', [80, 260], 0.8], ['silver_ore', [1, 3], 0.5], ['uncut_sapphire', 1, 0.03]] },
   yeti: { name: 'Yeti', level: 56, hp: 130, atk: 54, str: 58, def: 48, speed: 2.0, look: 'bear', color: 0xf4f4f8, scale: 1.4, aggro: true, respawn: 70, drops: [['bones', 1, 1], ['raw_meat', [2, 4], 1], ['coins', [120, 360], 0.8], ['wolf_pelt', [1, 2], 0.6]] },
   rime_wyrm: { name: 'The Rime Wyrm', proper: true, level: 80, hp: 520, atk: 76, str: 80, def: 82, speed: 2.0, look: 'dragon', color: 0xa8d0e8, scale: 2.0, aggro: true, respawn: 600, boss: true, drops: [['dragon_scale', [2, 4], 1], ['coins', [1500, 4000], 1], ['star_shard', 1, 0.3], ['starmetal_ore', [2, 5], 0.6]] },
   // Tanglewild
@@ -68,7 +68,7 @@ export const FRONTIER_MONSTERS = {
   jaguar: { name: 'Jaguar', level: 36, hp: 58, atk: 36, str: 34, def: 28, speed: 3.0, look: 'cat', color: 0xc8963a, aggro: true, respawn: 45, drops: [['bones', 1, 1], ['cowhide', 1, 0.6], ['coins', [30, 120], 0.7]] },
   jungle_spider: { name: 'Canopy spider', level: 34, hp: 52, atk: 32, str: 30, def: 30, speed: 2.4, look: 'beetle', color: 0x3a5a1a, aggro: true, respawn: 40, drops: [['coins', [25, 100], 0.8], ['thread', [2, 6], 0.5]] },
   croc: { name: 'River croc', level: 42, hp: 84, atk: 40, str: 44, def: 42, speed: 1.6, look: 'lurker', color: 0x4a5a2a, shore: true, aggro: true, respawn: 50, drops: [['bones', 1, 1], ['cowhide', [1, 2], 0.8], ['coins', [40, 160], 0.7]] },
-  vine_horror: { name: 'Vine horror', level: 50, hp: 110, atk: 48, str: 50, def: 46, speed: 1.5, look: 'troll', color: 0x3a6a2a, aggro: true, respawn: 60, drops: [['coins', [90, 300], 0.8], ['herbs', [2, 5], 0.6], ['uncut_jade', 1, 0.05]] },
+  vine_horror: { name: 'Vine horror', level: 50, hp: 110, atk: 48, str: 50, def: 46, speed: 1.5, look: 'troll', humanoid: { bare: true, skin: 0x4a5a2a, tall: 1.55, build: 1.05, headScale: 0.95, hairOn: true, style: 'long', hair: 0x2e5a1e, beard: 'beard', extras: 4, belt: 0x2a4a1a, hunch: 0.25, tusks: true, pants: 0x2a3a1a }, color: 0x3a6a2a, aggro: true, respawn: 60, drops: [['coins', [90, 300], 0.8], ['herbs', [2, 5], 0.6], ['uncut_jade', 1, 0.05]] },
   old_mawgator: { name: 'Old Mawgator', proper: true, level: 72, hp: 380, atk: 68, str: 72, def: 70, speed: 1.7, look: 'lurker', color: 0x2e3e1e, scale: 2.2, aggro: true, respawn: 600, boss: true, drops: [['coins', [1200, 3000], 1], ['uncut_sapphire', [1, 2], 0.6], ['cowhide', [3, 6], 1]] },
 };
 
@@ -94,8 +94,8 @@ export const FRONTIER_QUESTS = [
 ];
 
 export const FRONTIER_LAND = {
-  frosthelm: { animals: ['snow_hare', 'ibex', 'ibex'], monsters: ['frost_wolf', 'ice_troll', 'yeti'], res: ['pine', 'silver', 'gold', 'coal'], bring: [['wolf_pelt', 3], ['silver_ore', 5], ['pine_logs', 10]] },
-  tanglewild: { animals: ['parrot', 'jungle_hog', 'parrot'], monsters: ['jaguar', 'jungle_spider', 'croc', 'vine_horror'], res: ['maple', 'willow', 'berry', 'herb', 'gold'], bring: [['feathers', 30], ['maple_logs', 6], ['herbs', 5]] },
+  frosthelm: { animals: ['snow_hare', 'ibex', 'elk'], monsters: ['frost_wolf', 'ice_troll', 'yeti', 'snow_leopard'], res: ['pine', 'silver', 'gold', 'coal'], bring: [['wolf_pelt', 3], ['silver_ore', 5], ['pine_logs', 10]] },
+  tanglewild: { animals: ['parrot', 'jungle_hog', 'parrot'], monsters: ['jaguar', 'jungle_spider', 'croc', 'vine_horror', 'panther'], res: ['maple', 'willow', 'berry', 'herb', 'gold'], bring: [['feathers', 30], ['maple_logs', 6], ['herbs', 5]] },
 };
 export const FRONTIER_RUMOURS = {
   frosthelm: ['The peak has a wyrm on it. White as the snow and twice as cold.', 'Rimehold keeps a fire lit for travellers. Walk towards the smoke.', 'Yeti are real. They are also bigger than you think. Bigger than that.'],

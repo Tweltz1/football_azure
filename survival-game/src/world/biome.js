@@ -152,12 +152,12 @@ export function floraAt(x, y, z, sl) {
   if (w.tanglewild > 0.5) {
     const d2 = fbm(x * 0.019 + 31.7, z * 0.019 - 12.3, 2);
     if (y < 9 || seaBlend(x, z) > 0.02) return d0 > -0.2 ? { kind: 'palm', density: 0.35 } : null;
-    return d0 > -0.25 ? { kind: d2 > 0.3 ? 'palm' : 'jungle', density: 0.75 } : { kind: 'bush', density: 0.2 };
+    return d0 > -0.55 ? { kind: d2 > 0.3 ? 'palm' : 'jungle', density: d0 > -0.25 ? 0.8 : 0.5 } : { kind: 'bush', density: 0.35 };
   }
   if (w.redrock > 0.5) return d0 > 0.1 ? { kind: 'cactus', density: 0.08 } : { kind: 'scrub', density: 0.05 };
   // Trees grow in stands: d1 picks which kind takes a patch, so woods change as you walk through them.
   const d1 = fbm(x * 0.019 + 31.7, z * 0.019 - 12.3, 2);
-  if (w.mirefen > 0.5) return d0 > -0.1 ? { kind: d0 > 0.3 ? 'dead' : d1 > 0.25 ? 'birch' : 'willow', density: 0.35 } : null;
+  if (w.mirefen > 0.5) return d0 > -0.35 ? { kind: d0 > 0.3 ? 'dead' : d1 > 0.25 ? 'birch' : 'willow', density: d0 > -0.1 ? 0.4 : 0.18 } : { kind: 'bush', density: 0.05 };
   if (w.harlow > 0.5) return d0 > 0.3 ? { kind: d1 > 0.22 ? 'maple' : d1 < -0.25 ? 'birch' : 'oak', density: 0.45 } : (d0 > 0.0 ? (d1 > 0.3 ? { kind: 'poplar', density: 0.14 } : { kind: 'bush', density: 0.04 }) : null);
   if (w.saltreach > 0.5) return d0 > 0.15 ? { kind: d1 > 0.3 ? 'fir' : 'pine', density: 0.4 } : (d0 > -0.1 ? { kind: 'bush', density: 0.05 } : null);
   if (w.cragholt > 0.5) return y < 190 && d0 > 0.1 ? { kind: d1 > 0.1 ? 'spruce' : d1 < -0.3 ? 'pine' : 'fir', density: 0.4 } : null;
