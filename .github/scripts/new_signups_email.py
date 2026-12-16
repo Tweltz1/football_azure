@@ -144,6 +144,31 @@ from public.totetrack_totes t join auth.users u on u.id = t.user_id limit 300
 """
 
 
+# ToteTrack households (a Pro feature): who shares their totes, with whom, and who has an open invite code out.
+NAME_OF = """coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_user_meta_data->>'full_name', ''), nullif(u.raw_user_meta_data->>'name', ''),
+    case when u.email is null then 'no name' else left(u.email, 2) || '***@' || split_part(u.email, '@', 2) end)"""
+HOUSEHOLDS = f"""
+select {NAME_OF} as owner,
+  to_char(u.created_at at time zone 'America/Chicago', 'Mon DD') as joined,
+  (select count(*) from public.totetrack_household h where h.owner_id = u.id) as members,
+  coalesce((select string_agg({NAME_OF.replace('u.', 'm.')}, ', ') from public.totetrack_household h join auth.users m on m.id = h.member_id where h.owner_id = u.id), '') as member_names,
+  exists(select 1 from public.totetrack_invites i where i.owner_id = u.id and i.expires_at > now()) as invite_open
+from auth.users u
+where exists(select 1 from public.totetrack_household h where h.owner_id = u.id) or exists(select 1 from public.totetrack_invites i where i.owner_id = u.id)
+limit 200
+"""
+
+
+def households_block():
+    rows = query(HOUSEHOLDS)
+    if not isinstance(rows, list) or not rows:
+        return "", {"households": 0}
+    cells = [[mask(r.get("owner")), r.get("joined"), 1 + int(r.get("members") or 0), ", ".join(mask(n) for n in (r.get("member_names") or "").split(", ") if n) or "nobody yet",
+              "yes" if r.get("invite_open") else "no"] for r in rows]
+    block = f"<h3>ToteTrack households ({len(cells)})</h3><p>Sharing totes with family is a Pro feature, so the person who shares is a likely Pro subscriber.</p>" + table(["Shared by", "Joined", "People", "Sharing with", "Invite code out"], cells)
+    return block, {"households": len(cells), "people_per_household": sorted(c[2] for c in cells), "open_invites": sum(1 for c in cells if c[4] == "yes")}
+
+
 PHOTO_FILE = re.compile(r'[\w-]+\.(?:jpg|jpeg|png|heic)', re.I)
 
 
@@ -255,6 +280,12 @@ try:
     TOTES_HTML, TOTES_COUNTS = totes_block()
 except Exception as error:  # never lets the tote section stop the email; no values in the log
     TOTES_HTML, TOTES_COUNTS = "", {"error": type(error).__name__}
+try:
+    HOUSE_HTML, HOUSE_COUNTS = households_block()
+except Exception as error:  # the email still goes out without this table
+    HOUSE_HTML, HOUSE_COUNTS = "", {"error": type(error).__name__}
+TOTES_HTML += HOUSE_HTML
+TOTES_COUNTS = dict(TOTES_COUNTS, **HOUSE_COUNTS)
 try:
     FEEDBACK_HTML, FEEDBACK_COUNTS = feedback_block()
 except Exception as error:  # same: the feedback section never stops the email
