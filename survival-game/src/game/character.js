@@ -59,7 +59,11 @@ function hairCut(m, cut) {
   m.customProgramCacheKey = () => 'haircut';
   return m;
 }
-const BLADES = new Set(['sword', 'dagger', 'greatsword', 'scimitar', 'mace', 'spear']), BLADE_TILT = 0.5;
+const BLADES = new Set(['sword', 'dagger', 'greatsword', 'scimitar', 'mace', 'spear']);
+const HOLD_OF = (k) => (BLADES.has(k) ? 'blade' : k === 'axe' || k === 'pickaxe' || k === 'hammer' ? 'haft' : k === 'staff' || k === 'bow' ? k : null);
+// How the hand's slot turns the item while carried (x, y, z), per way of holding it.
+const TILT = { blade: [1.4, 0, 0], haft: [0.7, 0, 0], staff: [1.57, 0, 0], bow: [0.3, 0, 0], staffCast: [1.57, 0, 0] };
+if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('shot')) window.__TILT = TILT;
 const BASES = {};
 let HAIR = null, BASE = null;
 const HAIRSETS = {};
@@ -459,8 +463,8 @@ export class Character {
 
   // state: idle | walk | run | chop | mine | fish | cook | light | smith | smelt | craft | pick | attack | shoot | cast | talk | dead
   update(dt) {
-    const blade = BLADES.has(this.toolKind);
-    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, blade });
+    const hold = HOLD_OF(this.toolKind);
+    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, hold });
     this.strikePhase = this.anim.cyclePhase();
     // Big brutes stoop: the back rounds forward and the head lifts to look ahead.
     if (this.look.hunch) { const k = this.look.hunch; this.bones.spine.rotation.x += k * 0.6; this.bones.chest.rotation.x += k * 0.4; this.bones.neck.rotation.x -= k * 0.5; this.bones.head.rotation.x -= k * 0.35; }
@@ -477,10 +481,10 @@ export class Character {
     }
     // At rest a tool hangs from the hand, head down beside the leg; it only comes up to work or fight.
     if (this.toolSlot) {
-      if (blade && this.state !== 'attack') { this.toolSlot.rotation.x += (BLADE_TILT - this.toolSlot.rotation.x) * Math.min(1, dt * 10); return; }
-      const rest = (this.state === 'idle' || this.state === 'walk' || this.state === 'run' || this.state === 'talk') && this.toolKind !== 'staff' && this.toolKind !== 'rod' && this.toolKind !== 'bow';
-      const want = rest ? CARRY : this.toolKind === 'rod' && this.state !== 'fish' ? -0.75 : 0;
-      this.toolSlot.rotation.x += (want - this.toolSlot.rotation.x) * Math.min(1, dt * 10);
+      const rest = this.state === 'idle' || this.state === 'walk' || this.state === 'run' || this.state === 'talk';
+      const want = rest && hold ? TILT[hold] : this.toolKind === 'rod' && this.state !== 'fish' ? [-0.75, 0, 0] : rest && !hold ? [CARRY, 0, 0] : this.toolKind === 'staff' && this.state === 'cast' ? TILT.staffCast || [0, 0, 0] : [0, 0, 0];
+      const slot = this.toolKind === 'bow' ? this.leftSlot : this.toolSlot, k = Math.min(1, dt * 10);
+      slot.rotation.x += (want[0] - slot.rotation.x) * k; slot.rotation.y += (want[1] - slot.rotation.y) * k; slot.rotation.z += (want[2] - slot.rotation.z) * k;
     }
   }
 }

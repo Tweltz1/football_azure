@@ -200,12 +200,12 @@ const PICK = clip(1.8, [
 ]);
 
 // Melee with a one-handed blade: guard, wind back, diagonal slash across, recover to guard.
-const GUARD = { thighL: [-0.3, 0.15, 0.1], shinL: [0.3, 0, 0], footL: [0.05, 0, 0], thighR: [0.2, -0.2, -0.1], shinR: [0.25, 0, 0], footR: [-0.1, 0, 0], drop: 0.07, hips: [0, -0.2, 0], spine: [0.08, 0.1, 0], chest: [0.06, 0.15, 0], head: [0.05, -0.05, 0], upperArmR: [-0.6, 0, -0.1], foreArmR: [-1.0, 0, 0], handR: [0.5, 0, 0], upperArmL: [-0.65, 0, 0.3], foreArmL: [-1.3, 0.9, 0], handL: [0, 0, 0] };
+const GUARD = { thighL: [-0.3, 0.15, 0.1], shinL: [0.3, 0, 0], footL: [0.05, 0, 0], thighR: [0.2, -0.2, -0.1], shinR: [0.25, 0, 0], footR: [-0.1, 0, 0], drop: 0.07, hips: [0, -0.2, 0], spine: [0.08, 0.1, 0], chest: [0.06, 0.15, 0], head: [0.05, -0.05, 0], upperArmR: [-0.6, 0, -0.1], foreArmR: [-1.0, 0, 0], handR: [0.5, 0, 0], upperArmL: [-0.3, 0, 0.18], foreArmL: [-1.7, 0, 0], handL: [0.2, 0, 0] }; // free hand up by the chest, not reaching out
 const SLASH = clip(1.1, [
   [0, GUARD],
   [0.38, { ...GUARD, spine: [-0.02, -0.25, 0], chest: [-0.06, -0.4, 0.05], head: [0.05, 0.4, 0], upperArmR: [-2.0, 0, 0.6], foreArmR: [-0.9, 0, 0], handR: [0.2, 0, 0], drop: 0.05 }, 'smooth'],
-  [0.52, { ...GUARD, thighL: [-0.5, 0.15, 0.1], shinL: [0.5, 0, 0], spine: [0.2, 0.3, 0], chest: [0.25, 0.45, -0.05], head: [0.1, -0.45, 0], upperArmR: [-1.0, 0, -0.65], foreArmR: [-0.3, 0, 0], handR: [1.0, 0, 0], drop: 0.14, fwd: 0.12 }, 'in'],
-  [0.66, { ...GUARD, thighL: [-0.48, 0.15, 0.1], shinL: [0.48, 0, 0], spine: [0.2, 0.32, 0], chest: [0.24, 0.45, -0.05], head: [0.1, -0.45, 0], upperArmR: [-0.85, 0, -0.75], foreArmR: [-0.4, 0, 0], handR: [0.9, 0, 0], drop: 0.13, fwd: 0.1 }, 'out'],
+  [0.52, { ...GUARD, thighL: [-0.5, 0.15, 0.1], shinL: [0.5, 0, 0], spine: [0.2, 0.3, 0], chest: [0.25, 0.45, -0.05], head: [0.1, -0.45, 0], upperArmR: [-1.0, 0, -0.55], foreArmR: [-0.3, 0, 0], handR: [1.0, 0, 0], drop: 0.14, fwd: 0.12 }, 'in'],
+  [0.66, { ...GUARD, thighL: [-0.48, 0.15, 0.1], shinL: [0.48, 0, 0], spine: [0.2, 0.32, 0], chest: [0.24, 0.45, -0.05], head: [0.1, -0.45, 0], upperArmR: [-0.85, 0, -0.62], foreArmR: [-0.4, 0, 0], handR: [0.9, 0, 0], drop: 0.13, fwd: 0.1 }, 'out'],
   [1, GUARD, 'smooth'],
 ]);
 // Greatsword: both hands on the grip, lifted over the right shoulder and brought down through the target.
@@ -330,11 +330,17 @@ function gaitPose(phase, run, v) {
 
 // ---------------------------------------------------------------------------------------------
 // Carrying poses for the arms, added over the body's own motion (the number is how much of that motion the arm keeps).
+// blade: a sword or dagger held low and forward. haft: an axe, pick or hammer over the shoulder.
+// staff: a walking staff held upright out beside you. bow: carried in the left hand, clear of the leg.
 export const STANCE = {
   shield: { upperArmL: [-0.4, -0.72, 0.15], foreArmL: [-1.5, 0, 0], handL: [0, 0, 0] },
-  blade: { upperArmR: [-0.12, 0, -0.1], foreArmR: [-0.85, 0, 0], handR: [0.1, 0, 0] },
+  blade: { upperArmR: [-0.05, 0, -0.12], foreArmR: [-0.45, 0, 0], handR: [0, 0, 0] },
+  haft: { upperArmR: [-0.3, 0, -0.15], foreArmR: [-2.3, 0, 0], handR: [0, 0, 0] },
+  staff: { upperArmR: [-0.35, 0, -0.25], foreArmR: [-1.0, 0, 0], handR: [0, 0, 0] },
+  bow: { upperArmL: [-0.05, 0, 0.35], foreArmL: [-0.3, 0, 0], handL: [0, 0, 0] },
 };
-const SHIELD_STATES = { idle: 0.15, talk: 0.1, walk: 0.2, run: 0.25, attack: 0.25, shoot: 0, cast: 0.2 }, BLADE_STATES = { idle: 0.2, talk: 0.1, walk: 0.3, run: 0.35 };
+if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('shot')) window.__STANCE = STANCE;
+const SHIELD_STATES = { idle: 0.15, talk: 0.1, walk: 0.2, run: 0.25, attack: 0.25, shoot: 0, cast: 0.2 }, HOLD_STATES = { idle: 0.2, talk: 0.1, walk: 0.3, run: 0.35 };
 // Animator drives a bone dictionary. rest[k] holds each bone's rest rotation (added under the pose).
 export class Animator {
   constructor(bones, { hipsY, rest = {}, seed = Math.random() * 10 } = {}) {
@@ -392,7 +398,7 @@ export class Animator {
     let pose = this.#target(state, ctx);
     // Stances: a shield is carried up across the body on the bent left arm, a blade held ready rather than dangling.
     if (ctx.shield && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
-    if (ctx.blade && BLADE_STATES[state]) { const k = BLADE_STATES[state]; pose = { ...pose }; for (const b of ['upperArmR', 'foreArmR', 'handR']) { const a0 = get(pose, b), s0 = STANCE.blade[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
+    if (ctx.hold && HOLD_STATES[state]) { const k = HOLD_STATES[state], S = STANCE[ctx.hold]; pose = { ...pose }; for (const b of Object.keys(S)) { const a0 = get(pose, b), s0 = S[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     if (this.fade < 1) {
       this.fade = Math.min(1, this.fade + dt / this.fadeDur);
       pose = mix(this.from, pose, smooth(this.fade));
