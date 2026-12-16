@@ -466,7 +466,7 @@ export class Character {
   // state: idle | walk | run | chop | mine | fish | cook | light | smith | smelt | craft | pick | attack | shoot | cast | talk | dead
   update(dt) {
     const hold = HOLD_OF(this.toolKind);
-    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, hold });
+    this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, hold, hitN: this.hitN || 0 });
     this.strikePhase = this.anim.cyclePhase();
     // Big brutes stoop: the back rounds forward and the head lifts to look ahead.
     if (this.look.hunch) { const k = this.look.hunch; this.bones.spine.rotation.x += k * 0.6; this.bones.chest.rotation.x += k * 0.4; this.bones.neck.rotation.x -= k * 0.5; this.bones.head.rotation.x -= k * 0.35; }

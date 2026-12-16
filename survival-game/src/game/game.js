@@ -779,7 +779,7 @@ export class Game {
     const w = item(this.player.d.equip.weapon?.id || 'coins')?.equip;
     // One swing per hit: 3 s at normal weapon speed, the same pace as a monster hitting back.
     c.cd = Math.max(3, Math.round(5 * (w?.speed || 1.1) / 1.1));
-    this.me.anim.t = 0; this.me.swingDur = c.cd * TICK;
+    this.me.anim.t = 0; this.me.hitN = (this.me.hitN || 0) + 1; this.me.swingDur = c.cd * TICK;
     const P = this.player;
     const me = this.playerStats();
     let dmg;

@@ -10,6 +10,8 @@
 //
 // A pose is { bone: [x, y, z], drop, fwd } where drop lowers the hips (metres) and fwd shifts them forward.
 
+import { clipPose, seqPose } from './clips.js';
+
 export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'upperArmL', 'foreArmL', 'handL', 'clavR', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 
 const TAU = Math.PI * 2;
@@ -354,8 +356,12 @@ export class Animator {
   #target(s, ctx) {
     const t = this.t;
     switch (s) {
-      case 'walk': case 'run': return gaitPose(this.phase, s === 'run', Number.isFinite(ctx.speed) ? ctx.speed : s === 'run' ? 6.2 : 3.4);
-      case 'chop': return CHOP.at(t);
+      case 'walk': case 'run': {
+        // The jog clip, driven by stride so the feet keep pace with the ground.
+        if (s === 'run') { const p = clipPose('Jog_Fwd_Loop', (this.phase / TAU) * 0.93, true); if (p) return p; }
+        return gaitPose(this.phase, s === 'run', Number.isFinite(ctx.speed) ? ctx.speed : s === 'run' ? 6.2 : 3.4);
+      }
+      case 'chop': return clipPose('TreeChopping_Loop', t * (0.97 / 1.55), true) || CHOP.at(t);
       case 'mine': return MINE.at(t);
       case 'fish': {
         if (ctx.tool === 'net') return FISH_NET.at(t);
@@ -367,12 +373,19 @@ export class Animator {
       case 'smith': return SMITH.at(t);
       case 'smelt': return SMELT.at(t);
       case 'craft': return CRAFT.at(t);
-      case 'pick': return PICK.at(t);
+      case 'pick': return clipPose('Farm_Harvest', t, true) || PICK.at(t);
       // Attacks play once per hit (the game restarts t on each hit) and then hold the ready pose.
-      case 'attack': { const C = ctx.tool === 'unarmed' ? PUNCH : ctx.tool === 'greatsword' ? GREAT : SLASH; return C.at(Math.min(t, C.dur - 1e-3)); }
+      case 'attack': {
+        // Each hit plays one strike and its recovery: alternate jab and cross with fists, a
+        // stepping cut with a blade or haft, a big committed swing with a greatsword.
+        const n = ctx.hitN || 0;
+        const seq = ctx.tool === 'unarmed' ? [n % 2 ? 'Punch_Cross' : 'Punch_Jab'] : ctx.tool === 'greatsword' ? ['Sword_Regular_C'] : ['Sword_Regular_A', 'Sword_Regular_A_Rec'];
+        const p = seqPose(seq, t); if (p) return p;
+        const C = ctx.tool === 'unarmed' ? PUNCH : ctx.tool === 'greatsword' ? GREAT : SLASH; return C.at(Math.min(t, C.dur - 1e-3));
+      }
       case 'shoot': return SHOOT.at(Math.min(t, SHOOT.dur - 1e-3));
-      case 'cast': return CAST.at(Math.min(t, CAST.dur - 1e-3));
-      case 'dead': return DIE.at(t);
+      case 'cast': return seqPose(['Spell_Simple_Enter', 'Spell_Simple_Shoot', 'Spell_Simple_Exit'], t) || CAST.at(Math.min(t, CAST.dur - 1e-3));
+      case 'dead': return clipPose('Death01', t) || DIE.at(t);
       case 'talk': return add(idlePose(t, this.seed), TALK.at(t + this.seed));
       case 'sit': { const p = idlePose(t, this.seed); return { ...p, ...SIT, spine: [0.06 + p.spine[0], p.spine[1], 0], drop: SIT.drop }; }
       default: return idlePose(t, this.seed);
