@@ -2571,6 +2571,38 @@ function rateLimited(request, url) {
   return null;
 }
 
+// ---- "Tell me when it's out" (app pages for apps still waiting on Apple) ---------------------------------------
+// POST /api/notify-me {app, email, website (hidden, bots fill it)} -> one row in weltzcraft_site_requests
+// (site = app, kind = 'notify', data.email). The App Store versions workflow emails everyone on the list once when
+// the app's first version goes live (scripts/notify-launch/send.mjs) and marks the row 'sent'.
+const NOTIFY_APPS = new Set(['hoodprotocol']);
+async function notifyMe(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'POST only' });
+  const origin = request.headers.get('Origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) return json(403, { error: 'Wrong site' });
+  if (Number(request.headers.get('Content-Length') || 0) > 2000) return json(413, { error: 'Too long' });
+  let b;
+  try { b = await request.json(); } catch (e) { return json(400, { error: 'Bad request' }); }
+  if (!b || typeof b !== 'object') return json(400, { error: 'Bad request' });
+  if (clean(b.website, 200)) return json(200, { ok: true });
+  const app = NOTIFY_APPS.has(b.app) ? b.app : null;
+  const email = oneLine(b.email, 200).toLowerCase();
+  if (!app) return json(400, { error: 'Bad request' });
+  if (!okEmail(email)) return json(400, { error: 'Type your email address.' });
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json(503, { error: 'Not set up yet. Email hoodgames@weltzcraft.com instead.' });
+  const ip = await sha('wc-notify:' + new Date().toISOString().slice(0, 10) + ':' + (request.headers.get('CF-Connecting-IP') || ''));
+  if (await sbCount(env, 'kind=eq.notify&ip_hash=eq.' + ip, 'weltzcraft_site_requests').catch(() => 0) >= 5) {
+    return json(429, { error: 'That\'s a lot of sign-ups for one day. Try again tomorrow.' });
+  }
+  // Already on the list: say yes again, keep one row.
+  const dupe = await sbCount(env, 'kind=eq.notify&site=eq.' + app + '&data->>email=eq.' + encodeURIComponent(email), 'weltzcraft_site_requests').catch(() => 0);
+  if (!dupe) {
+    const r = await sb(env, 'weltzcraft_site_requests', { method: 'POST', body: JSON.stringify({ site: app, kind: 'notify', ip_hash: ip, data: { email } }) });
+    if (!r.ok) return json(502, { error: 'Could not save that. Try again in a minute.' });
+  }
+  return json(200, { ok: true });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2605,6 +2637,9 @@ export default {
       try { return await tapsPage(env); } catch (e) { return new Response('Something went wrong. Try again in a minute.', { status: 500 }); }
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
+    if (url.pathname === '/api/notify-me') {
+      try { return await notifyMe(request, env); } catch (e) { return json(500, { error: 'Something went wrong. Try again in a minute.' }); }
+    }
     if (url.pathname === '/api/curbsy/advertise') {
       try { return await curbsyAdSignup(request, env); } catch (e) { return adJson(request, 500, { error: 'Something went wrong. Try again in a minute.' }); }
     }
