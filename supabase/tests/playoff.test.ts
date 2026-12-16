@@ -7,7 +7,7 @@ import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
-import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -1142,6 +1142,35 @@ test('opening a league answers right away; slow outside refreshes run after the 
   await Promise.all(jobs);
   assert.ok(w.rows.get(id)!.league.viewers.includes('newbie'));
   assert.ok(w.rows.get(id)!.league.bowlsTriedAt);
+});
+
+test('organizer nudge: a day-old league with no draft time, once per organizer, daytime only', () => {
+  const now = Date.parse('2026-12-17T18:00:00Z'); // noon Central
+  const mk = (id: string, boss: string, hoursOld: number, extra: Record<string, unknown> = {}) => ({ version: 1, league: {
+    id, name: `League ${id}`, commissionerId: boss, createdAt: new Date(now - hoursOld * 3600e3).toISOString(),
+    draft: { status: 'setup', picks: [], order: [] }, settings: {}, teams: [{ id: 't1', ownerId: boss, name: 'B' }], ...extra,
+  } as unknown as PlayoffLeague });
+  const rows = [
+    mk('A', 'pat', 30), mk('B', 'pat', 50), // two of Pat's leagues: one note
+    mk('C', 'sam', 30, { teams: [{ id: 't1', ownerId: 'sam' }, { id: 't2', ownerId: 'kim' }] }),
+    mk('D', 'lee', 5), // too new
+    mk('E', 'ann', 30, { settings: { draftStartAt: '2027-01-09T00:00:00Z' } }), // has a time
+    mk('F', 'bo', 30, { draft: { status: 'done', picks: [], order: [] } }),
+    mk('G', 'cy', 30, { reminders: { nudged: '2026-12-16T18:00:00Z' } }), // already nudged
+    mk('rcd9bwnzbd28', 'demo', 300), // demo league
+    mk('H', 'old', 24 * 60), // old test league
+  ];
+  const out = organizerNudges(rows, now);
+  assert.deepEqual(out.map((o) => o.userId).sort(), ['pat', 'sam']);
+  const pat = out.find((o) => o.userId === 'pat')!;
+  assert.equal(pat.rows.length, 2);
+  assert.match(pat.note.body, /League A and 1 more league have no draft time yet/);
+  assert.match(pat.note.body, /just you so far/);
+  assert.equal(pat.note.link, 'https://hood-league.com/playoffs/A');
+  const sam = out.find((o) => o.userId === 'sam')!;
+  assert.doesNotMatch(sam.note.body, /just you/);
+  // 3 AM Central: wait for daytime.
+  assert.equal(organizerNudges(rows, Date.parse('2026-12-17T09:00:00Z')).length, 0);
 });
 
 test('timed alerts: draft day, one hour before, kickoffs for owners with players in the game, each once', () => {

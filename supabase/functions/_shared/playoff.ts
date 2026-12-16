@@ -209,7 +209,7 @@ export interface PlayoffLeague {
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
   /** Timed alerts already sent: draft reminders (for this start time) and NFL games whose kickoff alert went out. */
-  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[] };
+  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[]; nudged?: string };
   playoffTeamsAutoAt?: string | null;
   /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
   sbKickoff?: string | null;
@@ -843,6 +843,9 @@ export interface PlayoffDeps {
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<number | void>;
   /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
   demoLeagueId?: string;
+  /** One-time "Pick your draft time" note to an organizer: a phone alert if they have the app, else an email.
+   *  Returns whether it went out. Absent = no nudges. */
+  nudgeOrganizer?: (userId: string, note: OrganizerNudge) => Promise<boolean>;
   /** GIPHY (family-safe ratings only). Absent = no GIF button. */
   gifs?: {
     search: (q: string) => Promise<ChatGif[]>;
@@ -1250,6 +1253,42 @@ export function kickoffAlerts(l: PlayoffLeague, nowMs: number) {
   r.games = [...sent].slice(-40);
   return notes;
 }
+
+export interface OrganizerNudge { title: string; body: string; path: string; leagueName: string; link: string }
+/** A league is nudged once it is a day old, still has no draft time, and the draft hasn't happened. */
+const NUDGE_AFTER_MS = 24 * 3600 * 1000;
+/** Leagues older than this are left alone (an old test league shouldn't wake anyone). */
+const NUDGE_MAX_AGE_MS = 45 * 86_400_000;
+
+/**
+ * "Pick your draft time": one note per organizer (all their leagues that need it at once), never twice for a league.
+ * Sent 9 AM to 8 PM US Central only, so nobody gets it at night. Pure: returns what to send and which leagues to mark.
+ */
+export function organizerNudges(all: { league: PlayoffLeague; version: number }[], nowMs: number, demoId = DEMO_LEAGUE_ID) {
+  const hour = new Date(nowMs).getUTCHours();
+  if (hour >= 2 && hour < 15) return [];
+  const byOrganizer = new Map<string, { league: PlayoffLeague; version: number }[]>();
+  for (const row of all) {
+    const l = row.league;
+    const age = nowMs - Date.parse(l.createdAt ?? '');
+    if (l.id === demoId || !l.commissionerId || l.draft.status !== 'setup' || l.settings.draftStartAt) continue;
+    if (l.reminders?.nudged || !Number.isFinite(age) || age < NUDGE_AFTER_MS || age > NUDGE_MAX_AGE_MS) continue;
+    byOrganizer.set(l.commissionerId, [...(byOrganizer.get(l.commissionerId) ?? []), row]);
+  }
+  return [...byOrganizer].map(([userId, rows]) => {
+    const first = rows[0].league;
+    const alone = rows.every(({ league }) => league.teams.filter((t) => t.ownerId).length <= 1);
+    const which = rows.length === 1 ? first.name : `${first.name} and ${rows.length - 1} more league${rows.length > 2 ? 's' : ''}`;
+    const body = `${which} ${rows.length === 1 ? 'has' : 'have'} no draft time yet. Set one so everyone gets a reminder before the draft.`
+      + (alone ? ' Then share your invite link, it\'s just you so far.' : '');
+    const note: OrganizerNudge = {
+      title: 'Pick your draft time', body, path: `/playoffs/${first.id}`, leagueName: first.name,
+      link: `https://hood-league.com/playoffs/${first.id}`,
+    };
+    return { userId, note, rows };
+  });
+}
+
 let lastTick = 0;
 /** One pass over active leagues: draft reminders, then kickoff alerts (playoff schedule from ESPN, once per pass). */
 export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }, deps: PlayoffDeps): Promise<{ leagues: number; alerts: number; skipped?: boolean }> {
@@ -1297,6 +1336,20 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     await sendAlerts(deps, notes);
     if (moved) await pushLiveCards(deps, cardBefore, league, nowMs);
     alerts += notes.length;
+  }
+  if (deps.nudgeOrganizer) {
+    for (const { userId, note, rows } of organizerNudges(all, nowMs, deps.demoLeagueId)) {
+      // Mark first (a league whose save loses a race waits for the next pass), then send once.
+      const stamp = new Date(nowMs).toISOString();
+      let marked = 0;
+      for (const { league } of rows) {
+        const fresh = await deps.store.get(league.id).catch(() => null);
+        if (!fresh || fresh.league.reminders?.nudged || fresh.league.settings.draftStartAt) continue;
+        (fresh.league.reminders ??= {}).nudged = stamp;
+        if (await deps.store.put(fresh.league, fresh.version, membersOf(fresh.league)).catch(() => false)) marked++;
+      }
+      if (marked && await deps.nudgeOrganizer(userId, note).catch(() => false)) alerts++;
+    }
   }
   return { leagues: all.length, alerts };
 }

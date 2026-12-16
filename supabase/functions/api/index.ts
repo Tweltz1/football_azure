@@ -10,7 +10,7 @@ import { getInitialPlayerPool } from '../_shared/playerData.ts';
 import { dndRoute } from '../_shared/dnd.ts';
 import { askRoute } from '../_shared/footballAsk.ts';
 import { cardsRoute } from '../_shared/cards.ts';
-import { forgetPlayoffUser, playoffRoute } from '../_shared/playoff.ts';
+import { forgetPlayoffUser, type OrganizerNudge, playoffRoute } from '../_shared/playoff.ts';
 import { type FeedbackDeps, feedbackRoute } from '../_shared/playoffFeedback.ts';
 import { getPlayoffPlayers } from '../_shared/playoffPlayers.ts';
 import { makeNflRace } from '../_shared/nflRace.ts';
@@ -161,6 +161,31 @@ const playoff = {
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
     return await notifyApp('playoffs', userIds, note).catch((e) => { log.warn('playoff alert failed', e); return 0; });
+  },
+  // "Pick your draft time" (playoffTick, once per league): phone alert when the organizer has the app, else one email.
+  nudgeOrganizer: async (userId: string, note: OrganizerNudge) => {
+    const pushed = await notifyApp('playoffs', [userId], note).catch(() => 0);
+    if (pushed > 0) return true;
+    if (!RESEND_KEY) return false;
+    const { data } = await db.auth.admin.getUserById(userId);
+    const to = data?.user?.email;
+    if (!to) return false;
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const text = `${note.body}\n\nSet the draft time: ${note.link}\n\nYou're getting this one-time note because you started a playoff league in Fantasy Playoff Showdown. Questions? Just reply.\n\nWeltzcraft Studios`;
+    const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.5;color:#111;max-width:520px">`
+      + `<p>${esc(note.body)}</p><p><a href="${note.link}" style="display:inline-block;background:#ffd60a;color:#101014;font-weight:700;padding:12px 20px;border-radius:8px;text-decoration:none">Set the draft time</a></p>`
+      + `<p style="color:#666;font-size:13px">You're getting this one-time note because you started a playoff league in Fantasy Playoff Showdown. Questions? Just reply.<br>Weltzcraft Studios</p></div>`;
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: 'Fantasy Playoff Showdown <showdown@weltzcraft.com>', to: [to], reply_to: FEEDBACK_TO,
+        subject: `Pick your draft time for ${note.leagueName}`, text, html,
+      }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (!res?.ok) log.warn(`organizer nudge email: Resend said ${res?.status ?? 'no answer'}`);
+    return !!res?.ok;
   },
 };
 // Repair shop app (Test tab). Texts go through Telnyx once TELNYX_API_KEY and TELNYX_FROM are set (Twilio's three secrets still work as a fallback).
