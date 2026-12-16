@@ -1,0 +1,25 @@
+name: Talk Shops toll-free verification resubmit (one-off, Tyler OK 2026-12-16)
+# Logs are public: prints only HTTP code, status and error titles, never business details.
+on:
+  push:
+    branches: [claude/project-thread-kx5fnc]
+    paths: [".github/workflows/talkshops-tf-resubmit.yml"]
+jobs:
+  resubmit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resubmit
+        env:
+          KEY: ${{ secrets.TALKSHOPS_TELNYX_API_KEY }}
+          ID: b706134e-7cbc-5c42-8d5c-8e76f4a7a7d5
+        run: |
+          U="https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID"
+          curl -sS -H "Authorization: Bearer $KEY" "$U" > rec.json
+          jq '(.data // .) | {verificationStatus, updatedAt}' rec.json
+          jq -s '(.[0].data // .[0]) * .[1] | del(.id, .createdAt, .updatedAt, .verificationStatus, .reason, .ticketNumber) | with_entries(select(.value != null))' rec.json .github/workflows/talkshops-tf-resubmit.json > body.json
+          jq -r 'keys | join(", ")' body.json
+          code=$(curl -sS -o out.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' --data @body.json "$U")
+          echo "HTTP $code"
+          jq '(.data // .) | {verificationStatus, updatedAt, productionMessageContent, optInWorkflow, businessCountry, messageVolume}' out.json || true
+          jq -c '.errors // empty | map({code, title, source})' out.json || true

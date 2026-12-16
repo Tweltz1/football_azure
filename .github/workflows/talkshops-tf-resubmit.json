@@ -1,0 +1,8 @@
+{
+ "businessCountry": "US",
+ "useCaseSummary": "Talk Shops (DBA of sole proprietor Tyler Weltzin) sends transactional repair updates, always branded Talk Shops, to customers of local auto repair shops who opted in on a Talk Shops booking form or at check-in: check-in, repair progress, estimate approval links and pickup. No marketing.",
+ "productionMessageContent": "Talk Shops: Ridgeline Auto has your 2012 Chevrolet Malibu. Track it here: https://talkshops.app/s/hkeyfxeqbk7z Reply STOP to opt out\nTalk Shops for Ridgeline Auto: Your 2012 Chevrolet Malibu estimate ($813.00) is ready to approve: https://talkshops.app/s/hkeyfxeqbk7z\nTalk Shops for Ridgeline Auto: Your 2012 Chevrolet Malibu is ready! Total $813.00. Hours: Mon-Fri 8-5. https://talkshops.app/s/hkeyfxeqbk7z",
+ "optInWorkflow": "Web form on the shop's Talk Shops booking page (images 1-2). The customer enters a mobile number and may tick a consent box that is never pre-selected: \"I agree to receive text messages from Talk Shops on behalf of [Shop] about this appointment and my repair. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase.\" Privacy and Terms links. Counter staff read the same text. talkshops.app/sms",
+ "messageVolume": "1,000",
+ "additionalInformation": "Transactional only, no marketing. Sender is Talk Shops (DBA of sole proprietor Tyler Weltzin); every text starts with \"Talk Shops\" and names the customer's shop. Messages: check-in, repair status, estimate approval links, pickup, replies to customer questions. STOP and HELP honored. Opt-in box is never pre-selected. Public opt-in page: https://talkshops.app/sms"
+}
