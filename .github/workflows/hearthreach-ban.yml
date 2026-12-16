@@ -1,0 +1,55 @@
+name: Hearthreach ban
+
+# Stops a reported Hearthreach player from online play (worlds, chat, friend requests, trading), or lifts it.
+# Their own single-player game and save stay. Reports arrive in the private daily "New leagues and accounts" email.
+# Run from Actions > Hearthreach ban > Run workflow: type the player's in-game name exactly as reported.
+# The ban works at their next join (a player already in a world drops out the next time the game reconnects).
+on:
+  workflow_dispatch:
+    inputs:
+      player:
+        description: "In-game name of the player (as in the report)"
+        required: true
+      action:
+        description: "ban, unban, or list (shows how many are banned)"
+        required: true
+        default: ban
+        type: choice
+        options: [ban, unban, list]
+      reason:
+        description: "Short private note (optional, not shown to anyone)"
+        required: false
+
+concurrency: { group: hearthreach-ban, cancel-in-progress: false }
+
+jobs:
+  ban:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID || 'nkwedlskhnojseeroezm' }}
+      PLAYER: ${{ inputs.player }}
+      ACTION: ${{ inputs.action }}
+      REASON: ${{ inputs.reason }}
+    steps:
+      - name: Ban or unban
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN secret missing"; exit 1; }
+          # Names are letters, numbers, spaces, - and _ (the game's own rule); anything else is refused here.
+          name=$(printf '%s' "$PLAYER" | sed 's/^ *//;s/ *$//')
+          printf '%s' "$name" | grep -Eq '^[A-Za-z0-9 _-]{1,16}$' || { echo "::error::That name has characters a player name can't have."; exit 1; }
+          reason=$(printf '%s' "$REASON" | tr -d "'\\\\" | head -c 300)
+          case "$ACTION" in
+            ban) q="with p as (select user_id, name from public.lakebound_saves where lower(name) = lower('$name'))
+                   insert into public.lakebound_bans (user_id, name, reason) select user_id, name, nullif('$reason', '') from p
+                   on conflict (user_id) do update set reason = excluded.reason returning name, 'banned' as result" ;;
+            unban) q="delete from public.lakebound_bans b using public.lakebound_saves s
+                     where s.user_id = b.user_id and lower(s.name) = lower('$name') returning s.name, 'unbanned' as result" ;;
+            list) q="select count(*) as banned from public.lakebound_bans" ;;
+          esac
+          out=$(curl -fsS -X POST "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$(jq -n --arg q "$q" '{query:$q}')")
+          echo "$out" | jq -c .
+          if [ "$ACTION" != list ] && [ "$(echo "$out" | jq 'length')" = 0 ]; then
+            echo "::warning::No player called '$name' (or nothing to change). Check the spelling in the report."
+          fi

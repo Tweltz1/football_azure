@@ -77,6 +77,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); them uuid; n int;
 begin
   if me is null then return 'sign in'; end if;
+  if exists (select 1 from public.lakebound_bans where user_id = me) then return 'Online play is off for this account.'; end if;
   select user_id into them from public.lakebound_saves where lower(name) = lower(trim(p_name));
   if them is null then return 'no such player'; end if;
   if them = me then return 'that is you'; end if;
@@ -141,9 +142,29 @@ drop policy if exists lakebound_reports_insert on public.lakebound_reports;
 create policy lakebound_reports_insert on public.lakebound_reports for insert to authenticated
   with check (reporter = (select auth.uid()) and public.lakebound_reports_today() < 20);
 
+-- Players stopped from online play after reports (worlds, chat, friends, trading). Set and lifted with the
+-- "Hearthreach ban" workflow (hearthreach-ban.yml). Their own single-player game and save are untouched.
+create table if not exists public.lakebound_bans (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  name text,
+  reason text check (char_length(reason) <= 300),
+  created_at timestamptz not null default now()
+);
+alter table public.lakebound_bans enable row level security;
+revoke all on public.lakebound_bans from anon, authenticated;
+-- True when the signed-in player is stopped from online play (the game can ask, and the policies below use it).
+create or replace function public.lakebound_banned() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.lakebound_bans where user_id = auth.uid());
+$$;
+revoke all on function public.lakebound_banned() from public, anon;
+grant execute on function public.lakebound_banned() to authenticated;
+
 -- Live world channels (Supabase Realtime, private): only signed-in players may listen or send,
--- and only on Hearthreach topics (hr-...).
+-- only on Hearthreach topics (hr-...), and never a banned player.
 drop policy if exists lakebound_rt_read on realtime.messages;
 drop policy if exists lakebound_rt_write on realtime.messages;
-create policy lakebound_rt_read on realtime.messages for select to authenticated using ((select realtime.topic()) like 'hr-%');
-create policy lakebound_rt_write on realtime.messages for insert to authenticated with check ((select realtime.topic()) like 'hr-%');
+create policy lakebound_rt_read on realtime.messages for select to authenticated
+  using ((select realtime.topic()) like 'hr-%' and not (select public.lakebound_banned()));
+create policy lakebound_rt_write on realtime.messages for insert to authenticated
+  with check ((select realtime.topic()) like 'hr-%' and not (select public.lakebound_banned()));
