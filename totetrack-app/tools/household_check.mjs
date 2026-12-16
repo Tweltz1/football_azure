@@ -69,7 +69,7 @@ try {
 
   const households = await sql(`
     select h.owner_id::text as owner, array_agg(h.member_id::text order by h.member_id) as members
-    from public.totetrack_household h group by h.owner_id order by min(h.member_id)`);
+    from public.totetrack_household h group by h.owner_id order by min(h.member_id::text)`);
   console.log(`Households with people in them: ${households.length}`);
   households.forEach((hh, i) => console.log(`  household ${i + 1}: owner + ${hh.members.length} member(s)`));
 
