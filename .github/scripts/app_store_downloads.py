@@ -62,7 +62,7 @@ KIND = {"1": "downloads", "1F": "downloads", "1T": "downloads", "1E": "downloads
         "IA1-M": "purchases", "IA9-M": "purchases", "IAY-M": "purchases"}
 blank = lambda: {"downloads": 0, "redownloads": 0, "updates": 0, "purchases": 0}
 
-out = {"latest_day": None, "days_with_report": [], "apps": {}, "errors": []}
+out = {"latest_day": None, "days_with_report": [], "apps": {}, "purchase_lines": [], "errors": []}
 today = datetime.now(timezone.utc).date()
 try:
     for back in range(1, DAYS + 3):
@@ -86,6 +86,14 @@ try:
                 continue
             # In-app purchases are listed under their own title; "Parent Identifier" is the app's SKU.
             name = (row.get("Title") or "").strip() if kind != "purchases" else "In-app: " + (row.get("Parent Identifier") or row.get("Title") or "").strip()
+            if kind == "purchases":
+                # One line per sale so a paid sale, a free or promo one and a refund (negative units) can be told apart. No buyer details exist in this report.
+                g = lambda k: (row.get(k) or "").strip()
+                out["purchase_lines"].append({"day": day, "app_sku": g("Parent Identifier"), "product": g("Title"), "sku": g("SKU"),
+                                              "type": g("Product Type Identifier"), "units": units, "customer_price": g("Customer Price"),
+                                              "currency": g("Customer Currency"), "proceeds_each": g("Developer Proceeds"),
+                                              "proceeds_currency": g("Currency of Proceeds"), "country": g("Country Code"),
+                                              "promo_code": bool(g("Promo Code")), "subscription": g("Subscription"), "period": g("Period")})
             app = out["apps"].setdefault(name, {"latest": blank(), "week": blank()})
             app["week"][kind] += units
             if latest:
