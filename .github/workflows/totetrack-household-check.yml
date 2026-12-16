@@ -1,0 +1,48 @@
+# ToteTrack household sharing check on the live Supabase project: a read-only look at real households
+# (counts and yes/no only in the log) plus a two-way sharing test with three throwaway accounts that are
+# deleted at the end. See totetrack-app/tools/household_check.mjs.
+name: ToteTrack household check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-7c6fgg']
+    paths:
+      - 'totetrack-app/tools/household_check.mjs'
+      - '.github/workflows/totetrack-household-check.yml'
+
+permissions:
+  contents: read
+
+concurrency: totetrack-household-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REF: ${{ secrets.SUPABASE_PROJECT_ID || 'nkwedlskhnojseeroezm' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get project keys
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          keys=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
+          anon=$(echo "$keys" | jq -r '[.[] | select(.name=="anon")][0].api_key // ([.[] | select(.type=="publishable")][0].api_key)')
+          service=$(echo "$keys" | jq -r '[.[] | select(.name=="service_role")][0].api_key // ([.[] | select(.type=="secret")][0].api_key)')
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          { echo "SB_URL=https://$REF.supabase.co"; echo "SB_ANON=$anon"; echo "SB_SERVICE=$service"; } >> "$GITHUB_ENV"
+      - name: Run the check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/hc" && cp totetrack-app/tools/household_check.mjs "$RUNNER_TEMP/hc/"
+          cd "$RUNNER_TEMP/hc"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @supabase/supabase-js@2 > /dev/null
+          node household_check.mjs
