@@ -39,7 +39,7 @@ import { makeActivity, swing, monsterStats, cookOptions, smeltOptions, smithOpti
 // birch and poplar chop like oak.
 const WILD_TREES = { pine: ['pine', 'Pine'], spruce: ['pine', 'Spruce'], fir: ['pine', 'Fir'], oak: ['oak', 'Oak'], birch: ['oak', 'Birch'], poplar: ['oak', 'Poplar'], maple: ['maple', 'Maple'], willow: ['willow', 'Willow'], snowspruce: ['pine', 'Spruce'], snowfir: ['pine', 'Fir'], palm: ['oak', 'Palm'], jungle: ['maple', 'Jungle tree'] };
 const TICK = 0.6;
-const WALK = 3.4, RUN = 6.2;
+export const WALK = 3.4, RUN = 6.2;
 
 export class Game {
   constructor(stage, ui) {
@@ -167,7 +167,7 @@ export class Game {
       if (it) gear[slot] = { color: it.color, metal: TIERS.some((t) => it.id.startsWith(t.id + '_')), style: styleOf(it.id) };
     }
     const key = JSON.stringify(gear);
-    if (key !== this.gearKey) { this.gearKey = key; this.me.setGear(gear); }
+    if (key !== this.gearKey) { this.gearKey = key; this.gear = gear; this.me.setGear(gear); this.net?.dressed(); }
   }
 
   // New character: fresh save on Lantern Isle, written everywhere before the page reloads
@@ -227,14 +227,9 @@ export class Game {
     if (this.activity?.toolShown) id = this.activity.toolShown;
     if (this.heldId === id) return;
     this.heldId = id;
+    this.net?.dressed();
     if (!id) return this.me.setTool(null);
-    const m = itemModel(id);
-    const shape = item(id)?.shape;
-    if (shape === 'bow') { m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, 0.05, 0.0); } // upright in the left hand, string toward you
-    else if (shape === 'harpoon' && this.activity) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
-    else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
-    else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
-    this.me.setTool(m, shape);
+    this.me.setTool(...heldModel(id, !!this.activity));
   }
 
   // ----- Input -----
@@ -315,6 +310,9 @@ export class Game {
     if (this.player.d.hp <= 0) return;
     const use = this.ui.useItem;
     this.wantMenu = long;
+    // Other players: a tap on one offers trade, friends, report and mute.
+    const other = !use && this.net?.pickPlayer(sx, sy);
+    if (other) { this.ui.tapMark(sx, sy, 'talk'); return this.ui.contextMenu(sx, sy, this.net.optionsFor(other)); }
     const { ent, ground } = this.pick(sx, sy);
     const opts = this.optionsFor(ent, ground, use);
     if (!opts.length) return;
@@ -1058,6 +1056,7 @@ export class Game {
       this.me.root.position.y += 1.25 + bob;
     }
     this.me.update(dt);
+    this.net?.update(dt);
 
     // Monsters move + animate.
     for (const m of this.entities.monsters) {
@@ -1201,3 +1200,14 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+// The model for a tool or weapon held in the hand, posed for how it is carried.
+export function heldModel(id, working = false) {
+  const m = itemModel(id);
+  const shape = item(id)?.shape;
+  if (shape === 'bow') { m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, 0.05, 0.0); } // upright in the left hand, string toward you
+  else if (shape === 'harpoon' && working) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
+  else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
+  else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
+  return [m, shape];
+}

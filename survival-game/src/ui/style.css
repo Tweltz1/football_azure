@@ -239,3 +239,29 @@ body:has(.dialog-wrap:not(.hidden)) .edge-pointer { visibility: hidden; }
 .tut-x { pointer-events: auto; border: 0; background: none; color: rgba(255,255,255,0.6); font: 600 12px -apple-system, system-ui, sans-serif; padding: 6px 0 6px 10px; margin: -6px 0; cursor: pointer; }
 .tut.small { width: auto; max-width: min(340px, calc(100vw - 150px)); padding: 7px 12px; }
 .tut.small .tut-head { margin-bottom: 0; }
+
+/* Online play */
+.top-row { display: flex; gap: 6px; }
+.chip.hidden { display: none; }
+.names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.pname { position: absolute; left: 0; top: 0; font-size: 12.5px; font-weight: 600; color: #f3ecd8; text-shadow: 0 1px 3px rgba(0,0,0,0.9); white-space: nowrap; }
+.pbubble { position: absolute; left: 0; top: 0; max-width: 200px; background: rgba(20,18,14,0.82); color: #fff; font-size: 13px; padding: 5px 9px; border-radius: 10px; text-align: center; }
+.line.chat { color: #e9dfc4; } .line.chat.mine { color: #c9d8f0; }
+.chat-bar { position: absolute; left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); display: flex; gap: 6px; align-items: center; background: var(--panel); border-radius: 12px; padding: 6px; pointer-events: auto; z-index: 5; }
+.chat-in { flex: 1; min-width: 0; background: var(--panel2); color: var(--text); border: 0; border-radius: 8px; padding: 9px 10px; font: 16px -apple-system, system-ui, sans-serif; outline: none; }
+.chip.go { background: #4a5f2c; }
+.chip.plain { background: transparent; color: var(--muted); }
+.sheet-note { padding: 2px 4px 10px; }
+.add-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.row.off { opacity: 0.5; }
+.row.friend { align-items: center; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #6b6558; margin-right: 8px; vertical-align: 1px; }
+.dot.on { background: #7cc05a; }
+.trade-head { font-size: 13px; color: var(--muted); padding: 8px 4px 4px; }
+.trade-items { display: flex; flex-wrap: wrap; gap: 5px; min-height: 52px; align-items: center; background: var(--panel2); border-radius: 9px; padding: 5px; }
+.trade-items .cell { width: 52px; }
+.trade-btns { display: flex; gap: 8px; }
+.trade-btns .btn { flex: 1; }
+.btn.off { opacity: 0.6; }
+.btn.plain { background: transparent !important; }
+.trade-btns .btn:first-child { background: #4a5f2c !important; }
