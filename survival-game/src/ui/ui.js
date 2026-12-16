@@ -10,6 +10,7 @@ import { WAYSTONES, DEEPWAY, CAVE_MOUTHS, PVP_ZONES } from '../data/travel.js';
 import { REGIONS, ROADS, SPURS, SEA_ISLES } from '../world/heightfield.js';
 import { samplePatch, patchGeometry } from '../world/terrain.js';
 import { itemIcon } from '../game/models.js';
+import { WORLDS, WORLD_CAP } from '../net/online.js';
 import { canMake } from '../game/actions.js';
 import { SLOTS, cap } from '../game/state.js';
 
@@ -33,7 +34,8 @@ export class UI {
     this.hud = h('div', { class: 'hud' });
     this.hp = h('div', { class: 'hp' });
     this.runBtn = h('button', { class: 'chip', onclick: () => { const d = this.game.player.d; d.run = !d.run; this.refreshHud(); } });
-    this.top = h('div', { class: 'top-left' }, this.hp, this.runBtn);
+    this.chatBtn = h('button', { class: 'chip hidden', onclick: () => this.openChat() }, 'Chat');
+    this.top = h('div', { class: 'top-left' }, this.hp, h('div', { class: 'top-row' }, this.runBtn, this.chatBtn));
     this.mini = h('canvas', { class: 'minimap', width: 192, height: 192 });
     this.compass = h('div', { class: 'compass' }, 'N');
     this.miniWrap = h('div', { class: 'mini-wrap' }, this.mini, this.compass);
@@ -601,6 +603,110 @@ export class UI {
     ];
   }
 
+  // ----- Online -----
+  onlineReady() { this.chatBtn.classList.remove('hidden'); }
+  onlineChanged() {
+    if (this.sheetKind === 'worlds') this.worldsSheet();
+    else if (this.sheetKind === 'friends') this.friendsSheet(false);
+    else if (this.tab === 'menu' && !this.panel.classList.contains('hidden')) this.renderMenu();
+  }
+  friendsOnline() {
+    const n = this.game.net; if (!n?.friendNames) return '';
+    let k = 0; for (const f of n.friendNames) if (n.whereIs(f)) k++;
+    return k ? `${k} online` : '';
+  }
+  chatLine(name, text, all, mine = false) {
+    this.message(`${all ? 'World  ' : ''}${name}: ${text}`, 'chat' + (mine ? ' mine' : ''));
+  }
+  openChat() {
+    const n = this.game.net;
+    if (!n || n.status !== 'on') return this.message(n?.status === 'offline' ? "Can't reach the world right now." : 'Joining a world...');
+    if (this.chatBar) { this.chatBar.querySelector('input').focus(); return; }
+    let all = false;
+    const input = h('input', { class: 'chat-in', maxlength: '120', placeholder: 'Say something', enterkeyhint: 'send', autocomplete: 'off' });
+    const who = h('button', { class: 'chip', onclick: () => { all = !all; who.textContent = all ? 'World' : 'Nearby'; who.classList.toggle('on', all); input.focus(); } }, 'Nearby');
+    const send = () => { const why = n.say(input.value, all); if (why) this.message(why); else input.value = ''; input.focus(); };
+    const close = () => { this.chatBar?.remove(); this.chatBar = null; };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); if (e.key === 'Escape') close(); });
+    this.chatBar = h('div', { class: 'chat-bar' }, who, input, h('button', { class: 'chip go', onclick: send }, 'Send'), h('button', { class: 'chip', onclick: close }, 'Close'));
+    this.chatBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.hud.append(this.chatBar);
+    input.focus();
+  }
+  sheet(kind, title, ...body) {
+    this.modal.innerHTML = '';
+    this.sheetKind = kind;
+    this.modal.append(h('div', { class: 'sheet' }, h('div', { class: 'sheet-head' }, h('span', {}, title), h('button', { class: 'chip', onclick: () => this.closeModal() }, 'Close')), ...body));
+    this.modal.className = 'modal';
+  }
+  worldsSheet() {
+    const n = this.game.net, counts = n.counts();
+    const list = h('div', { class: 'menu-list' });
+    for (const w of WORLDS) {
+      const here = n.world === w, full = counts[w] >= WORLD_CAP && !here;
+      const pals = [...(n.friendNames || [])].filter((f) => n.whereIs(f) === w).length;
+      list.append(h('button', { class: 'row' + (full ? ' off' : ''), onclick: () => { if (here || full) return; this.closeModal(); n.join(w).catch(() => this.message("Couldn't join that world. Try again.")); } },
+        h('span', {}, `World ${w}`),
+        h('span', { class: 'muted' }, here ? 'You are here' : full ? 'Full' : `${counts[w]} playing${pals ? `, ${pals} ${pals > 1 ? 'friends' : 'friend'}` : ''}`)));
+    }
+    this.sheet('worlds', 'Worlds', h('div', { class: 'muted small sheet-note' }, `Up to ${WORLD_CAP} players in each world. Your character and items go with you.`), list);
+  }
+  async friendsSheet(fetch = true) {
+    const n = this.game.net;
+    if (fetch || !this.friendList) {
+      if (fetch) this.sheet('friends', 'Friends', h('div', { class: 'muted small sheet-note' }, 'Loading...'));
+      try { this.friendList = await n.friends(); } catch (e) { if (this.sheetKind === 'friends') this.sheet('friends', 'Friends', h('div', { class: 'muted small sheet-note' }, "Couldn't load your friends. Try again in a while.")); return; }
+      if (this.sheetKind !== 'friends') return;
+    }
+    const input = h('input', { class: 'chat-in', maxlength: '16', placeholder: 'Player name', autocomplete: 'off' });
+    const add = async () => { const v = input.value.trim(); if (v.length < 3) return; const r = await n.addFriend(v); if (r === 'sent' || r === 'friends') this.friendsSheet(); };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); });
+    const list = h('div', { class: 'menu-list' });
+    const order = { in: 0, both: 1, out: 2 };
+    const rows = [...this.friendList].sort((a, b) => order[a.dir] - order[b.dir] || (n.whereIs(b.name) !== null) - (n.whereIs(a.name) !== null) || a.name.localeCompare(b.name));
+    for (const f of rows) {
+      const w = n.whereIs(f.name);
+      const where = f.dir === 'in' ? 'Wants to be friends' : f.dir === 'out' ? 'Asked' : w ? (w === n.world ? `Here in world ${w}` : `World ${w}`) : w === 0 ? 'Online' : 'Offline';
+      const btns = h('span', { class: 'make-btns' });
+      if (f.dir === 'in') btns.append(h('button', { class: 'chip', onclick: async () => { await n.addFriend(f.name); this.friendsSheet(); } }, 'Accept'));
+      if (f.dir === 'both' && w && w !== n.world) btns.append(h('button', { class: 'chip', onclick: () => { this.closeModal(); n.join(w).catch(() => this.message("Couldn't join that world.")); } }, 'Join'));
+      btns.append(h('button', { class: 'chip plain', onclick: () => this.ask(f.dir === 'in' ? `Say no to ${f.name}?` : `Remove ${f.name} from your friends?`, f.dir === 'in' ? 'Say no' : 'Remove', async () => { await n.removeFriend(f.name); this.friendsSheet(); }) }, f.dir === 'in' ? 'No' : 'Remove'));
+      list.append(h('div', { class: 'row friend' }, h('span', {}, h('span', { class: 'dot' + (w ? ' on' : '') }), f.name, h('span', { class: 'muted small' }, '  ' + where)), btns));
+    }
+    if (!rows.length) list.append(h('div', { class: 'muted small sheet-note' }, 'No friends yet. Add someone by their player name, or tap a player in the world.'));
+    this.sheet('friends', 'Friends', h('div', { class: 'add-row' }, input, h('button', { class: 'chip go', onclick: add }, 'Add')), list);
+  }
+  tradeSheet() {
+    const n = this.game.net, T = n.trade, P = this.game.player;
+    if (!T || !T.open) return;
+    const offered = (id) => T.mine.filter((x) => x.id === id).reduce((a, x) => a + x.n, 0);
+    const side = (items, mine) => {
+      const g = h('div', { class: 'trade-items' });
+      for (const x of items) g.append(h('button', { class: 'cell', title: item(x.id).name, onclick: () => mine && n.takeBack(x.id) }, this.icon(x.id, x.n)));
+      if (!items.length) g.append(h('div', { class: 'muted small' }, mine ? 'Tap something in your pack to offer it.' : 'Nothing yet.'));
+      return g;
+    };
+    const pack = h('div', { class: 'grid' });
+    const seen = new Set();
+    for (const sl of P.d.inv) {
+      if (!sl || seen.has(sl.id)) continue; seen.add(sl.id);
+      const left = P.count(sl.id) - offered(sl.id); if (left <= 0) continue;
+      const it = item(sl.id);
+      pack.append(h('button', { class: 'cell', title: it.name, onclick: (e) => {
+        if (!it.stack || left === 1) return n.offer(sl.id, 1);
+        this.contextMenu(e.clientX, e.clientY, [1, 10, 100].filter((k) => k < left).map((k) => ({ label: `Offer ${k}`, run: () => n.offer(sl.id, k) })).concat([{ label: `Offer all ${left}`, run: () => n.offer(sl.id, left) }]));
+      } }, this.icon(sl.id, left)));
+    }
+    const status = T.ok && !T.theyOk ? `Waiting for ${T.name} to accept.` : !T.ok && T.theyOk ? `${T.name} has accepted.` : 'Check both sides, then accept.';
+    this.sheet('trade', `Trading with ${T.name}`,
+      h('div', { class: 'trade-head' }, 'You give'), side(T.mine, true),
+      h('div', { class: 'trade-head' }, `${T.name} gives`), side(T.theirs, false),
+      h('div', { class: 'muted small sheet-note' }, status),
+      h('div', { class: 'trade-btns' }, h('button', { class: 'btn' + (T.ok ? ' off' : ''), onclick: () => !T.ok && n.accept() }, T.ok ? 'Accepted' : 'Accept'), h('button', { class: 'btn plain', onclick: () => this.closeModal() }, 'Cancel')),
+      h('div', { class: 'trade-head' }, 'Your pack'), pack);
+    this.tradeOpen = true;
+  }
+
   renderMenu() {
     const g = this.game, p = g.player;
     this.panel.innerHTML = '';
@@ -611,6 +717,7 @@ export class UI {
           ? h('div', { class: 'row' }, h('span', {}, p.d.name), h('span', { class: 'muted' }, 'Saved to your account'))
           : h('button', { class: 'row', onclick: () => this.ask('Sign in to keep your character on every device? Your progress here comes with you.', 'Sign in', () => { g.save(); location.reload(); }) }, h('span', {}, 'Sign in'), h('span', { class: 'muted' }, 'Playing on this device only')),
         g.net ? h('button', { class: 'row', onclick: () => g.net.openWorlds() }, h('span', {}, 'Worlds'), h('span', { class: 'muted' }, g.net.worldLabel())) : null,
+        g.net ? h('button', { class: 'row', onclick: () => g.net.openFriends() }, h('span', {}, 'Friends'), h('span', { class: 'muted' }, this.friendsOnline())) : null,
         h('button', { class: 'row', onclick: () => { p.d.flags.autoRetaliate = p.d.flags.autoRetaliate === false; this.renderMenu(); } }, h('span', {}, 'Fight back when attacked'), h('span', { class: 'muted' }, p.d.flags.autoRetaliate === false ? 'Off' : 'On')),
         h('button', { class: 'row', onclick: () => { const q = this.stage.quality === 'high' ? 'balanced' : 'high'; localStorage.setItem('lakebound-quality', q); location.reload(); } }, h('span', {}, 'Graphics'), h('span', { class: 'muted' }, this.stage.quality === 'high' ? 'Best looking' : 'Longer battery')),
         h('button', { class: 'row', onclick: () => { g.save(); this.message('Saved.'); } }, h('span', {}, 'Save now'), h('span', { class: 'muted' }, `Played ${hours}h ${mins}m`)),
@@ -701,7 +808,10 @@ export class UI {
     else if (this.stage.face) { this.stage.showFace(null); if (f?.ch) f.ch.mood = null; this.faceOf = null; }
   }
   confirm(text, yes) { this.dialog({ name: 'Are you sure?', lines: [text], choices: [{ label: 'Yes', run: yes }, { label: 'No', run: () => {} }] }); }
-  closeModal() { this.modal.className = 'modal hidden'; this.modal.innerHTML = ''; this.saying = null; this.typing = null; this.bankOpen = false; this.shopOpen = null; }
+  closeModal() {
+    this.sheetKind = null;
+    if (this.tradeOpen) { this.tradeOpen = false; this.game.net?.endTrade('You closed the trade.'); }
+    this.modal.className = 'modal hidden'; this.modal.innerHTML = ''; this.saying = null; this.typing = null; this.bankOpen = false; this.shopOpen = null; }
 
   // A brief mark where you tapped, shaped by what the tap will do.
   tapMark(x, y, kind) {
@@ -720,7 +830,9 @@ export class UI {
 
   contextMenu(x, y, opts) {
     this.menu.innerHTML = '';
-    for (const o of opts) this.menu.append(h('button', { class: 'ctx-row', onclick: () => { this.menu.classList.add('hidden'); o.run(); } }, o.label));
+    // The click that follows a tap can land on the row that opened under the finger: ignore it.
+    const opened = performance.now();
+    for (const o of opts) this.menu.append(h('button', { class: 'ctx-row', onclick: () => { if (performance.now() - opened < 400) return; this.menu.classList.add('hidden'); o.run(); } }, o.label));
     this.menu.append(h('button', { class: 'ctx-row muted', onclick: () => this.menu.classList.add('hidden') }, 'Cancel'));
     this.menu.classList.remove('hidden');
     const r = this.menu.getBoundingClientRect();
