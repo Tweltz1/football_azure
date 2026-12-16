@@ -876,3 +876,8 @@ a.c-card.call.dir b{font-family:var(--f-body);user-select:text;text-align:right}
   .topbar .tabs.has-icons .tab{flex-direction:column;gap:4px;padding:9px 4px;font-size:11.5px;text-align:center}
   .topbar .tabs.has-icons .tab-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+@media (max-width: 640px) {
+  body .queue-filters:has([data-queue="urgent"]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body .queue-filters:has([data-queue="urgent"]) .qf { min-height:44px; }
+}
