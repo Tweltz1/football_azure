@@ -10,6 +10,7 @@
 //
 // A pose is { bone: [x, y, z], drop, fwd } where drop lowers the hips (metres) and fwd shifts them forward.
 
+import * as THREE from 'three';
 import { clipPose, seqPose } from './clips.js';
 
 export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'upperArmL', 'foreArmL', 'handL', 'clavR', 'upperArmR', 'foreArmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
@@ -29,6 +30,19 @@ function get(p, k) { return p[k] || ZERO; }
 const ZERO = [0, 0, 0];
 
 // Mix two poses (b over a by w).
+// Like mix, but each joint turns the shortest way (quaternion slerp). Straight euler blends between a
+// clip's twisted hips and the guard pass through poses that read as falling over backwards.
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ea = new THREE.Euler(), _eb = new THREE.Euler();
+function mixWrap(a, b, w) {
+  const out = mix(a, b, w);
+  for (const k of BONES) {
+    const x = get(a, k), y = get(b, k);
+    if (x === ZERO && y === ZERO) continue;
+    _qa.setFromEuler(_ea.set(x[0], x[1], x[2])); _qb.setFromEuler(_eb.set(y[0], y[1], y[2]));
+    _ea.setFromQuaternion(_qa.slerp(_qb, w)); out[k] = [_ea.x, _ea.y, _ea.z];
+  }
+  return out;
+}
 export function mix(a, b, w) {
   const out = {};
   for (const k of BONES) {
@@ -216,8 +230,8 @@ const G2 = (x, z, f, h = 0) => ({ upperArmR: [x, 0, z], foreArmR: [f, 0, 0], han
 const GREAT = clip(1.3, [
   [0, { ...GUARD, ...G2(-0.55, 0.42, -1.25, 0.3) }],
   [0.4, { ...GUARD, spine: [-0.06, -0.3, 0], chest: [-0.1, -0.35, 0], head: [0.05, 0.35, 0], ...G2(-2.4, 0.6, -1.3, 0.2), drop: 0.05 }, 'smooth'],
-  [0.56, { ...GUARD, thighL: [-0.5, 0.15, 0.1], shinL: [0.5, 0, 0], spine: [0.28, 0.2, 0], chest: [0.25, 0.3, 0], head: [0.05, -0.3, 0], ...G2(-1.1, 0.38, -0.35, 0.9), drop: 0.16, fwd: 0.14 }, 'in'],
-  [0.7, { ...GUARD, thighL: [-0.48, 0.15, 0.1], shinL: [0.48, 0, 0], spine: [0.26, 0.2, 0], chest: [0.22, 0.3, 0], ...G2(-0.8, 0.4, -0.4, 0.9), drop: 0.15, fwd: 0.12 }, 'out'],
+  [0.56, { ...GUARD, thighL: [-0.5, 0.15, 0.1], shinL: [0.5, 0, 0], spine: [0.28, 0.2, 0], chest: [0.25, 0.3, 0], head: [0.05, -0.3, 0], ...G2(-1.1, 0.38, -0.35, 0.25), drop: 0.16, fwd: 0.14 }, 'in'],
+  [0.7, { ...GUARD, thighL: [-0.48, 0.15, 0.1], shinL: [0.48, 0, 0], spine: [0.26, 0.2, 0], chest: [0.22, 0.3, 0], ...G2(-0.8, 0.4, -0.4, 0.3), drop: 0.15, fwd: 0.12 }, 'out'],
   [1, { ...GUARD, ...G2(-0.55, 0.42, -1.25, 0.3) }, 'smooth'],
 ]);
 // Unarmed: a straight punch with the right, guard up.
@@ -236,7 +250,7 @@ const SHOOT = clip(1.7, [
   [0, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [1.2, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }],
   [0.2, { ...BOW_STANCE, upperArmL: [-1.1, 0, 0.8], foreArmL: [-0.5, 0, 0], handL: [1.45, 0, 0], upperArmR: [0.35, 0, 0.25], foreArmR: [-0.7, 0, 0], handR: [0.3, 0, 0] }, 'smooth'],
   [0.35, { ...BOW_STANCE, upperArmL: [-1.5, 0, 1.2], foreArmL: [-0.1, 0, 0], handL: [1.57, 0, 0], upperArmR: [-1.3, 0, -0.6], foreArmR: [-1.7, 0, 0] }, 'smooth'],
-  [0.65, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [0, 0, -1.8], foreArmR: [-2.5, 0, 0], handR: [0, 0, 0], chest: [-0.02, 0.38, 0] }, 'out'],
+  [0.65, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [-0.5, -0.6, -1.8], foreArmR: [-2.5, 0, 0], handR: [0, 0, 0], chest: [-0.02, 0.38, 0] }, 'out'],
   [0.72, { ...BOW_STANCE, upperArmL: [-1.55, 0, 1.35], foreArmL: [0, 0, 0], handL: [1.57, 0, 0], upperArmR: [0.1, 0, -1.95], foreArmR: [-1.5, 0, 0], handR: [0.2, 0, 0], chest: [-0.04, 0.4, 0] }, 'snap'],
   [1, { ...BOW_STANCE, upperArmL: [-1.2, 0, 0.9], foreArmL: [-0.4, 0, 0], handL: [1.2, 0, 0], upperArmR: [-0.5, 0, -0.2], foreArmR: [-1.2, 0, 0] }, 'smooth'],
 ]);
@@ -343,7 +357,7 @@ export const STANCE = {
   bow: { upperArmL: [-0.05, 0, 0.35], foreArmL: [-0.3, 0, 0], handL: [0, 0, 0] },
 };
 if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('shot')) window.__STANCE = STANCE;
-const SHIELD_STATES = { idle: 0.15, talk: 0.1, walk: 0.2, run: 0.25, attack: 0.25, shoot: 0, cast: 0.2 }, HOLD_STATES = { idle: 0.2, talk: 0.1, walk: 0.3, run: 0.35 };
+const SHIELD_STATES = { idle: 0.15, talk: 0.1, walk: 0.2, run: 0.25, attack: 0.04, shoot: 0, cast: 0.2 }, HOLD_STATES = { idle: 0.2, talk: 0.1, walk: 0.3, run: 0.35 };
 // Animator drives a bone dictionary. rest[k] holds each bone's rest rotation (added under the pose).
 export class Animator {
   constructor(bones, { hipsY, rest = {}, seed = Math.random() * 10 } = {}) {
@@ -384,10 +398,17 @@ export class Animator {
         else {
           // The clips' own recovery rolls the wrist until the blade points back through the hip,
           // so only the strike and the start of the recovery are used, then ease back to guard.
-          const cut = ctx.tool === 'greatsword' ? 1.0 : 0.6, ease = 0.25;
-          const at = (x) => ctx.tool === 'greatsword' ? clipPose('Sword_Heavy_Combo', x) : clipPose('Sword_Regular_A', x * (0.43 / 0.6));
-          const p = at(Math.min(t, cut));
-          if (p) return t <= cut ? p : mix(p, GUARD_FULL, smooth(Math.min(1, (t - cut) / ease)));
+          // The greatsword keeps its own two-handed swing; the clip's heavy combo lets go with the off hand.
+          if (ctx.tool !== 'greatsword') {
+            // Skip the clip's opening crouch (blade flat on the ground) and grow out of the guard instead.
+            // Cut off as the blade lifts after the stroke; past that the clip's lean-back recovery reads as a fall.
+            const cut = 0.36, ease = 0.4, lead = 0.1, open = 0.14;
+            const p = clipPose('Sword_Regular_A', (lead + Math.min(t, cut) * (1 - lead / 0.6)) * (0.43 / 0.6));
+            if (p) {
+              if (t < open) return mixWrap(GUARD_FULL, p, smooth(t / open));
+              return t <= cut ? p : mixWrap(p, GUARD_FULL, smooth(Math.min(1, (t - cut) / ease)));
+            }
+          }
         }
         const C = ctx.tool === 'unarmed' ? PUNCH : ctx.tool === 'greatsword' ? GREAT : SLASH; return C.at(Math.min(t, C.dur - 1e-3));
       }
@@ -419,7 +440,7 @@ export class Animator {
     }
     let pose = this.#target(state, ctx);
     // Stances: a shield is carried up across the body on the bent left arm, a blade held ready rather than dangling.
-    if (ctx.shield && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
+    if (ctx.shield && ctx.tool !== 'greatsword' && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     if (ctx.hold && HOLD_STATES[state]) { const k = HOLD_STATES[state], S = STANCE[ctx.hold]; pose = { ...pose }; for (const b of Object.keys(S)) { const a0 = get(pose, b), s0 = S[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     // Chopping: the clip's wrists roll the axe head round behind; keep both fists square on the haft.
     if (state === 'chop') { pose = { ...pose }; pose.handR = [0, 0, 0]; pose.handL = [0, 0, 0]; }
