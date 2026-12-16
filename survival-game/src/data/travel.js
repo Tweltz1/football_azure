@@ -23,7 +23,7 @@ export const DEEPWAY = [
   { id: 'cragholt', name: 'Cragholt', x: 186, z: -2072 },
   { id: 'harlow', name: 'Harlow', x: 1983, z: 125 },
   { id: 'gullport', name: 'Gullport', x: 283, z: 2395 },
-  { id: 'dustwell', name: 'Dustwell', x: 2268, z: 2171 },
+  { id: 'dustwell', name: 'Dustwell', x: 2259, z: 2163 },
 ];
 
 // Cave mouths: each pair links the outside to the inside of a cave.

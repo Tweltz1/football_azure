@@ -150,7 +150,7 @@ export function dressTowns(ent, towns, buildings) {
     const r = mulberry32(Math.round(t.x * 7 + t.z * 13));
     const parts = [];
     const occ = buildings.filter((b) => Math.hypot(b.x - t.x, b.z - t.z) < 160 && b.type !== 'dock').map((b) => ({ x: b.x, z: b.z, r: (b.small ? FOOT.small : FOOT[b.type]) || 6 }));
-    for (const n of ent.list) if (n.kind !== 'building' && Math.hypot(n.x - t.x, n.z - t.z) < 160) occ.push({ x: n.x, z: n.z, r: 2.5 });
+    for (const n of ent.list) if (n.kind !== 'building' && Math.hypot(n.x - t.x, n.z - t.z) < 160) occ.push({ x: n.x, z: n.z, r: n.res === 'door' ? 5 : 2.5 }); // keep doorways clear
     // travel stops are placed after the towns are dressed: keep hay and carts off them (a mine cart's rails run 4 m out)
     for (const s of [...WAYSTONES, ...DEEPWAY, ...CAVE_MOUTHS]) if (Math.hypot(s.x - t.x, s.z - t.z) < 170) occ.push({ x: s.x, z: s.z, r: 6 });
     const free = (x, z, r) => occ.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r);

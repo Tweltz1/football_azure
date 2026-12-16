@@ -359,7 +359,7 @@ export class Game {
     return `${e.name}.`;
   }
 
-  stopAll() { this.activity = null; this.combat = null; this.pending = null; this.me.state = 'idle'; if (this.talkingTo) { this.talkingTo.talking = false; this.talkingTo = null; } this.updateHeldTool(); }
+  stopAll() { this.activity?.onEnd?.(); this.activity = null; this.combat = null; this.pending = null; this.me.state = 'idle'; if (this.talkingTo) { this.talkingTo.talking = false; this.talkingTo = null; } this.updateHeldTool(); }
 
   walkTo(x, z, then = null, near = 0, targetTile = null) {
     this.stopAll();
@@ -495,7 +495,16 @@ export class Game {
           this.showRoom(R);
           if (back) this.teleport(R.x + back.lx + (back.lx < 0 ? 2.2 : -2.2), R.z + back.lz + 1.6); else this.teleport(R.x, R.z + R.d / 2 - 2.6);
           this.cam.yaw = 0;
-        } else this.teleport(t.out.x, t.out.z);
+        } else {
+          this.teleport(t.out.x, t.out.z);
+          // Stand the camera out in the street looking back at the door, not inside the roof behind you.
+          const R = ROOMS.find((r) => r.id === ent.inside);
+          if (R?.outside) {
+            const dx = t.out.x - R.outside.x, dz = t.out.z - R.outside.z;
+            this.cam.yaw = Math.atan2(dx, dz); this.me.root.rotation.y = this.cam.yaw;
+            this.cam.dist = Math.max(this.cam.dist, 7); if (this.camOut) this.camOut.dist = Math.max(this.camOut.dist, 7); this.cam.first = true;
+          }
+        }
         this.envT = 0;
         if (t.say) this.ui.message(t.say, 'good');
       });
@@ -643,10 +652,17 @@ export class Game {
     const [i, j] = this.grid.toTile(this.pos.x, this.pos.z);
     if (this.fires.some((f) => f.i === i && f.j === j)) return this.ui.message("You can't light a fire here.");
     this.stopAll();
-    this.me.state = 'light';
-    this.activity = { anim: 'light', every: 3, count: 0, tick: () => {
+    this.me.state = 'light'; this.heldId = undefined;
+    // Lay the logs on the ground in front of you, and strike with the tinderbox in hand.
+    const pile = new THREE.Group(), bark = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.9 });
+    for (const [x, ry] of [[-0.09, 0.15], [0.09, -0.1], [0, 1.45]]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.065, 0.55, 7), bark); lg.rotation.set(Math.PI / 2, 0, ry); lg.position.set(x, ry > 1 ? 0.15 : 0.06, 0); pile.add(lg); }
+    const fy = this.me.root.rotation.y, fx = this.pos.x + Math.sin(fy) * 0.75, fz = this.pos.z + Math.cos(fy) * 0.75;
+    pile.position.set(fx, this.groundAt(fx, fz), fz); pile.rotation.y = fy; this.stage.scene.add(pile);
+    const clear = () => { this.stage.scene.remove(pile); pile.traverse((o) => o.geometry?.dispose()); };
+    this.activity = { anim: 'light', every: 3, count: 0, toolShown: 'tinderbox', onEnd: clear, tick: () => {
       if (Math.random() < Math.min(0.95, 0.5 + (P.level('firemaking') - L) * 0.03)) {
         P.remove(logs, 1); P.addXp('firemaking', xp);
+        clear();
         this.spawnFire(this.pos.x, this.pos.z, this.tutorial?.active ? 1200 : 120 + L * 2); // the training fire lasts until you have cooked on it
         this.ui.message('The fire catches and the logs begin to burn.');
         // Step aside like you would.
@@ -655,6 +671,7 @@ export class Game {
       }
       return 'continue';
     } };
+    this.updateHeldTool();
   }
 
   spawnFire(x, z, life) {
@@ -689,6 +706,39 @@ export class Game {
     this.removeGround(gi);
   }
   removeGround(gi) { this.stage.scene.remove(gi.obj); this.groundItems = this.groundItems.filter((g) => g !== gi); }
+
+  // ----- Shop stock -----
+  // Shops hold a limited stock that everyone in a world shares: buy the last one and it's gone for
+  // everybody until the shop restocks; sell something and other players can buy it.
+  shopById(k) { return SHOPS[k]; }
+  shopKey(shop) { return shop.key ||= Object.keys(SHOPS).find((k) => SHOPS[k] === shop); }
+  stockFull(id) { const it = item(id); return it.stack ? 40 : it.value < 50 ? 12 : it.value < 500 ? 5 : 2; }
+  stockOf(shop, id) { const s = this.stock?.[this.shopKey(shop)]; return s && s[id] !== undefined ? s[id] : (shop.stock.includes(id) ? this.stockFull(id) : 0); }
+  setStockOf(shop, id, n, remote = false) {
+    ((this.stock ||= {})[this.shopKey(shop)] ||= {})[id] = Math.max(0, n);
+    if (!remote) this.net?.stockChanged(this.shopKey(shop), id, Math.max(0, n));
+    if (this.ui.shopOpen === shop) this.ui.renderShop();
+  }
+  // Extra items players sold to a shop, shown after its own goods.
+  soldTo(shop) { return Object.entries(this.stock?.[this.shopKey(shop)] || {}).filter(([id, n]) => n > 0 && !shop.stock.includes(id)).map(([id]) => id); }
+  // About once a minute shops creep back toward full, and sold-in goods slowly sell off.
+  restock() {
+    for (const [name, s] of Object.entries(this.stock || {})) {
+      const shop = SHOPS[name]; if (!shop) continue;
+      for (const id of Object.keys(s)) {
+        const full = shop.stock.includes(id) ? this.stockFull(id) : 0;
+        if (s[id] < full) s[id] = Math.min(full, s[id] + (item(id).stack ? 5 : 1));
+        else if (s[id] > full && this.ticks % 200 === 0) s[id]--;
+        if (s[id] === full) delete s[id];
+      }
+      if (this.ui.shopOpen === shop) this.ui.renderShop();
+    }
+  }
+  stockState() { return this.stock || null; }
+  setStock(st) { this.stock = JSON.parse(JSON.stringify(st)); if (this.ui.shopOpen) this.ui.renderShop(); }
+
+  // Which choppable tree a forest tree is (for trees felled by other players).
+  wildKind(f) { return WILD_TREES[f.kind] || null; }
 
   // ----- Combat -----
   attack(m) {
@@ -727,7 +777,9 @@ export class Game {
     c.cd -= 1;
     if (c.cd > 0) return;
     const w = item(this.player.d.equip.weapon?.id || 'coins')?.equip;
-    c.cd = Math.round(4 * (w?.speed || 1.1));
+    // One swing per hit: 3 s at normal weapon speed, the same pace as a monster hitting back.
+    c.cd = Math.max(3, Math.round(5 * (w?.speed || 1.1) / 1.1));
+    this.me.anim.t = 0; this.me.swingDur = c.cd * TICK;
     const P = this.player;
     const me = this.playerStats();
     let dmg;
@@ -758,26 +810,47 @@ export class Game {
     }
     dmg = Math.min(dmg, m.hp);
     m.hp -= dmg;
-    this.ui.hitsplat(m, dmg);
+    this.net?.monsterHit(m);
+    // Show the number when the blow lands: blade mid-swing, arrow or spell on arrival.
+    { const c2 = this.combat; const wait = c2?.magic ? 1.15 : c2?.ranged ? 1.55 : 0.6; setTimeout(() => this.ui.hitsplat(m, dmg), wait * 1000); }
     if (m.hp <= 0) this.killMonster(m);
   }
 
   // A quick bolt or arrow flying from you to the target.
   shoot(m, color, size) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), new THREE.MeshBasicMaterial({ color }));
-    if (size > 0.2) mesh.add(new THREE.PointLight(color, 6, 8, 2));
+    let mesh;
+    if (size < 0.15) {
+      // An arrow: shaft, steel head and fletching, pointed along its flight in updateShots.
+      mesh = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.75, 5), new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.8 }));
+      shaft.rotation.x = Math.PI / 2; mesh.add(shaft);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 5), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.6, roughness: 0.4 }));
+      head.rotation.x = Math.PI / 2; head.position.z = 0.41; mesh.add(head);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.14), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, side: THREE.DoubleSide }));
+      fl.rotation.x = Math.PI / 2; fl.position.z = -0.3; mesh.add(fl);
+      const fl2 = fl.clone(); fl2.rotation.y = Math.PI / 2; mesh.add(fl2);
+    } else {
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), new THREE.MeshBasicMaterial({ color }));
+      if (size > 0.2) mesh.add(new THREE.PointLight(color, 6, 8, 2));
+    }
     const from = new THREE.Vector3(this.pos.x, this.pos.y + 1.4, this.pos.z);
     mesh.position.copy(from);
     this.stage.scene.add(mesh);
-    (this.shots ||= []).push({ mesh, from, m, t: 0 });
+    // Arrows leave the string when the draw is let go (0.72 of the 1.7 s shot), not when the shot starts.
+    const wait = size < 0.15 ? 1.2 : 0; mesh.visible = !wait;
+    (this.shots ||= []).push({ mesh, from, m, t: -wait / 0.35 });
   }
   updateShots(dt) {
     if (!this.shots?.length) return;
     this.shots = this.shots.filter((s) => {
       s.t += dt / 0.35;
+      if (s.t < 0) return true;
+      if (!s.mesh.visible) { s.mesh.visible = true; s.from.set(this.pos.x, this.pos.y + 1.4, this.pos.z); }
       const to = new THREE.Vector3(s.m.x, (s.m.obj?.position.y || 0) + 1, s.m.z);
+      const was = s.mesh.position.clone();
       s.mesh.position.lerpVectors(s.from, to, Math.min(1, s.t)).y += Math.sin(Math.min(1, s.t) * Math.PI) * 0.6;
-      if (s.t >= 1) { this.stage.scene.remove(s.mesh); s.mesh.geometry.dispose(); return false; }
+      if (s.mesh.isGroup && was.distanceToSquared(s.mesh.position) > 1e-6) s.mesh.lookAt(s.mesh.position.clone().add(s.mesh.position).sub(was));
+      if (s.t >= 1) { this.stage.scene.remove(s.mesh); s.mesh.traverse((o) => o.geometry?.dispose()); return false; }
       return true;
     });
   }
@@ -959,6 +1032,7 @@ export class Game {
   // ----- Main loop -----
   tick() {
     this.ticks++;
+    if (this.ticks % 100 === 0) this.restock();
     if (this.eatCd > 0) this.eatCd--;
     if (this.activity && !this.path.length) {
       const a = this.activity;
@@ -1084,6 +1158,15 @@ export class Game {
           m.state = 'walk';
         }
       } else if (m.target) { m.obj.rotation.y = lerpAngle(m.obj.rotation.y, Math.atan2(this.pos.x - m.x, this.pos.z - m.z), Math.min(1, dt * 8)); if (m.state === 'walk') m.state = 'idle'; }
+      else if (this.net) {
+        // Fighting another player: close in on them and swing at the same pace it would at you.
+        const f = this.net.foeOf(m);
+        if (f) {
+          const d = Math.hypot(f.x - m.x, f.z - m.z), reach = 1.8 + (m.def.scale || 1) * 0.6;
+          if (d > reach) m.goal = { x: f.x, z: f.z, stop: reach * 0.8 };
+          else { m.obj.rotation.y = lerpAngle(m.obj.rotation.y, Math.atan2(f.x - m.x, f.z - m.z), Math.min(1, dt * 8)); m.foeT = (m.foeT || 0) - dt; if (m.foeT <= 0) { m.foeT = 3; m.state = 'attack'; m.attackT = 0.5; } }
+        }
+      }
       if (m.attackT > 0) { m.attackT -= dt; if (m.attackT <= 0 && m.state === 'attack') m.state = 'idle'; }
       m.obj.position.set(m.x, this.standAt(m.x, m.z, 0.6), m.z);
       animateCreature(m.model, m.state, this.time);
@@ -1208,6 +1291,7 @@ export function heldModel(id, working = false) {
   if (shape === 'bow') { m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, 0.05, 0.0); } // upright in the left hand, string toward you
   else if (shape === 'harpoon' && working) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
   else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
+  else if (shape === 'box') { m.scale.multiplyScalar(0.28); m.position.set(0, -0.04, 0.02); } // a small thing in the palm (tinderbox)
   else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
   return [m, shape];
 }

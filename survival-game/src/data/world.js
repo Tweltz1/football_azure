@@ -95,7 +95,7 @@ export const BUILDINGS = [
 // People. q = quest ids they hand out; shop = shop they run; talk = idle lines.
 export const NPCS = [
   // Thistlewick Warren
-  { id: 'mossgrub', name: 'Elder Mossgrub', x: 561, z: -186, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x6a3a8a, hat: 'pointed', hatColor: 0x6a3a8a, tall: 0.7 }, talk: ['Sit by the pot. Any friend of the stew is a friend of Thistlewick.', 'Not every Brambling raids. Most of us would rather garden.'] },
+  { id: 'mossgrub', name: 'Elder Mossgrub', x: 557.6, z: -181.9, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x6a3a8a, hat: 'pointed', hatColor: 0x6a3a8a, tall: 0.7 }, talk: ['Sit by the pot. Any friend of the stew is a friend of Thistlewick.', 'Not every Brambling raids. Most of us would rather garden.'] },
   { id: 'pib', name: 'Pib', x: 552.5, z: -172, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0xc8a040, hat: 'cap', hatColor: 0xe8e0d0 }, talk: ['Do not touch the ladle. The ladle is mine.', 'A stew is never finished. It is only eaten.'] },
   { id: 'nettle', name: 'Nettle', x: 543.5, z: -182, shop: 'warren_wares', look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0xa8483a, hat: 'band', hatColor: 0xc8a040 }, talk: ['Fair prices! Mostly fair. Fair for me.'] },
   { id: 'grub', name: 'Gatekeeper Grub', x: 530, z: -153, stay: true, look: { skin: 0x6f9a3a, hairOn: false, beard: false, ears: true, tall: 0.62, headScale: 1.5, pants: 0x4a3a22, boots: 0x2a2018, shirt: 0x5a5a5a, hat: 'hood', hatColor: 0x4a5a2a }, talk: ['Halt! Oh, you are tall. Tall folk may come in. Mind your head on everything.', 'If you met scouts on the way, those are not ours. Snagtooth took the rowdy ones north-east.'] },
@@ -145,7 +145,7 @@ export const NPCS = [
   { id: 'inn_m', name: 'Tilly', x: -2059.1, z: 431.7, inn: true, chest: [-2060.5, 431.2, 0.5], look: { shirt: 0x4a5a3a } },
   { id: 'sela', name: 'Sela', x: 2245, z: 2200, look: { shirt: 0xb07a4a, hair: 0x1a1a1a }, talk: ['The canyons hide old things.'] },
   { id: 'hakim', name: 'Hakim', x: 2215, z: 2201, shop: 'dust_trader', look: { shirt: 0x8a4a2a } },
-  { id: 'inn_d', name: 'Rasa', x: 2274.4, z: 2173.3, inn: true, chest: [2275.7, 2173.8, 3.6], look: { shirt: 0x9a5a2a } },
+  { id: 'inn_d', name: 'Rasa', x: 2276.2, z: 2171.6, inn: true, chest: [2277.8, 2170.9, 3.6], look: { shirt: 0x9a5a2a } },
   { id: 'commander', name: 'Commander Thane', x: -2145, z: -2145, look: { shirt: 0x5a1a1a, hair: 0x4a4a4a }, talk: ['Hold the wall. Always hold the wall.'] },
   { id: 'inn_e', name: 'Quartermaster Ide', x: -2136.1, z: -2128.3, inn: true, chest: [-2137.3, -2129.2, 0.2], look: { shirt: 0x5a2a2a } },
 ];
