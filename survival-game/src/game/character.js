@@ -71,7 +71,7 @@ export async function loadCharacters(dir = `${import.meta.env.BASE_URL}models/`)
   if (REAL) {
     const tl = new THREE.TextureLoader();
     const T = (f, colour = true) => tl.loadAsync(`${dir}tex/${f}`).then((t) => { t.flipY = false; t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; TEX[f] = t; });
-    const list = ['eye.png', 'skin-man.jpg', 'skin-woman.jpg', 'hair-1.jpg', 'hair-2.jpg'];
+    const list = ['eye.png', 'skin-man.jpg', 'skin-woman.jpg', 'skin-man-bare.jpg', 'skin-woman-bare.jpg', 'hair-1.jpg', 'hair-2.jpg'];
     for (const o of OUTFITS) list.push(`${o}-1.jpg`, `${o}-2.jpg`, `${o}-3.jpg`);
     await Promise.all([...list.map((f) => T(f)), ...['hair-1-n.jpg', 'hair-2-n.jpg', ...OUTFITS.flatMap((o) => [`${o}-n.jpg`, `${o}-orm.jpg`])].map((f) => T(f, false))]);
   }
@@ -253,7 +253,7 @@ export class Character {
     if (old) { this.anim.state = old.state; this.anim.t = old.t; }
     this.hairMat = (this.mats.hair ||= new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85, flatShading: !REAL }));
     this.hairMats = {};
-    this.hairNow = null; this.hatNow = null; this.hatMesh = null; this.earMeshes = null; this.furMeshes = null; this.hairMeshes = [];
+    this.hairNow = null; this.hatNow = null; this.hatMesh = null; this.earMeshes = null; this.tuskMeshes = null; this.furMeshes = null; this.hairMeshes = [];
     if (this.gear) this.setGear(this.gear);
   }
 
@@ -278,6 +278,14 @@ export class Character {
       // Long pointed ears that stick out sideways.
       this.earMeshes = [-1, 1].map((sx) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), this.mats.skin); e.position.set(sx * 0.17, 0.17, -0.01); e.rotation.z = -sx * 1.15; e.scale.z = 0.45; e.castShadow = true; const f = fit(e, 'head', this.fitBody); this.bones.head.add(f); return f; });
       const nose = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.09, 4), this.mats.skin); nose.position.set(0, 0.13, 0.15); nose.rotation.x = Math.PI / 2; { const f = fit(nose, 'head', this.fitBody); this.bones.head.add(f); this.earMeshes.push(f); }
+    }
+    if (L.tusks && !this.tuskMeshes) {
+      // Troll features: tusks up from the lower jaw, a heavy brow ridge and a broad flat nose.
+      const tusk = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.5 });
+      const add = (m) => { m.castShadow = true; const f = fit(m, 'head', this.fitBody); this.bones.head.add(f); return f; };
+      this.tuskMeshes = [-1, 1].map((sx) => { const t = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.075, 6), tusk); t.position.set(sx * 0.045, 0.035, 0.115); t.rotation.set(-0.25, 0, -sx * 0.25); return add(t); });
+      const brow = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), this.mats.skin); brow.scale.set(1.05, 0.32, 0.5); brow.position.set(0, 0.175, 0.085); this.tuskMeshes.push(add(brow));
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), this.mats.skin); nose.scale.set(1.25, 0.8, 0.9); nose.position.set(0, 0.1, 0.14); this.tuskMeshes.push(add(nose));
     }
     if (L.fur && !this.furMeshes) {
       // A shaggy coat: a tall domed crown, a ruff over the shoulders and tufts on the forearms.
@@ -321,7 +329,7 @@ export class Character {
     if ((L.body || 'man') !== (this.bodyKind || 'man')) this.#build();
     const set = (name, c) => this.mats[name]?.color.setHex(c);
     set('skin', L.skin); this.mats.skin?.color.multiplyScalar(REAL ? 0.95 : 0.8);
-    if (REAL && this.mats.skin) { const c = this.mats.skin.color.setHex(L.skin); c.r = Math.min(1.5, c.r / SKIN_TONE.r); c.g = Math.min(1.5, c.g / SKIN_TONE.g); c.b = Math.min(1.5, c.b / SKIN_TONE.b); }
+    if (REAL && this.mats.skin) { const c = this.mats.skin.color.setHex(L.skin), k = L.bare ? 4 : 1.5; c.r = Math.min(k, c.r / SKIN_TONE.r); c.g = Math.min(k, c.g / SKIN_TONE.g); c.b = Math.min(k, c.b / SKIN_TONE.b); }
     set('shirt', L.shirt); set('skirt', L.shirt); set('pants', L.pants); set('boots', L.boots);
     this.hairMat.color.setHex(L.hair); if (REAL) { this.hairMat.color.multiplyScalar(1.5); for (const k of ['brow1', 'brow2']) this.mats[k]?.color.copy(this.hairMat.color).multiplyScalar(0.7); }
     this.mats.lip?.color.setHex(new THREE.Color(L.skin).multiplyScalar(0.6).getHex());
@@ -373,7 +381,8 @@ export class Character {
 
   get fitBody() { return this.bodyKind === 'woman' ? 'woman' : 'man'; }
   // [body, legs]: is the close suit worn there instead of the loose clothes?
-  #under(g) { const a = (x) => !!x?.style && !String(x.style).startsWith('robe:'); return [a(g.body), a(g.legs)]; }
+  // A bare look (trolls, ogres, wild folk) shows the close body instead of clothes, in its own skin.
+  #under(g) { const a = (x) => !!x?.style && !String(x.style).startsWith('robe:'); return [a(g.body) || !!this.look.bare, a(g.legs) || !!this.look.bare]; }
   // Hang each worn slot's parts on their bones; a slot is only rebuilt when what is worn there changes.
   #wear(gear) {
     const [ub, ul] = this.#under(gear);
@@ -408,9 +417,17 @@ export class Character {
       if (p.part === 'under_body') on = on && ub; else if (p.part === 'under_legs') on = on && ul;
       else if (ub && p.outfit && (p.part === 'body' || p.part === 'arms' || p.part === 'bracer')) on = false;
       else if (ul && p.outfit && p.part === 'legs') on = false;
+      if (L.bare && p.outfit && p.part !== 'skin' && p.part !== 'belt' && !p.part.startsWith('under_')) on = false;   // bare brutes wear only a belt
       p.o.visible = on;
     }
-    if (this.underMat) this.underMat.color.setHex(g.body?.metal || (!ub && g.legs?.metal) ? 0x3d3a38 : 0x6e5a44);
+    if (L.bare && !this.bareDone) {
+      // bare skin: the close body takes the skin's own material, so it shades and tints like the face and hands
+      const skin = this.parts.find((p) => p.outfit && p.o.material && /skin/.test(p.o.name))?.o.material;
+      if (skin) { for (const p of this.parts) if (p.part === 'under_body') p.o.material = skin; skin.map = TEX[`skin-${this.bodyKind === 'woman' ? 'woman' : 'man'}-bare.jpg`] || skin.map; }
+      this.bareDone = true;
+    }
+    if (this.underMat && L.bare) this.underMat.color.setHex(L.pants ?? 0x4a3a26);
+    else if (this.underMat) this.underMat.color.setHex(g.body?.metal || (!ub && g.legs?.metal) ? 0x3d3a38 : 0x6e5a44);
     this.hooded = !!this.parts.find((p) => p.part === 'hood' && p.o.visible);
     const soft = (c, k = 0.35) => _c.setHex(c).lerp(_w, k);
     const shirt = g.body && !g.body.metal ? g.body.color ?? L.shirt : L.shirt, pants = g.legs && !g.legs.metal ? g.legs.color ?? L.pants : L.pants;
@@ -445,6 +462,8 @@ export class Character {
     const blade = BLADES.has(this.toolKind);
     this.anim.update(dt, this.state, { speed: this.moveSpeed, tool: this.toolKind, attackSpeed: this.attackSpeed, shield: !!this.gear?.shield, blade });
     this.strikePhase = this.anim.cyclePhase();
+    // Big brutes stoop: the back rounds forward and the head lifts to look ahead.
+    if (this.look.hunch) { const k = this.look.hunch; this.bones.spine.rotation.x += k * 0.6; this.bones.chest.rotation.x += k * 0.4; this.bones.neck.rotation.x -= k * 0.5; this.bones.head.rotation.x -= k * 0.35; }
     // What the face is doing while speaking: a tilt for a question, a nod for a point made, a shake of laughter.
     if (this.mood) {
       const m = this.mood, h = this.bones.head; m.t = (m.t || 0) + dt; const e = Math.min(1, m.t * 5);

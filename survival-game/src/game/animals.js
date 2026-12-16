@@ -26,6 +26,7 @@ export function paint(g, col) {
 
 // A tube through `pts` ([x, y, z, rx, ry]); rx is the half width, ry the half depth of each ring.
 export function tube(ctrl, col, { seg = 10, up = null, sub = 3 } = {}) {
+  seg = Math.round(seg * 1.7);   // rounder rings: no facets at the shoulders and hips
   // Round the spine off: a smooth curve through the control rings, so nothing looks folded from card.
   let pts = ctrl.map((p) => (p.length < 5 ? [p[0], p[1], p[2], p[3], p[3]] : p));
   if (sub > 1 && pts.length > 2) {
@@ -110,7 +111,7 @@ const QUADS = {
   bear: { len: 1.6, back: 1.12, chest: [0.4, 0.44], belly: [0.4, 0.42], rump: [0.37, 0.41], neck: [0.3, 0.15, 0.3, 0.23], head: [0.42, 0.2, 0.19, 0.085, 0.18], ear: [0.085, 0.07, 0.6], tail: [0.1, 0.06, 0.6], leg: [0.17, 0.115, 0.09], foot: 'paw', pale: 0x8a6a48, dark: 0.75, hump: 0.12, muzzlePale: true },
   boar: { len: 1.15, back: 0.8, chest: [0.27, 0.34], belly: [0.25, 0.28], rump: [0.22, 0.26], neck: [0.14, 0.0, 0.25, 0.2], head: [0.44, 0.15, 0.17, 0.065, 0.3], ear: [0.1, 0.06, 0.5], tail: [0.2, 0.018, 0.9], leg: [0.1, 0.045, 0.036], foot: 'hoof', pale: 0x6a5444, dark: 0.6, hump: 0.07, tusks: true, mane: true, snout: true, graze: 0.5 },
   hare: { len: 0.4, back: 0.3, chest: [0.085, 0.1], belly: [0.1, 0.115], rump: [0.115, 0.13], neck: [0.06, 0.7, 0.07, 0.06], head: [0.14, 0.058, 0.06, 0.032, 0.1], ear: [0.19, 0.035, 0.12], tail: [0.05, 0.045, -0.9], leg: [0.04, 0.02, 0.018], foot: 'paw', pale: 0xe8e0d0, dark: 0.75, hindBig: true, puff: true, graze: 0.7 },
-  cat: { len: 1.15, back: 0.72, chest: [0.15, 0.2], belly: [0.14, 0.17], rump: [0.15, 0.19], neck: [0.2, 0.5, 0.115, 0.1], head: [0.21, 0.105, 0.1, 0.055, 0.1], ear: [0.085, 0.05, 0.3], tail: [0.85, 0.04, 0.95], leg: [0.085, 0.048, 0.042], foot: 'paw', pale: 0xe8dcc0, dark: 0.7, spots: true, tufts: true },
+  cat: { len: 1.2, back: 0.82, chest: [0.15, 0.2], belly: [0.13, 0.15], rump: [0.145, 0.18], neck: [0.2, 0.5, 0.115, 0.1], head: [0.21, 0.105, 0.1, 0.055, 0.1], ear: [0.085, 0.05, 0.3], tail: [0.85, 0.04, 0.95], leg: [0.07, 0.042, 0.036], foot: 'paw', pale: 0xe8dcc0, dark: 0.7, spots: true, tufts: true },
   dragon: { len: 2.6, back: 2.15, chest: [0.55, 0.6], belly: [0.5, 0.5], rump: [0.45, 0.5], neck: [1.25, 0.75, 0.34, 0.2], head: [0.95, 0.25, 0.22, 0.13, 0.3], ear: null, tail: [3.0, 0.3, 0.25], leg: [0.3, 0.17, 0.13], foot: 'paw', pale: 0xd8c080, dark: 0.55, hide: true, ridge: true, wings: true, dragonHorns: true, glow: true },
   lurker: { len: 2.0, back: 0.5, chest: [0.36, 0.2], belly: [0.42, 0.21], rump: [0.34, 0.19], neck: [0.2, -0.05, 0.26, 0.22], head: [0.8, 0.2, 0.11, 0.11, 0.0], ear: null, tail: [1.7, 0.2, 1.45], leg: [0.11, 0.07, 0.06], foot: 'paw', pale: 0xa8a070, dark: 0.6, hide: true, splay: 0.22, ridge: true, flatHead: true },
 };
@@ -128,7 +129,12 @@ function quadruped(look, color) {
     c = mixc(c, pale, sstep(-0.2, -0.85, n.y) * 0.9);
     if (o.rumpPatch && p.z < -L * 0.4) c = mixc(c, pale, sstep(-L * 0.4, -L * 0.5, p.z) * (n.y < 0.5 ? 1 : 0.3));
     if (o.saddle) c = mixc(c, mul(base, 0.42), sstep(0.55, 1, n.y) * sstep(L * 0.45, 0, Math.abs(p.z)) * 0.8);
-    if (o.spots) { const s = hashN(Math.round(p.x * 9), Math.round(p.y * 9), Math.round(p.z * 9)); if (s > 0.8 && n.y > -0.3) c = mul(c, 0.62); }
+    if (o.spots) {
+      // rosettes: dark rings with the coat's own colour inside, scattered over the back and flanks
+      const q = [p.x * 7, p.y * 7, p.z * 7], cell = q.map(Math.floor), f = q.map((v, i) => v - cell[i] - 0.5);
+      const r = Math.hypot(f[0] * 1.2, f[1], f[2]), h = hashN(cell[0], cell[1], cell[2]);
+      if (n.y > -0.35 && h > 0.25) { const ring = sstep(0.14, 0.22, r) * sstep(0.46, 0.36, r); c = mixc(c, mul(base, 0.18), ring); if (r < 0.2) c = mul(c, 0.9); }
+    }
     if (o.shag) c = mul(c, 0.9 + hashN(Math.round(p.x * 14), Math.round(p.y * 14), Math.round(p.z * 14)) * 0.16);
     return c;
   };

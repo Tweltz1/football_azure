@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mat } from './models.js';
-import { Character } from './character.js';
+import { Character, suit } from './character.js';
 import { REAL } from '../config.js';
 import { realAnimal } from './animals.js';
 
@@ -33,6 +33,14 @@ export function creatureModel(def) {
   if (def.look === 'human' || def.look === 'knight') {
     const ch = new Character({ seed: def.name + Math.random(), shirt: c, pants: def.look === 'knight' ? 0x2a2220 : 0x3a3028, hair: 0x2a1a10, skin: def.look === 'knight' ? 0x3a3434 : 0xd8a882, hat: def.hat || 'none', hatColor: def.hatColor ?? 0x2a2420 });
     return { root: ch.root, character: ch, height: 2.1, speed: def.speed };
+  }
+  if (def.humanoid) {
+    // Big folk (trolls, ogres, the yeti, the vine horror) are built on the same body as people, so their
+    // shoulders, arms, hands and walk are real; only size, build, skin and what they wear change.
+    const { wear, wearColor, ...L } = def.humanoid;
+    const ch = new Character({ seed: def.name + Math.random(), body: 'man', hairOn: false, beard: false, hat: 'none', shirt: c, pants: c, boots: L.skin, ...L });
+    if (wear) { const g = suit(wear, ['legs']); if (wearColor) g.legs.color = wearColor; ch.setGear(g); }
+    return { root: ch.root, character: ch, height: 2.3 * (L.tall || 1), speed: def.speed };
   }
   if (def.look === 'brambling') {
     // Bramblings: short, wiry, green-skinned folk with big pointed ears. Our own little raiders.

@@ -13,12 +13,12 @@ const TOWN_AT = [[330, 30, 'Brookhollow'], [1950, 150, 'Harlow'], [150, -2050, '
 // What lives and grows in each region. Animals are calm, monsters are not.
 const LAND = {
   mirrormere: { animals: ['rabbit', 'grouse', 'deer', 'toad', 'boar'], monsters: ['brambling', 'brambling', 'boar', 'wolf'], res: ['pine', 'oak', 'berry', 'herb', 'copper', 'tin', 'flax'], bring: [['pine_logs', 8], ['raw_perch', 5], ['berries', 6], ['copper_ore', 6], ['meat', 4]] },
-  harlow: { animals: ['grouse', 'deer', 'rabbit', 'boar'], monsters: ['bandit', 'thornback', 'wolf', 'brambling_raider', 'brambling'], res: ['oak', 'wheat', 'flax', 'berry', 'herb', 'iron', 'maple'], bring: [['oak_logs', 8], ['flour', 6], ['flax', 10], ['iron_ore', 5], ['bread', 4]] },
+  harlow: { animals: ['grouse', 'deer', 'rabbit', 'boar'], monsters: ['bandit', 'thornback', 'wolf', 'brambling_raider', 'brambling', 'ogre'], res: ['oak', 'wheat', 'flax', 'berry', 'herb', 'iron', 'maple'], bring: [['oak_logs', 8], ['flour', 6], ['flax', 10], ['iron_ore', 5], ['bread', 4]] },
   saltreach: { animals: ['deer', 'grouse', 'gull', 'boar', 'rabbit'], monsters: ['pirate', 'wolf', 'bandit'], res: ['pine', 'maple', 'herb', 'berry', 'iron', 'coal'], bring: [['raw_cod', 5], ['sea_salt', 6], ['maple_logs', 6], ['cod', 4]] },
-  cragholt: { animals: ['goat', 'grouse', 'deer'], monsters: ['wolf', 'bear', 'ridgecat', 'troll', 'golem'], res: ['pine', 'iron', 'coal', 'silver', 'gold', 'gem_rock'], bring: [['iron_ore', 8], ['coal_ore', 6], ['iron_bar', 4], ['silver_ore', 4]] },
-  mirefen: { animals: ['toad', 'deer'], monsters: ['wisp', 'lurker', 'wolf'], res: ['willow', 'bog_lily', 'herb', 'ironwood'], bring: [['willow_logs', 8], ['raw_eel', 5], ['bog_scales', 3]] },
-  redrock: { animals: ['goat', 'thornback'], monsters: ['scorpion', 'raider'], res: ['gold', 'duskite', 'coal', 'iron'], bring: [['gold_ore', 5], ['duskite_ore', 4], ['stew', 3]] },
-  ashen: { animals: ['goat'], monsters: ['hound', 'knight', 'drake'], res: ['emberbark', 'obsidian', 'coal', 'emberite'], bring: [['obsidian', 4], ['emberbark_logs', 6], ['ash_pelt', 3]] },
+  cragholt: { animals: ['goat', 'grouse', 'deer'], monsters: ['wolf', 'bear', 'ridgecat', 'troll', 'golem', 'ogre'], res: ['pine', 'iron', 'coal', 'silver', 'gold', 'gem_rock'], bring: [['iron_ore', 8], ['coal_ore', 6], ['iron_bar', 4], ['silver_ore', 4]] },
+  mirefen: { animals: ['toad', 'deer'], monsters: ['wisp', 'lurker', 'wolf', 'bog_troll'], res: ['willow', 'bog_lily', 'herb', 'ironwood'], bring: [['willow_logs', 8], ['raw_eel', 5], ['bog_scales', 3]] },
+  redrock: { animals: ['goat', 'thornback'], monsters: ['scorpion', 'raider', 'hyena', 'hyena'], res: ['gold', 'duskite', 'coal', 'iron'], bring: [['gold_ore', 5], ['duskite_ore', 4], ['stew', 3]] },
+  ashen: { animals: ['goat'], monsters: ['hound', 'knight', 'drake', 'cinder_troll'], res: ['emberbark', 'obsidian', 'coal', 'emberite'], bring: [['obsidian', 4], ['emberbark_logs', 6], ['ash_pelt', 3]] },
 };
 Object.assign(LAND, FRONTIER_LAND);
 const WILD = { animals: ['deer', 'goat', 'grouse', 'rabbit', 'boar'], monsters: ['wolf', 'bear', 'bandit', 'ridgecat', 'brambling_raider'], res: ['pine', 'oak', 'maple', 'iron', 'coal', 'copper', 'tin', 'berry', 'herb'] };

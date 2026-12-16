@@ -4,6 +4,7 @@ import { LakeWater } from '../world/water.js';
 import { DepthMap } from '../world/depthmap.js';
 import { makeWaterNormals, makeDetailTexture } from '../world/textures.js';
 import { buildWaterfall } from '../world/waterfall.js';
+import { lavaMaterial, tickLava } from '../world/lava.js';
 import { Undergrowth } from '../world/undergrowth.js';
 import { Clouds } from '../world/clouds.js';
 import { Wisps } from '../world/wisps.js';
@@ -105,8 +106,8 @@ export class Game {
     st.scene.add(this.water);
 
     // Lava in the Ashen Reach.
-    const lavaMat = new THREE.MeshStandardMaterial({ color: 0x2a0a02, emissive: 0xff5a1a, emissiveIntensity: 1.6, roughness: 0.6 });
-    this.lava = new THREE.Mesh(new THREE.CircleGeometry(900, 48), lavaMat);
+    this.lava = new THREE.Mesh(new THREE.CircleGeometry(900, 96), lavaMaterial());
+    this.lava.onBeforeRender = () => tickLava(performance.now() / 1000);
     this.lava.rotation.x = -Math.PI / 2; this.lava.position.set(-2150, 26, -2150);
     st.scene.add(this.lava);
     this.lavaLevel = 26;
@@ -229,7 +230,7 @@ export class Game {
     if (!id) return this.me.setTool(null);
     const m = itemModel(id);
     const shape = item(id)?.shape;
-    if (shape === 'bow') { m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, -0.37, 0.0); } // upright in the left hand, string toward you
+    if (shape === 'bow') { m.rotation.set(0, Math.PI / 2, 0); m.position.set(0, 0.05, 0.0); } // upright in the left hand, string toward you
     else if (shape === 'harpoon' && this.activity) { m.rotation.x = -Math.PI / 2; m.position.set(0, -0.02, 0.45); } // overhand grip, point down
     else if (shape === 'staff') m.position.y = -0.55; // carried upright like a walking staff
     else { m.rotation.x = Math.PI / 2; m.position.y = -0.02; } // point forward out of the fist
