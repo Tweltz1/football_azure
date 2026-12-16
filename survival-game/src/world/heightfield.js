@@ -352,6 +352,9 @@ export function height(x, z) {
   return h;
 }
 
+// Lava fills the low basalt hollows of the Ashen Reach, and nowhere else.
+export const LAVA = { x: -2150, z: -2150, r: 620, y: 26 };
+export function inLava(x, z, h = height(x, z)) { return h < LAVA.y + 0.4 && (x - LAVA.x) ** 2 + (z - LAVA.z) ** 2 < LAVA.r ** 2; }
 export function isRoad(x, z) { return roadInfo(x, z).d < 4.5; }
 
 export function regionAt(x, z) {
