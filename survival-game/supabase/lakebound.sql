@@ -130,9 +130,16 @@ create table if not exists public.lakebound_reports (
 alter table public.lakebound_reports enable row level security;
 revoke all on public.lakebound_reports from anon, authenticated;
 grant insert (target_name, said, world) on public.lakebound_reports to authenticated;
+-- Counted by a definer function: players can't read the table, so a plain count in the policy would always be 0.
+create or replace function public.lakebound_reports_today() returns int
+language sql stable security definer set search_path = '' as $$
+  select count(*)::int from public.lakebound_reports where reporter = auth.uid() and created_at > now() - interval '1 day';
+$$;
+revoke all on function public.lakebound_reports_today() from public, anon;
+grant execute on function public.lakebound_reports_today() to authenticated;
 drop policy if exists lakebound_reports_insert on public.lakebound_reports;
 create policy lakebound_reports_insert on public.lakebound_reports for insert to authenticated
-  with check (reporter = (select auth.uid()) and (select count(*) from public.lakebound_reports r where r.reporter = (select auth.uid()) and r.created_at > now() - interval '1 day') < 20);
+  with check (reporter = (select auth.uid()) and public.lakebound_reports_today() < 20);
 
 -- Live world channels (Supabase Realtime, private): only signed-in players may listen or send,
 -- and only on Hearthreach topics (hr-...).
