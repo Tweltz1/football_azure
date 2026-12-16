@@ -307,7 +307,7 @@ export default function PlayoffAppHome() {
       {loving.open && !sheet && (
         <Sheet title="Loving Fantasy Playoff Showdown?" onClose={loving.close}>
           <div className="pa-sheet-form">
-            <p className="pa-hint">A quick review helps other leagues find the app, and it takes about ten seconds.</p>
+            <p className="pa-hint">We're Weltzcraft Studios, a brand-new little studio, and a quick review really helps other leagues find the app. It takes about ten seconds.</p>
             <button type="button" className="pa-btn pa-btn-gold" onClick={loving.review}>Leave a review</button>
             <button type="button" className="pa-btn" onClick={loving.close}>Close</button>
           </div>

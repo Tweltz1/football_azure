@@ -83,7 +83,7 @@ export function LovingPrompt({ blocked }) {
       <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Loving Curbsy?" onClick={(e) => e.stopPropagation()}>
         <div className="jk-sheet-mark" aria-hidden="true">C</div>
         <h2>Loving Curbsy?</h2>
-        <p className="jk-muted">A quick review helps neighbors find Curbsy, and more neighbors means more free stuff near you.</p>
+        <p className="jk-muted">We're Weltzcraft Studios, a brand-new little studio, and a quick review really helps neighbors find Curbsy. More neighbors means more free stuff near you.</p>
         <div className="jk-loving-buttons">
           <button type="button" className="jk-btn jk-btn-primary" onClick={review}>Leave a review</button>
           <button type="button" className="jk-btn" onClick={close}>Close</button>
