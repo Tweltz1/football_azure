@@ -54,7 +54,7 @@ async function maybeShow(path: string): Promise<void> {
   await AsyncStorage.setItem(STATE_KEY, JSON.stringify(next));
   // Keep Apple's own rating sheet quiet for a while so people aren't asked twice.
   await AsyncStorage.setItem(SYSTEM_KEY, String(now));
-  Alert.alert(`Loving ${APP_NAME}?`, 'A quick review helps other people find the app.', [
+  Alert.alert(`Loving ${APP_NAME}?`, `We're Weltzcraft Studios, a brand-new little studio, and a quick review really helps other people find ${APP_NAME}.`, [
     { text: 'Close', style: 'cancel' },
     {
       text: 'Leave a review',

@@ -165,7 +165,7 @@ export default function Snap() {
           <View style={[styles.photo, styles.placeholder, { backgroundColor: t.card }]}>
             <Ionicons name="camera-outline" size={40} color={t.textMuted} />
             <Text style={{ color: t.textMuted, marginTop: 8, textAlign: 'center', paddingHorizontal: 24 }}>
-              Take a photo looking into the open tote. Spread things out a little so each one is visible.
+              Take a photo looking into the open tote. Spread things out a little so each one is visible.{'\n\n'}Snap to add is in beta. It suggests items it spots, and it won’t catch everything, so you can add the rest by typing.
             </Text>
           </View>
         )}
@@ -238,7 +238,7 @@ export default function Snap() {
               </Pressable>
             ) : null}
             <Text style={{ color: t.textMuted, fontSize: 13, marginTop: 12, lineHeight: 18 }}>
-              Tap the ones you want, or press and hold one to rename it. Snap learns from what you add, skip and rename, so it gets better the more
+              Snap to add is in beta, so it can miss things or guess wrong. Tap the ones you want, or press and hold one to rename it. Snap learns from what you add, skip and rename, so it gets better the more
               you use it. Everything is worked out on your iPhone, so the photo never leaves your phone, and a closer photo of one or two things at a
               time works best.
             </Text>

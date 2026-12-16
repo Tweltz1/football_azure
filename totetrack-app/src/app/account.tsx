@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FeedbackCard } from '../components/FeedbackCard';
 import { HouseholdCard } from '../components/HouseholdCard';
 import { SignInButtons } from '../components/SignInButtons';
 import { Button, Card, IconButton, StudioCredit } from '../components/ui';
@@ -113,6 +114,7 @@ export default function Account() {
               {' '}Packing lists are backed up too.
             </Text>
             <HouseholdCard />
+            <FeedbackCard />
             <Button title="Sync now" icon="sync" variant="secondary" onPress={sync.syncNow} style={{ marginTop: 16 }} />
             <Button title={signingOut ? 'Backing up…' : 'Sign out'} icon="log-out-outline" variant="secondary" onPress={signingOut ? () => {} : signOut} style={{ marginTop: 10 }} />
             <Pressable onPress={deleteAccount} style={{ alignSelf: 'center', marginTop: 28, padding: 8 }}>
@@ -132,6 +134,7 @@ export default function Account() {
             </View>
 
             <SignInButtons />
+            <FeedbackCard />
           </>
         )}
         <StudioCredit style={{ marginTop: 12 }} />
