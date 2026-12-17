@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { shareListing } from './share';
 import { useJunk } from './JunkApp';
@@ -171,6 +171,9 @@ export default function ItemPage() {
   const [item, setItem] = useState(null);
   const [error, setError] = useState('');
   const [photo, setPhoto] = useState(0);
+  const track = useRef(null);
+  // Arrows for computers (no swipe): scroll the photo strip one photo over.
+  const goPhoto = (n) => { const el = track.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); };
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(null); // 'report' | 'confirm-delete' | 'claim' | 'hold'
   const [notice, setNotice] = useState('');
@@ -426,7 +429,7 @@ export default function ItemPage() {
   return (
     <main className="jk-page jk-item">
       <div className="jk-gallery">
-        <div className="jk-gallery-track" onScroll={(e) => setPhoto(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+        <div className="jk-gallery-track" ref={track} onScroll={(e) => setPhoto(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {photos.map((src, i) => (
             <div className="jk-gallery-slide" key={src || i}>
               {src ? <img src={src} alt={i === 0 ? item.title : ''} /> : <div className="jk-card-nophoto"><IconBox size={48} /></div>}
@@ -434,7 +437,11 @@ export default function ItemPage() {
           ))}
         </div>
         {photos.length > 1 && (
-          <div className="jk-dots" aria-hidden="true">{photos.map((_, i) => <span key={i} className={i === photo ? 'is-on' : ''} />)}</div>
+          <>
+            <div className="jk-dots" aria-hidden="true">{photos.map((_, i) => <span key={i} className={i === photo ? 'is-on' : ''} />)}</div>
+            {photo > 0 && <button type="button" className="jk-gallery-arrow is-prev" onClick={() => goPhoto(photo - 1)} aria-label="Previous photo"><IconBack size={20} /></button>}
+            {photo < photos.length - 1 && <button type="button" className="jk-gallery-arrow is-next" onClick={() => goPhoto(photo + 1)} aria-label="Next photo"><IconBack size={20} /></button>}
+          </>
         )}
         <div className="jk-gallery-bar">
           <BackButton />
