@@ -1671,3 +1671,100 @@ test('the draft calendar file: no sign-in, name and time only, two reminders; 40
   assert.equal(file.split('BEGIN:VALARM').length - 1, 2);
   assert.ok(!file.includes('boss') && !file.includes('ABC234'));
 });
+
+test('pick clock by round: round 1 gets 2 hours a pick, round 2 gets 5 minutes; the alert says the time', async () => {
+  const sent: { userIds: string[]; title: string; body: string }[] = [];
+  const w = world({ notify: async (userIds: string[], note: { title: string; body: string }) => { sent.push({ userIds, ...note }); } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Slow', season: 2026 });
+  const id = 'league123';
+  // Bad round times are refused; 24 hours is the longest.
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/settings`, { roundSeconds: [90000] }))!.status, 400);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/settings`, { pickSeconds: 86401 }))!.status, 400);
+  const r = await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB', 'WR'], pickSeconds: 300, roundSeconds: [7200, null, null], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  assert.equal(r!.status, 200);
+  assert.deepEqual((r!.body as PlayoffLeague).settings.roundSeconds, [7200], 'trailing "same" rounds are dropped');
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const ann = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  const bossTeam = ann.teams.find((t) => t.ownerId === 'boss')!.id;
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [ann.myTeamId, bossTeam] });
+  type V = PlayoffLeague & { clockLeft: number | null; clockTotal: number | null };
+  let v = (await w.call('boss', 'POST', `playoff/${id}/start`))!.body as V;
+  assert.equal(v.clockTotal, 7200);
+  assert.equal(v.clockLeft, 7200);
+  // An hour in: still Ann's pick (the old flat clock would have auto-picked long ago).
+  w.tick(3600_000);
+  v = (await w.call('zed', 'GET', `playoff/${id}`))!.body as V;
+  assert.equal(v.draft.picks.length, 0);
+  assert.equal(v.clockLeft, 3600);
+  w.tick(3601_000);
+  v = (await w.call('zed', 'GET', `playoff/${id}`))!.body as V;
+  assert.equal(v.draft.picks.length, 1, 'auto-picked after 2 hours');
+  assert.equal(v.clockTotal, 7200, 'pick 2 is still round 1');
+  assert.ok(sent.some((n) => n.userIds.includes('boss') && /2 hours to choose/.test(n.body)), JSON.stringify(sent.map((n) => n.body)));
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-4', n: 1 });
+  v = (await w.call('zed', 'GET', `playoff/${id}`))!.body as V;
+  // Round 2 (snake: boss picks again first) falls back to the league's 5 minutes.
+  assert.equal(v.clockTotal, 300);
+  assert.equal(v.clockLeft, 300);
+  // Pause and resume keep the round's own time.
+  await w.call('boss', 'POST', `playoff/${id}/pause`, {});
+  w.tick(60_000);
+  v = (await w.call('boss', 'POST', `playoff/${id}/pause`, { resume: true }))!.body as V;
+  assert.equal(v.clockLeft, 300);
+  w.tick(301_000);
+  v = (await w.call('zed', 'GET', `playoff/${id}`))!.body as V;
+  assert.equal(v.draft.picks.length, 3, 'auto-picked after 5 minutes in round 2');
+  // Clearing the round times goes back to one clock for every pick.
+  v = (await w.call('boss', 'POST', `playoff/${id}/settings`, { roundSeconds: null }))!.body as V;
+  assert.equal(v.settings.roundSeconds, undefined);
+});
+
+test('queue vs auto-pick: a queued player taken by someone else is skipped, the next queued one is picked', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'Q2', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB'], pickSeconds: 60, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const ann = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  const bossTeam = ann.teams.find((t) => t.ownerId === 'boss')!.id;
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [bossTeam, ann.myTeamId] });
+  // Ann wants Mahomes, then Pacheco.
+  await w.call('ann', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-2', 'sleeper-4'] });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  await w.call('boss', 'POST', `playoff/${id}/pick`, { playerId: 'sleeper-2', n: 0 });
+  // Mahomes is gone: the queue drops him on its next save, and auto-pick takes Pacheco.
+  let v = (await w.call('ann', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { myQueue: string[] };
+  w.tick(61_000);
+  v = (await w.call('ann', 'GET', `playoff/${id}`))!.body as PlayoffLeague & { myQueue: string[] };
+  assert.equal(v.draft.picks[1].player.id, 'sleeper-4');
+  assert.equal(v.draft.picks[1].auto, true);
+  const saved = (await w.call('ann', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-2', 'sleeper-4', 'sleeper-3'] }))!.body as { myQueue: string[] };
+  assert.deepEqual(saved.myQueue, ['sleeper-3'], 'drafted players are not kept in a queue');
+});
+
+test('before the field is set, people can queue players on any team still alive in the race', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'Early', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  type P = { id: string; team: string; outside?: boolean }[];
+  // No race data and no field: every NFL team.
+  let list = (await w.call('boss', 'GET', `playoff/${id}/players`))!.body as P;
+  assert.ok(list.some((p) => p.team === 'KC') && list.some((p) => p.team === 'NYJ'));
+  // Mid-season: KC in a spot, BUF chasing, NYJ eliminated.
+  w.setRace({ season: 2026, updatedAt: '', oddsFrom: null, teams: [
+    { team: 'KC', conf: 'AFC', seed: 3, clinch: '', wins: 9, losses: 5, ties: 0 },
+    { team: 'BUF', conf: 'AFC', seed: null, clinch: '', wins: 8, losses: 6, ties: 0 },
+    { team: 'NYJ', conf: 'AFC', seed: null, clinch: 'e', wins: 3, losses: 11, ties: 0 },
+  ] } as unknown as NflRace);
+  list = (await w.call('boss', 'GET', `playoff/${id}/players`))!.body as P;
+  assert.ok(list.find((p) => p.id === 'sleeper-2' && p.team === 'KC' && !p.outside), 'Mahomes is searchable');
+  assert.ok(list.find((p) => p.team === 'BUF')?.outside, 'chasing teams are marked');
+  assert.ok(!list.some((p) => p.team === 'NYJ'), 'eliminated teams are left out');
+  // Once the draft starts, only the league's playoff teams.
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
+  await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  list = (await w.call('boss', 'GET', `playoff/${id}/players`))!.body as P;
+  assert.ok(list.length > 0 && list.every((p) => p.team === 'BUF' && !p.outside));
+});

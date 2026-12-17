@@ -961,3 +961,8 @@ html.playoff-light .draw-pad-inks button.active { box-shadow: 0 0 0 2px #f2f3f8,
 }
 
 .draft-clock-cal { display: inline-block; margin: 2px 0 8px; font-size: 0.95rem; }
+.round-times { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.queue-outside { display: block; font-size: 0.78rem; }
+.round-times label { min-width: 0; }
+.round-times select { width: 100%; min-width: 0; box-sizing: border-box; }
+.timer-ring.is-long span { font-size: 0.78rem; letter-spacing: 0; }
