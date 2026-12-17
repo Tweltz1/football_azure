@@ -833,7 +833,7 @@ function Overview({ league, act, teamName, go }) {
       {status === 'setup' && !league.isCommissioner && (
         <section className="playoff-card">
           <h2>{s.draftStartAt ? 'How the draft works' : `Draft ${s.draftAt ? `on ${s.draftAt}` : 'coming up'}`}</h2>
-          <p className="playoff-muted">{s.slots.length}-round snake draft, one player for each spot: {s.slots.join(', ')}. Only players on NFL playoff teams.{s.pickSeconds ? ` ${s.pickSeconds} seconds per pick.` : ''}</p>
+          <p className="playoff-muted">{s.slots.length}-round snake draft, one player for each spot: {s.slots.join(', ')}. Only players on NFL playoff teams.{clockSummary(s) ? ` ${clockSummary(s)}` : ''}</p>
           {myTeam?.bowl && <p>Your bowl game: <strong>{myTeam.bowl}</strong>{myTeam.bowlPoints != null ? ` (${myTeam.bowlPoints} pts)` : ''}</p>}
         </section>
       )}
@@ -1043,7 +1043,8 @@ function ClaimTeam({ league, act }) {
 
 function Standings({ league, act }) {
   const hasPicks = league.draft.picks.length > 0;
-  const [view, setView] = useState(league.draft.picks.length > 0 ? 'league' : 'race');
+  const hasBowls = league.teams.some((t) => t.bowl);
+  const [view, setView] = useState(hasPicks ? 'league' : hasBowls ? 'bowls' : 'race');
   // How many of my players are on each NFL team (shown in the race).
   const mine = {};
   league.draft.picks.filter((p) => p.teamId === league.myTeamId).forEach((p) => { mine[p.player.team] = (mine[p.player.team] || 0) + 1; });
@@ -1051,10 +1052,12 @@ function Standings({ league, act }) {
     <>
       <div className="rank-segmented playoff-segment" role="tablist" aria-label="Standings">
         {hasPicks && <button type="button" role="tab" aria-selected={view === 'league'} className={view === 'league' ? 'active' : ''} onClick={() => setView('league')}>League</button>}
+        {hasBowls && <button type="button" role="tab" aria-selected={view === 'bowls'} className={view === 'bowls' ? 'active' : ''} onClick={() => setView('bowls')}>Bowl games</button>}
         <button type="button" role="tab" aria-selected={view === 'race'} className={view === 'race' ? 'active' : ''} onClick={() => setView('race')}>NFL race</button>
         <button type="button" role="tab" aria-selected={view === 'bracket'} className={view === 'bracket' ? 'active' : ''} onClick={() => setView('bracket')}>Bracket</button>
       </div>
-      {view === 'bracket' ? <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={mine} />
+      {view === 'bowls' ? <BowlStandings league={league} />
+        : view === 'bracket' ? <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={mine} />
         : view === 'race' ? <NflRace season={league.season} myTeams={mine} /> : hasPicks ? <LeagueStandings league={league} act={act} /> : (
         <section className="playoff-card"><p className="playoff-muted">League standings show up once the draft starts. Until then, follow the NFL playoff race.</p></section>
       )}
@@ -1245,7 +1248,40 @@ function useCountdown(league) {
   return Math.max(0, league.clockLeft - Math.floor((now - (league.loadedAt || now)) / 1000));
 }
 
-const mmss = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+const pad2 = (n) => String(n).padStart(2, '0');
+const mmss = (secs) => (secs >= 3600
+  ? `${Math.floor(secs / 3600)}:${pad2(Math.floor((secs % 3600) / 60))}:${pad2(secs % 60)}`
+  : `${Math.floor(secs / 60)}:${pad2(secs % 60)}`);
+
+// Pick clock choices, from a fast live draft to a slow one that runs over a day.
+export const PICK_TIMES = [[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'],
+  [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes'], [3600, '1 hour'], [7200, '2 hours'],
+  [14400, '4 hours'], [28800, '8 hours'], [43200, '12 hours'], [86400, '24 hours']];
+
+/** "45 sec", "5 min", "2 hours", "1 hour 30 min". */
+export function pickTimeText(secs) {
+  if (!secs) return 'no clock';
+  if (secs < 60) return `${secs} sec`;
+  const h = Math.floor(secs / 3600);
+  const m = Math.round((secs % 3600) / 60);
+  if (!h) return `${m} min`;
+  return `${h} hour${h === 1 ? '' : 's'}${m ? ` ${m} min` : ''}`;
+}
+
+/** Seconds per pick for each round: the round's own time, or the league's. */
+export function roundTimes(s) {
+  return s.slots.map((_, i) => (typeof s.roundSeconds?.[i] === 'number' ? s.roundSeconds[i] : (s.pickSeconds || 0)));
+}
+
+/** The pick clock in a sentence: "2 hours per pick." or "Round 1: 2 hours per pick. Rounds 2-8: 5 min per pick." */
+export function clockSummary(s) {
+  const t = roundTimes(s);
+  if (!t.some(Boolean)) return '';
+  if (t.every((x) => x === t[0])) return `${pickTimeText(t[0])[0].toUpperCase()}${pickTimeText(t[0]).slice(1)} per pick.`;
+  const runs = [];
+  t.forEach((x, i) => { const r = runs[runs.length - 1]; if (r && r.secs === x) r.to = i + 1; else runs.push({ from: i + 1, to: i + 1, secs: x }); });
+  return runs.map((r) => `${r.from === r.to ? `Round ${r.from}` : `Rounds ${r.from}-${r.to}`}: ${r.secs ? `${pickTimeText(r.secs)} per pick` : 'no clock'}.`).join(' ');
+}
 
 const AVATAR_COLORS = TEAM_COLORS.slice(0, 12);
 /** A team's own badge color, or one picked from its id. */
@@ -1279,7 +1315,7 @@ function TimerRing({ left, total }) {
   const frac = total ? Math.max(0, Math.min(1, left / total)) : 1;
   const tone = left <= 10 ? 'is-low' : frac < 0.34 ? 'is-mid' : '';
   return (
-    <div className={`timer-ring ${tone}`} aria-live="polite" aria-label={`${mmss(left)} left`}>
+    <div className={`timer-ring ${tone}${left >= 3600 ? ' is-long' : ''}`} aria-live="polite" aria-label={`${mmss(left)} left`}>
       <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true">
         <circle cx="40" cy="40" r={r} className="timer-ring-track" />
         <circle cx="40" cy="40" r={r} className="timer-ring-bar" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 40 40)" />
@@ -1336,12 +1372,14 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
   const queue = league.myQueue || [];
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const left = queue.map((id) => byId[id]).filter(Boolean);
-  const save = (ids) => act('queue', { ids });
+  // Queued players whose team didn't make the playoffs (or who were drafted) stay saved but are skipped.
+  const gone = queue.length - left.length;
+  const save = (ids) => act('queue', { ids: [...ids, ...queue.filter((id) => !byId[id])] });
   const move = (i, d) => { const ids = left.map((p) => p.id); const j = i + d; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; save(ids); };
   return (
     <section className="playoff-card playoff-pane-queue">
       <div className="playoff-head"><h2>Your queue</h2>{left.length > 0 && <span className="playoff-muted">{left.length} player{left.length === 1 ? '' : 's'}</span>}</div>
-      <p className="playoff-muted">{league.settings.pickSeconds ? 'If your time runs out, the top player here who fits is picked for you. Only you see this list.' : 'Line up who you want next. Only you see this list.'}</p>
+      <p className="playoff-muted">{roundTimes(league.settings).some(Boolean) ? 'If your time runs out, the top player here who fits is picked for you. Only you see this list.' : 'Line up who you want next. Only you see this list.'}</p>
       {adding}
       <ul className="playoff-players queue-list">
         {left.map((p, i) => (
@@ -1359,6 +1397,7 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
         ))}
         {!left.length && <li className="playoff-muted">Tap the star next to a player to add them.</li>}
       </ul>
+      {gone > 0 && league.draft.status === 'setup' && <p className="playoff-muted">{gone} queued player{gone === 1 ? ' is' : 's are'} on a team out of the playoff race and will be skipped.</p>}
     </section>
   );
 }
@@ -1570,7 +1609,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const teamsKey = settings.playoffTeams.map((t) => t.team).join(',');
   const playersSeq = React.useRef(0);
   useEffect(() => {
-    if (draft.status === 'setup' && !settings.playoffTeams.length) return;
+    // Before the field is set the server still lists every team alive in the race, so people can queue.
     const my = ++playersSeq.current;
     axios.get(api(`/${league.id}/players`)).then((r) => { if (my === playersSeq.current) setPlayers(r.data); }).catch(() => {});
   }, [league.id, pickedKey, draft.status, teamsKey, settings.playoffTeams.length]);
@@ -1598,6 +1637,8 @@ function DraftRoom({ league, act, teamName, reload, go }) {
     setBusy(false);
   };
   const queued = new Set(league.myQueue || []);
+  // Only queued players still on the board count (drafted ones, or teams that missed the playoffs, are skipped).
+  const queueCount = players.filter((p) => queued.has(p.id)).length;
   const star = (p) => league.myTeamId && (
     <button type="button" className={`queue-star${queued.has(p.id) ? ' is-on' : ''}`} aria-pressed={queued.has(p.id)} aria-label={queued.has(p.id) ? `Take ${p.name} off your queue` : `Add ${p.name} to your queue`}
       onClick={() => act('queue', { ids: queued.has(p.id) ? [...queued].filter((x) => x !== p.id) : [...queued, p.id] }, queued.has(p.id) ? '' : `${p.name} added to your queue.`)}>
@@ -1623,7 +1664,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
       <DraftClock league={league} act={act} room reload={reload} />
       <section className="playoff-card">
         <h2>Draft hasn't started</h2>
-        <p className="playoff-muted">{settings.draftAt && !settings.draftStartAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
+        <p className="playoff-muted">{settings.draftAt && !settings.draftStartAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{clockSummary(settings) ? ` ${clockSummary(settings)} When time runs out, the top player in your queue who fits is picked for you (or the best player left).` : ''}</p>
         <div className="playoff-row">
           <button type="button" className="playoff-primary" onClick={() => go('mock')}>Practice with a mock draft</button>
           {league.myTeamId && league.chatMedia?.gifs && !league.teams.find((t) => t.id === league.myTeamId)?.walkup && <button type="button" onClick={() => go('myteam')}>Pick a walk-up GIF</button>}
@@ -1644,7 +1685,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                     <li key={p.id}>
                       <span className="pl-rank">{p.rank}</span>
                       <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                      <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}</small></span>
+                      <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}</small>{p.outside && <small className="playoff-muted queue-outside">Not in a playoff spot right now</small>}</span>
                       {star(p)}
                     </li>
                   ))}
@@ -1679,7 +1720,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
             </div>
           </div>
           <div className="playoff-clock-side">
-            {left != null && <TimerRing left={left} total={settings.pickSeconds} />}
+            {left != null && <TimerRing left={left} total={league.clockTotal ?? settings.pickSeconds} />}
             {league.paused && <span className="playoff-timer">Paused</span>}
             {league.isCommissioner && (
               <div className="playoff-row">
@@ -1707,7 +1748,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
       {draft.status === 'done' && <DraftGrades league={league} teamName={teamName} />}
 
       <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
-        {[...(draft.status === 'live' ? [['players', 'Players']] : []), ...(draft.status === 'live' && league.myTeamId ? [['queue', `Queue${queued.size ? ` (${queued.size})` : ''}`]] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
+        {[...(draft.status === 'live' ? [['players', 'Players']] : []), ...(draft.status === 'live' && league.myTeamId ? [['queue', `Queue${queueCount ? ` (${queueCount})` : ''}`]] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
           <button key={k} type="button" className={panel === k ? 'active' : ''} onClick={() => setPanel(k)}>{label}</button>
         ))}
       </div>
@@ -2723,6 +2764,48 @@ function useBowlData(league) {
   return { games, gameOf, drawList, others, when };
 }
 
+// Every team's bowl game and score, best total first: this is the draft order race.
+function BowlTable({ league, place = false }) {
+  const { gameOf, when } = useBowlData(league);
+  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
+  const g = (t) => gameOf(t.bowl);
+  return (
+    <div className="rank-table-wrap">
+      <table className="rank-table playoff-table">
+        <thead><tr>{place && <th>#</th>}<th>Team</th><th>Bowl game</th><th className="num">Total</th><th className="num">High</th><th className="num playoff-hide-sm">Yds</th></tr></thead>
+        <tbody>
+          {sorted.map((t, i) => (
+            <tr key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
+              {place && <td className="rank-num">{t.bowlPoints != null ? i + 1 : '–'}</td>}
+              <td>{t.name}</td>
+              <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (drawn: {t.bowlDrawn})</small>}{bowlLocked(g(t)) && <small className="playoff-muted"> 🔒</small>}<br /><small className="playoff-muted">{g(t)?.matchup && g(t).matchup !== 'TBD vs TBD' ? `${g(t).matchup} · ` : ''}{when(g(t))}</small></td>
+              <td className="num">{t.bowlPoints ?? '–'}</td>
+              <td className="num">{t.bowlHigh ?? '–'}</td>
+              <td className="num playoff-hide-sm">{t.bowlYards ?? '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Standings > Bowl games: where every team stands in the bowl game race that sets the draft order.
+function BowlStandings({ league }) {
+  const { manual, played } = draftOrderState(league);
+  const n = league.teams.length;
+  if (!league.teams.some((t) => t.bowl)) {
+    return <section className="playoff-card"><p className="playoff-muted">Bowl games haven't been handed out yet. Once they are, this shows every team's game and score.</p></section>;
+  }
+  return (
+    <section className="playoff-card">
+      <div className="playoff-head"><h2>Bowl games</h2><span className="playoff-muted">{played} of {n} played</span></div>
+      <p className="playoff-muted">{league.draft.status !== 'setup' ? 'Final bowl scores.' : manual ? 'The organizer set the draft order by hand, so these scores are just for fun.' : 'Highest total score picks first in the draft. Ties go to the higher single-team score, then total yards.'}</p>
+      <BowlTable league={league} place />
+    </section>
+  );
+}
+
 function Bowls({ league, act, teamName, go }) {
   const s = league.settings;
   const offers = league.bowlOffers || [];
@@ -2730,7 +2813,6 @@ function Bowls({ league, act, teamName, go }) {
   const [target, setTarget] = useState('');
   const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
   const assigned = league.teams.some((t) => t.bowl);
-  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
   const { gameOf, drawList: rawList, when } = useBowlData(league);
   const sort = useBowlSort();
   const drawList = sort.sortGames(rawList);
@@ -2755,24 +2837,7 @@ function Bowls({ league, act, teamName, go }) {
             </ul>
           </>
         )}
-        {assigned && (
-          <div className="rank-table-wrap">
-            <table className="rank-table playoff-table">
-              <thead><tr><th>Team</th><th>Bowl game</th><th className="num">Total</th><th className="num">High</th><th className="num playoff-hide-sm">Yds</th></tr></thead>
-              <tbody>
-                {sorted.map((t) => (
-                  <tr key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
-                    <td>{t.name}</td>
-                    <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (drawn: {t.bowlDrawn})</small>}{bowlLocked(gameOf(t.bowl)) && <small className="playoff-muted"> 🔒</small>}<br /><small className="playoff-muted">{gameOf(t.bowl)?.matchup && gameOf(t.bowl).matchup !== 'TBD vs TBD' ? `${gameOf(t.bowl).matchup} · ` : ''}{when(gameOf(t.bowl))}</small></td>
-                    <td className="num">{t.bowlPoints ?? '–'}</td>
-                    <td className="num">{t.bowlHigh ?? '–'}</td>
-                    <td className="num playoff-hide-sm">{t.bowlYards ?? '–'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {assigned && <BowlTable league={league} />}
       </section>
 
       {myTeam && open && assigned && (
@@ -3042,12 +3107,20 @@ function draftTimeFields(basics) {
   return { draftAt: text, draftStartAt: d.toISOString(), draftTz: tz };
 }
 
+/** The pick time choices, plus a league's saved time if it isn't one of them. */
+const pickTimeOptions = (current) => {
+  const n = Number(current);
+  return current !== '' && current != null && !PICK_TIMES.some(([v]) => v === n) ? [...PICK_TIMES, [n, pickTimeText(n)]].sort((a, b) => a[0] - b[0]) : PICK_TIMES;
+};
+
 function Setup({ league, act, teamName, section, setSection }) {
   const navigate = useNavigate();
   const s = league.settings;
   const [basics, setBasics] = useState({
     name: league.name, season: league.season, draftAt: s.draftAt, draftStart: toLocalInput(s.draftStartAt), hadStart: !!s.draftStartAt, autoStart: s.autoStart !== false, scoring: s.scoring, venmo: s.venmo,
     buyIn: s.buyIn, payouts: s.payouts.join(', '), challengePrize: s.challengePrize, notes: s.notes, pickSeconds: s.pickSeconds ?? 0,
+    byRound: Array.isArray(s.roundSeconds) && s.roundSeconds.some((x) => typeof x === 'number'),
+    roundSeconds: s.slots.map((_, i) => (typeof s.roundSeconds?.[i] === 'number' ? String(s.roundSeconds[i]) : '')),
   });
   const seeded = (conf) => Array.from({ length: 7 }, (_, i) => s.playoffTeams.find((t) => t.conf === conf && t.seed === i + 1)?.team || '');
   const [afc, setAfc] = useState(seeded('AFC'));
@@ -3072,6 +3145,7 @@ function Setup({ league, act, teamName, section, setSection }) {
     e.preventDefault();
     const body = {
       name: basics.name, season: Number(basics.season), ...draftTimeFields(basics), autoStart: basics.autoStart, scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
+      roundSeconds: basics.byRound ? basics.roundSeconds.map((v) => (v === '' ? null : Number(v))) : null,
       ...(showMoney() ? {
         venmo: basics.venmo, buyIn: Number(basics.buyIn) || 0, challengePrize: Number(basics.challengePrize) || 0,
         payouts: basics.payouts.split(/[,\s]+/).filter(Boolean).map((x) => Number(x.replace(/\$/g, ''))),
@@ -3172,8 +3246,19 @@ function Setup({ league, act, teamName, section, setSection }) {
           <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts. The draft room opens 30 minutes early so people can check in.</p>
           <label className="playoff-check"><input type="checkbox" checked={basics.autoStart} onChange={(e) => setBasics({ ...basics, autoStart: e.target.checked })} /> Start the draft on its own at this time</label>
           <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
-            {[[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {pickTimeOptions(basics.pickSeconds).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
+          <label className="playoff-check"><input type="checkbox" checked={basics.byRound} onChange={(e) => setBasics({ ...basics, byRound: e.target.checked })} /> Different time for some rounds</label>
+          {basics.byRound && (
+            <div className="round-times">
+              {s.slots.map((_, i) => (
+                <label key={i}>Round {i + 1}<select value={basics.roundSeconds[i] ?? ''} onChange={(e) => { const next = [...basics.roundSeconds]; next[i] = e.target.value; setBasics({ ...basics, roundSeconds: next }); }}>
+                  <option value="">Same ({pickTimeText(Number(basics.pickSeconds) || 0)})</option>
+                  {pickTimeOptions(basics.roundSeconds[i]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select></label>
+              ))}
+            </div>
+          )}
           <label>Scoring<select value={basics.scoring} onChange={(e) => setBasics({ ...basics, scoring: e.target.value })}>
             <option value="half">Half PPR</option><option value="ppr">PPR</option><option value="std">Standard (no PPR)</option>
           </select></label>
