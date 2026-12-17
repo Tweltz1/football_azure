@@ -1,0 +1,18 @@
+name: Talk Shops toll-free status (read only)
+# Logs are public: prints only status, reason and dates.
+on:
+  push:
+    branches: [claude/project-thread-yt4sp9]
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read status
+        env:
+          KEY: ${{ secrets.TALKSHOPS_TELNYX_API_KEY }}
+          ID: b706134e-7cbc-5c42-8d5c-8e76f4a7a7d5
+        run: |
+          curl -sS -H "Authorization: Bearer $KEY" "https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID" > rec.json
+          jq -c '(.data // .) | {verificationStatus, reason, createdAt, updatedAt, messageVolume}' rec.json
+          curl -sS -H "Authorization: Bearer $KEY" "https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID/status_history" > h.json || true
+          jq -c '(.records // .data // .) ' h.json 2>/dev/null | head -c 3000 || true
