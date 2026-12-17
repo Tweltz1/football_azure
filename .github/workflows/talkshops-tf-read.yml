@@ -1,18 +1,26 @@
-name: Talk Shops toll-free status (read only)
-# Logs are public: prints only status, reason and dates.
+name: Talk Shops toll-free new request (one-off, Tyler OK 2026-12-17)
+# Logs are public: prints only ids, status, field names and error titles.
 on:
   push:
     branches: [claude/project-thread-yt4sp9]
 jobs:
-  read:
+  file:
     runs-on: ubuntu-latest
     steps:
-      - name: Read status
+      - name: File new verification request
         env:
           KEY: ${{ secrets.TALKSHOPS_TELNYX_API_KEY }}
-          ID: b706134e-7cbc-5c42-8d5c-8e76f4a7a7d5
+          OLD: b706134e-7cbc-5c42-8d5c-8e76f4a7a7d5
         run: |
-          curl -sS -H "Authorization: Bearer $KEY" "https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID" > rec.json
-          jq -c '(.data // .) | {verificationStatus, reason, createdAt, updatedAt, messageVolume}' rec.json
-          curl -sS -H "Authorization: Bearer $KEY" "https://api.telnyx.com/v2/messaging_tollfree/verification/requests/$ID/status_history" > h.json || true
-          jq -c '(.records // .data // .) ' h.json 2>/dev/null | head -c 3000 || true
+          B="https://api.telnyx.com/v2/messaging_tollfree/verification/requests"
+          curl -sS -H "Authorization: Bearer $KEY" "$B?page=1&page_size=50" > list.json
+          jq -c '[(.records // .data // [])[] | {id, verificationStatus, createdAt}]' list.json
+          open=$(jq -r --arg o "$OLD" '[(.records // .data // [])[] | select(.id != $o and .verificationStatus != "Rejected")] | length' list.json)
+          if [ "$open" != "0" ]; then echo "Another open request exists; not filing again."; exit 0; fi
+          curl -sS -H "Authorization: Bearer $KEY" "$B/$OLD" > rec.json
+          jq '(.data // .) | del(.id, .createdAt, .updatedAt, .verificationStatus, .reason, .ticketNumber, .recordType, .record_type) | with_entries(select(.value != null))' rec.json > body.json
+          jq -r 'keys | join(", ")' body.json
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' --data @body.json "$B")
+          echo "HTTP $code"
+          jq -c '(.data // .) | {id, verificationStatus, createdAt, messageVolume}' out.json || true
+          jq -c '.errors // empty | map({code, title, detail, source})' out.json || true
