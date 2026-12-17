@@ -68,8 +68,9 @@ function FirstPostCard({ radiusMi, maxMiles, onFurther, onPlus100 }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const watch = async () => {
-    if (!me) { askSignIn('Sign in to hear when someone posts near you.'); return; }
+  // `justSignedIn` is true when the sign-in sheet carries this on (`me` in this copy is still from before).
+  const watch = async (justSignedIn) => {
+    if (!me && justSignedIn !== true) { askSignIn('Sign in to hear when someone posts near you.', () => watch(true)); return; }
     setBusy(true);
     try {
       await saveSearch({ anything: true, lat: spot.lat, lng: spot.lng, miles: radiusMi });
@@ -130,6 +131,7 @@ export default function Browse() {
   const [error, setError] = useState('');
   const [showRadius, setShowRadius] = useState(false);
   const inputRef = useRef(null);
+  const meId = me ? me.userId : null;
 
   // Search as you type, after a short pause.
   useEffect(() => {
@@ -146,7 +148,8 @@ export default function Browse() {
       .then((list) => { if (live) setItems(list); })
       .catch((err) => { if (live) { setError(err.message); setItems([]); } });
     return () => { live = false; };
-  }, [spot, radiusMi, query, category, sort]);
+    // Signing in reloads the list (your own posts, people you blocked).
+  }, [spot, radiusMi, query, category, sort, meId]);
 
   // Free stuff goes fast: quietly check again every minute, and the moment the app comes back to the front,
   // so the feed never shows things that were taken while the phone was in a pocket.
@@ -188,8 +191,8 @@ export default function Browse() {
     setShowRadius(false);
   };
 
-  const save = async () => {
-    if (!me) { askSignIn('Sign in to save this search and hear about new matches.'); return; }
+  const save = async (justSignedIn) => {
+    if (!me && justSignedIn !== true) { askSignIn('Sign in to save this search and hear about new matches.', () => save(true)); return; }
     setSaving(true);
     try {
       await saveSearch({ q: query, category, lat: spot.lat, lng: spot.lng, miles: radiusMi });

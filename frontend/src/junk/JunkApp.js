@@ -102,6 +102,8 @@ function LegalPanel({ src, onClose }) {
 
 function TabBar({ unread }) {
   const { pathname } = useLocation();
+  const { me, authLoading, askSignIn } = useJunk();
+  const navigate = useNavigate();
   // Full-screen pages (an item, a chat, the post form) hide the tabs.
   if (/^\/junk\/(item|chat|post|edit)\b/.test(pathname)) return null;
   const tab = ({ isActive }) => `jk-tab${isActive ? ' is-active' : ''}`;
@@ -109,7 +111,13 @@ function TabBar({ unread }) {
     <nav className="jk-tabbar" aria-label="Curbsy">
       <NavLink to="/junk" end className={tab}><IconGrid /><span>Browse</span></NavLink>
       <NavLink to="/junk/requests" className={tab}><IconMegaphone /><span>Requests</span></NavLink>
-      <NavLink to="/junk/post" className="jk-tab jk-tab-post" aria-label="Post an item"><span className="jk-tab-post-dot"><IconPlus size={26} /></span></NavLink>
+      <NavLink to="/junk/post" className="jk-tab jk-tab-post" aria-label="Post an item"
+        onClick={(e) => {
+          // Signed out: ask right here over whatever they're browsing, then open the post form.
+          if (me || authLoading) return;
+          e.preventDefault();
+          askSignIn('Sign in to post free stuff for neighbors to pick up.', () => navigate('/junk/post'));
+        }}><span className="jk-tab-post-dot"><IconPlus size={26} /></span></NavLink>
       <NavLink to="/junk/inbox" className={tab}>
         <span className="jk-tab-icon"><IconChat />{unread > 0 && <b className="jk-badge">{unread > 9 ? '9+' : unread}</b>}</span>
         <span>Messages</span>
@@ -173,6 +181,8 @@ function Shell() {
   const [areaPicking, setAreaPicking] = useState(null); // web map sheet for "Pick my area"
   const [radiusMi, setRadiusMiState] = useState(readRadius);
   const [signInReason, setSignInReason] = useState(null);
+  // What someone was doing when the sign-in sheet came up (claim, message, post…), carried on once they're signed in.
+  const afterSignIn = useRef(null);
   const [unread, setUnread] = useState(0);
   const [trip, setTrip] = useState(null); // { claim, item } for my latest "I'm on my way"
   const [dismissedTrip, setDismissedTrip] = useState(null);
@@ -201,6 +211,23 @@ function Shell() {
     return () => setTermsPrompt(null);
   }, [askTerms]);
   const meId = me ? me.userId : null;
+  // Browsing needs no account; the sheet only comes up when someone tries to do something. Once they're in,
+  // close it and pick up right where they were, so signing in never leaves them back at square one.
+  const askSignIn = useCallback((reason, then) => {
+    afterSignIn.current = typeof then === 'function' ? then : null;
+    setSignInReason(reason || '');
+  }, []);
+  const closeSignIn = useCallback(() => {
+    afterSignIn.current = null;
+    setSignInReason(null);
+  }, []);
+  useEffect(() => {
+    if (!meId) return;
+    setSignInReason(null);
+    const then = afterSignIn.current;
+    afterSignIn.current = null;
+    if (then) then(meId);
+  }, [meId]);
   useEffect(() => {
     if (!meId) return;
     getMember().then((m) => { if (m && m.termsUpdated) askTerms(true); }).catch(() => {});
@@ -359,10 +386,10 @@ function Shell() {
 
   const value = useMemo(() => ({
     me, authLoading: loading, spot, spotError, spotDenied, locating, refreshSpot, askLocation, chooseArea, radiusMi, setRadiusMi,
-    askSignIn: (reason) => setSignInReason(reason || ''), refreshUnread, trip, setTrip, refreshTrip,
+    askSignIn, refreshUnread, trip, setTrip, refreshTrip,
     plus, setPlus, refreshPlus, askPlus: (reason) => setPlusReason(reason || ''),
     maxMiles: (plus && plus.maxMiles) || 25, askTerms,
-  }), [askTerms, me, loading, spot, spotError, spotDenied, locating, refreshSpot, askLocation, chooseArea, radiusMi, refreshUnread, trip, refreshTrip, plus, refreshPlus]);
+  }), [askSignIn, askTerms, me, loading, spot, spotError, spotDenied, locating, refreshSpot, askLocation, chooseArea, radiusMi, refreshUnread, trip, refreshTrip, plus, refreshPlus]);
 
   const showTrip = trip && trip.claim && dismissedTrip !== trip.claim.id ? trip : null;
 
@@ -382,7 +409,7 @@ function Shell() {
         </Routes>
         <TripBanner trip={showTrip} onDismiss={() => setDismissedTrip(trip.claim.id)} />
         <TabBar unread={unread} />
-        {signInReason !== null && !me && <SignInSheet reason={signInReason} onClose={() => setSignInReason(null)} />}
+        {signInReason !== null && !me && <SignInSheet reason={signInReason} onClose={closeSignIn} />}
         {plusReason !== null && <PlusSheet reason={plusReason} onClose={() => setPlusReason(null)} />}
         {terms && <TermsSheet updated={terms.updated} onDone={() => closeTerms(true)} onCancel={() => closeTerms(false)} />}
         {legal && <LegalPanel src={legal} onClose={closeLegal} />}

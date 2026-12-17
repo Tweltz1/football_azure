@@ -186,13 +186,15 @@ export default function ItemPage() {
   };
   const [pick, setPick] = useState(() => new Set()); // things picked on a multi-item post
 
+  // Loaded again on signing in (or out), so what's yours and your own trip show up.
+  const meId = me ? me.userId : null;
   useEffect(() => {
     let live = true;
     getItem(id, spot).then((it) => { if (live) setItem(it); }).catch((err) => { if (live) setError(err.message); });
     return () => { live = false; };
     // The distance only needs the first spot we had.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, meId]);
 
   // My own trip to this item (kept live by the app shell), else whatever claim the item came with.
   const myTrip = item && trip && trip.claim && trip.claim.itemId === item.id ? trip.claim : null;
@@ -444,7 +446,7 @@ export default function ItemPage() {
             </button>
           )}
           {!item.mine && (
-            <button type="button" className="jk-icon-btn" onClick={() => (me ? setMenu('report') : askSignIn('Sign in to report a listing.'))} aria-label="Report or block">
+            <button type="button" className="jk-icon-btn" onClick={() => (me ? setMenu('report') : askSignIn('Sign in to report a listing.', () => setMenu('report')))} aria-label="Report or block">
               <IconFlag />
             </button>
           )}
@@ -556,7 +558,7 @@ export default function ItemPage() {
               className="jk-btn jk-btn-icon"
               aria-label="Message the poster"
               disabled={item.status === 'gone'}
-              onClick={() => (me ? navigate(`/junk/chat/${item.id}/${item.ownerId}`) : askSignIn('Sign in to message the person giving this away.'))}
+              onClick={() => (me ? navigate(`/junk/chat/${item.id}/${item.ownerId}`) : askSignIn('Sign in to message the person giving this away.', (meId) => { if (meId !== item.ownerId) navigate(`/junk/chat/${item.id}/${item.ownerId}`); }))}
             >
               <IconChat />
             </button>
@@ -577,7 +579,7 @@ export default function ItemPage() {
                 type="button"
                 className="jk-btn jk-btn-primary jk-grow"
                 disabled={busy || item.status !== 'available' || (shared ? multiItem && !freePieces.length : claimOpen)}
-                onClick={() => (me ? setMenu('claim') : askSignIn('Sign in to claim it and let the poster know you\'re coming.'))}
+                onClick={() => (me ? setMenu('claim') : askSignIn('Sign in to claim it and let the poster know you\'re coming.', (meId) => { if (meId !== item.ownerId) setMenu('claim'); }))}
               >
                 <IconCar /> {item.status === 'gone' ? 'Already taken' : item.status === 'pending' ? 'On hold'
                   : multiItem ? (!freePieces.length ? 'All spoken for' : pick.size ? `I'm coming for ${pick.size}` : 'I\'m on my way')

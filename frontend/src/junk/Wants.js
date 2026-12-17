@@ -35,7 +35,7 @@ export default function Requests() {
   const full = !!mine && open.length >= mine.limit;
 
   const startAsk = () => {
-    if (!me) { askSignIn('Sign in to ask your neighbors for something.'); return; }
+    if (!me) { askSignIn('Sign in to ask your neighbors for something.', () => { setNote(''); setAsking(true); }); return; }
     setNote('');
     setAsking(true);
   };
@@ -51,7 +51,7 @@ export default function Requests() {
   };
 
   const haveOne = (w) => {
-    if (!me) { askSignIn('Sign in to offer it.'); return; }
+    if (!me) { askSignIn('Sign in to offer it.', () => setOffering(w)); return; }
     setOffering(w);
   };
 
