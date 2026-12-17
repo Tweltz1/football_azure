@@ -666,24 +666,39 @@ function GameDay({ league, row }) {
   );
 }
 
-/** Live (the tab after the draft): this round's NFL games, every fantasy team's points this round, and whose
- *  players are on the field right now. Points refresh on their own while a game is on. */
+/** Live (the tab after the draft): this round's NFL games, every fantasy team's points in this round only (Standings
+ *  has the full total), and whose players are on the field right now. Tap a team to see which players scored.
+ *  Points refresh on their own while a game is on. */
 function LiveTab({ league, teamName }) {
+  const [open, setOpen] = useState(null);
   const games = league.nflGames || [];
   const round = (games.find((g) => g.state === 'in') || games.find((g) => g.state === 'pre') || games[games.length - 1] || {}).round;
   const inRound = games.filter((g) => g.round === round);
   const status = (nfl) => { const g = inRound.find((x) => x.home === nfl || x.away === nfl); return g ? g.state : 'none'; };
   const picks = league.draft.picks;
+  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const rows = league.teams.map((t) => {
     const mine = picks.filter((p) => p.teamId === t.id);
-    const pts = mine.reduce((sum, p) => sum + (playerPts(league, p.player.id, round) || 0), 0);
+    const players = mine.map((p) => ({ ...p.player, state: status(p.player.team), pts: playerPts(league, p.player.id, round) }));
+    const pts = players.reduce((sum, p) => sum + (p.pts || 0), 0);
     return {
       team: t,
       pts: Math.round(pts * 10) / 10,
-      now: mine.filter((p) => status(p.player.team) === 'in').length,
-      left: mine.filter((p) => status(p.player.team) === 'pre').length,
+      players,
+      now: players.filter((p) => p.state === 'in').length,
+      left: players.filter((p) => p.state === 'pre').length,
+      played: players.filter((p) => p.state === 'post').length,
+      out: players.filter((p) => p.state === 'none').length,
+      total: (league.standings || []).find((s) => s.teamId === t.id),
     };
   }).sort((a, b) => b.pts - a.pts || a.team.name.localeCompare(b.team.name));
+  const note = (r) => {
+    if (r.now || r.left) return [r.now ? `${r.now} playing now` : '', r.left ? `${r.left} still to play` : ''].filter(Boolean).join(', ');
+    return r.played ? `${plural(r.played, 'player')} played, all done` : 'No players left in the playoffs';
+  };
+  const roundName = round === 'SB' ? 'Super Bowl' : `${ROUND_NAMES[round] || 'Playoff'} round`;
+  const roundOver = inRound.length > 0 && inRound.every((g) => g.state === 'post');
+  const anyOn = inRound.some((g) => g.state === 'in');
   const time = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const nick = (t) => NFL_NICK[t] || t;
   if (!round) {
@@ -700,18 +715,34 @@ function LiveTab({ league, teamName }) {
     <>
       <section className="playoff-card pa-live">
         <div className="playoff-head">
-          <h2>{round === 'SB' ? 'Super Bowl' : `${ROUND_NAMES[round] || 'Playoff'} round`}</h2>
-          {inRound.some((g) => g.state === 'in') && <span className="pa-live-dot">Games on now</span>}
+          <h2>{roundName} points</h2>
+          {anyOn && <span className="pa-live-dot">Games on now</span>}
         </div>
+        <p className="playoff-muted pa-live-sub">{roundOver ? `Final points from ${round === 'SB' ? 'the Super Bowl' : `the ${roundName}`}.` : 'Points so far this round.'} Earlier rounds count in Standings. Tap a team to see who scored.</p>
         <ol className="pa-live-board">
-          {rows.map((r, i) => (
-            <li key={r.team.id} className={r.team.id === league.myTeamId ? 'mine' : ''}>
-              <span className="pa-live-place">{i + 1}</span>
-              <TeamAvatar id={r.team.id} name={r.team.name} size={28} />
-              <span className="pa-live-name"><strong>{r.team.name}</strong><small>{[r.now ? `${r.now} playing now` : '', r.left ? `${r.left} still to play` : '', !r.now && !r.left ? 'Done this round' : ''].filter(Boolean).join(' · ')}</small></span>
-              <span className="pa-live-pts">{r.pts}</span>
-            </li>
-          ))}
+          {rows.map((r, i) => {
+            const isOpen = open === r.team.id;
+            const scored = r.players.filter((p) => p.state !== 'none').sort((a, b) => (b.pts || 0) - (a.pts || 0) || a.name.localeCompare(b.name));
+            return (
+              <li key={r.team.id} className={`${r.team.id === league.myTeamId ? 'mine' : ''}${isOpen ? ' is-open' : ''}`}>
+                <button type="button" className="pa-live-row" aria-expanded={isOpen} onClick={() => { haptic('select'); setOpen(isOpen ? null : r.team.id); }}>
+                  <span className="pa-live-place">{i + 1}</span>
+                  <TeamAvatar id={r.team.id} name={r.team.name} size={28} />
+                  <span className="pa-live-name"><strong>{r.team.name}</strong><small>{note(r)}</small></span>
+                  <span className="pa-live-pts">{r.pts}</span>
+                </button>
+                {isOpen && (
+                  <div className="pa-live-detail">
+                    {scored.length ? scored.map((p) => (
+                      <p key={p.id}><i className={`pos-${String(p.position).toLowerCase()}`} /><span>{p.name}{p.state === 'in' ? <small> playing now</small> : p.state === 'pre' ? <small> not started</small> : null}</span><b>{p.state === 'pre' ? '–' : (p.pts ?? 0)}</b></p>
+                    )) : <p className="playoff-muted">None of their players' teams made it to this round.</p>}
+                    {scored.length > 0 && r.out > 0 && <p className="playoff-muted">{plural(r.out, 'other player')} on teams already knocked out.</p>}
+                    {r.total && <p className="pa-live-total"><span>All rounds total</span><b>{Math.round(r.total.total * 10) / 10}, {ordinal(r.total.place)}</b></p>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </section>
       {shownGames.map((g) => {
