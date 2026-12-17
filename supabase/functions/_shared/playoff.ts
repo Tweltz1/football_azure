@@ -2107,6 +2107,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         // The pick the screen was showing: if the draft moved on meanwhile (time ran out, the organizer picked), don't
         // put this player on whoever is up now.
         if (body.n != null && Number(body.n) !== l.draft.picks.length) return { status: 409, body: 'That pick was already made. The board is up to date now.' };
+        // Organizer's "Auto-pick now": skip the wait and pick for the team on the clock the way the clock would,
+        // their top queued player who fits, else the best player left.
+        if (body.auto === true) {
+          if (!isComm(l)) return forbidden('Only the organizer can auto-pick for a team.');
+          const pool = poolOf(ctx, deps);
+          const p = bestAvailable(l, team.id, pool);
+          if (!p) return bad(`No player left who fits ${team.name}'s open spots.`);
+          const pos = slotPos(p.position);
+          addPick(l, team.id, { id: p.id, name: p.name, position: pos, team: p.team }, openSlotFor(l, team.id, pos)!, now(), userId, true, rankNow(l, pool, p.id));
+          return;
+        }
         let player: PickedPlayer | null = null;
         const custom = body.custom && typeof body.custom === 'object' ? body.custom as Body : null;
         if (custom) {

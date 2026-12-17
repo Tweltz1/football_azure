@@ -1768,3 +1768,27 @@ test('before the field is set, people can queue players on any team still alive 
   list = (await w.call('boss', 'GET', `playoff/${id}/players`))!.body as P;
   assert.ok(list.length > 0 && list.every((p) => p.team === 'BUF' && !p.outside));
 });
+
+test('organizer "Auto-pick now": picks the top queued player who fits right away; members cannot', async () => {
+  const w = world();
+  await w.call('boss', 'POST', 'playoff', { name: 'Skip', season: 2026 });
+  const id = 'league123';
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB', 'RB'], pickSeconds: 7200, playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  await w.call('boss', 'POST', `playoff/${id}/join`, {});
+  const ann = (await w.call('ann', 'POST', `playoff/${id}/join`, {}))!.body as PlayoffLeague & { myTeamId: string };
+  const bossTeam = ann.teams.find((t) => t.ownerId === 'boss')!.id;
+  await w.call('boss', 'POST', `playoff/${id}/order`, { order: [ann.myTeamId, bossTeam] });
+  await w.call('ann', 'POST', `playoff/${id}/queue`, { ids: ['sleeper-4'] });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  assert.equal((await w.call('ann', 'POST', `playoff/${id}/pick`, { auto: true, n: 0 }))!.status, 403);
+  let v = (await w.call('boss', 'POST', `playoff/${id}/pick`, { auto: true, n: 0 }))!.body as PlayoffLeague;
+  assert.equal(v.draft.picks[0].teamId, ann.myTeamId);
+  assert.equal(v.draft.picks[0].player.id, 'sleeper-4', 'her queued player, not the best ranked');
+  assert.equal(v.draft.picks[0].auto, true);
+  // No queue: the best player left who fits.
+  v = (await w.call('boss', 'POST', `playoff/${id}/pick`, { auto: true, n: 1 }))!.body as PlayoffLeague;
+  assert.equal(v.draft.picks[1].teamId, bossTeam);
+  assert.equal(v.draft.picks[1].player.id, 'sleeper-1');
+  // A stale screen can't skip the next team by accident.
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/pick`, { auto: true, n: 1 }))!.status, 409);
+});

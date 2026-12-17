@@ -1727,6 +1727,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                 {league.paused
                   ? <button type="button" onClick={() => act('pause', { resume: true }, 'Draft resumed.')}>Resume</button>
                   : <button type="button" onClick={() => act('pause', {}, 'Draft paused. Only you can pick until you resume.')}>Pause</button>}
+                <button type="button" onClick={() => { if (window.confirm(`Auto-pick now for ${teamName(league.onClock)}? They get their top queued player who fits, or the best player left.`)) act('pick', { auto: true, n: pickCount }, `Auto-picked for ${teamName(league.onClock)}.`); }}>Auto-pick now</button>
                 {pickCount > 0 && <button type="button" onClick={() => { if (window.confirm(`Undo pick ${pickCount}: ${last?.player.name} to ${teamName(last?.teamId)}?`)) act('undo', {}, `Pick ${pickCount} undone. ${last?.player.name} is back in the pool.`); }}>Undo</button>}
                 <button type="button" className="playoff-link" onClick={() => go('setup/backups')}>Backups</button>
               </div>
