@@ -30,7 +30,9 @@ const endDate = (iso) => {
 
 /** The Curbsy Plus sheet: what you get, the price, and Apple's required subscription terms. */
 export function PlusSheet({ reason, onClose }) {
-  const { me, plus, setPlus, askSignIn } = useJunk();
+  const { me, plus, setPlus, askSignIn, askPlus } = useJunk();
+  // Signed out: sign in first, then this sheet comes back so they can carry on.
+  const backHere = () => askPlus(reason);
   const [product, setProduct] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,7 +48,7 @@ export function PlusSheet({ reason, onClose }) {
   const intro = introText(product && product.intro);
   const renewal = `${intro ? `${intro}, then ` : ''}${price}/mo. Renews automatically. Cancel anytime in Settings at least 24 hours before renewal.`;
   const subscribe = async () => {
-    if (!me) { onClose(); askSignIn('Sign in to get Curbsy Plus. It stays with your account.'); return; }
+    if (!me) { onClose(); askSignIn('Sign in to get Curbsy Plus. It stays with your account.', backHere); return; }
     setBusy(true);
     setError('');
     try {
@@ -71,7 +73,7 @@ export function PlusSheet({ reason, onClose }) {
     }
   };
   const doRestore = async () => {
-    if (!me) { onClose(); askSignIn('Sign in to restore your purchases.'); return; }
+    if (!me) { onClose(); askSignIn('Sign in to restore your purchases.', backHere); return; }
     setBusy(true);
     setError('');
     try {
@@ -87,7 +89,7 @@ export function PlusSheet({ reason, onClose }) {
   };
 
   const doRedeem = async () => {
-    if (!me) { onClose(); askSignIn('Sign in first so your promo code stays with your account.'); return; }
+    if (!me) { onClose(); askSignIn('Sign in first so your promo code stays with your account.', backHere); return; }
     setBusy(true);
     setError('');
     try {
