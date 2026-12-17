@@ -33,8 +33,17 @@ const PLAN = [
       "- Seasonal totes now show as in season while it's that time of year.",
       '- Fixes for iPhones without a camera, plus small fixes.',
     ].join('\n') },
-  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.4', min: 160, replaceWhatsNew: true,
+  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.4', min: 161, replaceWhatsNew: true,
     whatsNew: "See the camera phone's battery level, and get a one-time reminder the first evening to set up for bedtime. Plus small fixes." },
+  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.6', min: 91, replaceWhatsNew: true,
+    whatsNew: [
+      'Organizers can set a different pick timer for each draft round',
+      'Build your draft queue before the playoff field is set',
+      'Organizers can auto-pick for a team that is on the clock',
+      'New Bowl games standings tab',
+      "The Live tab now says it's this round's points; tap a team to see who scored",
+      'Small fixes',
+    ].join('\n') },
 ];
 
 // A new version made through the API may have no App Review details: copy notes + contact from the live version.
