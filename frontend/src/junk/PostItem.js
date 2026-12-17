@@ -378,7 +378,7 @@ export default function PostItem() {
             {photos.length < MAX_PHOTOS && (
               <button type="button" className={`jk-add-photo${photos.length ? '' : ' is-big'}`} onClick={() => fileRef.current?.click()}>
                 <IconCamera size={photos.length ? 24 : 34} />
-                <span>{photos.length ? 'Add' : 'Snap or pick a photo'}</span>
+                <span>{photos.length ? 'Add angle' : 'Snap or pick photos'}</span>
                 {!photos.length && <small>We'll figure out what it is for you</small>}
               </button>
             )}
@@ -391,6 +391,9 @@ export default function PostItem() {
             hidden
             onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
           />
+          {photos.length > 0 && photos.length < MAX_PHOTOS && (
+            <p className="jk-hint">Add more angles so people can see every side (up to {MAX_PHOTOS} photos). The first one is the cover.</p>
+          )}
           {detecting && <p className="jk-ai-status is-working"><IconSparkle size={16} /> Figuring out what this is…</p>}
           {!detecting && aiNote && <p className="jk-ai-status"><IconSparkle size={16} /> {aiNote}. Edit anything below.</p>}
         </section>
