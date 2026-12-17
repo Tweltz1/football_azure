@@ -1,4 +1,4 @@
-// Updated 2026-12-11: next versions of Curbsy, Shop Stride, ToteTrack, Stork View and Fantasy Playoff Showdown.
+// Updated 2026-12-17: Curbsy 1.0.4, Shop Stride 1.1.2, ToteTrack 1.0.3, Stork View 1.1.4.
 // Tyler 2026-12-04 "Send all new app updates to Apple": for each hobby app update on TestFlight, make sure the
 // App Store version exists, attach the newest processed build of that version (at least MIN), fill What's New
 // only if it's empty, and send it to App Review. Skips a version already waiting with a new enough build.
@@ -10,29 +10,31 @@ const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'M
 const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submit-only.txt', 'utf8')).trim().split(/\s*,\s*|\n/).filter(Boolean);
 
 const PLAN = [
-  // 2026-12-12 round (Tyler 2026-12-11 23:50Z "Yes do the new update"): swap: true pulls a version that is waiting
-  // with an older build, attaches the newest build and resubmits (restarts Apple's queue; Tyler OK'd that).
-  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.3', min: 158, replaceWhatsNew: true, swap: true,
+  // 2026-12-17 round (Tyler 2026-12-17 04:32Z "Send all updates to App Store"). Live versions are all approved, so these are new versions.
+  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.4', min: 169, replaceWhatsNew: true,
     whatsNew: [
       'New in this update:',
-      '- Requests: ask neighbors for something you need, and if you have it, tap I have this to start a chat.',
-      "- Hold it for up to 30 minutes on your own, and ask the poster if you need longer.",
-      '- Unsend a message within 2 minutes, or edit it within 15.',
-      '- Local businesses can sign up in the app to advertise.',
-      '- Delete just your Curbsy data and stay signed in to our other apps, or delete everything.',
-      '- Curbsy Plus: try your first month for $2.99.',
-      '- Location off? Curbsy now takes you to Settings, and you can drop your pickup pin by hand.',
-      '- Updated terms, clearer reporting, and small fixes.',
+      '- Rate your recent pickups later from Me, including ones you skipped.',
+      '- Pull down on Browse to refresh.',
+      '- If a trip ends without a pickup, the item goes back up for everyone.',
+      '- Posters only see "getting closer" once the person has actually left.',
+      '- Post another item from the same spot in one tap.',
+      '- Larger photos, plus small fixes.',
     ].join('\n') },
-  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.3', min: 154, replaceWhatsNew: true, swap: true,
-    whatsNew: 'You can now delete just your Stork View data and stay signed in to our other apps, or delete everything. Plus small fixes.' },
-  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.4', min: 76, replaceWhatsNew: true, swap: true,
+  { key: 'stride', name: 'Shop Stride', app: 6832729509, version: '1.1.2', min: 193, replaceWhatsNew: true,
+    whatsNew: 'Bigger, easier to tap checklist buttons, better VoiceOver support for your shopping progress, plus small fixes.' },
+  { key: 'tote', name: 'ToteTrack', app: 6832276011, version: '1.0.3', min: 140, replaceWhatsNew: true,
     whatsNew: [
-      'Draw your own team picture',
-      'Unsend a chat message within 2 minutes, or edit it within 15',
-      'Delete just your Showdown data and stay signed in to our other apps, or delete everything',
-      'If a league organizer deletes their account, the league stays and another team becomes organizer',
+      'New in this update:',
+      '- Search by room and item together.',
+      '- Pull down on My Totes to sync right away.',
+      "- Got a photo of a tote but no items listed? Name what's in the photo in a few taps.",
+      '- Send us feedback from the Household tab.',
+      "- Seasonal totes now show as in season while it's that time of year.",
+      '- Fixes for iPhones without a camera, plus small fixes.',
     ].join('\n') },
+  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.4', min: 160, replaceWhatsNew: true,
+    whatsNew: "See the camera phone's battery level, and get a one-time reminder the first evening to set up for bedtime. Plus small fixes." },
 ];
 
 // A new version made through the API may have no App Review details: copy notes + contact from the live version.

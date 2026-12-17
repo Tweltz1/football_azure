@@ -1,1 +1,1 @@
-curbsy
+curbsy,stride
