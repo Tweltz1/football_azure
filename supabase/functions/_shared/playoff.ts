@@ -211,7 +211,7 @@ export interface PlayoffLeague {
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
   /** Timed alerts already sent: draft reminders (for this start time) and NFL games whose kickoff alert went out. */
-  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[]; nudged?: string };
+  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[]; nudged?: string; clinched?: string[] };
   playoffTeamsAutoAt?: string | null;
   /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
   sbKickoff?: string | null;
@@ -1276,6 +1276,63 @@ export function kickoffAlerts(l: PlayoffLeague, nowMs: number) {
   return notes;
 }
 
+/** Clinch alerts go out 9 AM to 8 PM US Central; a late-night clinch waits for the morning pass. */
+export const clinchQuiet = (nowMs: number) => { const h = new Date(nowMs).getUTCHours(); return h >= 2 && h < 15; };
+const nickname = (name: string) => name.trim().split(/\s+/).at(-1) ?? name;
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+/** "Sat, Jan 10 at 7:00 PM" in the organizer's time zone. */
+function draftWhen(l: PlayoffLeague): string {
+  const t = l.settings.draftStartAt ? new Date(l.settings.draftStartAt) : null;
+  if (!t || Number.isNaN(t.getTime())) return '';
+  const tz = l.settings.draftTz || 'America/Chicago';
+  try { return `${t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz })} at ${draftClock(l)}`; } catch { return ''; }
+}
+
+/**
+ * NFL teams that newly clinched a playoff spot, for a league still before its draft. The first look only remembers who
+ * has clinched (so a new league isn't flooded with old news). Changes the league's reminders when the list grows.
+ */
+export function newClinches(l: PlayoffLeague, race: NflRace | null): string[] {
+  if (!race || l.draft.status !== 'setup' || l.featured) return [];
+  const now = race.teams.filter((t) => t.clinch && t.clinch !== 'e').map((t) => t.team);
+  const r = (l.reminders ??= {});
+  if (!r.clinched) { r.clinched = now; return []; }
+  const fresh = now.filter((t) => !r.clinched!.includes(t));
+  if (fresh.length) r.clinched = [...r.clinched, ...fresh];
+  return fresh;
+}
+
+/**
+ * One "clinched a playoff spot" alert per person, however many of their leagues are waiting on a draft.
+ * `hits` are the leagues that just saw new clinches (saved), with the NFL race they came from.
+ */
+export function clinchAlerts(hits: { league: PlayoffLeague; teams: string[]; race: NflRace }[]) {
+  const byUser = new Map<string, { teams: string[]; leagues: PlayoffLeague[]; race: NflRace }>();
+  for (const h of hits) {
+    const who = new Set([h.league.commissionerId, ...h.league.teams.map((t) => t.ownerId)].filter((x): x is string => !!x));
+    for (const u of who) {
+      const row = byUser.get(u) ?? { teams: [], leagues: [], race: h.race };
+      for (const t of h.teams) if (!row.teams.includes(t)) row.teams.push(t);
+      row.leagues.push(h.league);
+      byUser.set(u, row);
+    }
+  }
+  const notes: { userIds: string[]; title: string; body: string; path: string }[] = [];
+  for (const [userId, { teams, leagues, race }] of byUser) {
+    const names = teams.map((t) => nickname(race.teams.find((x) => x.team === t)?.name ?? t));
+    const locked = race.teams.filter((t) => t.clinch && t.clinch !== 'e').length;
+    const title = `${andList(names)} clinched ${names.length === 1 ? 'a playoff spot' : 'playoff spots'}`;
+    const l = leagues[0];
+    const spots = `${Math.min(locked, 14)} of 14 playoff spots are locked.`;
+    const when = draftWhen(l);
+    const tail = leagues.length > 1
+      ? ` Your ${leagues.length} leagues draft once the field is set.`
+      : when ? ` ${l.name} drafts ${when}.` : l.commissionerId === userId ? ` ${l.name} has no draft time yet, pick one.` : ` ${l.name} drafts once the field is set.`;
+    notes.push({ userIds: [userId], title, body: spots + tail, path: leagues.length > 1 ? '/playoffs' : `/playoffs/${l.id}` });
+  }
+  return notes;
+}
+
 export interface OrganizerNudge { title: string; body: string; path: string; leagueName: string; link: string }
 /** A league is nudged once it is a day old, still has no draft time, and the draft hasn't happened. */
 const NUDGE_AFTER_MS = 24 * 3600 * 1000;
@@ -1333,6 +1390,14 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
       boardsBySeason.set(season, b);
     }
   }
+  // The NFL playoff race, once per season per pass: September through January, daytime only (see clinchQuiet).
+  const races = new Map<number, NflRace | null>();
+  if ((month >= 8 || month === 0) && !clinchQuiet(nowMs) && deps.nflRace) {
+    for (const season of new Set(all.filter(({ league }) => league.draft.status === 'setup' && league.id !== (deps.demoLeagueId ?? DEMO_LEAGUE_ID)).map(({ league }) => league.season))) {
+      races.set(season, await deps.nflRace(season).catch(() => null));
+    }
+  }
+  const clinchHits: { league: PlayoffLeague; teams: string[]; race: NflRace }[] = [];
   const pool = deps.players?.() ?? null;
   for (const { league, version } of all) {
     const boards = boardsBySeason.get(league.season) ?? null;
@@ -1351,6 +1416,8 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     const autoPicked = !started && league.draft.status === 'live' && !!pool && autoPickIfExpired(league, pool, ctx.now());
     if (autoPicked) await snapTeamGames(league, deps);
     const moved = started || autoPicked;
+    const race = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID) ? null : races.get(league.season) ?? null;
+    const clinched = newClinches(league, race);
     const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(moved ? draftAlerts(clockBefore, league, null) : [])];
     if (!moved && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
@@ -1358,7 +1425,12 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     await sendAlerts(deps, notes);
     if (moved) await pushLiveCards(deps, cardBefore, league, nowMs);
     alerts += notes.length;
+    if (clinched.length && race) clinchHits.push({ league, teams: clinched, race });
   }
+  // Clinches go out after every league is saved, so someone in three leagues hears it once.
+  const clinchNotes = clinchAlerts(clinchHits);
+  await sendAlerts(deps, clinchNotes);
+  alerts += clinchNotes.length;
   if (deps.nudgeOrganizer) {
     for (const { userId, note, rows } of organizerNudges(all, nowMs, deps.demoLeagueId)) {
       // Mark first (a league whose save loses a race waits for the next pass), then send once.
