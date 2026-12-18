@@ -54,6 +54,7 @@ function world(detection: JunkDetection | null = null) {
   const taps: { partnerId: string; userId: string | null; itemId: string | null }[] = [];
   const pushed: { tokens: string[]; title: string; body: string; path?: string }[] = [];
   const chatKept: ChatHistoryRow[] = [];
+  const freeAlerts = new Map<string, string>();
   let clock = Date.parse('2026-11-08T15:00:00Z');
   let seq = 0;
 
@@ -191,6 +192,12 @@ function world(detection: JunkDetection | null = null) {
     async partnersNear(kind) { return partners.filter((p) => p.kind === kind).map(clone); },
     async getPartner(id) { const p = partners.find((x) => x.id === id); return p ? clone(p) : null; },
     async logPartnerTap(t) { taps.push({ partnerId: t.partnerId, userId: t.userId, itemId: t.itemId }); },
+    async itemsPostedBetween(from, to) {
+      return [...items.values()].filter((i) => i.status === 'available' && i.createdAt >= from && i.createdAt < to)
+        .sort((x, y) => x.createdAt.localeCompare(y.createdAt)).map(clone);
+    },
+    async usedFreeAlerts(userIds) { return userIds.filter((id) => freeAlerts.has(id)); },
+    async claimFreeAlert(userId, itemId) { if (freeAlerts.has(userId)) return false; freeAlerts.set(userId, itemId); return true; },
   };
   const deps: JunkDeps = {
     store,
@@ -260,7 +267,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { photoFilter: (v: typeof filter) => { filter = v; }, checked, uploads, chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { freeAlerts, photoFilter: (v: typeof filter) => { filter = v; }, checked, uploads, chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -1131,6 +1138,70 @@ test('saved searches: 1 free, 10 with Plus; new matches are counted, and Plus me
 
   await w.call(BOB, 'DELETE', `junk/searches/${list[0].id}`);
   assert.equal(((await w.call(BOB, 'GET', 'junk/searches'))?.body as unknown[]).length, 1);
+});
+
+test('free first alert: one alert ever for free accounts, after the early look, for the first new match', async () => {
+  const w = world();
+  // Bob (free) taps "Notify me" on an empty area; Carl (free) saves one but has notifications off.
+  const saved = (await w.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME, miles: 10 }))?.body as { freeAlert: boolean };
+  assert.equal(saved.freeAlert, true);
+  await w.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await w.call(CARL, 'POST', 'junk/searches', { anything: true, ...HOME, miles: 10 });
+
+  // Nothing at post time (Plus members' early look), nothing on a tick inside those 30 minutes.
+  const first = await w.post(ALICE, { title: 'Oak dresser', fresh: true });
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 0);
+  w.tick(31 * MIN);
+  const second = await w.post(ALICE, { title: 'Pine table', fresh: true });
+  const tick = await w.call(null, 'POST', 'junk/tick');
+  assert.deepEqual(tick?.body, { freeAlerts: 1 });
+  assert.deepEqual(w.pushed, [{
+    tokens: ['b'.repeat(64)], title: 'Free: Oak dresser',
+    body: 'Right nearby · the first new post near you. This was your free alert. Curbsy Plus alerts you every time.',
+    path: `/junk/item/${first.id}`,
+  }]);
+  assert.equal(w.freeAlerts.get(BOB), first.id);
+  assert.equal(w.freeAlerts.has(CARL), false, 'no phone to send to: Carl keeps his free alert');
+
+  // Only ever once: later listings and repeated ticks send nothing more to Bob.
+  w.tick(31 * MIN);
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 1);
+  assert.equal(((await w.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME }))?.body as { freeAlert: boolean }).freeAlert, false);
+
+  // Carl turns notifications on: he gets his one alert for the next new match (the earliest still unseen).
+  await w.call(CARL, 'POST', 'junk/push', { token: 'c'.repeat(64) });
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 2);
+  assert.equal(w.pushed[1].path, `/junk/item/${first.id}`);
+  void second;
+
+  // Plus members never use up the free one (they hear right away instead); old listings past 6 hours don't count.
+  const x = world();
+  await x.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME });
+  await x.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await x.call(BOB, 'POST', 'junk/purchases', { transactions: [plusFor(BOB)] });
+  await x.post(ALICE, { fresh: true });
+  assert.equal(x.pushed.length, 1, 'the Plus alert at post time');
+  x.tick(31 * MIN);
+  await x.call(null, 'POST', 'junk/tick');
+  assert.equal(x.pushed.length, 1);
+  assert.equal(x.freeAlerts.size, 0);
+  const y = world();
+  await y.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME });
+  await y.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await y.post(ALICE, { fresh: true });
+  y.tick(7 * 60 * MIN);
+  await y.call(null, 'POST', 'junk/tick');
+  assert.equal(y.pushed.length, 0);
+  // Searches saved after a listing went up, or ones already opened since, don't alert about it.
+  await y.post(ALICE, { fresh: true, title: 'Lamp' });
+  const id = ((await y.call(BOB, 'GET', 'junk/searches'))?.body as { id: string }[])[0].id;
+  y.tick(31 * MIN);
+  await y.call(BOB, 'POST', `junk/searches/${id}/seen`);
+  await y.call(null, 'POST', 'junk/tick');
+  assert.equal(y.pushed.length, 0);
 });
 
 test('haulers and sponsors: shown by area, taps are logged, and Plus members skip sponsor cards', async () => {
