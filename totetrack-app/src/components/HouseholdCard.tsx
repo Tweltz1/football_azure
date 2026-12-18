@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useHousehold } from '../lib/household';
+import { inviteLink } from '../lib/householdLink';
 import { usePro } from '../lib/pro';
 import { useSync } from '../lib/sync';
 import { radius, useTheme } from '../lib/theme';
@@ -32,7 +33,7 @@ export function HouseholdCard() {
     try {
       const c = await h.invite();
       await Share.share({
-        message: `Join my ToteTrack household so we share the same totes. In ToteTrack, open Account, tap "Join a household" and enter ${c}. The code works for 7 days.`,
+        message: `Join my ToteTrack household so we share the same totes. Tap to join: ${inviteLink(c)}\n\nOr in ToteTrack, open Account, tap "Join a household with a code" and enter ${c}. Works for 7 days.`,
       });
     } catch (e) {
       fail(e);
