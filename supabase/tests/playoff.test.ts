@@ -7,7 +7,7 @@ import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
-import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -1850,4 +1850,149 @@ test('clinch alerts: first look only remembers, new clinches tell everyone once,
   assert.deepEqual(sent.map((s) => s.title).sort(), ['Bills clinched a playoff spot', 'Bills clinched a playoff spot']);
   await tick();
   assert.equal(sent.length, 2);
+});
+
+test('bowl alerts: game day, final with rank, draft order once; quiet at night; nothing for old news', () => {
+  const g = (id: string, name: string, date: string, state: 'pre' | 'post', total: number | null = null, high: number | null = null) =>
+    ({ id, name, date, matchup: 'OSU vs ORE', state, total, high, yards: null });
+  const mk = () => ({
+    id: 'L', name: 'Couch Crew', season: 2026, commissionerId: 'boss', draft: { status: 'setup', picks: [], order: ['a', 'b'] },
+    settings: { draftTz: 'America/Chicago', bowlTradesOpen: true, bowls: [], draftStartAt: '2027-01-10T01:00:00Z' },
+    teams: [
+      { id: 'a', name: 'Ann', ownerId: 'ann', bowl: 'Rose Bowl', bowlPoints: null, bowlHigh: null },
+      { id: 'b', name: 'Bo', ownerId: 'bo', bowl: 'Sugar Bowl', bowlPoints: null, bowlHigh: null },
+    ],
+    bowlGames: [g('1', 'Rose Bowl', '2027-01-01T21:00:00Z', 'pre'), g('2', 'Sugar Bowl', '2027-01-02T01:00:00Z', 'pre')],
+    bowlOffers: [], createdAt: '2026-12-01T00:00:00Z', viewers: [],
+  }) as unknown as PlayoffLeague;
+  const l = mk();
+  // 9 PM Central the night before: quiet.
+  assert.deepEqual(bowlAlerts(l, Date.parse('2027-01-01T03:00:00Z')), []);
+  // 9:30 AM Central on game day: both games kick off within 12 hours.
+  const morning = bowlAlerts(l, Date.parse('2027-01-01T15:30:00Z'));
+  assert.deepEqual(morning.map((n) => n.title), ['Your Rose Bowl is today', 'Your Sugar Bowl is today']);
+  assert.match(morning[0].body, /OSU vs ORE kicks off at 3:00 PM\. Its total points set your draft spot in Couch Crew\. You can still switch/);
+  assert.deepEqual(bowlAlerts(l, Date.parse('2027-01-01T16:00:00Z')), []);
+
+  // Rose Bowl final: Ann hears the score and her rank so far.
+  Object.assign(l.teams[0], { bowlPoints: 45, bowlHigh: 28 });
+  Object.assign(l.bowlGames![0], { state: 'post', total: 45, high: 28 });
+  const fin = bowlAlerts(l, Date.parse('2027-01-02T00:30:00Z'));
+  assert.equal(fin.length, 1);
+  assert.equal(fin[0].title, 'Rose Bowl final: 45 points');
+  assert.equal(fin[0].body, "OSU vs ORE ended 28-17. That's 1st of 1 bowl totals so far in Couch Crew. Highest total picks first.");
+
+  // Sugar Bowl ends late at night: waits for the morning, then final + draft order go out together.
+  Object.assign(l.teams[1], { bowlPoints: 51, bowlHigh: 30 });
+  Object.assign(l.bowlGames![1], { state: 'post', total: 51, high: 30 });
+  l.draft.order = ['b', 'a']; l.orderSetBy = 'bowl';
+  assert.deepEqual(bowlAlerts(l, Date.parse('2027-01-02T05:00:00Z')), []);
+  const next = bowlAlerts(l, Date.parse('2027-01-02T15:05:00Z'));
+  assert.deepEqual(next.map((n) => n.title), ['Sugar Bowl final: 51 points', 'Couch Crew: draft order is set', 'Couch Crew: draft order is set', 'Couch Crew: draft order is set']);
+  assert.equal(next[0].body, 'OSU vs ORE ended 30-21.');
+  assert.match(next.find((n) => n.userIds[0] === 'ann' && /order/.test(n.title))!.body, /You pick 2nd of 2\. The draft is Sat, Jan 9 at 7:00 PM\./);
+  assert.equal(next.filter((n) => n.userIds[0] === 'boss').length, 1);
+  assert.deepEqual(bowlAlerts(l, Date.parse('2027-01-02T16:00:00Z')), []);
+  // Merged: Bo gets one alert, not two.
+  const merged = mergeByPerson(next);
+  const bo = merged.find((n) => n.userIds[0] === 'bo')!;
+  assert.equal(bo.title, 'Bowl game updates');
+  assert.equal(bo.body, 'Sugar Bowl final: 51 points. Couch Crew: draft order is set.');
+  assert.equal(merged.length, 3);
+
+  // A league first seen after the bowls are long over stays quiet (no old news).
+  const old = mk();
+  Object.assign(old.teams[0], { bowlPoints: 45 }); Object.assign(old.teams[1], { bowlPoints: 51 });
+  old.orderSetBy = 'bowl';
+  assert.deepEqual(bowlAlerts(old, Date.parse('2027-01-06T16:00:00Z')), []);
+  assert.equal(old.reminders?.bowlOrder, 'a,b');
+  // After the draft starts, nothing.
+  const live = mk(); (live.draft as { status: string }).status = 'live';
+  assert.deepEqual(bowlAlerts(live, Date.parse('2027-01-01T15:30:00Z')), []);
+});
+
+test('bowl event alerts: draw, trade offer, accepted, turned down; never to the person who did it', async () => {
+  const sent: { userIds: string[]; title: string; body: string }[] = [];
+  const w = world({ notify: async (userIds: string[], note: { title: string; body: string }) => { sent.push({ userIds, ...note }); } });
+  await w.call('boss', 'POST', 'playoff', { name: 'Fam', season: 2026 });
+  const id = 'league123';
+  await w.call('ann', 'POST', `playoff/${id}/join`, {});
+  await w.call('bo', 'POST', `playoff/${id}/join`, {});
+  assert.equal(sent.length, 0);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/bowls/random`, {}))!.status, 200);
+  const drew = sent.filter((n) => /^You drew the /.test(n.title));
+  assert.deepEqual(drew.flatMap((n) => n.userIds).sort(), ['ann', 'bo']);
+  assert.match(drew[0].body, /Its total points set your draft spot in Fam/);
+  let l = w.rows.get(id)!.league;
+  const ann = l.teams.find((t) => t.ownerId === 'ann')!; const bo = l.teams.find((t) => t.ownerId === 'bo')!;
+  sent.length = 0;
+  await w.call('ann', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: bo.id });
+  assert.deepEqual(sent.map((n) => [n.userIds[0], n.title]), [['bo', 'Bowl trade offer']]);
+  assert.match(sent[0].body, new RegExp(`${ann.name} wants to swap their ${ann.bowl} for your ${bo.bowl}`));
+  l = w.rows.get(id)!.league;
+  sent.length = 0;
+  await w.call('bo', 'POST', `playoff/${id}/bowls/answer`, { offerId: l.bowlOffers[0].id, accept: false });
+  assert.deepEqual(sent.map((n) => [n.userIds[0], n.title]), [['ann', 'Bowl trade turned down']]);
+  await w.call('ann', 'POST', `playoff/${id}/bowls/offer`, { toTeamId: bo.id });
+  l = w.rows.get(id)!.league;
+  sent.length = 0;
+  await w.call('bo', 'POST', `playoff/${id}/bowls/answer`, { offerId: l.bowlOffers[0].id, accept: true });
+  assert.deepEqual(sent.map((n) => [n.userIds[0], n.title]), [['ann', `Your bowl game is now the ${bo.bowl}`]]);
+  assert.match(sent[0].body, new RegExp(`${bo.name} has your ${ann.bowl} now`));
+
+  // Pure check: an ESPN rename isn't news, and a featured league is quiet.
+  const snap = { teams: [{ id: 'a', bowl: 'Alamo Bowl' }], offers: [] };
+  const after = { id: 'X', name: 'X', draft: { status: 'setup' }, settings: {}, teams: [{ id: 'a', name: 'A', ownerId: 'u', bowl: 'Valero Alamo Bowl' }], bowlOffers: [] } as unknown as PlayoffLeague;
+  assert.deepEqual(bowlEventAlerts(snap, after, null), []);
+  assert.equal(typeof bowlSnap(after).teams[0].bowl, 'string');
+});
+
+test('bowl alerts through the tick: ESPN pulled once per pass for every league, one alert per person', async () => {
+  const ev = (id: string, date: string, headline: string, scores: [number, number] | null) => ({
+    id, date, name: 'X at Y', competitions: [{ notes: [{ headline }], competitors: [
+      { homeAway: 'home', team: { abbreviation: 'HOM' }, score: scores ? String(scores[0]) : '0' },
+      { homeAway: 'away', team: { abbreviation: 'AWY' }, score: scores ? String(scores[1]) : '0' }] }],
+    status: { type: { completed: !!scores, state: scores ? 'post' : 'pre' } },
+  });
+  let rose: [number, number] | null = null;
+  let boards = 0;
+  const fetchJson = async (url: string) => {
+    if (url.includes('/scoreboard')) { boards++; return { events: [ev('1', '2026-12-31T21:00:00Z', 'Rose Bowl', rose), ev('2', '2027-01-01T01:00:00Z', 'Sugar Bowl', null)] }; }
+    throw new Error('no');
+  };
+  const mk = (id: string, team: string, bowl: string) => ({
+    id, name: `League ${id}`, season: 2026, commissionerId: 'boss', draft: { status: 'setup', picks: [], order: [] },
+    settings: { bowlTradesOpen: true, bowls: ['Rose Bowl', 'Sugar Bowl'] },
+    teams: [{ id: `${id}1`, name: 'Pat', ownerId: 'pat', bowl, bowlPoints: null, bowlHigh: null }, { id: `${id}2`, name: team, ownerId: team, bowl: bowl === 'Rose Bowl' ? 'Sugar Bowl' : 'Rose Bowl', bowlPoints: null, bowlHigh: null }],
+    bowlOffers: [], createdAt: '2026-12-01T00:00:00Z', viewers: [],
+  }) as unknown as PlayoffLeague;
+  const rows = new Map<string, { league: PlayoffLeague; version: number }>([['A', { league: mk('A', 'sam', 'Rose Bowl'), version: 1 }], ['B', { league: mk('B', 'kim', 'Rose Bowl'), version: 1 }]]);
+  const store = {
+    async get(id: string) { const r = rows.get(id); return r ? clone(r) : null; },
+    async put(l: PlayoffLeague, v: number) { const r = rows.get(l.id)!; if (r.version !== v) return false; rows.set(l.id, { league: clone(l), version: v + 1 }); return true; },
+    async listActive() { return [...rows.values()].map(clone); },
+  } as unknown as PlayoffStore;
+  const sent: { userIds: string[]; title: string; body: string }[] = [];
+  const deps = { store, notify: async (userIds: string[], n: { title: string; body: string }) => { sent.push({ userIds, ...n }); } };
+  let t = Date.parse('2026-12-31T15:30:00Z'); // 9:30 AM Central, Rose Bowl day
+  const tick = (ms: number) => { t += ms; return playoffTick({ now: () => new Date(t), fetchJson }, deps); };
+  await tick(0);
+  assert.equal(boards, 1, 'one ESPN pull shared by both leagues');
+  // Pat has the Rose Bowl in both leagues: one merged alert.
+  const pat = sent.filter((s) => s.userIds[0] === 'pat');
+  assert.equal(pat.length, 1);
+  assert.equal(pat[0].title, 'Bowl game updates');
+  assert.deepEqual(sent.map((s) => s.userIds[0]).sort(), ['kim', 'pat', 'sam']);
+  sent.length = 0;
+  await tick(5 * 60_000);
+  assert.equal(boards, 1, 'not again within 15 minutes');
+  assert.equal(sent.length, 0);
+  // Rose Bowl ends 31-24 at 7 PM Central; the next ESPN pull sends the finals.
+  rose = [31, 24];
+  t = Date.parse('2027-01-01T01:00:00Z');
+  await tick(0);
+  assert.equal(boards, 2);
+  assert.ok(sent.some((s) => s.userIds[0] === 'pat' && /Rose Bowl final: 55 points/.test(s.body)));
+  assert.deepEqual(sent.map((s) => s.userIds[0]), ['pat']);
+  assert.equal(rows.get('A')!.league.teams[0].bowlPoints, 55);
 });

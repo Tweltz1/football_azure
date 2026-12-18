@@ -211,7 +211,13 @@ export interface PlayoffLeague {
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
   /** Timed alerts already sent: draft reminders (for this start time) and NFL games whose kickoff alert went out. */
-  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[]; nudged?: string; clinched?: string[] };
+  reminders?: {
+    draftKey?: string; day?: boolean; hour?: boolean; games?: string[]; nudged?: string; clinched?: string[];
+    /** Bowl alerts sent, as "teamId|bowl": game-day heads-up and final score. */
+    bowlDay?: string[]; bowlFinal?: string[];
+    /** The bowl-score draft order last announced (team ids joined). */
+    bowlOrder?: string;
+  };
   playoffTeamsAutoAt?: string | null;
   /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
   sbKickoff?: string | null;
@@ -1333,6 +1339,153 @@ export function clinchAlerts(hits: { league: PlayoffLeague; teams: string[]; rac
   return notes;
 }
 
+// ---- Bowl game alerts ----------------------------------------------------------
+type Note = { userIds: string[]; title: string; body: string; path: string };
+const BOWL_DAY_LEAD_MS = 12 * 3600 * 1000;
+/** A final score only makes news for a day; older ones (a draw after the game, a new feature) stay quiet. */
+const BOWL_FINAL_FRESH_MS = 24 * 3600 * 1000;
+const leagueTz = (l: PlayoffLeague) => l.settings.draftTz || 'America/Chicago';
+/** Kickoff of a bowl game (ESPN's, or the date the organizer typed for a game they added), or NaN. */
+function bowlKick(l: PlayoffLeague, name: string): number {
+  const g = (l.bowlGames ?? []).find((x) => x.name === name);
+  return Date.parse(g?.date ?? (l.settings.bowlsAdded ?? []).find((x) => x.name === name)?.date ?? '');
+}
+function fmt(ms: number, tz: string, o: Intl.DateTimeFormatOptions) {
+  try { return new Date(ms).toLocaleString('en-US', { ...o, timeZone: tz }); } catch { return new Date(ms).toLocaleString('en-US', { ...o, timeZone: 'America/Chicago' }); }
+}
+const clockAt = (ms: number, tz: string) => fmt(ms, tz, { hour: 'numeric', minute: '2-digit' });
+const dayAt = (ms: number, tz: string) => fmt(ms, tz, { weekday: 'short', month: 'short', day: 'numeric' });
+/** "OSU vs ORE, Thu, Jan 1 at 3:00 PM." or "Already final: 45 points." */
+function bowlLine(l: PlayoffLeague, name: string): string {
+  const g = (l.bowlGames ?? []).find((x) => x.name === name);
+  if (g?.state === 'post' && g.total != null) return `Already final: ${g.total} points.`;
+  const kick = bowlKick(l, name);
+  const when = Number.isFinite(kick) ? `${dayAt(kick, leagueTz(l))} at ${clockAt(kick, leagueTz(l))}` : '';
+  const what = [g && !/TBD vs TBD/.test(g.matchup) ? g.matchup : '', when].filter(Boolean).join(', ');
+  return what ? `${what}.` : '';
+}
+/** A short name the ESPN sync swapped for the full one ("Alamo Bowl" -> "Valero Alamo Bowl") isn't news. */
+const renamedOnly = (a: string, b: string) => { const k = a.toLowerCase().replace(/ game$/, '').trim(); return k.length >= 4 && b.toLowerCase().includes(k); };
+
+type BowlSnap = { teams: { id: string; bowl: string }[]; offers: BowlOffer[] };
+export const bowlSnap = (l: PlayoffLeague): BowlSnap => ({ teams: l.teams.map((t) => ({ id: t.id, bowl: t.bowl ?? '' })), offers: [...(l.bowlOffers ?? [])] });
+
+/**
+ * Alerts for what someone just did to bowl games: the draw (or the organizer handing you a game), a trade offer to
+ * you, your offer accepted (your game changed) or turned down. The person who did it never hears about it.
+ */
+export function bowlEventAlerts(before: BowlSnap, l: PlayoffLeague, actorId: string | null): Note[] {
+  if (l.featured || l.draft.status !== 'setup') return [];
+  const notes: Note[] = [];
+  const path = `/playoffs/${l.id}`;
+  const spot = ` Its total points set your draft spot in ${l.name}.`;
+  for (const t of l.teams) {
+    const prev = before.teams.find((x) => x.id === t.id);
+    if (!t.ownerId || t.ownerId === actorId || !prev || !t.bowl || prev.bowl === t.bowl) continue;
+    if (prev.bowl && renamedOnly(prev.bowl, t.bowl)) continue;
+    const took = prev.bowl ? l.teams.find((x) => x !== t && x.bowl === prev.bowl) : null;
+    const line = bowlLine(l, t.bowl);
+    notes.push({
+      userIds: [t.ownerId], path,
+      title: prev.bowl ? `Your bowl game is now the ${t.bowl}` : `You drew the ${t.bowl}`,
+      body: `${took ? `${took.name} has your ${prev.bowl} now. ` : ''}${line ? `${line}` : ''}${spot}`.trim(),
+    });
+  }
+  const had = new Set(before.offers.map((o) => o.id));
+  for (const o of l.bowlOffers ?? []) {
+    if (had.has(o.id)) continue;
+    const from = l.teams.find((t) => t.id === o.fromTeam);
+    const to = l.teams.find((t) => t.id === o.toTeam);
+    if (!from || !to?.ownerId || to.ownerId === actorId) continue;
+    notes.push({ userIds: [to.ownerId], path, title: 'Bowl trade offer', body: `${from.name} wants to swap their ${from.bowl} for your ${to.bowl} in ${l.name}. Tap to answer.` });
+  }
+  const now = new Set((l.bowlOffers ?? []).map((o) => o.id));
+  for (const o of before.offers) {
+    if (now.has(o.id)) continue;
+    const from = l.teams.find((t) => t.id === o.fromTeam);
+    const to = l.teams.find((t) => t.id === o.toTeam);
+    if (!from?.ownerId || !to || from.ownerId === actorId || to.ownerId !== actorId) continue;
+    // Only a plain "no": when the bowls moved, the change alert above already told them.
+    const same = (t: FantasyTeam) => before.teams.find((x) => x.id === t.id)?.bowl === t.bowl;
+    if (!same(from) || !same(to)) continue;
+    notes.push({ userIds: [from.ownerId], path, title: 'Bowl trade turned down', body: `${to.name} is keeping the ${to.bowl}. You still have the ${from.bowl}.` });
+  }
+  return notes;
+}
+
+/**
+ * Timed bowl alerts for a league before its draft, 9 AM to 8 PM Central (see clinchQuiet): your game kicks off within
+ * 12 hours, your game is final (with where its total ranks), and the draft order once every bowl is final.
+ * Changes the league's reminders when it sends.
+ */
+export function bowlAlerts(l: PlayoffLeague, nowMs: number): Note[] {
+  const notes: Note[] = [];
+  if (l.featured || l.draft.status !== 'setup' || clinchQuiet(nowMs)) return notes;
+  const r = (l.reminders ??= {});
+  const day = new Set(r.bowlDay ?? []);
+  const fin = new Set(r.bowlFinal ?? []);
+  const tz = leagueTz(l);
+  const path = `/playoffs/${l.id}`;
+  const scored = bowlOrder(l).filter((id) => l.teams.find((t) => t.id === id)?.bowlPoints != null);
+  const allDone = l.teams.length > 1 && scored.length === l.teams.length;
+  for (const t of l.teams) {
+    if (!t.ownerId || !t.bowl) continue;
+    const key = `${t.id}|${t.bowl}`;
+    const g = (l.bowlGames ?? []).find((x) => x.name === t.bowl);
+    const kick = bowlKick(l, t.bowl);
+    if (t.bowlPoints != null) {
+      if (fin.has(key)) continue;
+      fin.add(key);
+      if (!Number.isFinite(kick) || nowMs - kick > BOWL_FINAL_FRESH_MS) continue;
+      const score = g?.high != null && g.total != null ? ` ${g.matchup} ended ${g.high}-${g.total - g.high}.` : '';
+      const rank = allDone ? '' : ` That's ${ordinal(scored.indexOf(t.id) + 1)} of ${scored.length} bowl totals so far in ${l.name}. Highest total picks first.`;
+      notes.push({ userIds: [t.ownerId], path, title: `${t.bowl} final: ${t.bowlPoints} points`, body: `${score}${rank}`.trim() || `${l.name}.` });
+    } else if (!day.has(key) && (!g || g.state === 'pre') && Number.isFinite(kick) && kick > nowMs && kick - nowMs <= BOWL_DAY_LEAD_MS) {
+      day.add(key);
+      const when = dayAt(kick, tz) === dayAt(nowMs, tz) ? 'today' : 'tomorrow';
+      const vs = g && !/TBD/.test(g.matchup) ? `${g.matchup} kicks off` : 'Kickoff is';
+      const change = l.settings.bowlTradesOpen ? ' You can still switch or trade until kickoff.' : '';
+      notes.push({ userIds: [t.ownerId], path, title: `Your ${t.bowl} is ${when}`, body: `${vs} at ${clockAt(kick, tz)}. Its total points set your draft spot in ${l.name}.${change}` });
+    }
+  }
+  // Every bowl is final and the order follows the scores: everyone hears their spot, once per order.
+  const order = l.draft.order.join();
+  if (allDone && l.orderSetBy === 'bowl' && r.bowlOrder !== order) {
+    const last = Math.max(...l.teams.map((t) => bowlKick(l, t.bowl)).filter(Number.isFinite));
+    if (r.bowlOrder !== undefined || nowMs - last <= BOWL_FINAL_FRESH_MS) {
+      const when = draftWhen(l);
+      const tail = when ? ` The draft is ${when}.` : '';
+      for (const t of l.teams) {
+        if (!t.ownerId) continue;
+        const spot = l.draft.order.indexOf(t.id) + 1;
+        notes.push({ userIds: [t.ownerId], path, title: `${l.name}: draft order is set`, body: `Every bowl game is final. You pick ${ordinal(spot)} of ${l.teams.length}.${tail}` });
+      }
+      if (l.commissionerId && !l.teams.some((t) => t.ownerId === l.commissionerId)) {
+        notes.push({ userIds: [l.commissionerId], path, title: `${l.name}: draft order is set`, body: `Every bowl game is final, so the draft order follows the bowl totals.${tail}` });
+      }
+    }
+    r.bowlOrder = order;
+  }
+  r.bowlDay = [...day].slice(-80);
+  r.bowlFinal = [...fin].slice(-80);
+  return notes;
+}
+
+/** One alert per person per pass: several bowl updates (across leagues too) become one. */
+export function mergeByPerson(notes: Note[]): Note[] {
+  const by = new Map<string, Note[]>();
+  for (const n of notes) for (const u of n.userIds) by.set(u, [...(by.get(u) ?? []), n]);
+  return [...by].map(([u, list]) => {
+    if (list.length === 1) return { ...list[0], userIds: [u] };
+    const paths = new Set(list.map((n) => n.path));
+    return {
+      userIds: [u], title: 'Bowl game updates',
+      body: list.map((n) => `${n.title}.`).join(' '),
+      path: paths.size === 1 ? list[0].path : '/playoffs',
+    };
+  });
+}
+
 export interface OrganizerNudge { title: string; body: string; path: string; leagueName: string; link: string }
 /** A league is nudged once it is a day old, still has no draft time, and the draft hasn't happened. */
 const NUDGE_AFTER_MS = 24 * 3600 * 1000;
@@ -1398,6 +1551,12 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     }
   }
   const clinchHits: { league: PlayoffLeague; teams: string[]; race: NflRace }[] = [];
+  const bowlNotes: Note[] = [];
+  // Bowl season: leagues with bowls handed out pull ESPN scores here too, so game-day and final alerts don't wait
+  // for someone to open the league. One fetch per address per pass, shared by every league.
+  const bowlSeason = month === 11 || month === 0 || month === 10;
+  const cache = new Map<string, Promise<unknown>>();
+  const sharedFetch: FetchJson = (url: string) => { if (!cache.has(url)) cache.set(url, ctx.fetchJson(url)); return cache.get(url)!; };
   const pool = deps.players?.() ?? null;
   for (const { league, version } of all) {
     const boards = boardsBySeason.get(league.season) ?? null;
@@ -1418,15 +1577,30 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     const moved = started || autoPicked;
     const race = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID) ? null : races.get(league.season) ?? null;
     const clinched = newClinches(league, race);
+    let bowlsSynced = false;
+    const isDemo = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID);
+    if (bowlSeason && !isDemo && league.draft.status === 'setup' && league.teams.some((t) => t.bowl)
+      && (!league.bowlsTriedAt || nowMs - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS)) {
+      if (await syncBowls(league, sharedFetch).catch(() => false)) league.bowlsCheckedAt = ctx.now().toISOString();
+      league.bowlsTriedAt = ctx.now().toISOString();
+      followBowlScores(league);
+      bowlsSynced = true;
+    }
+    const bowlNews = isDemo ? [] : bowlAlerts(league, nowMs);
     const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(moved ? draftAlerts(clockBefore, league, null) : [])];
-    if (!moved && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
+    if (!moved && !bowlsSynced && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
     if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;
     await sendAlerts(deps, notes);
     if (moved) await pushLiveCards(deps, cardBefore, league, nowMs);
     alerts += notes.length;
     if (clinched.length && race) clinchHits.push({ league, teams: clinched, race });
+    bowlNotes.push(...bowlNews);
   }
+  // Bowl news goes out after every league is saved, one alert per person.
+  const bowlSent = mergeByPerson(bowlNotes);
+  await sendAlerts(deps, bowlSent);
+  alerts += bowlSent.length;
   // Clinches go out after every league is saved, so someone in three leagues hears it once.
   const clinchNotes = clinchAlerts(clinchHits);
   await sendAlerts(deps, clinchNotes);
@@ -1528,13 +1702,14 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     const league = found.league;
     const before = clockKey(league);
     const beforeCard = cardKey(league);
+    const beforeBowls = bowlSnap(league);
     const refusal = change(league);
     if (refusal) return refusal;
     followBowlScores(league);
     await snapTeamGames(league, deps);
     league.updatedAt = ctx.now().toISOString();
     if (await deps.store.put(league, found.version, membersOf(league))) {
-      await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
+      await sendAlerts(deps, [...draftAlerts(before, league, ctx.userId), ...bowlEventAlerts(beforeBowls, league, ctx.userId)]);
       await pushLiveCards(deps, beforeCard, league, ctx.now().getTime());
       return ok(await viewFor(deps, league, ctx.userId!, ctx.now().getTime()));
     }
