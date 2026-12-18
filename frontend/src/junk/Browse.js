@@ -73,10 +73,14 @@ function FirstPostCard({ radiusMi, maxMiles, onFurther, onPlus100 }) {
     if (!me && justSignedIn !== true) { askSignIn('Sign in to hear when someone posts near you.', () => watch(true)); return; }
     setBusy(true);
     try {
-      await saveSearch({ anything: true, lat: spot.lat, lng: spot.lng, miles: radiusMi });
+      const res = await saveSearch({ anything: true, lat: spot.lat, lng: spot.lng, miles: radiusMi });
       if (plus && plus.plus) {
         const alerts = await turnOnAlerts();
         setNote(alerts.ok ? 'Done. You\'ll get an alert the moment something is posted near you.' : `Saved. ${alerts.reason}`);
+      } else if (res && res.freeAlert) {
+        // Free accounts get one alert, for the first thing posted near them.
+        const alerts = await turnOnAlerts();
+        setNote(alerts.ok ? 'Done. We\'ll send you a free alert when the first thing is posted near you.' : `Saved. ${alerts.reason}`);
       } else {
         setNote('Done. New posts near you will show in Me > Saved searches.');
       }
@@ -195,10 +199,13 @@ export default function Browse() {
     if (!me && justSignedIn !== true) { askSignIn('Sign in to save this search and hear about new matches.', () => save(true)); return; }
     setSaving(true);
     try {
-      await saveSearch({ q: query, category, lat: spot.lat, lng: spot.lng, miles: radiusMi });
+      const res = await saveSearch({ q: query, category, lat: spot.lat, lng: spot.lng, miles: radiusMi });
       if (plus && plus.plus) {
         const alerts = await turnOnAlerts();
         setSaveNote(alerts.ok ? 'Saved. You\'ll get an alert the moment a match is posted.' : `Saved. ${alerts.reason}`);
+      } else if (res && res.freeAlert) {
+        const alerts = await turnOnAlerts();
+        setSaveNote(alerts.ok ? 'Saved. We\'ll send you a free alert for the first new match. Curbsy Plus alerts you every time.' : `Saved. ${alerts.reason}`);
       } else {
         setSaveNote('Saved. New matches show in Me > Saved searches. Get instant alerts with Curbsy Plus.');
       }

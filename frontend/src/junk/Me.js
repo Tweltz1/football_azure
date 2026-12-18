@@ -31,7 +31,7 @@ function PlusCard() {
   );
 }
 
-/** Saved searches: new matches since you last looked, and alerts for Plus members. */
+/** Saved searches: new matches since you last looked, alerts for Plus members, and free accounts' one free alert. */
 function SavedSearches() {
   const { plus, askPlus } = useJunk();
   const navigate = useNavigate();
@@ -71,6 +71,11 @@ function SavedSearches() {
       {on && alerts !== 'granted' && alerts !== 'none' && (
         <button type="button" className="jk-link" onClick={async () => { const r = await turnOnAlerts(); setNote(r.ok ? 'Alerts are on.' : r.reason); alertStatus().then(setAlerts); }}>
           Turn on alerts for these
+        </button>
+      )}
+      {!on && alerts === 'ask' && list.some((s) => s.freeAlert) && (
+        <button type="button" className="jk-link" onClick={async () => { const r = await turnOnAlerts(); setNote(r.ok ? 'Done. We\'ll send you a free alert for the first new match.' : r.reason); alertStatus().then(setAlerts); }}>
+          Turn on your free alert for the first new match
         </button>
       )}
       {!on && (

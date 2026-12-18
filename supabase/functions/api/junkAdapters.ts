@@ -192,6 +192,7 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       must(await db.from('junk_label_fixes').delete().eq('user_id', userId));
       must(await db.from('junk_saved_searches').delete().eq('user_id', userId));
       must(await db.from('junk_push_tokens').delete().eq('user_id', userId));
+      must(await db.from('junk_free_alerts').delete().eq('user_id', userId));
       // Purchase records and sponsor/hauler taps go too (the privacy policy says so; Apple keeps its own billing record).
       must(await db.from('junk_plus').delete().eq('user_id', userId));
       must(await db.from('junk_tips').delete().eq('user_id', userId));
@@ -431,6 +432,22 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     },
     async logPartnerTap(t) {
       must(await db.from('junk_partner_taps').insert({ id: t.id, partner_id: t.partnerId, user_id: t.userId, item_id: t.itemId, created_at: t.createdAt }));
+    },
+    async itemsPostedBetween(from, to) {
+      const data = must(await db.from('junk_items').select('*').eq('status', 'available')
+        .gte('created_at', from).lt('created_at', to).order('created_at').limit(200)) as ItemDb[] | null;
+      return (data ?? []).map(itemRow);
+    },
+    async usedFreeAlerts(userIds) {
+      if (!userIds.length) return [];
+      const data = must(await db.from('junk_free_alerts').select('user_id').in('user_id', userIds)) as { user_id: string }[] | null;
+      return (data ?? []).map((r) => r.user_id);
+    },
+    async claimFreeAlert(userId, itemId, at) {
+      const { error } = await db.from('junk_free_alerts').insert({ user_id: userId, item_id: itemId, sent_at: at });
+      if (error && (error as { code?: string }).code === '23505') return false;
+      if (error) throw error;
+      return true;
     },
   };
 }
