@@ -2155,7 +2155,7 @@ async function portalDone(request, url, env) {
 // these POSTs per event in Cloudflare's analytics. The event is in the path because the free Cloudflare plan
 // can't group requests by query string. The older /api/hit?e=<event> still works for cached copies of hit.js.
 // Unknown event names get 400 so they don't pollute the count.
-const HIT_EVENTS = new Set(['start', 'brief_sent', 'build_open', 'build_done', 'preview_saved', 'sample_mine', 'live_open', 'live_checkout', 'merch_open', 'merch_checkout', 'appstore', 'app_page', 'app_visit', 'fb_import', 'customize', 'book_try', 'form_try', 'portal_open', 'portal_save', 'portal_ask', 'portal_request', 'editor_open', 'editor_save', 'editor_view']);
+const HIT_EVENTS = new Set(['start', 'brief_sent', 'build_open', 'build_done', 'preview_saved', 'sample_mine', 'live_open', 'live_checkout', 'merch_open', 'merch_checkout', 'appstore', 'app_page', 'app_visit', 'fb_import', 'customize', 'book_try', 'form_try', 'portal_open', 'portal_save', 'portal_ask', 'portal_request', 'editor_open', 'editor_save', 'editor_view', 'totetrack_join_view', 'totetrack_join_open', 'totetrack_join_store']);
 function hit(request) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   const url = new URL(request.url);
@@ -2708,6 +2708,12 @@ export default {
       return viewFrame(url, new Response(page.body, page));
     }
     const res = await env.ASSETS.fetch(request);
+    // Apple reads this to let ToteTrack open its invite links (written at deploy, see deploy-weltzcraft-site.yml).
+    if (url.pathname === '/.well-known/apple-app-site-association' && res.status === 200) {
+      const aasa = new Response(res.body, res);
+      aasa.headers.set('Content-Type', 'application/json');
+      return aasa;
+    }
     // Curbsy's iPhone app shows its Terms and Privacy in an in-app panel (an iframe), so only those two pages
     // may be framed, and only by the app itself (capacitor://localhost) and hood-league.com.
     if (CURBSY_FRAMED.has(url.pathname) && res.status === 200) {

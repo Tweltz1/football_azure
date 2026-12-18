@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-itunes-app" content="app-id=6832276011">
+<meta name="robots" content="noindex">
+<title>Join a ToteTrack household | Weltzcraft Studios</title>
+<meta name="description" content="You've been invited to share totes in ToteTrack.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Join my ToteTrack household">
+<meta property="og:description" content="Tap to share the same totes, photos and packing lists in ToteTrack.">
+<meta property="og:image" content="https://weltzcraft.com/img/totetrack.webp">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>(function(){var t;try{t=localStorage.getItem("wc-theme")}catch(e){}if(!t){var m=/(?:^|; )wc-theme=(dark|light)/.exec(document.cookie);t=m&&m[1]}if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)})()</script>
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--fg:#1d1b16;--muted:#625d52;--line:#e4dccb;--accent:#b4441c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151410;--card:#1e1c17;--fg:#f1ece1;--muted:#a8a193;--line:#33302a;--accent:#f08a5d}}:root[data-theme="dark"]{--bg:#151410;--card:#1e1c17;--fg:#f1ece1;--muted:#a8a193;--line:#33302a;--accent:#f08a5d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 16px 56px}article{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 24px;text-align:center}
+.icon{border-radius:20px}h1{font-size:26px;line-height:1.2;margin:14px 0 8px}p{margin:0 0 12px}a{color:var(--accent)}.muted{color:var(--muted);font-size:14px}
+.code{font-size:32px;font-weight:700;letter-spacing:6px;margin:6px 0 18px}
+.btn{display:block;padding:13px 18px;border-radius:14px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;margin:10px 0}.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.steps{text-align:left;padding-left:22px;margin:18px 0 0}.steps li{margin:0 0 8px}
+</style>
+</head>
+<body>
+<main>
+<article>
+<img class="icon" src="/img/totetrack.webp" alt="ToteTrack app icon" width="72" height="72">
+<h1>Join a ToteTrack household</h1>
+<p>You've been invited to share totes. Everyone in the household sees the same totes, photos and packing lists.</p>
+<div id="has-code" hidden>
+<p class="muted">Your household code</p>
+<p class="code" id="code"></p>
+<a class="btn" id="open" href="totetrack://join" data-track="totetrack_join_open">Open in ToteTrack</a>
+<a class="btn ghost" href="https://apps.apple.com/app/id6832276011" rel="noopener" data-track="totetrack_join_store">Get ToteTrack on the App Store</a>
+<ol class="steps">
+<li>Don't have ToteTrack yet? Get it from the App Store and sign in.</li>
+<li>Come back here and tap <strong>Open in ToteTrack</strong>, or open Account in the app, tap <strong>Join a household with a code</strong> and type the code above.</li>
+</ol>
+<p class="muted" style="margin-top:14px">Codes work for 7 days. If it has run out, ask for a new invite.</p>
+</div>
+<div id="no-code" hidden>
+<p>This invite link is missing its code. Ask the person who sent it for a new invite.</p>
+<a class="btn ghost" href="/totetrack/">About ToteTrack</a>
+</div>
+</article>
+<p class="muted" style="text-align:center;margin-top:18px"><a href="/totetrack/support">Help</a> · <a href="/totetrack/privacy">Privacy</a></p>
+</main>
+<script>
+(function () {
+  var raw = new URLSearchParams(location.search).get('code') || '';
+  var code = raw.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 8);
+  if (code.length >= 6) {
+    document.getElementById('code').textContent = code;
+    document.getElementById('open').href = 'totetrack://join?code=' + encodeURIComponent(code);
+    document.getElementById('has-code').hidden = false;
+  } else {
+    document.getElementById('no-code').hidden = false;
+  }
+})();
+</script>
+<script src="/hit.js?v=2" defer></script>
+<script>window.addEventListener('load', function () { if (window.wcHit) window.wcHit('totetrack_join_view'); });</script>
+</body>
+</html>

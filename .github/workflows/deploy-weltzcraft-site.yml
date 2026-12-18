@@ -327,6 +327,22 @@ jobs:
             > weltzcraft-site/storkview/car/config.js
           echo "Wrote storkview/car/config.js for $RELAY_URL"
 
+      - name: Universal links for the iPhone apps (apple-app-site-association)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Tapping https://weltzcraft.com/totetrack/join?code=... on an iPhone with ToteTrack opens the app straight
+          # into the household invite; without the app it shows weltzcraft-site/totetrack/join.html. Apple reads this
+          # file to know which app may open which paths. The team id comes from the signing secret.
+          [ -n "$APPLE_TEAM_ID" ] || { echo "::warning::No APPLE_TEAM_ID secret; invite links open the web page only"; exit 0; }
+          mkdir -p weltzcraft-site/.well-known
+          jq -n --arg id "$APPLE_TEAM_ID.com.tweltz1.totetrack" '{
+            applinks: { apps: [], details: [
+              { appIDs: [$id], appID: $id, paths: ["/totetrack/join", "/totetrack/join/*"],
+                components: [{ "/": "/totetrack/join" }, { "/": "/totetrack/join/*" }] } ] } }' \
+            > weltzcraft-site/.well-known/apple-app-site-association
+          echo "Wrote apple-app-site-association for ToteTrack"
+
       - name: Upload the site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
