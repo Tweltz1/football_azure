@@ -7,7 +7,7 @@ import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
-import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -1791,4 +1791,63 @@ test('organizer "Auto-pick now": picks the top queued player who fits right away
   assert.equal(v.draft.picks[1].player.id, 'sleeper-1');
   // A stale screen can't skip the next team by accident.
   assert.equal((await w.call('boss', 'POST', `playoff/${id}/pick`, { auto: true, n: 1 }))!.status, 409);
+});
+
+test('clinch alerts: first look only remembers, new clinches tell everyone once, grouped per person', async () => {
+  const team = (team: string, name: string, clinch: string) => ({ team, name, conf: 'AFC', division: '', seed: null, wins: 10, losses: 4, ties: 0, record: '10-4', clinch, status: 'hunt', playoffPct: null, superBowlPct: null, winSuperBowlPct: null });
+  const race = (teams: ReturnType<typeof team>[]) => ({ season: 2026, updatedAt: '', teams, oddsFrom: null }) as unknown as NflRace;
+  const mk = (id: string, owners: string[], draftStartAt?: string) => ({
+    id, name: `League ${id}`, season: 2026, commissionerId: 'boss', draft: { status: 'setup', picks: [], order: [] },
+    settings: { draftTz: 'America/Chicago', ...(draftStartAt ? { draftStartAt } : {}) },
+    teams: owners.map((o, i) => ({ id: `t${i}`, ownerId: o, name: o })), createdAt: '2026-12-01T00:00:00Z',
+    viewers: [],
+  }) as unknown as PlayoffLeague;
+  const a = mk('A', ['pat', 'sam'], '2027-01-10T01:00:00Z');
+  const r1 = race([team('KC', 'Kansas City Chiefs', 'z'), team('BUF', 'Buffalo Bills', ''), team('NYJ', 'New York Jets', 'e')]);
+  assert.deepEqual(newClinches(a, r1), []);
+  assert.deepEqual(a.reminders?.clinched, ['KC']);
+  const r2 = race([team('KC', 'Kansas City Chiefs', '*'), team('BUF', 'Buffalo Bills', 'x'), team('NYJ', 'New York Jets', 'e')]);
+  assert.deepEqual(newClinches(a, r2), ['BUF']);
+  assert.deepEqual(newClinches(a, r2), []);
+  // After the draft, nothing.
+  const done = mk('D', ['pat']); (done.draft as { status: string }).status = 'done';
+  assert.deepEqual(newClinches(done, r2), []);
+
+  const b = mk('B', ['pat']);
+  const notes = clinchAlerts([{ league: a, teams: ['BUF'], race: r2 }, { league: b, teams: ['BUF'], race: r2 }]);
+  assert.deepEqual(notes.map((n) => n.userIds[0]).sort(), ['boss', 'pat', 'sam']);
+  const sam = notes.find((n) => n.userIds[0] === 'sam')!;
+  assert.equal(sam.title, 'Bills clinched a playoff spot');
+  assert.match(sam.body, /2 of 14 playoff spots are locked\. League A drafts Sat, Jan 9 at 7:00 PM\./);
+  assert.equal(sam.path, '/playoffs/A');
+  const pat = notes.find((n) => n.userIds[0] === 'pat')!;
+  assert.match(pat.body, /Your 2 leagues/);
+  assert.equal(pat.path, '/playoffs');
+  const two = clinchAlerts([{ league: b, teams: ['KC', 'BUF'], race: r2 }]);
+  assert.equal(two.find((n) => n.userIds[0] === 'boss')!.title, 'Chiefs and Bills clinched playoff spots');
+  assert.match(two.find((n) => n.userIds[0] === 'boss')!.body, /no draft time yet/);
+
+  // Quiet hours: 9 AM to 8 PM Central only.
+  assert.equal(clinchQuiet(Date.parse('2026-12-21T04:00:00Z')), true);
+  assert.equal(clinchQuiet(Date.parse('2026-12-21T16:00:00Z')), false);
+
+  // Through the tick: seeds, then alerts once when a team clinches.
+  const rows = new Map<string, { league: PlayoffLeague; version: number }>([['A', { league: clone(mk('A', ['pat'])), version: 1 }]]);
+  const store = {
+    async get(id: string) { const r = rows.get(id); return r ? clone(r) : null; },
+    async put(l: PlayoffLeague, v: number) { const r = rows.get(l.id)!; if (r.version !== v) return false; rows.set(l.id, { league: clone(l), version: v + 1 }); return true; },
+    async listActive() { return [...rows.values()].map(clone); },
+  } as unknown as PlayoffStore;
+  let current = r1;
+  const sent: { userIds: string[]; title: string }[] = [];
+  const deps = { store, nflRace: async () => current, notify: async (userIds: string[], n: { title: string }) => { sent.push({ userIds, title: n.title }); } };
+  let t = Date.parse('2026-12-20T18:00:00Z');
+  const tick = () => { t += 60_000; return playoffTick({ now: () => new Date(t), fetchJson: async () => { throw new Error('no'); } }, deps); };
+  await tick();
+  assert.equal(sent.length, 0);
+  current = r2;
+  await tick();
+  assert.deepEqual(sent.map((s) => s.title).sort(), ['Bills clinched a playoff spot', 'Bills clinched a playoff spot']);
+  await tick();
+  assert.equal(sent.length, 2);
 });

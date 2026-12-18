@@ -117,7 +117,7 @@ export default function PlayoffAccount() {
         {alerts !== 'none' && (
         <div className="pa-row">
           <span className="pa-row-icon"><BellIcon size={20} /></span>
-          <span className="pa-row-main"><strong>Alerts</strong><small>Draft start, your pick, @mentions, chat and round results</small></span>
+          <span className="pa-row-main"><strong>Alerts</strong><small>Playoff clinches, draft start, your pick, @mentions, chat and round results</small></span>
           {alerts === 'none' ? <small className="pa-muted">iPhone app only</small> : (
             <button type="button" role="switch" aria-checked={alerts === 'on'} aria-label="Alerts" className={`pa-switch${alerts === 'on' ? ' is-on' : ''}`} disabled={alerts === null} onClick={flipAlerts}><span /></button>
           )}
