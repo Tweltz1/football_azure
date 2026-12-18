@@ -22,7 +22,10 @@
         "com.apple.developer.nfc.readersession.formats": [
           "TAG"
         ]
-      }
+      },
+      "associatedDomains": [
+        "applinks:weltzcraft.com"
+      ]
     },
     "android": {
       "package": "com.tweltz1.totetrack",

@@ -1,4 +1,4 @@
-// Turns on the capabilities ToteTrack's entitlements need (Sign in with Apple, NFC tag reading) for
+// Turns on the capabilities ToteTrack's entitlements need (Sign in with Apple, NFC tag reading, associated domains) for
 // com.tweltz1.totetrack in Apple's developer account, using the App Store Connect API key the TestFlight
 // upload already uses. Exits 0 when the App ID has them all, 1 otherwise. Env: KEY_ID, ISSUER_ID, KEY_P8.
 const crypto = require('crypto');
@@ -33,6 +33,8 @@ async function api(path, init = {}) {
     && (app.relationships?.bundleIdCapabilities?.data || []).some((d) => d.id === c.id));
   const wanted = [
     { capabilityType: 'NFC_TAG_READING' },
+    // Household invite links (https://weltzcraft.com/totetrack/join) open the app.
+    { capabilityType: 'ASSOCIATED_DOMAINS' },
     {
       capabilityType: 'APPLE_ID_AUTH',
       settings: [{ key: 'APPLE_ID_AUTH_APP_CONSENT', options: [{ key: 'PRIMARY_APP_CONSENT' }] }],

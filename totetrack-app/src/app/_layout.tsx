@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SignInGate } from '../components/SignInGate';
 import { AuthProvider } from '../lib/auth';
 import { HouseholdProvider } from '../lib/household';
+import { HouseholdLinkHandler } from '../lib/householdLink';
 import { DEMO, DEMO_DWELL_MS, DEMO_TOUR } from '../lib/demo';
 import { ListsProvider } from '../lib/lists';
 import { AppUpdatePrompt } from '../lib/appUpdate';
@@ -49,6 +50,7 @@ export default function RootLayout() {
       <NativeBridge />
       <LovingPrompt />
       <AppUpdatePrompt />
+      <HouseholdLinkHandler />
       {DEMO ? <DemoTour /> : null}
       <SignInGate>
       <Stack
@@ -75,6 +77,8 @@ export default function RootLayout() {
         <Stack.Screen name="moving" options={{ title: 'Moving' }} />
         <Stack.Screen name="tote/snap" options={{ presentation: 'modal', title: 'Snap to add' }} />
         <Stack.Screen name="pro" options={{ presentation: 'modal', title: 'ToteTrack Pro' }} />
+        <Stack.Screen name="join" options={{ headerShown: false }} />
+        <Stack.Screen name="totetrack/join" options={{ headerShown: false }} />
       </Stack>
       </SignInGate>
     </SyncProvider>
