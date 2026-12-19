@@ -29,6 +29,7 @@ h1{font-size:36px;line-height:1.1;margin:2px 0 6px}h2{font-size:20px;margin:30px
 .others{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}.others a{display:inline-flex;gap:8px;align-items:center;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--fg);font-size:14px}.others img{border-radius:7px}
 .foot{text-align:center;margin-top:26px}
 @media (max-width:560px){.hero{flex-direction:column;align-items:flex-start}h1{font-size:30px}.shots img{width:180px}}
+.notify{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:16px 0 8px;max-width:680px}.notify label{display:block;font-weight:600;margin-bottom:8px}.notify-row{display:flex;gap:8px;flex-wrap:wrap}.notify input[type=email]{flex:1 1 220px;min-width:0;font:inherit;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}.notify .btn{margin:0;border:0;font:inherit;font-weight:600;cursor:pointer}.notify p{margin:8px 0 0}
 </style>
 </head>
 <body style="--glow:#7a5cff">
@@ -43,6 +44,12 @@ h1{font-size:36px;line-height:1.1;margin:2px 0 6px}h2{font-size:20px;margin:30px
 <a class="btn" href="https://hood-league.com" rel="noopener" data-track="app_visit">Open Hood League</a>
 </div>
 </header>
+<form class="notify" id="notify" novalidate>
+<label for="notify-email">Get one email when the Hood League iPhone app is on the App Store</label>
+<div class="notify-row"><input id="notify-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required><button class="btn" type="submit">Tell me when it's out</button></div>
+<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+<p class="muted" id="notify-msg" role="status">Just that one email. We don't share your address.</p>
+</form>
 <p class="lede">Hood League runs your fantasy football auction draft live: every manager bids from their own phone, the TV shows the board, and the room keeps the budget math for you.</p>
 
 <h2>What it does</h2>
@@ -56,6 +63,15 @@ h1{font-size:36px;line-height:1.1;margin:2px 0 6px}h2{font-size:20px;margin:30px
 <nav class="others" aria-label="More apps"><a href="/showdown/"><img src="/img/showdown.webp" alt="" width="28" height="28">Fantasy Playoff Showdown</a><a href="/games/"><img src="/img/hoodgames.webp" alt="" width="28" height="28">Hood Games</a><a href="/apps/talk-shops"><img src="/img/talkshops.webp" alt="" width="28" height="28">Talk Shops</a><a href="/curbsy/"><img src="/img/curbsy.webp" alt="" width="28" height="28">Curbsy</a><a href="/totetrack/"><img src="/img/totetrack.webp" alt="" width="28" height="28">ToteTrack</a><a href="/shopstride/"><img src="/img/shopstride.webp" alt="" width="28" height="28">Shop Stride</a><a href="/hoodprotocol/"><img src="/img/hoodprotocol.webp?v=2" alt="" width="28" height="28">Hood Protocol</a><a href="/storkview/"><img src="/img/storkview.webp" alt="" width="28" height="28">Stork View</a></nav>
 <p class="muted foot">&copy; 2026 Weltzcraft Studios</p>
 </main>
+<script>
+(function(){var f=document.getElementById('notify'),m=document.getElementById('notify-msg'),t0=Date.now();if(!f)return;
+f.addEventListener('submit',function(e){e.preventDefault();var em=f.email.value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){m.textContent='Type your email address.';f.email.focus();return}
+var b=f.querySelector('button');b.disabled=true;m.textContent='Saving...';
+fetch('/api/notify-me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:'hoodleague',email:em,website:f.website.value,elapsed:(Date.now()-t0)/1000})})
+.then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Could not save that. Try again in a minute.')})})
+.then(function(){f.querySelector('.notify-row').remove();m.textContent="You're on the list. We'll email you once, the day the Hood League iPhone app is out."})
+.catch(function(err){b.disabled=false;m.textContent=err.message})})})();
+</script>
 <script src="/hit.js?v=2" defer></script>
 </body>
 </html>
