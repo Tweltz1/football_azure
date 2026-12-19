@@ -154,6 +154,9 @@ begin
     execute 'delete from public.totetrack_pro where user_id = $1' using uid;
     execute 'delete from public.totetrack_household_joins where owner_id = $1 or member_id = $1' using uid;
   end if;
+  if to_regclass('public.totetrack_keep') is not null then
+    execute 'delete from public.totetrack_keep where user_id = $1' using uid;
+  end if;
   if to_regclass('public.totetrack_photos') is not null then
     execute 'delete from public.totetrack_photos where user_id = $1' using uid;
   end if;
@@ -378,3 +381,71 @@ grant execute on function public.totetrack_household_leave(uuid) to authenticate
 """
 call("POST", "/database/query", {"query": HOUSEHOLD_SQL})
 print("household sharing functions: ready")
+
+# After Pro ends (Tyler, 2026-12-19): over the free limit, 5 totes stay fully usable and the rest show only their
+# name. The account owner picks those 5 once; the pick can't be changed until Pro is bought again (a pick made
+# before the latest Pro ended no longer counts). The app does the hiding; this only stores the pick and says
+# whether the account ever had Pro (accounts that never had Pro aren't locked: they keep their older free totes).
+KEEP_SQL = """
+create table if not exists public.totetrack_keep (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  tote_ids text[] not null,
+  chosen_at timestamptz not null default now()
+);
+alter table public.totetrack_keep enable row level security;
+revoke all on public.totetrack_keep from anon, authenticated;
+
+create or replace function public.totetrack_keep_info() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  own uuid;
+  last_end timestamptz;
+  pick public.totetrack_keep;
+  active boolean;
+begin
+  if uid is null then raise exception 'Not signed in'; end if;
+  select owner_id into own from public.totetrack_household where member_id = uid;
+  own := coalesce(own, uid);
+  select max(expires_at) into last_end from public.totetrack_pro where user_id = own;
+  active := public.totetrack_pro_active(own);
+  select * into pick from public.totetrack_keep where user_id = own and chosen_at > coalesce(last_end, '-infinity'::timestamptz);
+  return jsonb_build_object(
+    'hadPro', last_end is not null,
+    'proActive', active,
+    'keep', case when pick.user_id is null then null else to_jsonb(pick.tote_ids) end,
+    'canPick', own = uid and last_end is not null and not active and pick.user_id is null
+  );
+end;
+$$;
+
+create or replace function public.totetrack_keep_choose(ids text[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  info jsonb;
+begin
+  if uid is null then raise exception 'Not signed in'; end if;
+  if exists (select 1 from public.totetrack_household where member_id = uid) then
+    raise exception 'The household owner chooses which totes stay open.';
+  end if;
+  info := public.totetrack_keep_info();
+  if not (info->>'canPick')::boolean then
+    raise exception 'Your 5 totes are already chosen. Get ToteTrack Pro again to open every tote.';
+  end if;
+  if coalesce(array_length(ids, 1), 0) = 0 or array_length(ids, 1) > 5 or (select count(distinct x) from unnest(ids) x) <> array_length(ids, 1) then
+    raise exception 'Choose up to 5 different totes.';
+  end if;
+  insert into public.totetrack_keep (user_id, tote_ids, chosen_at) values (uid, ids, now())
+    on conflict (user_id) do update set tote_ids = excluded.tote_ids, chosen_at = now();
+  return public.totetrack_keep_info();
+end;
+$$;
+
+revoke all on function public.totetrack_keep_info() from public, anon;
+revoke all on function public.totetrack_keep_choose(text[]) from public, anon;
+grant execute on function public.totetrack_keep_info() to authenticated;
+grant execute on function public.totetrack_keep_choose(text[]) to authenticated;
+"""
+call("POST", "/database/query", {"query": KEEP_SQL})
+print("kept totes functions: ready")

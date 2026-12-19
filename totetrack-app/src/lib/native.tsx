@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
 import { ScheduledReminder, ToteNative } from '../../modules/tote-native';
 import { DEMO } from './demo';
 import { SEASONS } from './extras';
 import { useTotes } from './store';
+import { usePro } from './pro';
 import { Tote } from './types';
 
 const REMIND_HOUR = 9;
@@ -69,7 +70,10 @@ function spotlightEntries(totes: Tote[]) {
 
 /** Keeps iPhone search (Spotlight) and the local reminder notifications in step with the totes. */
 export function NativeBridge() {
-  const { totes, ready } = useTotes();
+  const { totes: all, ready } = useTotes();
+  const pro = usePro();
+  // Locked totes (Pro ended, past the free ones) keep their contents out of Spotlight and reminders.
+  const totes = useMemo(() => all.filter((x) => !pro.isLocked(x.id)), [all, pro]);
 
   // Spotlight result tapped while the app was closed.
   useEffect(() => {

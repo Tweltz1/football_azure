@@ -23,7 +23,7 @@ import {
 import { useAuth } from "../lib/auth";
 import { useHousehold } from "../lib/household";
 import { useSync } from "../lib/sync";
-import { usePro } from "../lib/pro";
+import { FREE_TOTE_LIMIT, usePro } from "../lib/pro";
 import { itemCount, timeAgo, useTotes } from "../lib/store";
 import { SwipeRow } from "../components/SwipeRow";
 import { radius, useTheme } from "../lib/theme";
@@ -57,12 +57,12 @@ export default function Home() {
       setRefreshing(false);
     }
   };
-  const attention = useMemo(() => reminderCount(reminders(totes)), [totes]);
+  const attention = useMemo(() => reminderCount(reminders(totes.filter((x) => !pro.isLocked(x.id)))), [totes, pro]);
 
   const report = async () => {
     setReporting(true);
     try {
-      await shareInventoryReport(totes);
+      await shareInventoryReport(totes.filter((x) => !pro.isLocked(x.id)));
     } catch (e) {
       Alert.alert("Couldn't make the report", e instanceof Error ? e.message : String(e));
     } finally {
@@ -87,9 +87,11 @@ export default function Home() {
       ? sorted.map((tote) => ({ tote, matches: [] }))
       : sorted
       .map((tote) => {
-        const context = [tote.name, tote.location, tote.notes].join(" ").toLowerCase();
+        // A locked tote (Pro ended, past the free totes) is found by its name only; its contents wait for Pro.
+        const locked = pro.isLocked(tote.id);
+        const context = (locked ? tote.name : [tote.name, tote.location, tote.notes].join(" ")).toLowerCase();
         const missing = words.filter((word) => !context.includes(word));
-        const matches = tote.items
+        const matches = (locked ? [] : tote.items)
           .filter((item) => {
             const name = item.name.toLowerCase();
             return name.includes(q) || (missing.length > 0 && missing.every((word) => name.includes(word)));
@@ -107,7 +109,7 @@ export default function Home() {
       last = p.toLowerCase();
       return { ...r, header };
     });
-  }, [totes, query, byPlace]);
+  }, [totes, query, byPlace, pro]);
 
   // A search that found an item is a happy moment: ask for a rating once the person has stopped typing.
   const found = query.trim().length > 1 && rows.some((r) => r.matches.length > 0);
@@ -117,7 +119,7 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [found]);
 
-  const totalItems = totes.reduce((n, x) => n + itemCount(x), 0);
+  const totalItems = totes.reduce((n, x) => n + (pro.isLocked(x.id) ? 0 : itemCount(x)), 0);
   const locations = new Set(totes.map((x) => placeOf(x.location).toLowerCase()).filter(Boolean))
     .size;
 
@@ -167,7 +169,23 @@ export default function Home() {
                   <Stat label="Items" value={totalItems} icon="list" />
                   <Stat label="Places" value={locations} icon="location" />
                 </View>
-                {pro.freeLeft !== null && pro.freeLeft <= 3 ? (
+                {pro.lockOn ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push(pro.canPick ? "/keep" : "/pro")}
+                    style={[styles.proHint, { backgroundColor: t.primarySoft }]}
+                  >
+                    <Ionicons name="lock-closed" size={16} color={t.primary} />
+                    <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>
+                      {pro.canPick
+                        ? `Pro has ended. Choose the ${FREE_TOTE_LIMIT} totes that stay open.`
+                        : `Pro has ended. ${FREE_TOTE_LIMIT} totes stay open; resubscribe to see what's inside the rest.`}
+                    </Text>
+                    <Text style={{ color: t.primary, fontWeight: "700", fontSize: 14 }}>
+                      {pro.canPick ? "Choose" : "Get Pro"}
+                    </Text>
+                  </Pressable>
+                ) : pro.freeLeft !== null && pro.freeLeft <= 3 ? (
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => router.push("/pro")}
@@ -291,7 +309,7 @@ export default function Home() {
                 )
               }
             >
-              <ToteRow row={item} query={query} />
+              <ToteRow row={item} query={query} locked={pro.isLocked(item.tote.id)} />
             </SwipeRow>
           </View>
         )}
@@ -399,11 +417,11 @@ function Tool({
   );
 }
 
-function ToteRow({ row, query }: { row: Row; query: string }) {
+function ToteRow({ row, query, locked }: { row: Row; query: string; locked: boolean }) {
   const t = useTheme();
   const { tote, matches } = row;
-  const count = itemCount(tote);
-  const preview = tote.items
+  const count = locked ? 0 : itemCount(tote);
+  const preview = locked ? "Locked · resubscribe to see what's inside" : tote.items
     .slice(0, 3)
     .map((i) => i.name)
     .join(" · ");
@@ -424,7 +442,7 @@ function ToteRow({ row, query }: { row: Row; query: string }) {
         <Text style={[styles.rowTitle, { color: t.text }]} numberOfLines={1}>
           {tote.name || "Untitled tote"}
         </Text>
-        {tote.location ? (
+        {tote.location && !locked ? (
           <View style={styles.rowMeta}>
             <Ionicons name="location-outline" size={13} color={t.textMuted} />
             <Text
@@ -470,7 +488,11 @@ function ToteRow({ row, query }: { row: Row; query: string }) {
       </View>
       <View style={{ alignItems: "flex-end", gap: 6 }}>
         <View style={[styles.pill, { backgroundColor: t.cardAlt }]}>
-          <Text style={[styles.pillText, { color: t.text }]}>{count}</Text>
+          {locked ? (
+            <Ionicons name="lock-closed" size={13} color={t.textMuted} accessibilityLabel="Locked" />
+          ) : (
+            <Text style={[styles.pillText, { color: t.text }]}>{count}</Text>
+          )}
         </View>
         <Text style={[styles.time, { color: t.textMuted }]}>
           {timeAgo(tote.updatedAt)}

@@ -14,14 +14,20 @@ import { useTotes } from '../../lib/store';
 import { radius, TOTE_COLORS, TOTE_ICONS, useTheme } from '../../lib/theme';
 import { joinLocation, PLACE_PRESETS, placeOf, SEASONS, spotOf } from '../../lib/extras';
 import { maybeAskForReview } from '../../lib/review';
+import { LockedTote } from '../../components/LockedTote';
 
 export default function EditTote() {
   // The form fills itself from the saved tote once, so wait until the totes have loaded.
-  const { ready } = useTotes();
+  const { ready, getTote } = useTotes();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const pro = usePro();
   const t = useTheme();
   if (!ready) return null;
+  // A tote locked after Pro ended can't be edited until Pro is back.
+  if (id && pro.isLocked(id)) {
+    const tote = getTote(id);
+    if (tote) return <LockedTote tote={tote} />;
+  }
   // A new tote past the free limit asks for Pro first; once subscribed, the form appears in place
   // (keeping a scanned label to link). Editing an existing tote is always allowed.
   if (!id && !pro.canAddTote) {
