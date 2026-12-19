@@ -1,0 +1,317 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-19 20:06:58.754 Df ToteTrack[50845:22396] [com.apple.xpc:connection] [0x106570ea0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-19 20:06:58.756 Df ToteTrack[50845:2237a] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-19 20:06:58.758 Df ToteTrack[50845:2239a] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-19 20:06:58.759 A  ToteTrack[50845:22398] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-19 20:06:58.759 Df ToteTrack[50845:2239a] [com.apple.xpc:connection] [0x106575f60] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-19 20:06:58.761 Df ToteTrack[50845:22396] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-19 20:06:58.761 Df ToteTrack[50845:22396] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-19 20:06:58.762 Df ToteTrack[50845:22396] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x106575c20>
+2026-12-19 20:06:58.762 Df ToteTrack[50845:22396] [com.apple.runningboard:connection] Initializing connection
+2026-12-19 20:06:58.763 Df ToteTrack[50845:22396] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-19 20:06:58.763 Df ToteTrack[50845:2239d] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-19 20:06:58.776 Df ToteTrack[50845:2239d] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-19 20:06:58.776 Df ToteTrack[50845:2239d] [com.apple.xpc:connection] [0x1089d4280] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-19 20:06:58.777 A  ToteTrack[50845:22399] (RunningBoardServices) didChangeInheritances
+2026-12-19 20:06:58.778 Df ToteTrack[50845:2239d] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-19 20:06:58.778 Df ToteTrack[50845:2239d] [com.apple.runningboard:connection] Identity resolved as app<com.tweltz1.totetrack((null))>
+2026-12-19 20:06:58.778 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-19 20:06:58.778 Df ToteTrack[50845:2237a] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-19 20:06:58.778 Df ToteTrack[50845:22396] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x106575c20>
+2026-12-19 20:06:58.778 Df ToteTrack[50845:22396] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x1088f8980>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1658 (elapsed = 0).
+2026-12-19 20:06:58.778 Df ToteTrack[50845:2237a] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-19 20:06:58.779 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-19 20:06:58.779 Df ToteTrack[50845:2237a] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-19 20:06:58.781 Df ToteTrack[50845:2237a] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x1089747e0; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-19 20:06:58.782 Df ToteTrack[50845:2237a] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x108948b40 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-19 20:06:58.782 Df ToteTrack[50845:2237a] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x108948b40 com.apple.frontboard.systemappservices> sent handshake
+2026-12-19 20:06:58.782 Df ToteTrack[50845:2237a] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x108974ae0>
+2026-12-19 20:06:58.783 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-19 20:06:58.783 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-19 20:06:58.785 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-19 20:06:58.786 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-19 20:06:58.789 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-19 20:06:58.790 Df ToteTrack[50845:2237a] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x1089d4500> for initial
+2026-12-19 20:06:58.790 Df ToteTrack[50845:2237a] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x1089d4500> for CADisplay KVO
+2026-12-19 20:06:58.791 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-19 20:06:58.792 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-19 20:06:58.793 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-19 20:06:58.793 Df ToteTrack[50845:2237a] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-19 20:06:58.794 Df ToteTrack[50845:2237a] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-19 20:06:58.797 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-19 20:06:58.798 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-19 20:06:58.799 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-19 20:06:58.800 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-19 20:06:58.800 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-19 20:06:58.801 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-19 20:06:58.805 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-19 20:06:58.806 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-19 20:06:58.815 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-19 20:06:58.819 Df ToteTrack[50845:2237a] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-19 20:06:58.819 Df ToteTrack[50845:2237a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-19 20:06:58.819 Df ToteTrack[50845:2237a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-19 20:06:58.819 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-19 20:06:58.819 Df ToteTrack[50845:2237a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-19 20:06:58.820 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-19 20:06:58.821 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-19 20:06:58.822 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-19 20:06:58.823 Df ToteTrack[50845:2237a] (UIKitCore) You've implemented -[<UIApplicationDelegate> application:performFetchWithCompletionHandler:], but you still need to add "fetch" to the list of your supported UIBackgroundModes in your Info.plist.
+2026-12-19 20:06:58.824 Df ToteTrack[50845:2237a] (UIKitCore) You've implemented -[<UIApplicationDelegate> application:didReceiveRemoteNotification:fetchCompletionHandler:], but you still need to add "remote-notification" to the list of your supported UIBackgroundModes in your Info.plist.
+2026-12-19 20:06:58.824 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-19 20:06:58.825 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-19 20:06:58.827 Df ToteTrack[50845:22396] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-19 20:06:58.828 Df ToteTrack[50845:2237a] (React) _setUpFeatureFlags called with release level 2
+2026-12-19 20:06:58.829 Df ToteTrack[50845:2239d] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-19 20:06:58.831 Df ToteTrack[50845:2239d] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-19 20:06:58.834 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-19 20:06:58.837 Df ToteTrack[50845:2237a] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-19 20:06:58.837 Df ToteTrack[50845:2239d] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-19 20:06:58.837 Df ToteTrack[50845:2237a] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-19 20:06:58.837 Df ToteTrack[50845:2237a] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-19 20:06:58.837 Df ToteTrack[50845:2239d] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-19 20:06:58.837 Df ToteTrack[50845:2239d] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-19 20:06:58.843 Df ToteTrack[50845:2237a] [com.apple.xpc:connection] [0x1089d4a00] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-19 20:06:58.867 Df ToteTrack[50845:2237a] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-19 20:06:58.867 Df ToteTrack[50845:2237a] [com.apple.xpc:connection] [0x1089d4c80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-19 20:06:58.870 Df ToteTrack[50845:2239d] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-19 20:06:58.876 Df ToteTrack[50845:2237a] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-19 20:06:58.881 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x1e78c84e8>
+2026-12-19 20:06:58.882 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x106575c20>
+2026-12-19 20:06:58.882 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x106575c20>
+2026-12-19 20:06:58.882 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x108aa5a00>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1658 (elapsed = 0).
+2026-12-19 20:06:58.887 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-19 20:06:58.887 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:58.889 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:58.890 Df ToteTrack[50845:2237a] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x108ab1880>; with scene: <UIWindowScene: 0x10657f7a0>
+2026-12-19 20:06:58.894 Df ToteTrack[50845:2237a] [com.apple.BacklightServices:scenes] 0x10887adc0 setDelegate:<0x10887ad00 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.tweltz1.totetrack-default
+2026-12-19 20:06:58.895 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:58.895 Df ToteTrack[50845:2237a] [com.apple.UIKit:EventDeferring] [0x108ab0a10] Initialized with scene: <UIWindowScene: 0x10657f7a0>; behavior: <_UIEventDeferringBehavior_iOS: 0x108b90fc0>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-19 20:06:58.896 Df ToteTrack[50845:2239a] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-19 20:06:58.896 Df ToteTrack[50845:2237a] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x108a28ae0; process scope; status: target> was:none
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x10657f7a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.tweltz1.totetrack-default
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:EventDeferring] [0x108ab0a10] Scene target of event deferring environments did update: scene: 0x10657f7a0; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10657f7a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.tweltz1.totetrack-default
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x10887a460: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x10657f7a0; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x10657f7a0: Window scene became target of keyboard environment
+2026-12-19 20:06:58.897 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:58.898 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:58.900 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:58.920 Df ToteTrack[50845:2237a] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-19 20:06:58.920 Df ToteTrack[50845:2237a] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-19 20:06:59.038 Df ToteTrack[50845:2237a] [com.apple.UIKit:Orientation] <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67) Scene updated orientation preferences: none -> ( Pu )
+2026-12-19 20:06:59.046 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-19 20:06:59.047 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x10657f7a0: Window became key in scene: UIWindow: 0x1089f4000; contextId: 0x72805F8E: reason: UIWindowScene: 0x10657f7a0: Window requested to become key in scene: 0x1089f4000
+2026-12-19 20:06:59.047 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x10657f7a0; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x1089f4000; reason: UIWindowScene: 0x10657f7a0: Window requested to become key in scene: 0x1089f4000
+2026-12-19 20:06:59.047 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x1089f4000; contextId: 0x72805F8E; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.tweltz1.totetrack-default
+2026-12-19 20:06:59.047 Df ToteTrack[50845:2237a] [com.apple.UIKit:EventDeferring] [0x108ab0a10] Begin local event deferring requested for token: 0x108a29500; environments: 1; reason: UIWindowScene: 0x10657f7a0: Begin event deferring in keyboardFocus for window: 0x1089f4000
+2026-12-19 20:06:59.049 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:59.050 Df ToteTrack[50845:2239d] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x108a28ae0; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.tweltz1.totetrack-default; status: ancestor> was:target
+2026-12-19 20:06:59.051 Df ToteTrack[50845:2237a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.tweltz1.totetrack-default  persistentID: 3B21EC72-6FC9-49A6-9A2A-663A05DDCB67
+2026-12-19 20:06:59.052 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-19 20:06:59.052 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-19 20:06:59.057 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-19 20:06:59.058 Df ToteTrack[50845:2237a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-19 20:06:59.061 Df ToteTrack[50845:22396] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-19 20:06:59.062 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:59.062 Df ToteTrack[50845:22396] [com.apple.xpc:session] [0x1089f9e50] Session created.
+2026-12-19 20:06:59.062 Df ToteTrack[50845:22396] [com.apple.xpc:session] [0x1089f9e50] Session created from connection [0x10b4b92c0]
+2026-12-19 20:06:59.062 Df ToteTrack[50845:22396] [com.apple.xpc:connection] [0x10b4b92c0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-19 20:06:59.062 Df ToteTrack[50845:22396] [com.apple.xpc:session] [0x1089f9e50] Session activated
+2026-12-19 20:06:59.066 Df ToteTrack[50845:2237a] [com.apple.xpc:connection] [0x10b4b88c0] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [20F04B96-39E4-4F11-A662-68229A65A1EF] (reporting strategy default)>
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [D3544A48-EBE6-411C-8EE0-BD8609EBD618] (reporting strategy default)>
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.network:activity] Set activity <nw_activity 50:1 [20F04B96-39E4-4F11-A662-68229A65A1EF] (reporting strategy default)> as the global parent
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x1088f8980>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1658 (elapsed = 0), _expireHandler: (null)
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x106575c20> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x1088f8980>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1658 (elapsed = 0))
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.UIKit:EventDeferring] [0x108ab0a10] Scene target of event deferring environments did update: scene: 0x10657f7a0; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-19 20:06:59.075 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10657f7a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.tweltz1.totetrack-default
+2026-12-19 20:06:59.076 Df ToteTrack[50845:2237a] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-19 20:06:59.077 Df ToteTrack[50845:2237a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.tweltz1.totetrack-default  persistentID: 3B21EC72-6FC9-49A6-9A2A-663A05DDCB67
+2026-12-19 20:06:59.078 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:59.078 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:59.078 Df ToteTrack[50845:2237a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.tweltz1.totetrack-default  persistentID: 3B21EC72-6FC9-49A6-9A2A-663A05DDCB67
+2026-12-19 20:06:59.078 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-19 20:06:59.078 Df ToteTrack[50845:2237a] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-19 20:06:59.079 Df ToteTrack[50845:2237a] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-19 20:06:59.080 Df ToteTrack[50845:2237a] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-19 20:06:59.083 Df ToteTrack[50845:2237a] [com.apple.xpc:connection] [0x10b4b8dc0] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-19 20:06:59.087 Df ToteTrack[50845:2237a] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-19 20:06:59.093 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyboardSceneDelegate] forceReloadInputViews
+2026-12-19 20:06:59.093 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for key-window scene responder: <(null): 0x0; > force:Y
+2026-12-19 20:06:59.095 Df ToteTrack[50845:2237a] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-19 20:06:59.096 Df ToteTrack[50845:2237a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension SBUISecureRenderingSettingsExtension on FBSSceneSettings
+2026-12-19 20:06:59.097 Df ToteTrack[50845:2237a] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10657f7a0> (3B21EC72-6FC9-49A6-9A2A-663A05DDCB67)
+2026-12-19 20:06:59.097 Df ToteTrack[50845:2237a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.tweltz1.totetrack-default  persistentID: 3B21EC72-6FC9-49A6-9A2A-663A05DDCB67
+2026-12-19 20:06:59.104 A  ToteTrack[50845:22396] (RunningBoardServices) didChangeInheritances
+2026-12-19 20:06:59.109 A  ToteTrack[50845:2239d] (RunningBoardServices) didChangeInheritances
+2026-12-19 20:06:59.143 Df ToteTrack[50845:2237a] [com.apple.network:activity] <nw_activity 50:1 [20F04B96-39E4-4F11-A662-68229A65A1EF] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1822ms
+2026-12-19 20:06:59.148 Df ToteTrack[50845:2237a] [com.apple.network:activity] <nw_activity 50:2 [D3544A48-EBE6-411C-8EE0-BD8609EBD618] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1827ms
+2026-12-19 20:06:59.148 Df ToteTrack[50845:2237a] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [20F04B96-39E4-4F11-A662-68229A65A1EF] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-19 20:06:59.148 Df ToteTrack[50845:2237a] [com.apple.network:activity] Unset the global parent activity
+2026-12-19 20:06:59.148 Df ToteTrack[50845:2237a] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-19 20:06:59.209 A  ToteTrack[50845:22399] (RunningBoardServices) didChangeInheritances
+2026-12-19 20:06:59.211 A  ToteTrack[50845:2239e] (StoreKit) StoreKit/TransactionUpdateStart
+2026-12-19 20:06:59.211 A  ToteTrack[50845:2239e] (StoreKit) StoreKit/TransactionQuery
+2026-12-19 20:06:59.213 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4b8000] activating connection: mach=true listener=false peer=false name=com.apple.storekitd
+2026-12-19 20:06:59.232 Df ToteTrack[50845:22396] [com.apple.xpc:connection] [0x10b4b8140] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-19 20:06:59.310 Df ToteTrack[50845:22399] [com.apple.storekit:Default] [Default] Finished iterating transaction batches
+2026-12-19 20:06:59.311 Df ToteTrack[50845:22399] [com.apple.xpc:connection] [0x10b4b8000] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-19 20:06:59.311 Df ToteTrack[50845:22396] [com.apple.storekit:Default] AAFService connection invalidated
+2026-12-19 20:06:59.311 A  ToteTrack[50845:22399] (StoreKit) StoreKit/TransactionUpdateCheck
+2026-12-19 20:06:59.313 Df ToteTrack[50845:22399] [com.apple.xpc:connection] [0x10b4b8000] activating connection: mach=true listener=false peer=false name=com.apple.storekitd
+2026-12-19 20:06:59.343 Df ToteTrack[50845:2237a] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-19 20:06:59.361 Df ToteTrack[50845:2239e] [com.apple.FileURL:default] kExcludedFromBackupXattrName set on path: /Users/runner/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Data/Application/0A21E39C-FF43-4845-A5E7-77D7006ADA97/Library/Application Support/com.tweltz1.totetrack/RCTAsyncLocalStorage_V1
+2026-12-19 20:06:59.369 Df ToteTrack[50845:22399] [com.apple.storekit:Default] [Default] Finished iterating transaction batches
+2026-12-19 20:06:59.370 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4b8000] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-19 20:06:59.370 Df ToteTrack[50845:22396] [com.apple.storekit:Default] AAFService connection invalidated
+2026-12-19 20:06:59.370 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4b8000] activating connection: mach=true listener=false peer=false name=com.apple.lsd.advertisingidentifiers
+2026-12-19 20:06:59.371 Df ToteTrack[50845:2239e] [com.apple.storekit:Default] Registering for 'transactionsupdated' daemon notification
+2026-12-19 20:06:59.377 A  ToteTrack[50845:2239d] (StoreKit) StoreKit/Products_SK2
+2026-12-19 20:06:59.377 A  ToteTrack[50845:2239e] (StoreKit) StoreKit/TransactionQuery
+2026-12-19 20:06:59.377 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4b8b40] activating connection: mach=true listener=false peer=false name=com.apple.storekitd
+2026-12-19 20:06:59.380 Df ToteTrack[50845:2237a] [com.apple.runningboard:connection] Creating side-channel connection to com.apple.runningboard
+2026-12-19 20:06:59.380 Df ToteTrack[50845:2237a] [com.apple.xpc:connection] [0x10b4b9180] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-19 20:06:59.381 Df ToteTrack[50845:2237a] [com.apple.runningboard:process] Hit the server for a process handle 16746bc60000c69d that resolved to: [app<com.tweltz1.totetrack((null))>:50845]
+2026-12-19 20:06:59.390 Df ToteTrack[50845:2239e] [com.apple.storekit:Default] [Default] Finished iterating transaction batches
+2026-12-19 20:06:59.392 Df ToteTrack[50845:2239b] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-19 20:06:59.392 Df ToteTrack[50845:2239b] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x108aa5a00>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1658 (elapsed = 1), _expireHandler: <__NSGlobalBlock__: 0x1e78c84e8>
+2026-12-19 20:06:59.392 Df ToteTrack[50845:2239b] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x106575c20> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x108aa5a00>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1658 (elapsed = 1))
+2026-12-19 20:06:59.392 Df ToteTrack[50845:2239b] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x106575c20> for task identifier: 2
+2026-12-19 20:06:59.405 E  ToteTrack[50845:2237a] [com.apple.UIKit:UIFocus] RCTScrollViewComponentView implements focusItemsInRect: - caching for linear focus movement is limited as long as this view is on screen.
+2026-12-19 20:06:59.531 Df ToteTrack[50845:2237a] [com.apple.CoreAnalytics:client] No XPC connection in Simulator
+2026-12-19 20:07:00.890 Df ToteTrack[50845:2239d] [com.apple.CFNetwork:Default] Initializing NSHTTPCookieStorage singleton
+2026-12-19 20:07:00.891 Df ToteTrack[50845:2239d] [com.apple.CFNetwork:Default] Initializing CFHTTPCookieStorage singleton
+2026-12-19 20:07:00.891 Df ToteTrack[50845:2239d] [com.apple.CFNetwork:Default] Creating default cookie storage with process/bundle identifier
+2026-12-19 20:07:00.892 A  ToteTrack[50845:2239d] (libsystem_containermanager.dylib) container_system_group_path_for_identifier
+2026-12-19 20:07:00.892 Df ToteTrack[50845:2239d] [com.apple.containermanager:xpc] Requesting container lookup; class = 13, identifier = com.apple.nsurlsessiond, group_identifier = systemgroup.com.apple.nsurlstoragedresources, create = 1, temp = 0, euid = 501, uid = 501
+2026-12-19 20:07:00.892 A  ToteTrack[50845:2239d] (libsystem_containermanager.dylib) container_query_t
+2026-12-19 20:07:00.892 Df ToteTrack[50845:2239d] [com.apple.containermanager:xpc] Query; euid = 501, uid = 501, class = 13, identifier = [com.apple.nsurlsessiond](1), flags = 900000003
+2026-12-19 20:07:00.893 Df ToteTrack[50845:2239d] [com.apple.containermanager:unspecified] _container_query_get_result_at_index: success
+2026-12-19 20:07:00.893 A  ToteTrack[50845:2239d] (libsystem_containermanager.dylib) container_copy_object
+2026-12-19 20:07:00.893 Df ToteTrack[50845:2239d] [com.apple.containermanager:unspecified] container_system_group_path_for_identifier: success
+2026-12-19 20:07:00.893 Df ToteTrack[50845:2239d] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> resuming, timeouts(0.0, 604800.0) qos(0x19) voucher((null)) activity(00000000-0000-0000-0000-000000000000)
+2026-12-19 20:07:00.893 A  ToteTrack[50845:2239d] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-19 20:07:00.913 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Initializing AlternativeServices Storage singleton
+2026-12-19 20:07:00.913 Df ToteTrack[50845:22396] [com.apple.FileURL:default] kExcludedFromBackupXattrName set on path: /Users/runner/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Data/Application/0A21E39C-FF43-4845-A5E7-77D7006ADA97/Library/HTTPStorages/com.tweltz1.totetrack
+2026-12-19 20:07:00.919 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Connection 0: creating secure tcp or quic connection
+2026-12-19 20:07:00.921 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Connection 1: enabling TLS
+2026-12-19 20:07:00.921 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Connection 1: starting, TC(0x0)
+2026-12-19 20:07:00.922 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1 B94F492C-85DB-4187-B917-08CD2EFDCAF8 Hostname#8e016e88:443 quic-connection, url: https://weltzcraft.com/api/app-versions, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{E5F8EF90-BBC6-47AE-838B-E093E8823261}{(null)}{Y}{2}{0x0} (private), proc: 148B1D60-0319-31FF-B7CB-6B5744DD997F, delegated upid: 0] start
+2026-12-19 20:07:00.922 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1 Hostname#8e016e88:443 initial parent-flow ((null))] event: path:start @0.000s
+2026-12-19 20:07:00.923 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1 Hostname#8e016e88:443 waiting parent-flow (satisfied (Path is satisfied), interface: en0)] event: path:satisfied @0.000s, uuid: 2638835E-9201-4562-8CC9-D7A42FA998E6
+2026-12-19 20:07:00.923 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1 Hostname#8e016e88:443 in_progress parent-flow (satisfied (Path is satisfied), interface: en0)] event: flow:start_connect @0.001s
+2026-12-19 20:07:00.923 Df ToteTrack[50845:22396] [com.apple.network:connection] nw_connection_report_state_with_handler_on_nw_queue [C1] reporting state preparing
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1 Hostname#8e016e88:443 in_progress parent-flow (satisfied (Path is satisfied), interface: en0)] event: flow:start_child @0.001s
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1 Hostname#8e016e88:443 initial path ((null))] event: path:start @0.001s
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1 Hostname#8e016e88:443 waiting path (satisfied (Path is satisfied), interface: en0)] event: path:satisfied @0.001s, uuid: 2638835E-9201-4562-8CC9-D7A42FA998E6
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1 Hostname#8e016e88:443 in_progress transform (satisfied (Path is satisfied), interface: en0)] event: transform:start @0.001s
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1 Hostname#8e016e88:443 initial path ((null))] event: path:start @0.001s
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1 Hostname#8e016e88:443 waiting path (satisfied (Path is satisfied), interface: en0)] event: path:satisfied @0.002s, uuid: F943F4ED-0D1F-47B5-9D02-B52DF9DECAB5
+2026-12-19 20:07:00.924 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1 Hostname#8e016e88:443 in_progress resolver (satisfied (Path is satisfied), interface: en0)] event: resolver:start_dns @0.002s
+2026-12-19 20:07:00.925 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> setting up Connection 1
+2026-12-19 20:07:00.939 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Garbage collection for alternative services
+2026-12-19 20:07:00.951 Df ToteTrack[50845:22396] [com.apple.network:connection] nw_endpoint_resolver_update [C1.1.1 Hostname#8e016e88:443 in_progress resolver (satisfied (Path is satisfied), interface: en0)] Adding endpoint handler for IPv4#fd7bd11d:443
+2026-12-19 20:07:00.951 Df ToteTrack[50845:22396] [com.apple.network:connection] nw_endpoint_resolver_update [C1.1.1 Hostname#8e016e88:443 in_progress resolver (satisfied (Path is satisfied), interface: en0)] Adding endpoint handler for IPv4#b503decd:443
+2026-12-19 20:07:00.951 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1 Hostname#8e016e88:443 in_progress resolver (satisfied (Path is satisfied), interface: en0)] event: resolver:receive_dns @0.029s
+2026-12-19 20:07:00.952 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1.1 IPv4#fd7bd11d:443 initial path ((null))] event: path:start @0.030s
+2026-12-19 20:07:00.952 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1.1 IPv4#fd7bd11d:443 waiting path (satisfied (Path is satisfied), interface: en0)] event: path:satisfied @0.030s, uuid: C89DD8AE-2EAF-4F30-843A-EA818963A556
+2026-12-19 20:07:00.954 Df ToteTrack[50845:22396] [com.apple.network:connection] [C1.1.1.1 IPv4#fd7bd11d:443 in_progress socket-flow (satisfied (Path is satisfied), interface: en0)] event: flow:start_connect @0.032s
+2026-12-19 20:07:00.963 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_socket_handle_socket_event [C1.1.1.1:3] Socket received CONNECTED event
+2026-12-19 20:07:00.964 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_flow_connected [C1.1.1.1 IPv4#fd7bd11d:443 in_progress socket-flow (satisfied (Path is satisfied), interface: en0)] Transport protocol connected (socket)
+2026-12-19 20:07:00.964 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1.1.1.1 IPv4#fd7bd11d:443 in_progress socket-flow (satisfied (Path is satisfied), interface: en0)] event: flow:finish_transport @0.041s
+2026-12-19 20:07:00.970 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_session_apply_protocol_options_for_transport_block_invoke_2(2367) [C1.1.1.1:2][0x10e20bc60] TLS configured [server(0) min_version(0x0303) max_version(0x0304) name(redacted) tickets(false) false_start(false) enforce_ev(false) enforce_ats(false) ats_non_pfs_ciphersuite_allowed(false) cc_mode_enforced(false) ech(false) pqtls(true), pake(false) skip_ats_trust(false)]
+2026-12-19 20:07:00.970 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2806) [C1.1.1.1:2][0x10e20bc60] Client handshake started
+2026-12-19 20:07:00.970 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS client enter_early_data
+2026-12-19 20:07:00.970 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS client read_server_hello
+2026-12-19 20:07:00.987 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_hello_retry_request
+2026-12-19 20:07:00.987 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_server_hello
+2026-12-19 20:07:00.987 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_encrypted_extensions
+2026-12-19 20:07:00.987 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_certificate_request
+2026-12-19 20:07:00.987 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_server_certificate
+2026-12-19 20:07:00.987 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_server_certificate_verify
+2026-12-19 20:07:00.988 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_evaluate_trust_async(2249) [C1.1.1.1:2][0x10e20bc60] Performing external trust evaluation
+2026-12-19 20:07:00.988 A  ToteTrack[50845:22396] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:00.988 A  ToteTrack[50845:22396] (Security) SecKeyCopyAttributes
+2026-12-19 20:07:00.988 A  ToteTrack[50845:22396] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:00.988 Df ToteTrack[50845:22396] [com.apple.network:boringssl] boringssl_context_evaluate_trust_async_external(2234) [C1.1.1.1:2][0x10e20bc60] Asyncing for external verify block
+2026-12-19 20:07:00.989 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Connection 1: asked to evaluate TLS Trust
+2026-12-19 20:07:00.990 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> auth completion disp=1 cred=0x0
+2026-12-19 20:07:00.991 Df ToteTrack[50845:22396] [com.apple.securityd:trust] (Trust 0x10e213240) No pending evals, starting
+2026-12-19 20:07:00.991 A  ToteTrack[50845:22396] (Security) SecTrustEvaluateIfNecessaryFastAsync
+2026-12-19 20:07:00.991 Df ToteTrack[50845:22396] [com.apple.securityd:keychain] System Keychain Always Supported set via feature flag to disabled
+2026-12-19 20:07:00.991 Df ToteTrack[50845:22396] [com.apple.xpc:connection] [0x10b4bae40] activating connection: mach=true listener=false peer=false name=com.apple.trustd
+2026-12-19 20:07:00.994 Df ToteTrack[50845:22396] [com.apple.xpc:connection] [0x10b4baf80] activating connection: mach=true listener=false peer=false name=com.apple.trustd
+2026-12-19 20:07:00.995 Df ToteTrack[50845:22396] [com.apple.securityd:trust] (Trust 0x10e213240) Completed async eval kickoff
+2026-12-19 20:07:01.019 Df ToteTrack[50845:2239d] [com.apple.securityd:trust] (Trust 0x10e213240) trustd returned 4
+2026-12-19 20:07:01.019 Df ToteTrack[50845:2239d] [com.apple.CFNetwork:Default] System Trust Evaluation yielded status(0)
+2026-12-19 20:07:01.019 Df ToteTrack[50845:2239d] [com.apple.securityd:trust] (Trust 0x10e212e80) No pending evals, starting
+2026-12-19 20:07:01.019 A  ToteTrack[50845:2239d] (Security) SecTrustEvaluateIfNecessaryFastAsync
+2026-12-19 20:07:01.020 Df ToteTrack[50845:2239d] [com.apple.xpc:connection] [0x10b4bb200] activating connection: mach=true listener=false peer=false name=com.apple.trustd
+2026-12-19 20:07:01.020 Df ToteTrack[50845:2239d] [com.apple.securityd:trust] (Trust 0x10e212e80) Completed async eval kickoff
+2026-12-19 20:07:01.020 Df ToteTrack[50845:2239d] [com.apple.xpc:connection] [0x10b4baf80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.securityd:trust] (Trust 0x10e212e80) trustd returned 4
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Connection 1: TLS Trust result 0
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_evaluate_trust_async_external_block_invoke_3(2148) [C1.1.1.1:2][0x10e20bc60] Returning from external verify block with result: true
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_certificate_verify_callback(2430) [C1.1.1.1:2][0x10e20bc60] Certificate verification result: OK
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client read_server_finished
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client send_end_of_early_data
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client send_client_encrypted_extensions
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client send_client_certificate
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client complete_second_flight
+2026-12-19 20:07:01.024 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS 1.3 client done
+2026-12-19 20:07:01.025 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS client finish_client_handshake
+2026-12-19 20:07:01.025 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0x10e20bc60] Client handshake state: TLS client done
+2026-12-19 20:07:01.025 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] boringssl_context_info_handler(2812) [C1.1.1.1:2][0x10e20bc60] Client handshake done
+2026-12-19 20:07:01.025 A  ToteTrack[50845:2239e] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:01.025 A  ToteTrack[50845:2239e] (Security) SecKeyCopyAttributes
+2026-12-19 20:07:01.025 A  ToteTrack[50845:2239e] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:01.025 Df ToteTrack[50845:2239e] [com.apple.network:boringssl] nw_protocol_boringssl_signal_connected(895) [C1.1.1.1:2][0x10e20bc60] TLS connected [server(0) version(0x0304) ciphersuite(TLS_AES_256_GCM_SHA384) group(0x11ec) signature_alg(0x0403) alpn(h2) resumed(0) offered_ticket(0) in_early_data(0) early_data_accepted(0) false_started(0) ocsp_received(0) sct_received(0) connect_time(55ms) flight_time(17ms) rtt(17ms) write_stalls(0) read_stalls(2) pake(0x0000)]
+2026-12-19 20:07:01.025 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_flow_connected [C1.1.1.1 IPv4#fd7bd11d:443 in_progress socket-flow (satisfied (Path is satisfied), interface: en0)] Output protocol connected (CFNetworkConnection-1617013842)
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1.1.1.1 IPv4#fd7bd11d:443 ready socket-flow (satisfied (Path is satisfied), interface: en0)] event: flow:child_finish_connect @0.103s
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1.1.1 Hostname#8e016e88:443 ready resolver (satisfied (Path is satisfied), interface: en0)] event: flow:child_finish_connect @0.103s
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1.1 Hostname#8e016e88:443 ready transform (satisfied (Path is satisfied), interface: en0)] event: flow:child_finish_connect @0.103s
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_flow_connected [C1 IPv4#fd7bd11d:443 in_progress parent-flow (satisfied (Path is satisfied), interface: en0)] Output protocol connected (endpoint_flow)
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1 IPv4#fd7bd11d:443 ready parent-flow (satisfied (Path is satisfied), interface: en0)] event: flow:finish_connect @0.103s
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_connection_report_state_with_handler_on_nw_queue [C1] reporting state ready
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4bb200] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Connection 1: connected successfully
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Connection 1: TLS handshake complete
+2026-12-19 20:07:01.026 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Connection 1: ready C(N) E(N)
+2026-12-19 20:07:01.027 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1] event: client:connection_reused @0.104s
+2026-12-19 20:07:01.027 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_protocol_socket_notify [C1.1.1.1:3] nw_protocol_notification_type_connection_idle is false
+2026-12-19 20:07:01.030 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> now using Connection 1
+2026-12-19 20:07:01.030 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> sent request, body N 0
+2026-12-19 20:07:01.033 A  ToteTrack[50845:22396] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:01.033 A  ToteTrack[50845:22396] (Security) SecKeyCopyAttributes
+2026-12-19 20:07:01.033 A  ToteTrack[50845:22396] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:01.033 A  ToteTrack[50845:22396] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:01.033 A  ToteTrack[50845:22396] (Security) SecKeyCopyAttributes
+2026-12-19 20:07:01.033 A  ToteTrack[50845:22396] (Security) SecKeyCopyPublicBytes
+2026-12-19 20:07:01.137 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> received response, status 200 content U
+2026-12-19 20:07:01.137 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> done using Connection 1
+2026-12-19 20:07:01.137 Df ToteTrack[50845:2239e] [com.apple.network:connection] [C1] event: client:connection_idle @0.215s
+2026-12-19 20:07:01.137 Df ToteTrack[50845:2239e] [com.apple.network:connection] nw_protocol_socket_notify [C1.1.1.1:3] nw_protocol_notification_type_connection_idle is true
+2026-12-19 20:07:01.137 A  ToteTrack[50845:2239e] (Security) SecTrustEvaluateIfNecessary
+2026-12-19 20:07:01.138 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4bb200] activating connection: mach=true listener=false peer=false name=com.apple.trustd
+2026-12-19 20:07:01.140 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4bb200] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-19 20:07:01.141 Df ToteTrack[50845:2239e] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> response ended
+2026-12-19 20:07:01.141 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Summary] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> summary for task success {transaction_duration_ms=246, response_status=200, connection=1, protocol="h2", domain_lookup_duration_ms=27, connect_duration_ms=71, secure_connection_duration_ms=55, private_relay=false, request_start_ms=134, request_duration_ms=0, response_start_ms=241, response_duration_ms=3, request_bytes=122, request_throughput_kbps=5330, response_bytes=877, response_throughput_kbps=1920, cache_hit=false}
+2026-12-19 20:07:01.142 Df ToteTrack[50845:22396] [com.apple.CFNetwork:Default] Task <87735A83-6C7F-40A8-82F7-F7078EE72D49>.<1> finished successfully
+2026-12-19 20:07:01.411 Df ToteTrack[50845:22396] [com.apple.corespotlight:index] ((null)) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-12-19 20:07:01.411 A  ToteTrack[50845:22396] (CoreSpotlight) delete-domains
+2026-12-19 20:07:01.412 Df ToteTrack[50845:2239e] [com.apple.corespotlight:index] CSInlineDonation:com.tweltz1.totetrack: Skipping donation (feature flag disabled)
+2026-12-19 20:07:01.412 Df ToteTrack[50845:2239e] (CoreSpotlight) sConnectionName: com.apple.spotlight.IndexAgent
+2026-12-19 20:07:01.412 Df ToteTrack[50845:2239e] (CoreSpotlight) Start service name com.apple.spotlight.IndexAgent
+2026-12-19 20:07:01.413 Df ToteTrack[50845:2239e] [com.apple.xpc:connection] [0x10b4bb200] activating connection: mach=true listener=false peer=false name=com.apple.spotlight.IndexAgent
+2026-12-19 20:07:01.811 A  ToteTrack[50845:2239e] (StoreKit) StoreKit/ProductRequest/Parse
+2026-12-19 20:07:01.811 Df ToteTrack[50845:2239e] [com.apple.storekit:Default] Received product response
+2026-12-19 20:07:01.811 Df ToteTrack[50845:2239d] [com.apple.storekit:Default] Parsing 2 products in response
+2026-12-19 20:07:01.812 Df ToteTrack[50845:2239b] [com.apple.xpc:connection] [0x10b4b8b40] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-19 20:07:01.812 Df ToteTrack[50845:2239d] [com.apple.storekit:Default] AAFService connection invalidated
+2026-12-19 20:07:03.820 Df ToteTrack[50845:2239b] [com.apple.corespotlight:index] ((null)) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-12-19 20:07:03.820 A  ToteTrack[50845:2239b] (CoreSpotlight) delete-domains
+2026-12-19 20:07:03.820 Df ToteTrack[50845:2239e] [com.apple.corespotlight:index] CSInlineDonation:com.tweltz1.totetrack: Skipping donation (feature flag disabled)
