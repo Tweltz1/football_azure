@@ -67,6 +67,16 @@ try {
     group by tablename order by tablename`);
   ok(policies.length === 3 && policies.every((p) => Number(p.shared) >= 1), 'totes, photos and lists all use the household sharing rule', policies.map((p) => `${p.tablename}:${p.shared}`).join(' '));
 
+  // Free-limit question (2026-12-19): how many cloud accounts have how many totes, counts only.
+  const sizes = await sql(`
+    with c as (select user_id, count(*) n from public.totetrack_totes where not deleted group by user_id)
+    select count(*) filter (where n <= 5) as up_to_5, count(*) filter (where n between 6 and 10) as six_to_10,
+      count(*) filter (where n > 10) as over_10,
+      count(*) filter (where n between 6 and 10 and not exists (select 1 from public.totetrack_household h where h.owner_id = c.user_id)) as six_to_10_no_household,
+      (select count(*) from auth.users u where exists (select 1 from public.totetrack_totes t where t.user_id = u.id)) as accounts
+    from c`);
+  console.log(`Cloud accounts by totes: up to 5: ${sizes[0].up_to_5}, 6-10: ${sizes[0].six_to_10} (${sizes[0].six_to_10_no_household} not sharing), over 10: ${sizes[0].over_10}; accounts with totes: ${sizes[0].accounts}`);
+
   const households = await sql(`
     select h.owner_id::text as owner, array_agg(h.member_id::text order by h.member_id) as members
     from public.totetrack_household h group by h.owner_id order by min(h.member_id::text)`);
