@@ -35,6 +35,8 @@ async function all(path) {
   return out;
 }
 const one = (type, id) => ({ data: { type, id } });
+// An approved subscription can't get a new initial price, only a change from a future date: tomorrow (UTC).
+const START = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
 /** The US price in effect now (latest start date not in the future) and any scheduled ones. */
 async function usPrice(subId) {
@@ -70,7 +72,7 @@ async function usPrice(subId) {
     for (const p of points) {
       if (!p.land) continue;
       try {
-        await api('/v1/subscriptionPrices', { method: 'POST', body: { data: { type: 'subscriptionPrices', attributes: { preserveCurrentPrice: true }, relationships: { subscription: one('subscriptions', sub.id), subscriptionPricePoint: one('subscriptionPricePoints', p.id), territory: one('territories', p.land) } } } });
+        await api('/v1/subscriptionPrices', { method: 'POST', body: { data: { type: 'subscriptionPrices', attributes: { preserveCurrentPrice: true, startDate: START }, relationships: { subscription: one('subscriptions', sub.id), subscriptionPricePoint: one('subscriptionPricePoints', p.id), territory: one('territories', p.land) } } } });
         made++;
       } catch (e) { failed++; firstError = firstError || e.message; }
     }
