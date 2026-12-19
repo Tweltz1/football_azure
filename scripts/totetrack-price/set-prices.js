@@ -1,4 +1,4 @@
-// Changes ToteTrack Pro prices for NEW subscribers (Tyler, 2026-12-19): monthly $1.99 -> $2.99, yearly
+// Changes ToteTrack Pro prices for NEW subscribers (Tyler, 2026-12-19): monthly stays $1.99 (Tyler changed his mind), yearly
 // $14.99 -> $19.99, matched in every country by Apple's equalized price points. Existing subscribers keep
 // their price (preserveCurrentPrice). Safe to re-run: a plan already at its new US price is skipped.
 // Env: KEY_ID, ISSUER_ID, KEY_P8 (same App Store Connect key as the TestFlight upload). Prints no secrets.
@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const API = 'https://api.appstoreconnect.apple.com';
 const PLANS = [
-  { id: 'com.tweltz1.totetrack.pro.monthly', price: '2.99' },
+
   { id: 'com.tweltz1.totetrack.pro.yearly', price: '19.99' },
 ];
 
