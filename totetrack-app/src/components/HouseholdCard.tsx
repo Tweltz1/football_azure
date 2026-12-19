@@ -31,6 +31,8 @@ export function HouseholdCard() {
     }
     setBusy('invite');
     try {
+      // The server makes codes only for people it knows have Pro, so tell it first.
+      await pro.sync().catch(() => {});
       const c = await h.invite();
       await Share.share({
         message: `Join my ToteTrack household so we share the same totes. Tap to join: ${inviteLink(c)}\n\nOr in ToteTrack, open Account, tap "Join a household with a code" and enter ${c}. Works for 7 days.`,
@@ -100,14 +102,16 @@ export function HouseholdCard() {
       {h.role === 'solo' ? (
         <Text style={[styles.body, { color: t.textMuted }]}>
           Share your totes with the people you live with. Everyone sees the same totes, photos and packing lists, and changes show up on every phone. One Pro
-          subscription covers up to 6 people.
+          subscription covers you and up to 3 others.
         </Text>
       ) : (
         <>
           <Text style={[styles.body, { color: t.textMuted }]}>
             {h.role === 'owner'
               ? 'These people share your totes. Your Pro subscription covers them too.'
-              : `You share ${h.members.find((m) => m.owner)?.email ?? 'the owner'}’s totes. Their Pro subscription covers you.`}
+              : h.ownerPro
+                ? `You share ${h.members.find((m) => m.owner)?.email ?? 'the owner'}’s totes. Their Pro subscription covers you.`
+                : `You share ${h.members.find((m) => m.owner)?.email ?? 'the owner'}’s totes. Their ToteTrack Pro has ended, so Pro features are off for now. If they still have Pro, ask them to open ToteTrack once.`}
           </Text>
           {(h.role === 'owner' ? others : h.members).map((m) => (
             <View key={m.id} style={[styles.member, { borderColor: t.border }]}>

@@ -31,7 +31,8 @@ enum ToteStore {
     for await result in Transaction.currentEntitlements {
       guard case .verified(let t) = result, t.revocationDate == nil else { continue }
       if let exp = t.expirationDate, exp < Date() { continue }
-      out.append(["productId": t.productID, "expires": (t.expirationDate?.timeIntervalSince1970 ?? 0) * 1000])
+      // jws: Apple's signed copy, so the server can check who has Pro (household sharing).
+      out.append(["productId": t.productID, "expires": (t.expirationDate?.timeIntervalSince1970 ?? 0) * 1000, "jws": result.jwsRepresentation])
     }
     return out
   }

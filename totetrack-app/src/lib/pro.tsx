@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { StoreEntitlement, StoreProduct, ToteNative } from '../../modules/tote-native';
+import { useAuth } from './auth';
 import { useHousehold } from './household';
+import { supabase } from './supabase';
 import { useTotes } from './store';
 
 /**
@@ -57,6 +59,8 @@ type Pro = {
   restore: () => Promise<boolean>;
   /** Opens Apple's promo code sheet. True when Pro is on afterwards (a slow code still turns it on later). */
   redeem: () => Promise<boolean>;
+  /** Tells the server about this Apple ID's Pro now (before making an invite code). */
+  sync: () => Promise<void>;
   /** False in builds without the promo code sheet. */
   canRedeem: boolean;
   refresh: () => Promise<void>;
@@ -78,15 +82,45 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const answered = useRef(false);
   const [snapsUsed, setSnapsUsed] = useState(0);
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  const householdRefresh = useRef(household.refresh);
+  useEffect(() => {
+    householdRefresh.current = household.refresh;
+  }, [household.refresh]);
+  const lastList = useRef<StoreEntitlement[]>([]);
+  const told = useRef('');
+
+  // Household sharing goes by what the server knows: send Apple's signed Pro transactions to it
+  // (checked there against Apple's signature), once per account and subscription renewal.
+  const tell = useCallback(
+    async (list: StoreEntitlement[]) => {
+      const jws = list.filter((x) => PRO_IDS.includes(x.productId) && x.jws).map((x) => x.jws as string);
+      if (!uid || !jws.length) return;
+      const key = uid + '|' + jws.join('|');
+      if (told.current === key) return;
+      const { error } = await supabase.functions.invoke('api/totetrack/pro', { body: { transactions: jws } });
+      if (error) return;
+      told.current = key;
+      await householdRefresh.current().catch(() => {});
+    },
+    [uid],
+  );
+
+  useEffect(() => {
+    if (uid && lastList.current.length) tell(lastList.current).catch(() => {});
+  }, [uid, tell]);
 
   const apply = useCallback((list: StoreEntitlement[]) => {
+    lastList.current = list;
+    tell(list).catch(() => {});
     const a = activeOf(list);
     answered.current = true;
     setActive(a);
     setChecked(true);
     AsyncStorage.setItem(CACHE_KEY, JSON.stringify(a)).catch(() => {});
     return a;
-  }, []);
+  }, [tell]);
 
   const refresh = useCallback(async () => {
     if (!ToteNative) return;
@@ -124,8 +158,9 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Pro>(() => {
     const isPro = !!active;
-    // One Pro subscription covers the household: people who joined it get unlimited totes and Snap to add.
-    const covered = isPro || household.role === 'member';
+    // One Pro subscription covers the household: people who joined it get unlimited totes and Snap to add,
+    // but only while the owner's Pro is active (the server checks it from the owner's Apple receipt).
+    const covered = isPro || (household.role === 'member' && household.ownerPro);
     return {
       isPro,
       householdPro: !isPro && covered,
@@ -159,9 +194,16 @@ export function ProProvider({ children }: { children: ReactNode }) {
         return !!apply(await ToteNative.storeRedeemCode());
       },
       canRedeem: !!ToteNative?.storeRedeemCode,
+      sync: async () => {
+        if (!ToteNative) return;
+        const list = await ToteNative.storeEntitlements();
+        apply(list);
+        told.current = '';
+        await tell(list);
+      },
       refresh,
     };
-  }, [active, checked, totes.length, snapsUsed, products, refresh, apply, household.role]);
+  }, [active, checked, totes.length, snapsUsed, products, refresh, apply, tell, household.role, household.ownerPro]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

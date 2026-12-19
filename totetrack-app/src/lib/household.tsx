@@ -11,13 +11,16 @@ import { supabase } from './supabase';
  * tools/setup_supabase.py (totetrack_household_*).
  */
 export type HouseholdMember = { id: string; email: string | null; owner: boolean; me: boolean };
-type Info = { space: string; role: 'solo' | 'owner' | 'member'; members: HouseholdMember[] };
+/** ownerPro: the owner's Pro is active as far as the server knows (older servers leave it out). */
+type Info = { space: string; role: 'solo' | 'owner' | 'member'; members: HouseholdMember[]; ownerPro?: boolean };
 
 type Household = {
   /** Whose cloud copy this phone syncs: the household owner's account, or your own. Undefined until known. */
   space: string | undefined;
   role: Info['role'];
   members: HouseholdMember[];
+  /** False when the owner's Pro has ended (or their phone hasn't told the server about it yet). */
+  ownerPro: boolean;
   /** True when more than one person shares these totes. */
   shared: boolean;
   /** False until the first answer from the cloud (the last known answer is used meanwhile). */
@@ -83,6 +86,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       space: uid ? (info?.space ?? (checked ? uid : undefined)) : undefined,
       role,
       members: info?.members ?? [],
+      ownerPro: info?.ownerPro !== false,
       shared: (info?.members.length ?? 0) > 1,
       checked,
       refresh,

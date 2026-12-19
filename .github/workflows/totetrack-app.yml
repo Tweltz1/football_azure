@@ -75,6 +75,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/apple-api"
           "$RUNNER_TEMP/apple-api/bin/pip" -q install 'PyJWT[crypto]'
           "$RUNNER_TEMP/apple-api/bin/python" tools/register_bundle_id.py
+          # Pro renewals/expiries/refunds go to the API (household sharing); never fails the build.
+          "$RUNNER_TEMP/apple-api/bin/python" tools/set_notify_url.py || echo "::warning::Could not set the App Store notifications address"
 
       - name: Set up cloud backup in Supabase
         env:

@@ -87,7 +87,10 @@ try {
     console.log(`${n}: shared totes ${own.totes}, items ${own.items}, inside photos ${own.photos}, packing list row ${own.lists}, last change ${own.secs_since_change == null ? 'never' : `${Math.round(own.secs_since_change / 3600)} h ago`}`);
     ok(own.owner_exists, `${n}: owner account exists`);
     ok(!own.owner_also_member, `${n}: owner isn't also a member of someone else's household`);
-    ok(hh.members.length <= 5, `${n}: within the 6-person limit`, `${hh.members.length + 1} people`);
+    // The limit became 4 people on 2026-12-19; bigger households from before keep their people (informational).
+    console.log(`${n}: ${hh.members.length + 1} people${hh.members.length > 3 ? ' (over the new 4-person limit; nobody new can join)' : ''}`);
+    const [pro] = await sql(`select public.totetrack_pro_active(${lit(hh.owner)}::uuid) as active`);
+    console.log(`${n}: owner's Pro known to the server: ${pro?.active ? 'yes' : 'no (members lose Pro features once they update, until the owner opens the updated app)'}`);
 
     for (const [j, m] of hh.members.entries()) {
       const who = `${n} member ${j + 1}`;
@@ -116,7 +119,7 @@ try {
 }
 
 // ---------- Part 2: throwaway test household, two-way sharing ----------
-console.log('\n== Test household: owner + 2 members, throwaway accounts ==');
+console.log('\n== Test household: owner + up to 3 members, Pro on and off, throwaway accounts ==');
 const admin = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 const tag = `tt-hh-${Date.now()}`;
 const made = [];
@@ -148,6 +151,11 @@ try {
   const before = tote('Member 1 before joining', ['Old stuff']);
   await push(m1.c, m1.id, before);
 
+  const { error: noPro } = await owner.c.rpc('totetrack_household_invite');
+  ok(!!noPro && /ToteTrack Pro/.test(noPro.message), 'without Pro the server makes no invite code', noPro?.message);
+  // Stands in for the owner's phone sending its Apple receipt to the API (tested in supabase/tests/totetrackPro.test.ts).
+  const proRow = { original_transaction_id: `${tag}-owner`, user_id: owner.id, product_id: 'com.tweltz1.totetrack.pro.yearly', expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), environment: 'Test' };
+  ok(!(await admin.from('totetrack_pro').insert(proRow)).error, "owner's Pro saved on the server");
   const { data: code } = await owner.c.rpc('totetrack_household_invite');
   ok(!!code, 'owner turns on sharing and gets an invite code');
   for (const [m, label] of [[m1, 'member 1'], [m2, 'member 2']]) {
@@ -157,7 +165,17 @@ try {
   const { data: info } = await owner.c.rpc('totetrack_household_info');
   ok(info?.role === 'owner' && info.members.length === 3, 'owner sees 3 people', info?.members?.length);
   const { data: i2 } = await m2.c.rpc('totetrack_household_info');
-  ok(i2?.role === 'member' && i2.members.length === 3, 'member 2 sees 3 people and is covered by Pro');
+  ok(i2?.role === 'member' && i2.members.length === 3 && i2.ownerPro === true, 'member 2 sees 3 people and is covered by Pro');
+  const m3 = await user('member3');
+  const m4 = await user('member4');
+  const { data: j3 } = await m3.c.rpc('totetrack_household_join_v2', { invite: code });
+  ok(j3?.ok === true, 'a third member joins (4 people)', j3?.error);
+  const { data: j4 } = await m4.c.rpc('totetrack_household_join_v2', { invite: code });
+  ok(j4?.ok === false && /full \(4 people\)/.test(j4.error), 'a fourth member is turned away: full at 4 people', j4?.error);
+  await owner.c.rpc('totetrack_household_leave', { member: m3.id });
+  const { data: j4b } = await m4.c.rpc('totetrack_household_join_v2', { invite: code });
+  ok(j4b?.ok === true, 'after the owner removes someone, a new person can join', j4b?.error);
+  await owner.c.rpc('totetrack_household_leave', { member: m4.id });
 
   // The app's first sync as a member pushes the member's own phone totes into the shared space.
   ok(!(await push(m1.c, owner.id, { ...before, updatedAt: before.updatedAt + 1 })).error, "member 1's earlier tote merges into the household");
@@ -197,6 +215,16 @@ try {
   const { data: m1l } = await m1.c.from('totetrack_lists').select('data').eq('user_id', owner.id).maybeSingle();
   ok(ol?.data?.[0]?.name === 'Beach trip' && m1l?.data?.[0]?.name === 'Beach trip', 'owner and member 1 see the packing list');
 
+  // The owner's Pro ends: members stay in (shared totes keep working) but lose Pro, and nobody new can join.
+  ok(!(await admin.from('totetrack_pro').update({ expires_at: new Date(Date.now() - 10 * 86400000).toISOString() }).eq('original_transaction_id', proRow.original_transaction_id)).error, "owner's Pro ends");
+  const { data: i3 } = await m2.c.rpc('totetrack_household_info');
+  ok(i3?.role === 'member' && i3.ownerPro === false, 'member 2 is still in the household but no longer covered by Pro', JSON.stringify({ role: i3?.role, ownerPro: i3?.ownerPro }));
+  ok(has(await pull(m2.c, owner.id), a.name), 'member 2 still sees the shared totes');
+  const { data: j5 } = await m3.c.rpc('totetrack_household_join_v2', { invite: code });
+  ok(j5?.ok === false && /Pro has ended/.test(j5.error), 'nobody new can join while the owner has no Pro', j5?.error);
+  const { error: noInvite } = await owner.c.rpc('totetrack_household_invite');
+  ok(!!noInvite, 'the owner can no longer make invite codes');
+
   const all = await pull(owner.c, owner.id);
   console.log(`Test household now has ${all.filter((r) => !r.deleted).length} totes, ${all.filter((r) => r.deleted).length} deletion marker(s)`);
 } catch (e) {
@@ -205,6 +233,8 @@ try {
   for (const id of made) {
     await admin.from('totetrack_household').delete().or(`member_id.eq.${id},owner_id.eq.${id}`);
     await admin.from('totetrack_invites').delete().eq('owner_id', id);
+    await admin.from('totetrack_pro').delete().eq('user_id', id);
+    await admin.from('totetrack_household_joins').delete().or(`member_id.eq.${id},owner_id.eq.${id}`);
     for (const t of ['totetrack_totes', 'totetrack_photos', 'totetrack_lists']) await admin.from(t).delete().eq('user_id', id);
     await admin.auth.admin.deleteUser(id).catch(() => {});
   }
