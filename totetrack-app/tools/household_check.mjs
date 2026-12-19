@@ -235,6 +235,23 @@ try {
   const { error: noInvite } = await owner.c.rpc('totetrack_household_invite');
   ok(!!noInvite, 'the owner can no longer make invite codes');
 
+  // After Pro ends, the owner picks the 5 totes that stay open, once (totetrack_keep_*).
+  const { data: k1 } = await owner.c.rpc('totetrack_keep_info');
+  ok(k1?.hadPro === true && k1.proActive === false && k1.keep === null && k1.canPick === true, 'owner without Pro may choose the open totes', JSON.stringify(k1));
+  const { error: tooMany } = await owner.c.rpc('totetrack_keep_choose', { ids: ['a', 'b', 'c', 'd', 'e', 'f'] });
+  ok(!!tooMany, 'choosing 6 totes is refused');
+  const { error: byMember } = await m2.c.rpc('totetrack_keep_choose', { ids: ['a'] });
+  ok(!!byMember, 'a member cannot choose');
+  const { data: k2, error: kErr } = await owner.c.rpc('totetrack_keep_choose', { ids: [a.id, b.id] });
+  ok(!kErr && Array.isArray(k2?.keep) && k2.keep.length === 2 && k2.canPick === false, 'owner chooses 2 open totes', kErr?.message);
+  const { error: again } = await owner.c.rpc('totetrack_keep_choose', { ids: [c.id] });
+  ok(!!again && /already chosen/.test(again.message), 'the choice cannot be changed', again?.message);
+  const { data: km } = await m2.c.rpc('totetrack_keep_info');
+  ok(Array.isArray(km?.keep) && km.keep.length === 2, "member 2 sees the owner's choice");
+  await admin.from('totetrack_pro').update({ expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }).eq('original_transaction_id', proRow.original_transaction_id);
+  const { data: k3 } = await owner.c.rpc('totetrack_keep_info');
+  ok(k3?.proActive === true && k3.keep === null && k3.canPick === false, 'buying Pro again clears the old choice', JSON.stringify(k3));
+
   const all = await pull(owner.c, owner.id);
   console.log(`Test household now has ${all.filter((r) => !r.deleted).length} totes, ${all.filter((r) => r.deleted).length} deletion marker(s)`);
 } catch (e) {
@@ -244,6 +261,7 @@ try {
     await admin.from('totetrack_household').delete().or(`member_id.eq.${id},owner_id.eq.${id}`);
     await admin.from('totetrack_invites').delete().eq('owner_id', id);
     await admin.from('totetrack_pro').delete().eq('user_id', id);
+    await admin.from('totetrack_keep').delete().eq('user_id', id);
     await admin.from('totetrack_household_joins').delete().or(`member_id.eq.${id},owner_id.eq.${id}`);
     for (const t of ['totetrack_totes', 'totetrack_photos', 'totetrack_lists']) await admin.from(t).delete().eq('user_id', id);
     await admin.auth.admin.deleteUser(id).catch(() => {});
