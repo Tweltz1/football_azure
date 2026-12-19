@@ -226,6 +226,16 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.totetrack_pro_active(uuid) from public, anon, authenticated;
 
+-- Households set up before the server knew about Pro (2026-12-19) keep working until their owner's phone
+-- reports Pro for the first time (the updated app does it on open); from then on the real end date counts.
+create or replace function public.totetrack_household_covered(person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.totetrack_pro_active(person)
+    or (not exists (select 1 from public.totetrack_pro p where p.user_id = person)
+        and exists (select 1 from public.totetrack_household h where h.owner_id = person and h.joined_at < '2026-12-19 18:00:00+00'));
+$$;
+revoke all on function public.totetrack_household_covered(uuid) from public, anon, authenticated;
+
 create or replace function public.totetrack_household_info() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -242,7 +252,7 @@ begin
     'space', own,
     'role', case when own = uid then 'owner' else 'member' end,
     -- Members are covered by the owner's Pro only while it is active.
-    'ownerPro', public.totetrack_pro_active(own),
+    'ownerPro', public.totetrack_household_covered(own),
     'members', (
       select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'owner', u.id = own, 'me', u.id = uid) order by u.id <> own, u.email), '[]'::jsonb)
       from auth.users u
@@ -262,7 +272,7 @@ begin
   if exists (select 1 from public.totetrack_household where member_id = uid) then
     raise exception 'You are in someone else''s household. Leave it first to start your own.';
   end if;
-  if not public.totetrack_pro_active(uid) then
+  if not public.totetrack_household_covered(uid) then
     raise exception 'Sharing totes is part of ToteTrack Pro. If you have Pro, update ToteTrack, open it once and try again.';
   end if;
   delete from public.totetrack_invites where owner_id = uid or expires_at < now();
@@ -331,7 +341,7 @@ begin
   if exists (select 1 from public.totetrack_household where owner_id = uid) then
     return jsonb_build_object('ok', false, 'error', 'People already share your totes. Remove them first to join another household.');
   end if;
-  if not public.totetrack_pro_active(own) then
+  if not public.totetrack_household_covered(own) then
     return jsonb_build_object('ok', false, 'error', 'That household''s ToteTrack Pro has ended, so nobody new can join. Ask them to renew Pro.');
   end if;
   -- The owner plus 3 others (Tyler, 2026-12-19; it was 6). Bigger households from before keep their people.

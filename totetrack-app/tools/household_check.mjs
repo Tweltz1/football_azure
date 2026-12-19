@@ -99,7 +99,8 @@ try {
     ok(!own.owner_also_member, `${n}: owner isn't also a member of someone else's household`);
     // The limit became 4 people on 2026-12-19; bigger households from before keep their people (informational).
     console.log(`${n}: ${hh.members.length + 1} people${hh.members.length > 3 ? ' (over the new 4-person limit; nobody new can join)' : ''}`);
-    const [pro] = await sql(`select public.totetrack_pro_active(${lit(hh.owner)}::uuid) as active`);
+    const [pro] = await sql(`select public.totetrack_pro_active(${lit(hh.owner)}::uuid) as active, public.totetrack_household_covered(${lit(hh.owner)}::uuid) as covered`);
+    ok(pro?.covered === true || pro?.active === true, `${n}: members still covered by Pro after the update (existing household kept working)`);
     console.log(`${n}: owner's Pro known to the server: ${pro?.active ? 'yes' : 'no (members lose Pro features once they update, until the owner opens the updated app)'}`);
 
     for (const [j, m] of hh.members.entries()) {
