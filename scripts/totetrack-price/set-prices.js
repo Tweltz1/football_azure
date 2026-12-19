@@ -35,8 +35,8 @@ async function all(path) {
   return out;
 }
 const one = (type, id) => ({ data: { type, id } });
-// An approved subscription can't get a new initial price, only a change from a future date: tomorrow (UTC).
-const START = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+// An approved subscription can't get a new initial price, only a change from a date at least 2 days out (UTC).
+const START = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 
 /** The US price in effect now (latest start date not in the future) and any scheduled ones. */
 async function usPrice(subId) {
