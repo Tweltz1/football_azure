@@ -6,7 +6,7 @@ name: ToteTrack household check
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/project-thread-7c6fgg']
+    branches: ['claude/project-thread-7c6fgg', 'claude/project-thread-awih2w-totetrack']
     paths:
       - 'totetrack-app/tools/household_check.mjs'
       - '.github/workflows/totetrack-household-check.yml'

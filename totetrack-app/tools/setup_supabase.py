@@ -150,6 +150,13 @@ begin
     execute 'delete from public.totetrack_household where member_id = $1 or owner_id = $1' using uid;
     execute 'delete from public.totetrack_invites where owner_id = $1' using uid;
   end if;
+  if to_regclass('public.totetrack_pro') is not null then
+    execute 'delete from public.totetrack_pro where user_id = $1' using uid;
+    execute 'delete from public.totetrack_household_joins where owner_id = $1 or member_id = $1' using uid;
+  end if;
+  if to_regclass('public.totetrack_keep') is not null then
+    execute 'delete from public.totetrack_keep where user_id = $1' using uid;
+  end if;
   if to_regclass('public.totetrack_photos') is not null then
     execute 'delete from public.totetrack_photos where user_id = $1' using uid;
   end if;
@@ -184,9 +191,51 @@ grant execute on function public.totetrack_delete_account() to authenticated;
 call("POST", "/database/query", {"query": ACCOUNT_SQL})
 print("totetrack_delete_account function: ready")
 
-# Household sharing (Pro): the owner makes a 6-letter invite code, family members join with it, and their
+# Household sharing (Pro): the owner makes a 6-letter invite code, up to 3 family members join with it, and their
 # phones then sync the owner's totes. Members can leave; the owner can remove anyone.
 HOUSEHOLD_SQL = """
+-- ToteTrack Pro as the server knows it: the phone sends its Apple-signed subscription to the API
+-- (supabase/functions/_shared/totetrackPro.ts on the Hood League branch), and App Store notices move the end date.
+-- One Apple subscription belongs to one ToteTrack account. Only the API (service role) reads or writes it.
+create table if not exists public.totetrack_pro (
+  original_transaction_id text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  product_id text not null,
+  expires_at timestamptz not null,
+  environment text not null default 'Production',
+  updated_at timestamptz not null default now()
+);
+create index if not exists totetrack_pro_user on public.totetrack_pro (user_id);
+alter table public.totetrack_pro enable row level security;
+revoke all on public.totetrack_pro from anon, authenticated;
+
+-- Everyone who has joined each household, kept 60 days, so an owner can't keep swapping new people in.
+create table if not exists public.totetrack_household_joins (
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  member_id uuid not null references auth.users (id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists totetrack_household_joins_owner on public.totetrack_household_joins (owner_id, at desc);
+alter table public.totetrack_household_joins enable row level security;
+revoke all on public.totetrack_household_joins from anon, authenticated;
+
+-- True while this person's ToteTrack Pro is active. 3 days of grace covers a renewal Apple hasn't told us about yet.
+create or replace function public.totetrack_pro_active(person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.totetrack_pro p where p.user_id = person and p.expires_at > now() - interval '3 days');
+$$;
+revoke all on function public.totetrack_pro_active(uuid) from public, anon, authenticated;
+
+-- Households set up before the server knew about Pro (2026-12-19) keep working until their owner's phone
+-- reports Pro for the first time (the updated app does it on open); from then on the real end date counts.
+create or replace function public.totetrack_household_covered(person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.totetrack_pro_active(person)
+    or (not exists (select 1 from public.totetrack_pro p where p.user_id = person)
+        and exists (select 1 from public.totetrack_household h where h.owner_id = person and h.joined_at < '2026-12-19 18:00:00+00'));
+$$;
+revoke all on function public.totetrack_household_covered(uuid) from public, anon, authenticated;
+
 create or replace function public.totetrack_household_info() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -202,6 +251,8 @@ begin
   return jsonb_build_object(
     'space', own,
     'role', case when own = uid then 'owner' else 'member' end,
+    -- Members are covered by the owner's Pro only while it is active.
+    'ownerPro', public.totetrack_household_covered(own),
     'members', (
       select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'owner', u.id = own, 'me', u.id = uid) order by u.id <> own, u.email), '[]'::jsonb)
       from auth.users u
@@ -220,6 +271,9 @@ begin
   if uid is null then raise exception 'Not signed in'; end if;
   if exists (select 1 from public.totetrack_household where member_id = uid) then
     raise exception 'You are in someone else''s household. Leave it first to start your own.';
+  end if;
+  if not public.totetrack_household_covered(uid) then
+    raise exception 'Sharing totes is part of ToteTrack Pro. If you have Pro, update ToteTrack, open it once and try again.';
   end if;
   delete from public.totetrack_invites where owner_id = uid or expires_at < now();
   -- No 0/O or 1/I, so a code read aloud is typed right.
@@ -245,8 +299,8 @@ begin
   if exists (select 1 from public.totetrack_household where owner_id = uid) then
     raise exception 'People already share your totes. Remove them first to join another household.';
   end if;
-  if (select count(*) from public.totetrack_household where owner_id = own) >= 5 then
-    raise exception 'That household is full (6 people).';
+  if (select count(*) from public.totetrack_household where owner_id = own) >= 3 then
+    raise exception 'That household is full (4 people).';
   end if;
   insert into public.totetrack_household (member_id, owner_id) values (uid, own)
     on conflict (member_id) do update set owner_id = excluded.owner_id, joined_at = now();
@@ -287,11 +341,22 @@ begin
   if exists (select 1 from public.totetrack_household where owner_id = uid) then
     return jsonb_build_object('ok', false, 'error', 'People already share your totes. Remove them first to join another household.');
   end if;
-  if (select count(*) from public.totetrack_household where owner_id = own) >= 5 then
-    return jsonb_build_object('ok', false, 'error', 'That household is full (6 people).');
+  if not public.totetrack_household_covered(own) then
+    return jsonb_build_object('ok', false, 'error', 'That household''s ToteTrack Pro has ended, so nobody new can join. Ask them to renew Pro.');
+  end if;
+  -- The owner plus 3 others (Tyler, 2026-12-19; it was 6). Bigger households from before keep their people.
+  if (select count(*) from public.totetrack_household where owner_id = own) >= 3 then
+    return jsonb_build_object('ok', false, 'error', 'That household is full (4 people).');
+  end if;
+  -- At most 6 different people may join one household in 30 days (someone rejoining doesn't count again).
+  if not exists (select 1 from public.totetrack_household_joins where owner_id = own and member_id = uid and at > now() - interval '30 days')
+     and (select count(distinct member_id) from public.totetrack_household_joins where owner_id = own and at > now() - interval '30 days') >= 6 then
+    return jsonb_build_object('ok', false, 'error', 'That household has added a lot of new people this month. Try again in a few weeks.');
   end if;
   insert into public.totetrack_household (member_id, owner_id) values (uid, own)
     on conflict (member_id) do update set owner_id = excluded.owner_id, joined_at = now();
+  insert into public.totetrack_household_joins (owner_id, member_id) values (own, uid);
+  delete from public.totetrack_household_joins where at < now() - interval '60 days';
   return jsonb_build_object('ok', true, 'info', public.totetrack_household_info());
 end;
 $$;
@@ -326,3 +391,71 @@ grant execute on function public.totetrack_household_leave(uuid) to authenticate
 """
 call("POST", "/database/query", {"query": HOUSEHOLD_SQL})
 print("household sharing functions: ready")
+
+# After Pro ends (Tyler, 2026-12-19): over the free limit, 5 totes stay fully usable and the rest show only their
+# name. The account owner picks those 5 once; the pick can't be changed until Pro is bought again (a pick made
+# before the latest Pro ended no longer counts). The app does the hiding; this only stores the pick and says
+# whether the account ever had Pro (accounts that never had Pro aren't locked: they keep their older free totes).
+KEEP_SQL = """
+create table if not exists public.totetrack_keep (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  tote_ids text[] not null,
+  chosen_at timestamptz not null default now()
+);
+alter table public.totetrack_keep enable row level security;
+revoke all on public.totetrack_keep from anon, authenticated;
+
+create or replace function public.totetrack_keep_info() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  own uuid;
+  last_end timestamptz;
+  pick public.totetrack_keep;
+  active boolean;
+begin
+  if uid is null then raise exception 'Not signed in'; end if;
+  select owner_id into own from public.totetrack_household where member_id = uid;
+  own := coalesce(own, uid);
+  select max(expires_at) into last_end from public.totetrack_pro where user_id = own;
+  active := public.totetrack_pro_active(own);
+  select * into pick from public.totetrack_keep where user_id = own and chosen_at > coalesce(last_end, '-infinity'::timestamptz);
+  return jsonb_build_object(
+    'hadPro', last_end is not null,
+    'proActive', active,
+    'keep', case when pick.user_id is null then null else to_jsonb(pick.tote_ids) end,
+    'canPick', own = uid and last_end is not null and not active and pick.user_id is null
+  );
+end;
+$$;
+
+create or replace function public.totetrack_keep_choose(ids text[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  info jsonb;
+begin
+  if uid is null then raise exception 'Not signed in'; end if;
+  if exists (select 1 from public.totetrack_household where member_id = uid) then
+    raise exception 'The household owner chooses which totes stay open.';
+  end if;
+  info := public.totetrack_keep_info();
+  if not (info->>'canPick')::boolean then
+    raise exception 'Your 5 totes are already chosen. Get ToteTrack Pro again to open every tote.';
+  end if;
+  if coalesce(array_length(ids, 1), 0) = 0 or array_length(ids, 1) > 5 or (select count(distinct x) from unnest(ids) x) <> array_length(ids, 1) then
+    raise exception 'Choose up to 5 different totes.';
+  end if;
+  insert into public.totetrack_keep (user_id, tote_ids, chosen_at) values (uid, ids, now())
+    on conflict (user_id) do update set tote_ids = excluded.tote_ids, chosen_at = now();
+  return public.totetrack_keep_info();
+end;
+$$;
+
+revoke all on function public.totetrack_keep_info() from public, anon;
+revoke all on function public.totetrack_keep_choose(text[]) from public, anon;
+grant execute on function public.totetrack_keep_info() to authenticated;
+grant execute on function public.totetrack_keep_choose(text[]) to authenticated;
+"""
+call("POST", "/database/query", {"query": KEEP_SQL})
+print("kept totes functions: ready")

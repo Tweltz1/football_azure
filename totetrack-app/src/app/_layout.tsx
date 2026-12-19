@@ -77,6 +77,7 @@ export default function RootLayout() {
         <Stack.Screen name="moving" options={{ title: 'Moving' }} />
         <Stack.Screen name="tote/snap" options={{ presentation: 'modal', title: 'Snap to add' }} />
         <Stack.Screen name="pro" options={{ presentation: 'modal', title: 'ToteTrack Pro' }} />
+        <Stack.Screen name="keep" options={{ presentation: 'modal', title: 'Choose your open totes' }} />
         <Stack.Screen name="join" options={{ headerShown: false }} />
         <Stack.Screen name="totetrack/join" options={{ headerShown: false }} />
       </Stack>

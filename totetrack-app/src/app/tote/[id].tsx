@@ -4,6 +4,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { InsidePhotos } from '../../components/InsidePhotos';
+import { LockedTote } from '../../components/LockedTote';
+import { usePro } from '../../lib/pro';
 import { QRCodeView } from '../../components/QRCodeView';
 import { SwipeRow } from '../../components/SwipeRow';
 import { Button, Card, EmptyState, IconButton, SectionTitle, tap, ToteBadge } from '../../components/ui';
@@ -23,6 +25,7 @@ export default function ToteDetail() {
   const store = useTotes();
   const tote = store.getTote(id);
   const lists = useLists();
+  const pro = usePro();
   const [draft, setDraft] = useState('');
 
   if (!store.ready) return null;
@@ -40,6 +43,8 @@ export default function ToteDetail() {
       </>
     );
   }
+
+  if (pro.isLocked(tote.id)) return <LockedTote tote={tote} />;
 
   const add = () => {
     if (!draft.trim()) return;

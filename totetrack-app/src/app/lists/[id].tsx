@@ -5,6 +5,7 @@ import { ActionSheetIOS, Alert, Pressable, ScrollView, StyleSheet, Text, TextInp
 import { Card, EmptyState, IconButton, SectionTitle, tap, ToteBadge } from '../../components/ui';
 import { ListEntry, useLists } from '../../lib/lists';
 import { useTotes } from '../../lib/store';
+import { usePro } from '../../lib/pro';
 import { radius, useTheme } from '../../lib/theme';
 
 export default function ListDetail() {
@@ -12,6 +13,7 @@ export default function ListDetail() {
   const t = useTheme();
   const lists = useLists();
   const { totes, getTote } = useTotes();
+  const pro = usePro();
   const list = lists.getList(id);
   const [query, setQuery] = useState('');
 
@@ -21,12 +23,13 @@ export default function ListDetail() {
     const have = new Set(list.entries.map((e) => e.itemId));
     const out: { toteId: string; toteName: string; itemId: string; name: string }[] = [];
     for (const tote of totes) {
+      if (pro.isLocked(tote.id)) continue;
       for (const item of tote.items) {
         if (!have.has(item.id) && item.name.toLowerCase().includes(q)) out.push({ toteId: tote.id, toteName: tote.name, itemId: item.id, name: item.name });
       }
     }
     return out.slice(0, 12);
-  }, [query, totes, list]);
+  }, [query, totes, list, pro]);
 
   if (!list) return <EmptyState icon="bag-outline" title="List not found" body="It may have been deleted." />;
 

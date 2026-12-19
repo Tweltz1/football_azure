@@ -12,6 +12,7 @@ import { buildLabelHtml, LabelLayout, LabelLayoutId, LabelOptions, LabelSpec, co
 import { File } from 'expo-file-system';
 import { E2E, e2eDir, keepForTest } from '../lib/e2e';
 import { useTotes } from '../lib/store';
+import { usePro } from '../lib/pro';
 import { radius, TOTE_COLORS, useTheme } from '../lib/theme';
 
 /** Closing the print sheet without printing isn't a failure (expo-print rejects with this). */
@@ -22,6 +23,7 @@ export default function PrintLabels() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { totes, ready } = useTotes();
+  const pro = usePro();
 
   const initial = params.ids ? params.ids.split(',') : [];
   const [selected, setSelected] = useState<Set<string>>(new Set(initial));
@@ -45,7 +47,8 @@ export default function PrintLabels() {
 
   const layout = LAYOUTS.find((l) => l.id === layoutId)!;
   const perSheet = layout.cols * layout.rows;
-  const chosen = totes.filter((x) => selected.has(x.id));
+  // Locked totes (Pro ended) print their name and QR code, without the list of what's inside.
+  const chosen = totes.filter((x) => selected.has(x.id)).map((x) => (pro.isLocked(x.id) ? { ...x, items: [] } : x));
   const labelCount = chosen.length + blanks;
   const sheets = Math.ceil((labelCount + skip) / perSheet) || 0;
 

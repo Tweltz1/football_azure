@@ -40,7 +40,7 @@ export type DetectedObject = {
 /** A ToteTrack Pro product as the App Store has it (price already in the person's currency). */
 export type StoreProduct = { id: string; price: string; priceValue: number; title: string; period?: string; trial?: string };
 /** An active subscription. expires: ms since 1970, 0 when it never expires. */
-export type StoreEntitlement = { productId: string; expires: number };
+export type StoreEntitlement = { productId: string; expires: number; /** Apple's signed transaction (newer builds). */ jws?: string };
 export type SpotlightTote = { id: string; title: string; description: string; keywords: string[] };
 export type ScheduledReminder = { id: string; title: string; body: string; at: number; toteId?: string };
 

@@ -5,12 +5,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, EmptyState, SectionTitle, tap, ToteBadge } from '../components/ui';
 import { EXPIRY_WINDOW_DAYS, expiryLabel, reminderCount, reminders, SEASON_WINDOW_DAYS, timeSince } from '../lib/extras';
 import { useTotes } from '../lib/store';
+import { usePro } from '../lib/pro';
 import { useTheme } from '../lib/theme';
 
 export default function RemindersScreen() {
   const t = useTheme();
   const { totes, updateItem } = useTotes();
-  const r = useMemo(() => reminders(totes), [totes]);
+  const pro = usePro();
+  const r = useMemo(() => reminders(totes.filter((x) => !pro.isLocked(x.id))), [totes, pro]);
 
   return (
     <>
