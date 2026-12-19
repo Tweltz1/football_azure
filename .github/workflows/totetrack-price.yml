@@ -1,0 +1,23 @@
+# One-off: ToteTrack Pro new-subscriber prices ($2.99/month, $19.99/year). Runs on push to this branch only.
+name: ToteTrack Pro prices
+on:
+  push:
+    branches: ['claude/project-thread-awih2w-price']
+    paths: ['scripts/totetrack-price/**', '.github/workflows/totetrack-price.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set prices
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: node scripts/totetrack-price/set-prices.js
