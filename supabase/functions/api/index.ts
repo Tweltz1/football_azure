@@ -19,6 +19,7 @@ import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
+import { totetrackProRoute, type TotetrackProDeps } from '../_shared/totetrackPro.ts';
 import { applePushSender, liveActivitySender } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
 import { confirmBySms, createSmsSender, runCron, shopRoute, stopReminders, stripeWebhook, type ShopDeps } from '../_shared/shop.ts';
@@ -499,6 +500,31 @@ const appData = (ctx: Ctx): AppDataDeps => ({
   },
 });
 
+// ToteTrack Pro as the server knows it (supabase/functions/_shared/totetrackPro.ts). The table is made by
+// totetrack-app/tools/setup_supabase.py on the ToteTrack branch.
+const totetrackPro: TotetrackProDeps = {
+  verify: (jws) => verifyAppleJws(jws),
+  save: async (p) => {
+    const { data: prev, error } = await db.from('totetrack_pro').select('user_id').eq('original_transaction_id', p.originalTransactionId).maybeSingle();
+    if (error) throw error;
+    if (prev && (prev as { user_id: string }).user_id !== p.userId) return 'taken';
+    await must(db.from('totetrack_pro').upsert({
+      original_transaction_id: p.originalTransactionId, user_id: p.userId, product_id: p.productId,
+      expires_at: p.expiresAt, environment: p.environment, updated_at: p.updatedAt,
+    }));
+    return 'ok';
+  },
+  update: async (original, expiresAt, updatedAt) => {
+    await must(db.from('totetrack_pro').update({ expires_at: expiresAt, updated_at: updatedAt }).eq('original_transaction_id', original));
+  },
+  until: async (userId) => {
+    const { data, error } = await db.from('totetrack_pro').select('expires_at').eq('user_id', userId).order('expires_at', { ascending: false }).limit(1);
+    if (error) throw error;
+    return (data?.[0] as { expires_at: string } | undefined)?.expires_at ?? null;
+  },
+  now: () => new Date(),
+};
+
 async function storkRoute(userId: string | null, method: string, parts: string[], body: unknown): Promise<Res | null> {
   if (parts[0] !== 'stork') return null;
   if (!userId) return { status: 401, body: 'Sign in first.' };
@@ -752,6 +778,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const oldDelete = req.method === 'DELETE' && parts.length === 2 && (parts[0] === 'junk' || parts[0] === 'stork') && parts[1] === 'account';
     const result = (await appDataRoute(ctx.userId, appData(ctx), req.method, oldDelete ? ['me', 'account'] : parts))
       ?? (await storkRoute(ctx.userId, req.method, parts, body))
+      ?? (await totetrackProRoute(ctx.userId, totetrackPro, req.method, parts, body))
       ?? (await shopRoute(ctx, shop, req.method, parts, body))
       ?? (await dndRoute(ctx, dnd, req.method, parts, body))
       ?? (await feedbackRoute(ctx, feedback, req.method, parts, body))
