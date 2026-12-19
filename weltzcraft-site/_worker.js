@@ -2575,7 +2575,7 @@ function rateLimited(request, url) {
 // POST /api/notify-me {app, email, website (hidden, bots fill it)} -> one row in weltzcraft_site_requests
 // (site = app, kind = 'notify', data.email). The App Store versions workflow emails everyone on the list once when
 // the app's first version goes live (scripts/notify-launch/send.mjs) and marks the row 'sent'.
-const NOTIFY_APPS = new Set(['hoodprotocol']);
+const NOTIFY_APPS = new Set(['hoodprotocol', 'games', 'hoodleague']);
 async function notifyMe(request, env) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   const origin = request.headers.get('Origin');

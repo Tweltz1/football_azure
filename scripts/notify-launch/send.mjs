@@ -9,7 +9,7 @@ if (!token || !ref) { console.log('No Supabase secrets; skipping launch emails.'
 
 const live = JSON.parse(readFileSync('weltzcraft-site/app-store-versions.json', 'utf8')).apps;
 const meta = JSON.parse(readFileSync('weltzcraft-site/app-versions.json', 'utf8')).apps;
-const PAGES = { hoodprotocol: 'https://weltzcraft.com/hoodprotocol/' };
+const PAGES = { hoodprotocol: 'https://weltzcraft.com/hoodprotocol/', games: 'https://weltzcraft.com/games/', hoodleague: 'https://weltzcraft.com/apps/hood-league' };
 
 async function sql(query) {
   const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
