@@ -27,7 +27,7 @@
       }
       if (p.state === "trial_ended") return `<div class="plan-banner ended"><span><b>Your free trial has ended.</b> Choose a plan to open your shop again.</span>${go}</div>`;
       if (p.state === "canceled") return `<div class="plan-banner ended"><span><b>Your plan has ended.</b> Choose a plan to send updates again.</span>${go}</div>`;
-      // Paid plans include 1,000 (Starter) or 3,000 (Pro) texts a month. Warn from 80%; past the limit updates go by email.
+      // Paid plans include 1,000 (Starter) or 3,000 (Pro) texts a month. Warn from 80%; past the limit texts stop until the 1st.
       if (p.state === "active" && p.textLimit && p.textsUsed >= p.textLimit * 0.8) {
         const out = p.textsUsed >= p.textLimit;
         const upgrade = p.plan === "starter" ? " Pro includes 3,000 a month." : "";
