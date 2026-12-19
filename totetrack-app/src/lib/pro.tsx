@@ -22,7 +22,7 @@ export const PRO_PRODUCTS = {
 const PRO_IDS: string[] = Object.values(PRO_PRODUCTS);
 
 /** Shown before the App Store answers (and in builds without StoreKit). */
-export const FALLBACK_PRICES = { monthly: '$1.99', yearly: '$14.99' };
+export const FALLBACK_PRICES = { monthly: '$1.99', yearly: '$19.99' };
 
 export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 export const PRIVACY_URL = 'https://weltzcraft.com/totetrack/privacy';
