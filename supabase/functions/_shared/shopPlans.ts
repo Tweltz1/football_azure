@@ -54,7 +54,8 @@ export function access(p: PlanState | undefined | null, now: Date, trial: TrialS
   const base = { trialEndsAt: ends, daysLeft };
   if (!p || p.plan === null) return { ...base, state: 'free', canWork: true, textLimit: null, period: month, carLimit: null };
   if (p.plan !== 'trial' && PAID_OK.includes(p.status)) {
-    return { ...base, state: p.status === 'past_due' ? 'past_due' : 'active', canWork: true, textLimit: null, period: month, carLimit: null };
+    // The monthly texts the plan includes (Starter 1,000, Pro 3,000), counted by calendar month (UTC).
+    return { ...base, state: p.status === 'past_due' ? 'past_due' : 'active', canWork: true, textLimit: PLANS[p.plan]?.texts ?? null, period: month, carLimit: null };
   }
   if (ends && Date.parse(ends) > now.getTime()) {
     return { ...base, state: 'trial', canWork: true, textLimit: trial.trialTexts, period: 'trial', carLimit: trial.trialCars };

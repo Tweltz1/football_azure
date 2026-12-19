@@ -500,6 +500,13 @@ async function saveJob(store: ShopStore, job: Job, readAt: string, sent = false)
 export const EMAIL_CAP = { trial: 75, paid: 500 } as const;
 const emailCap = (shop: Shop) => (shop.plan?.plan === 'trial' ? EMAIL_CAP.trial : EMAIL_CAP.paid);
 
+/** Why a text wasn't sent when the shop's texts for the trial or for this month are used up. */
+export function textsUsedUpMessage(shop: Shop, acc: Access): string {
+  if (acc.state === 'trial') return `The free trial includes ${acc.textLimit} texts and they're used up. Choose a plan on the Plan tab to keep texting.`;
+  return `Your shop has used all ${acc.textLimit?.toLocaleString('en-US')} texts included this month, so this text was not sent. Texting starts again on the 1st; customers set to email still get updates.`
+    + (shop.plan?.plan === 'pro' ? '' : ' Switch to Pro on the Plan tab for 3,000 texts a month.');
+}
+
 async function notifyCustomer(deps: ShopDeps, shop: Shop, job: Job, body: string, now: string, acc?: Access): Promise<Message[]> {
   const c = job.data.customer, preference = c.preference ?? 'sms';
   const channels: Channel[] = preference === 'both' ? ['sms', 'email'] : [preference];
@@ -515,7 +522,7 @@ async function notifyCustomer(deps: ShopDeps, shop: Shop, job: Job, body: string
     else if (channel === 'sms') {
       const counted = !acc || !deps.store.useTexts || await deps.store.useTexts(shop.id, 1, acc.period, acc.textLimit);
       result = counted ? await deps.sms.send(c.phone, text)
-        : { delivery: 'not_sent', note: acc!.canWork ? `The free trial includes ${acc!.textLimit} texts and they're used up. Choose a plan on the Plan tab to keep texting.` : lockedMessage(acc!) };
+        : { delivery: 'not_sent', note: acc!.canWork ? textsUsedUpMessage(shop, acc!) : lockedMessage(acc!) };
     }
     else if (deps.email && c.email && deps.store.useEmails && !await deps.store.useEmails(shop.id, now.slice(0, 10), emailCap(shop)))
       result = { delivery: 'not_sent', note: `Your shop has sent its ${emailCap(shop)} customer emails for today. Email sending starts again tomorrow (UTC). Texts still work.` };
