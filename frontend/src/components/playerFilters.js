@@ -18,10 +18,10 @@ export function byTeam(players, team, sort) {
 }
 
 export function TeamFilters({ teams, team, setTeam, sort, setSort }) {
-  // In the iPhone app: a row of team buttons you swipe sideways (tap one, tap again to clear), plus the sort.
+  // In the iPhone app: every team button in view at once (wrapping rows, no sideways swiping); tap one, tap again to clear.
   if (inPlayoffApp()) {
     return (
-      <div className="pa-chips" role="group" aria-label="NFL team">
+      <div className="pa-chips pa-chips-wrap" role="group" aria-label="NFL team">
         <button type="button" className={!team ? 'is-on' : ''} onClick={() => setTeam('')}>All teams</button>
         {teams.map((t) => <button key={t} type="button" className={team === t ? 'is-on' : ''} onClick={() => setTeam(team === t ? '' : t)}><TeamMark team={t} size={10} />{t}</button>)}
         <button type="button" className={sort === 'team' ? 'is-on' : ''} onClick={() => setSort(sort === 'team' ? 'best' : 'team')}>Sort by team</button>
