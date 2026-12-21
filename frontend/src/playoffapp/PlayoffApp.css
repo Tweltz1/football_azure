@@ -399,6 +399,7 @@ html .pa-welcome .email-signin-switch button { color: var(--pa-yellow-text) !imp
 .pa-chips button { flex: none; width: auto !important; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 9px; border: none; box-shadow: none; background: var(--pa-card-strong); color: var(--pa-muted); font-size: 0.85rem; font-weight: 600; }
 .pa-chips button.is-on { background: var(--pa-text) !important; color: var(--pa-bg) !important; }
 .pa-chips .team-mark-badge { border-radius: 2px; }
+.pa-chips.pa-chips-wrap { flex-wrap: wrap; overflow-x: visible; margin: 8px 0; padding: 0; }
 
 /* Position colors: solid tags with white text, and the draft board filled in like the real sticker board */
 .pa-app .playoff-pos, .pa-app .slot-badge { color: #fff; }
