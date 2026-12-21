@@ -2029,7 +2029,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   if (action === 'mock' && method === 'GET') {
     const found = await deps.store.get(id);
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
-    let field = found.league.settings.playoffTeams;
+    // A field only part filled in (say, one team picked so far) would leave a mock with just those teams' players.
+    const set = found.league.settings.playoffTeams;
+    let field = set.length >= 14 ? set : [];
     let source: 'league' | 'projected' | 'all' = 'league';
     if (!field.length) {
       const race = deps.nflRace ? await deps.nflRace(found.league.season).catch(() => null) : null;
@@ -2039,7 +2041,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const teams = new Set(field.map((t) => t.team));
     const players = playoffRanks(poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team)))
       .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
-    return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
+    return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players, ...(set.length && set.length < 14 ? { partial: set.length } : {}) });
   }
 
   // Organizer: recent saved copies of the league, to roll back to after a mistake or a crash mid-draft.

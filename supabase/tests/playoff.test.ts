@@ -595,12 +595,15 @@ test('NFL race route, auto playoff teams once clinched, and the mock draft pool'
   l = (await w.call('boss', 'GET', 'playoff/league123'))!.body as PlayoffLeague;
   assert.equal(l.settings.playoffTeams.length, 14);
   assert.deepEqual(l.settings.playoffTeams.find((t) => t.team === 'LAR'), { team: 'LAR', seed: 7, conf: 'NFC' });
+  assert.equal(((await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string }).source, 'league');
   // An organizer's own pick sticks.
   await w.call('boss', 'POST', 'playoff/league123/settings', { playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }] });
   l = (await w.call('boss', 'GET', 'playoff/league123'))!.body as PlayoffLeague;
   assert.equal(l.settings.playoffTeams.length, 1);
-  const m2 = (await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string };
-  assert.equal(m2.source, 'league');
+  // A field only part filled in doesn't shrink the mock to those teams' players.
+  const m2 = (await w.call('pat', 'GET', 'playoff/league123/mock'))!.body as { source: string; partial?: number; players: { team: string }[] };
+  assert.equal(m2.source, 'projected');
+  assert.equal(m2.partial, 1);
 });
 
 test('mock draft still works when NFL standings are down; the race says why', async () => {
