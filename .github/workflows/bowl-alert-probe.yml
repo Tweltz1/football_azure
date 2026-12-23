@@ -29,6 +29,6 @@ jobs:
           echo "== columns of league_push_tokens"; q "select column_name from information_schema.columns where table_name='league_push_tokens'"
           echo "== function warnings today"
           L() { curl -sS -m 60 -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/analytics/endpoints/logs" --data-urlencode "sql=$1" --data-urlencode "iso_timestamp_start=2026-12-22T14:00:00Z" --data-urlencode "iso_timestamp_end=2026-12-23T00:30:00Z"; echo; }
-          L "select timestamp, event_message from function_logs where regexp_contains(event_message, 'apns|alert failed|playoff|rror') order by timestamp desc limit 60" | jq -c '.result[]? // . | [.timestamp, ((.event_message // "")|.[0:200])]' | head -60
+          L "select timestamp, event_message from function_logs where regexp_contains(event_message, 'apns|alert failed|playoff|rror') order by timestamp desc limit 60" | head -c 2500; echo
           echo "== shutdowns / wall clock"
-          L "select timestamp, event_message from function_logs where regexp_contains(lower(event_message), 'shutdown|wall|limit|terminat|cpu') order by timestamp desc limit 20" | jq -c '.result[]? // . | [.timestamp, ((.event_message // "")|.[0:160])]' | head -20
+          L "select timestamp, event_message from function_logs where regexp_contains(lower(event_message), 'shutdown|wall|limit|terminat|cpu') order by timestamp desc limit 20" | head -c 2500; echo
