@@ -2542,6 +2542,7 @@ const RL_RULES = [
   [(p) => p === '/api/live/domains', 'domains', 20, 60_000],
   [(p) => p.startsWith('/api/portal/') || p === '/portal/done', 'portal', 60, 60_000],
   [(p) => p.startsWith('/api/hit'), 'hit', 60, 60_000],
+  [(p) => p.startsWith('/api/midnight/'), 'midnight', 40, 60_000],
   [(p) => p === '/img/x', 'img', 120, 60_000],
   [(p) => p.startsWith('/api/') || p.startsWith('/live/') || p.startsWith('/curbsy/advertise/'), 'api', 120, 60_000],
 ];
@@ -2603,6 +2604,65 @@ async function notifyMe(request, env) {
   return json(200, { ok: true });
 }
 
+// ---- Midnight Again (weltzcraft.com/midnight): echoes strangers leave for each other ----------------------------
+// An echo is one night's walk as whole numbers (x, z, x, z ... ten a second, 5 cm steps), a mask number and a
+// number that picks a word from the game's own list. Nothing typed by a player is ever sent, so there is nothing
+// personal to keep. `tag` is random and only tells a player that their echo helped; it is saved scrambled.
+// The numbers below come from midnight-again/src/levels.js (time, start, violet plate, size); keep them in step.
+const MA_RIDES = { 1: { t: 20, s: [0, 120], v: [-80, 40], w: 180, h: 180 }, 5: { t: 24, s: [0, 140], v: [-120, 140], w: 180, h: 200 }, 7: { t: 26, s: [0, 200], v: [0, 160], w: 220, h: 260 } };
+const maTag = (t) => (/^[0-9a-f]{24}$/.test(t || '') ? sha('ma-tag:' + t).then((h) => h.slice(0, 32)) : Promise.resolve(null));
+function maTrackOk(ride, a) {
+  const R = MA_RIDES[ride];
+  if (!R || !Array.isArray(a) || a.length % 2 || a.length < 40 || a.length > (R.t * 10 + 12) * 2 || !a.every(Number.isInteger)) return false;
+  let on = 0;
+  for (let i = 0; i < a.length; i += 2) {
+    if (Math.abs(a[i]) > R.w || Math.abs(a[i + 1]) > R.h) return false;
+    if (Math.hypot(a[i] - R.v[0], a[i + 1] - R.v[1]) < 19) on++;
+    // Nobody runs faster than the game allows, except when the train sends them back to the start.
+    if (i && Math.hypot(a[i] - a[i - 2], a[i + 1] - a[i - 1]) > 16 && Math.hypot(a[i] - R.s[0], a[i + 1] - R.s[1]) > 16) return false;
+  }
+  return Math.hypot(a[0] - R.s[0], a[1] - R.s[1]) < 20 && on >= 30;
+}
+async function midnightApi(request, env, url) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json(503, { error: 'Not set up' });
+  const what = url.pathname.slice('/api/midnight/'.length).replace(/\/$/, '');
+  const rpc = async (name, body) => { const r = await sb(env, 'rpc/' + name, { method: 'POST', body: JSON.stringify(body) }); return r.ok ? r.json() : null; };
+  if (request.method === 'GET' && what === 'echo') {
+    const ride = Number(url.searchParams.get('ride'));
+    if (!MA_RIDES[ride]) return json(400, { error: 'Bad request' });
+    const rows = await rpc('midnight_pick', { p_ride: ride, p_not: (await maTag(url.searchParams.get('not'))) || '' });
+    return json(200, (Array.isArray(rows) && rows[0]) || {});
+  }
+  if (request.method === 'GET' && what === 'me') {
+    const tag = await maTag(url.searchParams.get('tag'));
+    if (!tag) return json(400, { error: 'Bad request' });
+    const r = await sb(env, 'midnight_echoes?select=helped,thanks&tag=eq.' + tag + '&limit=500');
+    const rows = r.ok ? await r.json() : [];
+    return json(200, { helped: rows.reduce((n, x) => n + x.helped, 0), thanks: rows.reduce((n, x) => n + x.thanks, 0) });
+  }
+  if (request.method !== 'POST') return json(405, { error: 'POST only' });
+  const origin = request.headers.get('Origin');
+  if (origin && new URL(origin).host !== url.host) return json(403, { error: 'Wrong site' });
+  if (Number(request.headers.get('Content-Length') || 0) > 8000) return json(413, { error: 'Too long' });
+  let b;
+  try { b = await request.json(); } catch (e) { return json(400, { error: 'Bad request' }); }
+  if (!b || typeof b !== 'object') return json(400, { error: 'Bad request' });
+  if (what === 'used') {
+    if (!/^[0-9a-f-]{36}$/.test(b.id || '')) return json(400, { error: 'Bad request' });
+    await rpc('midnight_used', { p_id: b.id, p_thanks: b.thanks === true });
+    return json(200, { ok: true });
+  }
+  if (what === 'echo') {
+    const tag = await maTag(b.tag);
+    if (!tag || !maTrackOk(b.ride, b.track) || !(b.word >= 0 && b.word < 30 && b.word % 1 === 0) || !(b.mask >= 0 && b.mask < 6 && b.mask % 1 === 0)) return json(400, { error: 'Bad request' });
+    // Everybody can leave 20 echoes a day.
+    if (await sbCount(env, 'tag=eq.' + tag + '&created_at=gte.' + new Date(Date.now() - 864e5).toISOString(), 'midnight_echoes').catch(() => 0) >= 20) return json(429, { error: 'That\'s plenty of echoes for one day.' });
+    const r = await sb(env, 'midnight_echoes', { method: 'POST', body: JSON.stringify({ ride: b.ride, word: b.word, mask: b.mask, track: b.track, tag }) });
+    return r.ok ? json(200, { ok: true }) : json(502, { error: 'Could not save that.' });
+  }
+  return json(404, { error: 'Not found' });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2637,6 +2697,7 @@ export default {
       try { return await tapsPage(env); } catch (e) { return new Response('Something went wrong. Try again in a minute.', { status: 500 }); }
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
+    if (url.pathname.startsWith('/api/midnight/')) return midnightApi(request, env, url).catch(() => json(502, { error: 'Try again in a minute.' }));
     if (url.pathname === '/api/notify-me') {
       try { return await notifyMe(request, env); } catch (e) { return json(500, { error: 'Something went wrong. Try again in a minute.' }); }
     }
