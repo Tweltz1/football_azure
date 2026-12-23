@@ -1,5 +1,5 @@
 // The whole fair as data: ten areas, what stands where, and what you can bump into. No graphics in here,
-// so the tests can walk the same fair the player does. x runs east, z runs south, 1 unit is a metre.
+// so the tests can walk the same fair the player does. x runs east, z runs south, 1 unit is a meter.
 import { QUESTS } from './story.js';
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 

@@ -59,7 +59,7 @@ export function mark(kind) {
 // The lights on the ground that show the way.
 export class Guide {
   constructor(root) { const g = new THREE.CircleGeometry(0.13, 14); g.rotateX(-Math.PI / 2); this.n = 14; this.m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), this.n); this.m.frustumCulled = false; this.m.count = 0; this.c = new THREE.Color(); for (let i = 0; i < this.n; i++) this.m.setColorAt(i, this.c); root.add(this.m); this.M = new THREE.Matrix4(); this.pts = []; }
-  // pts: squares from here to there, one metre apart
+  // pts: squares from here to there, one meter apart
   show(pts, x, z) { this.pts = pts.filter(([a, b]) => Math.hypot(a - x, b - z) > 1.6); this.smooth = this.pts.map((p, i, L) => { let a = 0, b = 0, n = 0; for (let k = -2; k <= 2; k++) if (L[i + k]) { a += L[i + k][0]; b += L[i + k][1]; n++; } return [a / n, b / n]; }); }
   update(t, x, z) { let n = 0; const L = this.smooth || []; let from = 0, m = 1e9; for (let i = 0; i < Math.min(L.length, 30); i++) { const d = Math.hypot(L[i][0] - x, L[i][1] - z); if (d < m) { m = d; from = i; } } for (let i = from + 1; i < L.length && n < this.n; i += 2) { const p = L[i], d = Math.hypot(p[0] - x, p[1] - z); if (d < 1.4) continue; const w = Math.max(0, Math.sin(t * 4 - n * 0.7)), s = 0.75 + w * 0.6; this.M.makeScale(s, 1, s).setPosition(p[0], 0.06, p[1]); this.m.setMatrixAt(n, this.M); this.m.setColorAt(n, this.c.setRGB(1.5 + w * 1.6, 0.95 + w, 0.35 + w * 0.3).multiplyScalar(1 - n / (this.n + 4))); n++; } this.m.count = n; this.m.instanceMatrix.needsUpdate = true; this.m.instanceColor.needsUpdate = true; }
 }
