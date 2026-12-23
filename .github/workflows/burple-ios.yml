@@ -49,7 +49,7 @@ jobs:
       GAME: ${{ matrix.game }}
       BUNDLE: com.weltzcraft.burple${{ matrix.game }}
       UPLOAD: ${{ inputs.upload || contains(github.event.head_commit.message, format('[testflight {0}]', matrix.game)) }}
-    runs-on: macos-15
+    runs-on: macos-26-intel # the Apple-chip Macs had no free machines for hours on 2026-12-23
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
