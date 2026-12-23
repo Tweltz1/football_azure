@@ -4,9 +4,13 @@
 
 export interface PushNote { title: string; body: string; path?: string }
 export interface PushTarget { token: string; sandbox: boolean }
+export interface PushResult { token: string; status: number; reason?: string }
 export interface PushSender {
-  /** Sends the note to each phone; returns the tokens Apple says are no longer valid. */
-  send(targets: PushTarget[], note: PushNote): Promise<string[]>;
+  /**
+   * Sends the note to each phone; returns the tokens Apple says are no longer valid. `onResult` hears Apple's answer for
+   * each phone (HTTP status, 0 when Apple couldn't be reached, and its reason when it refused).
+   */
+  send(targets: PushTarget[], note: PushNote, onResult?: (r: PushResult) => void): Promise<string[]>;
 }
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -36,12 +40,12 @@ export function applePushSender(
     return jwt.value;
   };
   return {
-    async send(targets, note) {
+    async send(targets, note, onResult) {
       const dead: string[] = [];
       const auth = await token();
       const payload = JSON.stringify({ aps: { alert: { title: note.title, body: note.body }, sound: 'default' }, ...(note.path ? { path: note.path } : {}) });
       await Promise.all(targets.map(async (t) => {
-        if (!/^[0-9a-f]{32,200}$/i.test(t.token)) { dead.push(t.token); return; }
+        if (!/^[0-9a-f]{32,200}$/i.test(t.token)) { dead.push(t.token); onResult?.({ token: t.token, status: 0, reason: 'BadTokenFormat' }); return; }
         const host = t.sandbox ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
         try {
           const res = await fetchFn(`https://${host}/3/device/${t.token}`, {
@@ -49,13 +53,15 @@ export function applePushSender(
             headers: { authorization: `bearer ${auth}`, 'apns-topic': cfg.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'content-type': 'application/json' },
             body: payload,
           });
+          const why = res.ok ? '' : await res.text().catch(() => '');
+          onResult?.({ token: t.token, status: res.status, ...(why ? { reason: why.slice(0, 120) } : {}) });
           if (res.status === 410) dead.push(t.token);
           else if (res.status === 400) {
-            const why = await res.text().catch(() => '');
             if (/BadDeviceToken|DeviceTokenNotForTopic/.test(why)) dead.push(t.token);
             else log.warn('apns: refused', why);
-          } else if (!res.ok) log.warn('apns: failed', res.status, await res.text().catch(() => ''));
+          } else if (!res.ok) log.warn('apns: failed', res.status, why);
         } catch (error) {
+          onResult?.({ token: t.token, status: 0, reason: String(error).slice(0, 120) });
           log.warn('apns: send failed', error);
         }
       }));
