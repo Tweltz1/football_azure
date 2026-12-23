@@ -46,7 +46,7 @@ async function compare() {
 
 (async () => {
   const id = process.env.BUNDLE;
-  if (id === 'compare') return compare();
+  if (process.env.NAME === 'compare') return compare();
   const app = (await api(`apps?filter[bundleId]=${id}`)).data.find((a) => a.attributes.bundleId === id);
   if (!app) { console.log('record: missing (a person has to create it on appstoreconnect.apple.com)'); return; }
   console.log(`name: ${app.attributes.name}`);
