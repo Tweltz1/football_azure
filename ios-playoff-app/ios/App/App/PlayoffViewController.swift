@@ -11,6 +11,9 @@ class PlayoffViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PushPlugin())
         bridge?.registerPluginInstance(ShowdownHapticsPlugin())
         bridge?.registerPluginInstance(DraftCardPlugin())
+        // Capacitor's bridge makes itself the notification delegate when it starts, which hid alerts while the app was
+        // open and ignored alert taps. Take it back so PushRouter shows the banner and opens the right page.
+        UNUserNotificationCenter.current().delegate = PushRouter.shared
         // Feels like an app, not a web page: no rubber-band zoom, no link previews on long press.
         webView?.allowsLinkPreview = false
         webView?.scrollView.pinchGestureRecognizer?.isEnabled = false

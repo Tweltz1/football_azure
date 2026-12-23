@@ -6,6 +6,9 @@ import UserNotifications
 // Registers the app's own native plugins with the web view.
 class HoodViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
+        // Capacitor's bridge makes itself the notification delegate when it starts, which hid alerts while the app was
+        // open and ignored alert taps. Take it back so PushRouter shows the banner and opens the right page.
+        UNUserNotificationCenter.current().delegate = PushRouter.shared
         bridge?.registerPluginInstance(NearbyPlugin())
         bridge?.registerPluginInstance(AuthSessionPlugin())
         bridge?.registerPluginInstance(PushPlugin())
