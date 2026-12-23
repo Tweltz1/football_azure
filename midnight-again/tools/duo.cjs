@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   check('first one in is the host', (await A.evaluate('__ma.room.host')) && !(await B.evaluate('__ma.room.host')));
   await A.getByText('Go into the fair').click(); await B.getByText('Go into the fair').click(); for (const p of [A, B]) await p.waitForFunction('__ma.mode === "roam"', null, { timeout: 20000 });
   // Each gets the first ride's friend, the Mirror House, by standing at its door.
-  const at = (p, x, z) => p.evaluate(([x, z]) => { const R = __ma.roam; R.first = false; R.jump(x, z); }, [x, z]), door = await A.evaluate(async () => (await import('/src/world/map.js').catch(() => null))?.DOORS[2].at || null) || [0, 60];
+  const at = (p, x, z) => p.evaluate(([x, z]) => { const R = __ma.roam; R.first = false; R.jump(x, z); }, [x, z]), door = [80,-127.4];
   await at(A, 0, 84); await at(B, 1.5, 82); await A.waitForTimeout(2500); for (const [n, p, q] of [['A', A, B], ['B', B, A]]) { const o = await p.evaluate('[...__ma.peers.values()].map((p) => [p.at?.x, p.at?.z, p.person.root.visible])[0]'), t = await q.evaluate('[__ma.roam.pos.x, __ma.roam.pos.z]'); check(n + ' sees the other walking the fair', o?.[2] && Math.hypot(o[0] - t[0], o[1] - t[1]) < 1.5, JSON.stringify(o)); }
   await A.evaluate(() => { const R = __ma.roam; R.w.chimes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; R.ground.setChimes(12); R.view.setChimes(12, true); });
   await B.evaluate(() => { const R = __ma.roam; R.w.chimes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; R.ground.setChimes(12); R.view.setChimes(12, true); R.stale = true; });
