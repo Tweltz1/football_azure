@@ -1,8 +1,8 @@
-// Plays all eight rides in the real page, using the planned nights from solve.mjs, the way a player would:
+// Plays all sixteen rides in the real page, using the planned nights from solve.mjs, the way a player would:
 // steer, wind back, steer again, walk out. node tools/bot.cjs <url> [ride,ride] [shot dir] [w h]
 const { chromium } = require('playwright');
 (async () => {
-  const url = process.argv[2], only = (process.argv[3] || '1,2,3,4,5,6,7,8').split(',').map(Number), dir = process.argv[4], w = +process.argv[5] || 390, h = +process.argv[6] || 844;
+  const url = process.argv[2], only = (process.argv[3] || '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16').split(',').map(Number), dir = process.argv[4], w = +process.argv[5] || 390, h = +process.argv[6] || 844;
   const src = require('fs').readFileSync(__dirname + '/solve.mjs', 'utf8'), PLANS = eval(/const PLANS = (\[[\s\S]*?\n\]);/.exec(src)[1]);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: w, height: h } }); let bad = 0;
   p.on('console', (m) => /GPU stall|vite|404/.test(m.text()) || console.log(m.type(), m.text().slice(0, 300))); p.on('pageerror', (e) => { bad++; console.log('ERR', e.stack.slice(0, 500)); });

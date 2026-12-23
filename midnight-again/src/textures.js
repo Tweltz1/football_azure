@@ -63,6 +63,11 @@ export const surfaces = {
     const base = [104, 94, 102], g = [34, 31, 40];
     return { rgb: base.map((x, i) => mix(g[i], x * t, top) * mix(1, 0.6, puddle)), h: top * mix(1, 0.35, puddle) + b * 0.12, rough: mix(mix(0.85, 0.5, top) + (c - 0.5) * 0.2, 0.09, puddle) };
   }),
+  // Short damp grass, walked on. 1 repeat = 4 m.
+  grass: () => surface('grass', 512, 3, (u, v, a, b, c) => {
+    const k = mix(0.45, 1.2, c) * mix(0.7, 1.15, a) * mix(0.75, 1.15, b), dry = step(0.56, 0.72, b);
+    return { rgb: [mix(40, 66, dry) * k, mix(82, 84, dry) * k, mix(50, 44, dry) * k], h: c, rough: 0.95 };
+  }),
   // Pier boards. 1 repeat = 4 m.
   boards: () => surface('boards', 512, 4, (u, v, a, b, c) => {
     const n = 14, r = Math.floor(v * n), f = v * n - r, id = hash(r, 3), cut = (u + id) % 1, seam = Math.min(cut, 1 - cut) * 40;
@@ -81,7 +86,7 @@ export const surfaces = {
   }),
   leaf: () => surface('leaf', 256, 4, (u, v, a, b, c) => {
     const k = mix(0.35, 1.25, c) * mix(0.6, 1.1, b);
-    return { rgb: [84 * k, 138 * k, 104 * k], h: c + b * 0.5, rough: 0.7 };
+    return { rgb: [84 * k, 138 * k, 104 * k], h: c + b * 0.5, rough: 0.92 };
   }),
 };
 

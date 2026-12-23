@@ -13,7 +13,24 @@ export const MASKS = [
   { id: 'cat', name: 'Cat', coat: 0xc03a3a, trim: 0xf6e3b4 },
   { id: 'bear', name: 'Bear', coat: 0x4f7a3f, trim: 0xe9b04a },
   { id: 'moth', name: 'Moth', coat: 0x5b63a8, trim: 0xe8dcff },
+  // The rest are earned by helping the people who wear them.
+  { id: 'mouse', name: 'Mouse', coat: 0xb3323f, trim: 0xf4d9a8 },
+  { id: 'crow', name: 'Crow', coat: 0x3a3a52, trim: 0xc9a35a },
+  { id: 'stag', name: 'Stag', coat: 0x54301f, trim: 0xe0a850 },
+  { id: 'frog', name: 'Frog', coat: 0x7d4a9c, trim: 0xf4c25b },
+  { id: 'badger', name: 'Badger', coat: 0x274a58, trim: 0xe35d4f },
+  { id: 'goose', name: 'Goose', coat: 0x27507c, trim: 0xf6ead2 },
+  { id: 'hedgehog', name: 'Hedgehog', coat: 0x5f7a45, trim: 0xe9c07a },
+  { id: 'lion', name: 'Lion', coat: 0xa8263a, trim: 0xffd27a },
+  { id: 'elephant', name: 'Elephant', coat: 0xd08a34, trim: 0x7d1f3a },
+  { id: 'moon', name: 'Moon', coat: 0x2c2f66, trim: 0xe8dcff },
+  { id: 'sun', name: 'Sun', coat: 0xe39a2e, trim: 0xfbeed2 },
+  { id: 'ram', name: 'Ram', coat: 0x7a5a8c, trim: 0xf0d6a0 },
 ];
+export const COATS = [['Your own', null], ['Teal', 0x1f7a78], ['Plum', 0x6d2f5c], ['Marigold', 0xd99a2b], ['Forest', 0x2f6a45], ['Ruby', 0xb3202f], ['Midnight', 0x232a5c], ['Rose', 0xd9778a], ['Cream', 0xe9d8b4], ['Copper', 0xb0603a], ['Seafoam', 0x6fb8a4], ['Ink', 0x25202e]];
+export const HATS = [['No hat', null], ['Bowler', 'bowler'], ['Top hat', 'tophat'], ['Conductor\'s cap', 'cap'], ['Sailor\'s hat', 'sailor'], ['Baker\'s hat', 'chef'], ['Flower crown', 'flowers'], ['Party cone', 'cone'], ['Beret', 'beret'], ['Pointed hat', 'pointed'], ['Jester\'s bells', 'jester'], ['Gold crown', 'crown']];
+// What a visitor is wearing: a mask, plus the coat and hat they picked.
+export const wear = (mask, coat = 0, hat = 0) => { const m = MASKS[mask] || MASKS[0], c = COATS[coat]?.[1]; return { ...m, coat: c ?? m.coat, hat: HATS[hat]?.[1] || null }; };
 const C = (h) => new THREE.Color(h);
 let rig, bones, clips, coatGeo = {}, headGeo = {}, headTex = {};
 
@@ -61,7 +78,7 @@ function tube(rings, seg, axis = 'y', bump = () => 1) {
 }
 
 function outfit(m) {
-  if (coatGeo[m.id]) return coatGeo[m.id];
+  const key = [m.id, m.coat, m.trim, m.hat, m.style, m.prop, m.apron].join(); if (coatGeo[key]) return coatGeo[key];
   const coat = C(m.coat), dark = coat.clone().multiplyScalar(0.45), trim = C(m.trim), trousers = C(0x2b2436), boot = C(0x4a2b22), sole = C(0x1a1216), parts = [];
   // Coat body: narrow shoulders, belted waist, a swinging hem with folds.
   const rings = [[0, 1.5, 0, 0.075, 0.07], [0, 1.485, -0.005, 0.12, 0.095], [0, 1.44, -0.02, 0.185, 0.12], [0, 1.37, -0.02, 0.2, 0.135], [0, 1.25, -0.01, 0.19, 0.138], [0, 1.13, -0.005, 0.175, 0.135], [0, 1.06, -0.005, 0.17, 0.135], [0, 1.0, 0, 0.185, 0.15], [0, 0.88, 0, 0.225, 0.185], [0, 0.75, 0, 0.262, 0.222], [0, 0.64, 0, 0.29, 0.25], [0, 0.625, 0, 0.29, 0.25], [0, 0.63, 0, 0.255, 0.215]];
@@ -73,7 +90,11 @@ function outfit(m) {
   const shade = (x, y, z) => {
     if (y < 0.655) return trim;
     if (Math.abs(y - 1.06) < 0.02) return C(0x3a2219);
+    if (m.apron && z > 0.02 && Math.abs(x) < 0.16 + (y < 1.02 ? 0.06 : 0) && y < 1.36) return C(m.apron);
     if (z > 0.05 && Math.abs(x) < 0.016) return dark;
+    if (m.style === 'sash') return Math.abs((y - 1.22) - x * 1.5) < 0.05 ? trim : coat;
+    if (m.style === 'stripes') return Math.floor((Math.atan2(z, x) / 6.2832 + 1) * 14 + 0.5) % 2 ? coat : trim;
+    if (m.style === 'motley') return (x > 0) === (y > 1.06) ? coat : trim;
     return coat;
   };
   parts.push(skin(tube(rings, 40, 'y', (i, t) => 1 + 0.045 * S(6, 10, i) * Math.cos(t * 9)), shade, body));
@@ -99,8 +120,40 @@ function outfit(m) {
     const foot = new THREE.SphereGeometry(1, 24, 16); { const p = foot.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.35) p.setY(i, -0.35 + (y + 0.35) * 0.15); } foot.computeVertexNormals(); } foot.scale(0.084, 0.105, 0.17); foot.translate(0.092, 0.062, 0.055);
     parts.push(skin(flip(foot), (x, y) => (y < 0.032 ? sole : boot), (x, y, z) => { const k = S(0.08, 0.16, z); return [['foot_' + q, 1 - k + 0.001], ['ball_' + q, k + 0.001]]; }));
   }
-  const g = mergeGeometries(parts.map((p) => { for (const k of Object.keys(p.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].includes(k)) p.deleteAttribute(k); return p; }));
-  return (coatGeo[m.id] = g);
+  if (m.hat) for (const [q, c] of hat(m)) parts.push(skin(q, C(c), only('Head')));
+  if (m.prop) for (const [q, c, b] of prop(m)) parts.push(skin(q, C(c), only(b)));
+  const g = mergeGeometries(parts.map((p) => { p = p.index ? p.toNonIndexed() : p; for (const k of Object.keys(p.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].includes(k)) p.deleteAttribute(k); return p; }));
+  return (coatGeo[key] = g);
+}
+
+// ---- Hats and things to carry, shaped in the same pose as the coat ----
+const spin = (pts, n = 28) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
+const SIT = { frog: 0.0, elephant: 0.01, moon: 0.0, crow: -0.01, goose: 0.01, lion: 0.03 };
+function hat(m) {
+  const c = m.hatCol ?? m.coat, t = m.trim, out = [], put = (g, col, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); out.push([g, col]); };
+  if (m.hat === 'tophat') { put(spin([[0.001, 0.25], [0.125, 0.25], [0.13, 0.24], [0.115, 0.03], [0.2, 0.02], [0.21, 0.035], [0.2, 0], [0.001, 0]]), c); put(spin([[0.121, 0.04], [0.124, 0.085]]), t); }
+  if (m.hat === 'bowler') { put(spin([[0.001, 0.14], [0.07, 0.13], [0.12, 0.08], [0.13, 0.02], [0.19, 0.015], [0.2, 0.035], [0.19, 0], [0.001, 0]]), c); put(spin([[0.134, 0.02], [0.131, 0.05]]), t); }
+  if (m.hat === 'cap') { put(spin([[0.001, 0.11], [0.15, 0.105], [0.165, 0.09], [0.14, 0.05], [0.14, 0], [0.001, 0]]), c); put(spin([[0.144, 0.004], [0.144, 0.04]]), t); const v = new THREE.CylinderGeometry(0.12, 0.13, 0.014, 24, 1, false, -1.2, 2.4); put(v, 0x1a1420, 0, 0.005, 0.07, 0.25); }
+  if (m.hat === 'sailor') { put(spin([[0.001, 0.08], [0.1, 0.075], [0.12, 0.05], [0.12, 0.02]]), 0xf6ead2); put(spin([[0.13, 0], [0.165, 0.02], [0.17, 0.075], [0.155, 0.08], [0.125, 0.02]]), 0xf6ead2); put(spin([[0.171, 0.04], [0.172, 0.06]]), 0x27507c); }
+  if (m.hat === 'chef') { put(spin([[0.115, 0], [0.12, 0.1]]), 0xf6ead2); for (let i = 0; i < 7; i++) { const g = new THREE.SphereGeometry(0.075, 14, 10); put(g, 0xfff6e2, i < 6 ? Math.cos(i * 1.047) * 0.09 : 0, i < 6 ? 0.14 : 0.18, i < 6 ? Math.sin(i * 1.047) * 0.09 : 0); } }
+  if (m.hat === 'flowers') for (let i = 0; i < 12; i++) { const a = i * 0.5236, g = new THREE.IcosahedronGeometry(i % 2 ? 0.045 : 0.034, 1); put(g, [0xf08fa0, 0xf4c25b, 0xf6ead2, 0xb78be0][i % 4], Math.cos(a) * 0.155, -0.005 + (i % 3) * 0.012, Math.sin(a) * 0.155); if (i % 2) put(new THREE.IcosahedronGeometry(0.018, 1), 0xffd27a, Math.cos(a) * 0.19, 0.01, Math.sin(a) * 0.19); else put(new THREE.IcosahedronGeometry(0.03, 0), 0x4f7a3f, Math.cos(a + 0.2) * 0.17, -0.02, Math.sin(a + 0.2) * 0.17); }
+  if (m.hat === 'cone') { put(spin([[0.001, 0.27], [0.105, 0]]), t); for (let i = 0; i < 9; i++) put(new THREE.IcosahedronGeometry(0.014, 1), c, Math.cos(i * 2.4) * 0.1 * (1 - i / 11), 0.02 + i * 0.026, Math.sin(i * 2.4) * 0.1 * (1 - i / 11)); put(new THREE.IcosahedronGeometry(0.035, 1), c, 0, 0.28, 0); }
+  if (m.hat === 'beret') { const g = spin([[0.001, 0.085], [0.1, 0.08], [0.18, 0.045], [0.17, 0.015], [0.11, 0], [0.001, 0]]); g.translate(0.03, 0, 0); put(g, c, 0, 0, 0, 0, -0.18); put(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 6), c, 0.035, 0.1, 0); }
+  if (m.hat === 'pointed') { put(spin([[0.001, 0.4], [0.03, 0.31], [0.07, 0.18], [0.125, 0.03], [0.25, 0.01], [0.26, 0.02], [0.25, -0.005], [0.001, 0]]), c, 0, 0, 0, -0.1); put(spin([[0.126, 0.032], [0.108, 0.08]]), t, 0, 0, 0, -0.1); }
+  if (m.hat === 'jester') for (const s of [-1, 0, 1]) { const k = new THREE.CatmullRomCurve3([[0, 0, 0], [s * 0.1, 0.13, s ? 0 : -0.06], [s * 0.21, 0.13, s ? 0 : -0.17], [s * 0.26, 0.03, s ? 0 : -0.24]].map((p) => new THREE.Vector3(...p))), g = new THREE.TubeGeometry(k, 16, 0.075, 12), p = g.attributes.position; for (let i = 0; i <= 16; i++) { const o = k.getPointAt(i / 16), w = 1.15 - i / 16; for (let j = 0; j <= 12; j++) { const q = i * 13 + j; p.setXYZ(q, o.x + (p.getX(q) - o.x) * w, o.y + (p.getY(q) - o.y) * w, o.z + (p.getZ(q) - o.z) * w); } } g.computeVertexNormals(); put(g, s ? c : t); const e = k.getPointAt(1); put(new THREE.IcosahedronGeometry(0.032, 1), 0xffd27a, e.x, e.y - 0.02, e.z); }
+  if (m.hat === 'crown') { put(spin([[0.13, 0], [0.142, 0.07], [0.135, 0.07], [0.123, 0]]), 0xffd27a); for (let i = 0; i < 8; i++) { const a = i * 0.785; put(new THREE.ConeGeometry(0.03, 0.08, 8), 0xffd27a, Math.cos(a) * 0.138, 0.105, Math.sin(a) * 0.138); put(new THREE.IcosahedronGeometry(0.014, 1), i % 2 ? 0xe35d4f : 0x5ab3a4, Math.cos(a) * 0.14, 0.15, Math.sin(a) * 0.14); } }
+  for (const [g] of out) { g.rotateX(-0.06); g.translate(0, 1.905 + (SIT[m.id] || 0), 0); } return out;
+}
+// In this pose the arms are straight out, so a cane that hangs down is a cane that points sideways here.
+function prop(m) {
+  const out = [], X = (r0, r1, l, x, y, z, c, b = 'hand_r', n = 10) => { const g = new THREE.CylinderGeometry(r0, r1, l, n); g.rotateZ(Math.PI / 2); g.translate(x, y, z); out.push([g, c, b]); };
+  if (m.prop === 'cane') { X(0.014, 0.014, 0.8, -1.2, 1.42, 0.0, 0x4a2b22); const g = new THREE.SphereGeometry(0.035, 12, 10); g.translate(-0.8, 1.42, 0); out.push([g, 0xffd27a, 'hand_r']); }
+  if (m.prop === 'broom') { X(0.016, 0.016, 1.3, -0.95, 1.42, 0.0, 0xb9733c); X(0.03, 0.12, 0.3, -1.62, 1.42, 0, 0xe0b45e, 'hand_r', 9); }
+  if (m.prop === 'spanner') { X(0.02, 0.02, 0.3, -0.98, 1.42, 0, 0xb8b0c4); const g = new THREE.TorusGeometry(0.045, 0.018, 8, 14, 4.6); g.translate(-1.16, 1.42, 0); out.push([g, 0xb8b0c4, 'hand_r']); }
+  if (m.prop === 'bag') { const g = new THREE.BoxGeometry(0.3, 0.22, 0.09, 2, 2, 1); g.translate(0.22, 0.9, 0.02); out.push([g, 0x8a5a3a, 'pelvis']); const s = new THREE.TorusGeometry(0.26, 0.014, 6, 26); s.scale(0.86, 1.25, 1); s.rotateY(0.1); s.rotateZ(0.5); s.translate(0.02, 1.2, 0.02); out.push([s, 0x5a3626, 'spine_02']); }
+  if (m.prop === 'accordion') { for (let i = 0; i < 9; i++) { const g = new THREE.BoxGeometry(i % 8 ? 0.03 : 0.06, i % 2 ? 0.25 : 0.29, 0.15); g.translate((i - 4) * 0.042, 1.17, 0.21); out.push([g, i % 8 ? (i % 2 ? 0x7d1f3a : 0xf6ead2) : 0x3f2a5c, 'spine_02']); } }
+  if (m.prop === 'cape') { const g = tube([[0, 1.47, -0.08, 0.17, 0.09], [0, 1.3, -0.12, 0.26, 0.13], [0, 1.0, -0.14, 0.3, 0.17], [0, 0.7, -0.17, 0.35, 0.2], [0, 0.42, -0.2, 0.39, 0.22]], 30, 'y', (i, t) => (Math.sin(t) > 0.15 ? 0.55 : 1 + 0.05 * Math.cos(t * 11))); out.push([g, m.capeCol ?? 0x3b1f4a, 'spine_02']); }
+  return out;
 }
 
 // ---- Heads ----
@@ -113,11 +166,23 @@ const SHAPE = {
   cat: (d) => { const n = G(d, 0, -0.28, 1, 0.12); return [1.1, 0.92, 0.95 + 0.22 * n, 0]; },
   bear: (d) => { const n = G(d, 0, -0.26, 1, 0.17); return [1.08, 0.98, 0.94 + 0.42 * n, 0]; },
   moth: (d) => { const n = G(d, 0, -0.35, 1, 0.1); return [1.0, 1.0, 0.98 + 0.1 * n, 0]; },
+  mouse: (d) => { const n = G(d, 0, -0.3, 1, 0.1); return [1.0, 0.92, 0.94 + 0.5 * n, -0.03 * n]; },
+  crow: (d) => { const n = G(d, 0, -0.1, 1, 0.12); return [0.92, 0.96, 0.96 + 0.12 * n, 0]; },
+  stag: (d) => { const n = G(d, 0, -0.34, 1, 0.15); return [0.88 - 0.1 * n, 1.02, 0.95 + 0.62 * n, -0.05 * n]; },
+  frog: (d) => { const n = G(d, 0, -0.3, 1, 0.5); return [1.2, 0.82, 0.98 + 0.12 * n, -0.05]; },
+  badger: (d) => { const n = G(d, 0, -0.26, 1, 0.12); return [1.04, 0.94, 0.95 + 0.62 * n, -0.03 * n]; },
+  goose: (d) => { const n = G(d, 0, -0.1, 1, 0.1); return [0.9, 1.04, 0.96 + 0.1 * n, 0]; },
+  hedgehog: (d) => { const n = G(d, 0, -0.26, 1, 0.09); return [1.0, 0.92, 0.94 + 0.66 * n, 0]; },
+  lion: (d) => { const n = G(d, 0, -0.28, 1, 0.16); return [1.02, 0.98, 0.94 + 0.34 * n, 0]; },
+  elephant: (d) => { const n = G(d, 0, 0.55, 0.8, 0.2); return [1.06, 1.05, 0.98 + 0.08 * n, 0]; },
+  moon: (d) => { const n = G(d, 0, -0.12, 1, 0.02); return [1.1, 1.1, 0.8 + 0.2 * n, 0]; },
+  sun: (d) => { const n = G(d, 0, -0.12, 1, 0.02); return [1.02, 1.02, 0.8 + 0.2 * n, 0]; },
+  ram: (d) => { const n = G(d, 0, -0.32, 1, 0.17); return [0.9 - 0.06 * n, 1.0, 0.95 + 0.5 * n, -0.03 * n]; },
 };
 
 function headShape(m) {
-  if (headGeo[m.id]) return headGeo[m.id];
-  const g = new THREE.IcosahedronGeometry(1, 26), p = g.attributes.position, uv = g.attributes.uv, d = new THREE.Vector3();
+  const hk = m.id + (m.lo ? '-lo' : ''); if (headGeo[hk]) return headGeo[hk];
+  const g = new THREE.IcosahedronGeometry(1, m.lo ? 15 : 26), p = g.attributes.position, uv = g.attributes.uv, d = new THREE.Vector3();
   const nz = []; for (let i = 0; i < p.count; i++) nz.push(p.getZ(i));
   for (let i = 0; i < p.count; i++) {
     d.fromBufferAttribute(p, i); const [a, b, c, e] = SHAPE[m.id](d);
@@ -152,15 +217,32 @@ function headShape(m) {
     parts.push(flat(new THREE.TubeGeometry(c, 20, 0.008, 7), ...sw(2)));
     for (let i = 3; i < 20; i++) { const t = i / 20, q = c.getPoint(t), l = 0.06 * Math.sin(t * 3); for (const k of [1, -1]) { const f = new THREE.CapsuleGeometry(0.0055, l, 3, 6); f.rotateZ(s * (-0.75 - t * 0.9) + (k > 0 ? 0 : Math.PI * 0.62 * s)); f.translate(q.x + k * l * 0.32 * s * Math.cos(t * 1.8), q.y - k * l * 0.4, q.z); parts.push(flat(f, ...sw(3))); } }
   }
+  const pipe = (pts, r0, r1, u, n = 14) => { for (const s of [1, -1]) { const k = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), t = new THREE.TubeGeometry(k, n, 1, 8), q = t.attributes.position; for (let i = 0; i <= n; i++) { const o = k.getPointAt(i / n), w = r0 + (r1 - r0) * (i / n); for (let j = 0; j <= 8; j++) { const e = i * 9 + j; q.setXYZ(e, o.x + (q.getX(e) - o.x) * w, o.y + (q.getY(e) - o.y) * w, o.z + (q.getZ(e) - o.z) * w); } } t.computeVertexNormals(); parts.push(flat(t, ...sw(u))); if (pts.every((p) => !p[0])) return; } };
+  const cone = (x, y, z, r, l, u, dir, flatten = 1, n = 12) => { const b = new THREE.ConeGeometry(r, l, n); b.scale(1, 1, flatten); b.translate(0, l / 2, 0); b.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize())); b.translate(x, y, z); parts.push(flat(b, ...sw(u))); };
+  if (m.id === 'mouse') { for (const s of [1, -1]) { ball(s * 0.17, 0.15, -0.02, 0.105, 0, 1, 0.35); ball(s * 0.168, 0.148, 0.012, 0.075, 3, 1, 0.35); } ball(0, -0.066, 0.302, 0.02, 4, 0.85); }
+  if (m.id === 'crow') { pipe([[0, -0.03, 0.17], [0, -0.03, 0.3], [0, -0.07, 0.42], [0, -0.15, 0.5]], 0.062, 0.006, 3); for (let i = 0; i < 7; i++) cone((i - 3) * 0.03, 0.17, -0.02 - Math.abs(i - 3) * 0.01, 0.022, 0.12, i % 2 ? 0 : 2, [(i - 3) * 0.16, 1, -0.7], 0.5); }
+  if (m.id === 'stag') { ear(0.15, 0.06, -0.02, 0.045, 0.17, 0.03, 1.15, false, 0, 1); pipe([[0.06, 0.18, 0], [0.12, 0.3, -0.03], [0.22, 0.4, -0.03], [0.21, 0.56, 0.02]], 0.022, 0.007, 3); pipe([[0.14, 0.33, -0.03], [0.12, 0.42, 0.05], [0.13, 0.48, 0.09]], 0.015, 0.005, 3, 8); pipe([[0.21, 0.42, -0.03], [0.3, 0.47, 0], [0.33, 0.55, 0.03]], 0.014, 0.005, 3, 8); ball(0, -0.07, 0.31, 0.034, 4, 0.75, 0.6); }
+  if (m.id === 'frog') for (const s of [1, -1]) { ball(s * 0.125, 0.14, 0.05, 0.075, 0); ball(s * 0.13, 0.15, 0.092, 0.052, 1, 1, 0.8); ball(s * 0.133, 0.152, 0.125, 0.028, 2, 1.1, 0.6); }
+  if (m.id === 'badger') { for (const s of [1, -1]) { ball(s * 0.15, 0.125, -0.02, 0.05, 2, 1, 0.6); ball(s * 0.15, 0.125, 0.006, 0.03, 1, 1, 0.5); } ball(0, -0.055, 0.335, 0.03, 4, 0.75, 0.8); }
+  if (m.id === 'goose') { const b = new THREE.SphereGeometry(1, 20, 14); b.scale(0.062, 0.034, 0.17); b.rotateX(0.16); b.translate(0, -0.05, 0.27); parts.push(flat(b, ...sw(3))); const c = new THREE.SphereGeometry(1, 20, 14); c.scale(0.05, 0.02, 0.12); c.rotateX(0.3); c.translate(0, -0.087, 0.24); parts.push(flat(c, ...sw(4))); ball(0, -0.005, 0.2, 0.04, 3, 0.8, 0.8); }
+  if (m.id === 'hedgehog') { for (let i = 0; i < 130; i++) { const y = 1 - (i / 130) * 1.55, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.3 - y * 0.25) continue; cone(x * 0.19, y * 0.18, z * 0.185, 0.02, 0.12, i % 3 ? 0 : 3, [x, y + 0.25, z - 0.4], 1, 6); } for (const s of [1, -1]) ball(s * 0.155, 0.09, 0.07, 0.045, 1, 1, 0.5); ball(0, -0.05, 0.335, 0.03, 4, 0.9); }
+  if (m.id === 'lion') { for (let r = 0; r < 2; r++) for (let i = 0; i < 18; i++) { const a = (i + r * 0.5) * 0.349; cone(Math.cos(a) * 0.17, Math.sin(a) * 0.165, -0.01 - r * 0.06, 0.05, 0.15 + r * 0.03, r ? 2 : 3, [Math.cos(a), Math.sin(a), 0.12 - r * 0.45], 0.45, 8); } for (const s of [1, -1]) ball(s * 0.12, 0.165, 0.05, 0.045, 0, 1, 0.5); ball(0, -0.04, 0.268, 0.028, 4, 0.7); }
+  if (m.id === 'elephant') { for (const s of [1, -1]) { ball(s * 0.27, 0.0, -0.04, 0.17, 0, 1.15, 0.16); ball(s * 0.27, -0.01, -0.012, 0.13, 3, 1.15, 0.08); cone(s * 0.085, -0.12, 0.16, 0.02, 0.13, 1, [s * 0.25, -0.5, 1]); } pipe([[0, -0.03, 0.17], [0, -0.1, 0.26], [0, -0.25, 0.29], [0, -0.36, 0.33], [0, -0.38, 0.42]], 0.068, 0.028, 0, 18); }
+  if (m.id === 'sun') for (let i = 0; i < 16; i++) { const a = i * 0.3927; cone(Math.cos(a) * 0.195, Math.sin(a) * 0.195, -0.01, 0.042, i % 2 ? 0.1 : 0.16, i % 2 ? 3 : 0, [Math.cos(a), Math.sin(a), 0], 0.4, 10); }
+  if (m.id === 'moon') { pipe([[0, 0.21, 0], [0, 0.3, 0.02], [0, 0.34, 0.08]], 0.006, 0.004, 2, 8); cone(0, 0.34, 0.09, 0.035, 0.05, 3, [0, 1, 0], 0.4, 4); cone(0, 0.34, 0.09, 0.035, 0.05, 3, [0, -1, 0], 0.4, 4); }
+  if (m.id === 'ram') { const P = []; for (let i = 0; i <= 16; i++) { const a = -0.6 + i * 0.36, r = 0.13 - i * 0.0055; P.push([0.13 + i * 0.0085, 0.05 + Math.cos(a) * r, -0.05 - Math.sin(a) * r]); } pipe(P, 0.05, 0.012, 3, 34); ball(0, -0.065, 0.29, 0.024, 4, 0.7); for (let i = 0; i < 16; i++) ball(Math.cos(i * 2.4) * 0.09 * Math.sqrt(i / 16), 0.17 - (i % 3) * 0.012, 0.03 + Math.sin(i * 2.4) * 0.09 * Math.sqrt(i / 16), 0.042, 1); }
   const all = mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute('uv1'); return q; }));
   all.translate(0, CY, 0.015); all.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(all.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : bones.Head)), 4));
   all.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(all.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
-  return (headGeo[m.id] = all);
+  return (headGeo[hk] = all);
 }
 
 const PAINT = {
   fox: ['#d9662b', '#fbeed6', '#3a2030', '#f4c25b', '#20141c'], rabbit: ['#f3e7dc', '#ffffff', '#7d3c56', '#e79aa6', '#c2566c'], owl: ['#8a5a3a', '#f6e4c0', '#3b2636', '#f0a63a', '#20141c'],
   cat: ['#2e2a44', '#f3e6d6', '#17142a', '#ef8f8a', '#ef8f8a'], bear: ['#8c5836', '#f0d6ae', '#40241e', '#d99a63', '#20141c'], moth: ['#d8cdee', '#ffffff', '#4a3f76', '#f3c1a0', '#4a3f76'],
+  mouse: ['#a89a94', '#efe2d4', '#4a3a44', '#eaa6a6', '#d9707e'], crow: ['#2b2a3a', '#5b5a78', '#14121e', '#d9a548', '#14121e'], stag: ['#9a5f38', '#f3e2c4', '#4a2a20', '#e8cfa0', '#20141c'], frog: ['#6fa04a', '#f0eec4', '#2c3a1e', '#f4c25b', '#2c3a1e'],
+  badger: ['#5a5662', '#f6f0e4', '#1e1a26', '#c9bccc', '#1a1218'], goose: ['#f6f1e6', '#ffffff', '#5a5468', '#ee9a3a', '#c9742a'], hedgehog: ['#7a5236', '#f0d9b4', '#3c2620', '#b98a5a', '#20141c'], lion: ['#dfa04a', '#fbeed2', '#7d3f1f', '#b8622a', '#3a1c18'],
+  elephant: ['#8f95ae', '#fbf4e4', '#3e3f58', '#d9a0a8', '#3e3f58'], moon: ['#e9e2f4', '#ffffff', '#4b4585', '#f4c25b', '#4b4585'], sun: ['#f2a83a', '#ffe7a4', '#8a3f1a', '#e0692e', '#8a3f1a'], ram: ['#e9dcc4', '#fbf4e4', '#4a3844', '#b98f5a', '#3a2430'],
 };
 function paintHead(m) {
   if (headTex[m.id]) return headTex[m.id];
@@ -180,8 +262,21 @@ function paintHead(m) {
   if (m.id === 'cat') { fill(light, (g) => P(g, 0, -0.1, 0.32, -0.12, 0.4, -0.4, 0.2, -0.8, 0, -0.85)); line(light, 0.016, (g) => { g.moveTo(0.4, -0.24); g.lineTo(0.86, -0.14); g.moveTo(0.4, -0.32); g.lineTo(0.86, -0.36); }); line(acc, 0.022, (g) => P(g, 0, -0.3, 0.05, -0.44, 0.17, -0.38)); for (const [a, b, t] of [[0, 0.62, 0.05], [0.13, 0.55, 0.035], [0.24, 0.62, 0.028]]) fill('#f4c25b', (g) => g.arc(a, b, t, 0, 7)); line('#f4c25b', 0.02, (g) => g.arc(0, 0.62, 0.11, 0, 7)); }
   if (m.id === 'bear') { fill(light, (g) => g.ellipse(0, -0.3, 0.38, 0.3, 0, 0, 7)); line(dark, 0.026, (g) => P(g, 0, -0.26, 0.02, -0.46, 0.17, -0.42)); fill(acc, (g) => g.ellipse(0.62, -0.16, 0.14, 0.1, 0, 0, 7)); line(light, 0.035, (g) => P(g, 0.03, 0.4, 0.18, 0.6, 0.06, 0.8)); }
   if (m.id === 'moth') { fill('#b7a6dd', (g) => P(g, 0, -0.2, 0.7, -0.3, 0.95, 0.3, 0.6, 0.98, 0, 0.7)); fill(acc, (g) => g.ellipse(0.5, 0.52, 0.13, 0.13, 0, 0, 7)); fill(dark, (g) => g.arc(0.5, 0.52, 0.06, 0, 7)); line(dark, 0.02, (g) => P(g, 0, -0.42, 0.06, -0.5, 0.13, -0.44)); for (let i = 0; i < 5; i++) for (const b of [false, true]) line(light, 0.022, (g) => g.arc(0, b ? 0.9 : -1.1, 0.5 + i * 0.12, 0, 3.14), b); }
+  if (m.id === 'mouse') { fill(light, (g) => P(g, 0, -0.05, 0.3, -0.1, 0.42, -0.4, 0.2, -0.85, 0, -0.9)); line(dark, 0.013, (g) => { for (const k of [-0.2, -0.3, -0.4]) { g.moveTo(0.34, -0.3); g.lineTo(0.86, k); } }); line(acc, 0.03, (g) => P(g, 0.05, 0.5, 0.2, 0.7, 0.05, 0.85)); fill(acc, (g) => g.ellipse(0.55, -0.2, 0.13, 0.09, 0, 0, 7)); }
+  if (m.id === 'crow') { for (let r = 0; r < 6; r++) for (let q = 0; q < 7; q++) for (const b of [false, true]) line(light, 0.016, (g) => { const a = q * 0.17 + (r % 2) * 0.08, t = b ? 0.7 - r * 0.24 : -0.35 - r * 0.12; g.arc(a, t, 0.075, Math.PI, 0); }, b); line(acc, 0.022, (g) => P(g, 0.1, 0.42, 0.4, 0.62, 0.72, 0.34)); }
+  if (m.id === 'stag') { fill(light, (g) => P(g, 0, 0.72, 0.12, 0.4, 0.1, 0, 0.18, -0.4, 0, -0.5)); for (const [a, b, r] of [[0.5, 0.5, 0.045], [0.36, 0.66, 0.035], [0.66, 0.36, 0.035], [0.62, 0.6, 0.028], [0.7, -0.05, 0.035]]) fill(light, (g) => g.arc(a, b, r, 0, 7)); line(dark, 0.02, (g) => P(g, 0, -0.44, 0.06, -0.56, 0.16, -0.5)); }
+  if (m.id === 'frog') { fill(light, (g) => P(g, 0, -0.3, 0.6, -0.26, 0.86, -0.12, 0.7, -0.85, 0, -0.95)); line(dark, 0.03, (g) => P(g, 0, -0.32, 0.5, -0.34, 0.86, -0.08)); for (const [a, b, r] of [[0.7, 0.35, 0.07], [0.5, 0.6, 0.05], [0.2, 0.75, 0.06]]) fill('#557e38', (g) => g.arc(a, b, r, 0, 7)); for (const a of [0.06]) fill(dark, (g) => g.ellipse(a, -0.08, 0.018, 0.03, 0.3, 0, 7)); fill('#e6a27a', (g) => g.ellipse(0.66, -0.2, 0.12, 0.07, 0, 0, 7)); }
+  if (m.id === 'badger') { fill(light, (g) => P(g, 0, 1, 0.16, 0.5, 0.14, 0, 0.2, -0.4, 0, -0.5)); fill(dark, (g) => P(g, 0.17, 0.95, 0.5, 0.7, 0.56, 0.1, 0.4, -0.3, 0.2, -0.4, 0.16, 0.1, 0.17, 0.95)); fill(light, (g) => P(g, 0.6, 0.7, 0.75, 0.2, 0.55, -0.45, 0.9, -0.5, 0.98, 0.1, 0.8, 0.5, 0.6, 0.7)); }
+  if (m.id === 'goose') { fill('#f0c9a8', (g) => g.ellipse(0.58, -0.2, 0.13, 0.09, 0, 0, 7)); line('#d9cdbb', 0.02, (g) => { P(g, 0.1, 0.6, 0.3, 0.75, 0.5, 0.6); P(g, 0.1, 0.75, 0.25, 0.86, 0.4, 0.75); }); }
+  if (m.id === 'hedgehog') { fill(light, (g) => P(g, 0, 0.42, 0.35, 0.5, 0.62, 0.3, 0.8, 0, 0.6, -0.6, 0.3, -0.95, 0, -0.95)); line(dark, 0.022, (g) => P(g, 0, -0.42, 0.06, -0.54, 0.18, -0.48)); fill('#e6a98a', (g) => g.ellipse(0.56, -0.22, 0.12, 0.09, 0, 0, 7)); }
+  if (m.id === 'lion') { fill(light, (g) => P(g, 0, -0.08, 0.34, -0.1, 0.42, -0.4, 0.2, -0.8, 0, -0.85)); line(dark, 0.022, (g) => P(g, 0, -0.3, 0.06, -0.46, 0.2, -0.4)); fill('#b8622a', (g) => P(g, 0, 0.35, 0.05, 0.6, 0, 0.85, 0.1, 0.6, 0.12, 0.42, 0.05, 0.36, 0, 0.35)); for (const [a, b] of [[0.2, -0.3], [0.28, -0.24], [0.26, -0.36]]) fill(dark, (g) => g.arc(a, b, 0.013, 0, 7)); }
+  if (m.id === 'elephant') { for (let i = 0; i < 4; i++) line('#747a94', 0.018, (g) => P(g, 0, 0.45 + i * 0.12, 0.15, 0.5 + i * 0.12, 0.26, 0.42 + i * 0.12)); fill('#f4c25b', (g) => P(g, 0, 0.55, 0.08, 0.68, 0, 0.82)); fill('#d9a0a8', (g) => g.ellipse(0.6, -0.22, 0.12, 0.08, 0, 0, 7)); }
+  if (m.id === 'moon') { x.save(); face(x); x.beginPath(); x.arc(-0.42, 0.12, 0.98, 0, 7); x.fillStyle = '#5d56a4'; x.fill(); x.restore(); for (const [a, b, r] of [[0.7, 0.5, 0.05], [0.78, -0.3, 0.07], [0.62, -0.66, 0.045]]) { x.save(); face(x); x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#cfc4e4'; x.fill(); x.restore(); } line(dark, 0.024, (g) => P(g, 0, -0.44, 0.1, -0.5, 0.2, -0.4)); fill('#e8a8b8', (g) => g.ellipse(0.52, -0.24, 0.1, 0.07, 0, 0, 7)); }
+  if (m.id === 'sun') { for (let i = 0; i < 12; i++) line(acc, 0.02, (g) => { const a = i * 0.27 - 1.5; g.moveTo(Math.cos(a) * 0.78, Math.sin(a) * 0.78); g.lineTo(Math.cos(a) * 0.95, Math.sin(a) * 0.95); }); fill(acc, (g) => g.ellipse(0.52, -0.24, 0.14, 0.11, 0, 0, 7)); line(dark, 0.03, (g) => P(g, 0, -0.52, 0.2, -0.52, 0.34, -0.34)); }
+  if (m.id === 'ram') { fill(dark, (g) => P(g, 0, 0.2, 0.18, 0.1, 0.2, -0.3, 0.16, -0.7, 0, -0.75)); line(light, 0.02, (g) => P(g, 0, -0.44, 0.06, -0.52, 0.14, -0.47)); fill('#e6b49a', (g) => g.ellipse(0.5, -0.2, 0.11, 0.08, 0, 0, 7)); }
   // Eyes: a dark carved almond with a light burning inside.
-  const E = { fox: [0.37, 0.12, 0.19, 0.115, 0.42], rabbit: [0.42, 0.1, 0.15, 0.19, 0.1], owl: [0.36, 0.06, 0.21, 0.21, 0], cat: [0.42, 0.1, 0.21, 0.145, 0.32], bear: [0.36, 0.12, 0.12, 0.13, 0], moth: [0.4, 0.04, 0.22, 0.25, -0.25] }[m.id];
+  const E = { fox: [0.37, 0.12, 0.19, 0.115, 0.42], rabbit: [0.42, 0.1, 0.15, 0.19, 0.1], owl: [0.36, 0.06, 0.21, 0.21, 0], cat: [0.42, 0.1, 0.21, 0.145, 0.32], bear: [0.36, 0.12, 0.12, 0.13, 0], moth: [0.4, 0.04, 0.22, 0.25, -0.25], mouse: [0.38, 0.12, 0.14, 0.16, 0], crow: [0.42, 0.14, 0.15, 0.15, 0], stag: [0.44, 0.16, 0.16, 0.13, 0.25],
+    frog: [0.4, 0.12, 0.001, 0.001, 0], badger: [0.36, 0.14, 0.12, 0.12, 0.2], goose: [0.4, 0.16, 0.13, 0.15, 0], hedgehog: [0.36, 0.14, 0.13, 0.15, 0], lion: [0.38, 0.12, 0.17, 0.11, 0.25], elephant: [0.4, 0.12, 0.14, 0.13, -0.15], moon: [0.34, 0.1, 0.16, 0.1, 0.2], sun: [0.36, 0.1, 0.16, 0.14, 0.1], ram: [0.42, 0.14, 0.15, 0.12, -0.25] }[m.id];
   const eye = (g, k) => g.ellipse(E[0], E[1], E[2] * k, E[3] * k, E[4], 0, 7);
   fill(dark, (g) => eye(g, 1.22)); fill('#120a16', (g) => eye(g, 1));
   for (const [k, col] of [[0.74, '#7a3a10'], [0.6, '#ffb84a'], [0.36, '#fff0c0']]) both(y, (g) => { eye(g, k); g.fillStyle = col; g.fill(); });
@@ -212,8 +307,9 @@ function ghostMat(color, power) {
 let coatMat, headMats = {};
 
 export class Person {
-  constructor(maskIndex, { echo = null } = {}) {
-    const m = MASKS[maskIndex] || MASKS[0]; this.mask = maskIndex;
+  // who: the number of a mask, or a whole look (see wear() above and world/folk.js)
+  constructor(who, { echo = null } = {}) {
+    const m = typeof who === 'object' ? who : MASKS[who] || MASKS[0]; this.mask = who; this.size = m.size || [1, 1];
     this.root = cloneRig(rig); let first; const old = [];
     this.root.traverse((o) => { if (o.isSkinnedMesh) { first ||= o; old.push(o); } });
     this.power = { value: 1 };
@@ -224,7 +320,7 @@ export class Person {
       this.meshes = [add(outfit(m), coatMat), add(headShape(m), headMats[m.id])];
     }
     old.forEach((o) => o.removeFromParent());
-    this.b = {}; this.root.traverse((o) => { if (o.isBone) this.b[o.name] = o; });
+    this.root.scale.set(this.size[0], this.size[1], this.size[0]); this.b = {}; this.root.traverse((o) => { if (o.isBone) this.b[o.name] = o; });
     this.mixer = new THREE.AnimationMixer(this.root);
     const A = (n) => { const a = this.mixer.clipAction(clips[n]); a.play(); a.setEffectiveWeight(0); return a; };
     this.a = { idle: A('Idle_Loop'), walk: A('Walk_Loop'), jog: A('Jog_Fwd_Loop'), dance: A('Dance_Loop'), fold: A('Idle_FoldArms_Loop'), hold: A('hold') };
@@ -243,7 +339,7 @@ export class Person {
     this.root.rotation.y = this.yaw;
     if (this.emote && (this.emote.t += dt) > (this.emote.e === 'dance' ? 3 : 1.8) || this.sp > 1.2) this.emote = null;
     const jog = Math.min(1, Math.max(0, (this.sp - 1.6) / 1.8)), move = Math.min(1, this.sp / 0.9), dance = this.emote?.e === 'dance' ? 1 : 0;
-    const T = { idle: (1 - move) * (1 - dance), walk: move * (1 - jog), jog: move * jog, dance, fold: 0, hold: holding ? 14 : 0 };
+    const fold = this.folded && !this.emote ? 1 : 0, T = { idle: (1 - move) * (1 - dance) * (1 - fold) * (this.dancing ? 0 : 1), walk: move * (1 - jog), jog: move * jog, dance: Math.max(dance, this.dancing ? 1 - move : 0), fold: fold * (1 - move), hold: holding ? 14 : 0 };
     for (const k in T) { this.w[k] += (T[k] - this.w[k]) * Math.min(1, dt * 11); this.a[k].setEffectiveWeight(this.w[k]); }
     this.a.jog.setEffectiveTimeScale(Math.max(0.6, this.sp / 4.1)); this.a.walk.setEffectiveTimeScale(Math.max(0.6, this.sp / 1.5));
     this.mixer.update(dt);
@@ -256,5 +352,5 @@ export class Person {
     b.quaternion.slerp(p.multiply(turn).multiply(q), this.wave); b.updateMatrixWorld(true);
   }
   hand(out) { return this.b.hand_r.getWorldPosition(out); }
-  dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); if (this.meshes[0].material !== coatMat) this.meshes[0].material.dispose(); }
+  dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); if (this.meshes[0].material !== coatMat) this.meshes[0].material.dispose(); this.meshes.forEach((q) => q.skeleton !== undefined && q.removeFromParent()); }
 }

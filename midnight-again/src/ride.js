@@ -13,6 +13,9 @@ export const LOOKS = {
   pier: { A: 0x2f6f9c, B: 0xf6ead2, fog: 0x16294a, moon: 0xa8c8ff, side: 'wheel', water: true },
   carousel: { A: 0xc8434a, B: 0xf4c878, fog: 0x34204a, moon: 0xa090ff, side: 'carousel' },
   tower: { A: 0x7d1f3a, B: 0xf0c878, fog: 0x241a44, moon: 0xb0a8ff, side: 'tower' },
+  ring: { A: 0xb3323f, B: 0xf4c878, fog: 0x3a1c40, moon: 0xa8a0ff, side: 'tents' },
+  wagon: { A: 0x3f7f56, B: 0xf3dfc0, fog: 0x1f2a44, moon: 0x9ab4ff, side: 'carousel' },
+  pond: { A: 0x4f6f3f, B: 0xf0d6a0, fog: 0x173040, moon: 0xa8e0ff, side: 'garden', water: true },
 };
 const { box, cyl, orb, lathe } = geo, GOLD = 0xe0a850;
 const spr = (map, color, size, opacity = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(size); return s; };

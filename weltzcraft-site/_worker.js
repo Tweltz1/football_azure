@@ -2654,7 +2654,7 @@ async function midnightApi(request, env, url) {
   }
   if (what === 'echo') {
     const tag = await maTag(b.tag);
-    if (!tag || !maTrackOk(b.ride, b.track) || !(b.word >= 0 && b.word < 30 && b.word % 1 === 0) || !(b.mask >= 0 && b.mask < 6 && b.mask % 1 === 0)) return json(400, { error: 'Bad request' });
+    if (!tag || !maTrackOk(b.ride, b.track) || !(b.word >= 0 && b.word < 30 && b.word % 1 === 0) || !(b.mask >= 0 && b.mask < 18 && b.mask % 1 === 0)) return json(400, { error: 'Bad request' });
     // Everybody can leave 20 echoes a day.
     if (await sbCount(env, 'tag=eq.' + tag + '&created_at=gte.' + new Date(Date.now() - 864e5).toISOString(), 'midnight_echoes').catch(() => 0) >= 20) return json(429, { error: 'That\'s plenty of echoes for one day.' });
     const r = await sb(env, 'midnight_echoes', { method: 'POST', body: JSON.stringify({ ride: b.ride, word: b.word, mask: b.mask, track: b.track, tag }) });
