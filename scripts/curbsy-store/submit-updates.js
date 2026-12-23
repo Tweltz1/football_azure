@@ -1,4 +1,4 @@
-// Updated 2026-12-17: Curbsy 1.0.4, Shop Stride 1.1.2, ToteTrack 1.0.3, Stork View 1.1.4.
+// Updated 2026-12-23: Showdown 1.0.7 (earlier rounds in git history).
 // Tyler 2026-12-04 "Send all new app updates to Apple": for each hobby app update on TestFlight, make sure the
 // App Store version exists, attach the newest processed build of that version (at least MIN), fill What's New
 // only if it's empty, and send it to App Review. Skips a version already waiting with a new enough build.
@@ -10,38 +10,12 @@ const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'M
 const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submit-only.txt', 'utf8')).trim().split(/\s*,\s*|\n/).filter(Boolean);
 
 const PLAN = [
-  // 2026-12-17 round (Tyler 2026-12-17 04:32Z "Send all updates to App Store"). Live versions are all approved, so these are new versions.
-  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.4', min: 169, replaceWhatsNew: true,
+  // 2026-12-23 (Tyler "Push to real apps once done"): Showdown 1.0.7 = alerts show while the app is open + taps open the page (PR 942).
+  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.7', min: 98, replaceWhatsNew: true,
     whatsNew: [
-      'New in this update:',
-      '- Rate your recent pickups later from Me, including ones you skipped.',
-      '- Pull down on Browse to refresh.',
-      '- If a trip ends without a pickup, the item goes back up for everyone.',
-      '- Posters only see "getting closer" once the person has actually left.',
-      '- Post another item from the same spot in one tap.',
-      '- Larger photos, plus small fixes.',
-    ].join('\n') },
-  { key: 'stride', name: 'Shop Stride', app: 6832729509, version: '1.1.2', min: 193, replaceWhatsNew: true,
-    whatsNew: 'Bigger, easier to tap checklist buttons, better VoiceOver support for your shopping progress, plus small fixes.' },
-  { key: 'tote', name: 'ToteTrack', app: 6832276011, version: '1.0.3', min: 140, replaceWhatsNew: true,
-    whatsNew: [
-      'New in this update:',
-      '- Search by room and item together.',
-      '- Pull down on My Totes to sync right away.',
-      "- Got a photo of a tote but no items listed? Name what's in the photo in a few taps.",
-      '- Send us feedback from the Household tab.',
-      "- Seasonal totes now show as in season while it's that time of year.",
-      '- Fixes for iPhones without a camera, plus small fixes.',
-    ].join('\n') },
-  { key: 'stork', name: 'Stork View', app: 6823795258, version: '1.1.4', min: 161, replaceWhatsNew: true,
-    whatsNew: "See the camera phone's battery level, and get a one-time reminder the first evening to set up for bedtime. Plus small fixes." },
-  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.6', min: 91, replaceWhatsNew: true,
-    whatsNew: [
-      'Organizers can set a different pick timer for each draft round',
-      'Build your draft queue before the playoff field is set',
-      'Organizers can auto-pick for a team that is on the clock',
-      'New Bowl games standings tab',
-      "The Live tab now says it's this round's points; tap a team to see who scored",
+      'Alerts now show up while you have the app open',
+      'Tap an alert to jump right to it',
+      'Bowl game alerts: game day, final score, trade offers and when the draft order is set',
       'Small fixes',
     ].join('\n') },
 ];
