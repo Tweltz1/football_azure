@@ -72,7 +72,7 @@ export class FairView {
     for (const q of L) { const l = q.userData.l, on = l && this.pick.n.includes(l); q.intensity += ((on ? l.k * 1.5 * Math.min(1, Math.max(0.3, Math.hypot(l.x - x, l.z - z) / 4.5)) : 0) - q.intensity) * Math.min(1, dt * (on ? 3.5 : 7)); }
   }
   // A tree between the camera and the player, or right on top of the camera.
-  hides(i) { const e = this.stage.eye, l = this.stage.look, dx = l.x - e.x, dz = l.z - e.z, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(0.92, ((i.x - e.x) * dx + (i.z - e.z) * dz) / L)); return L < 140 && Math.hypot(e.x + dx * t - i.x, e.z + dz * t - i.z) < 2.1; }
+  hides(i) { const e = this.stage.eye, l = this.stage.look, dx = l.x - e.x, dz = l.z - e.z, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(0.92, ((i.x - e.x) * dx + (i.z - e.z) * dz) / L)); return L < 420 && Math.hypot(e.x + dx * t - i.x, e.z + dz * t - i.z) < 2.1; }
   cull(force) {
     const S = this.stage, c = S.eye, f = new THREE.Vector3().subVectors(S.look, S.eye), l = Math.hypot(f.x, f.z) || 1, fx = f.x / l, fz = f.z / l; if (!force && Math.hypot(c.x - this.at.x, c.z - this.at.z) < 1.2 && fx * this.fx + fz * this.fz > 0.9985) return; this.at.copy(c); this.fx = fx; this.fz = fz;
     const half = Math.atan(Math.tan((S.cam.fov * Math.PI) / 360) * S.cam.aspect) + 0.12, ex = -Math.sin(half), co = Math.cos(half), q = this.far ?? 1;

@@ -65,7 +65,10 @@ function masks() {
 
 // ---- The open fair ----
 const api = { save, keep, dress, look: outfit, home: () => title(), friends: () => friends(), rest: () => rest(), keys: () => keyed().x, ride(n) {
-  if (G.room && G.room.others().length) { if (G.room.host) hostStart(n); else { G.room.send('ask', { l: n }); say(`Calling everybody to ${LEVELS[n].name}.`, 4); } return; } begin(n); } };
+  if (G.room && G.room.others().length) { if (G.room.host) hostStart(n); else { G.room.send('ask', { l: n }); say(`Calling everybody to ${LEVELS[n].name}.`, 4); } return; }
+  if (save.w.rideTold || save.w.rides?.length) return begin(n);
+  card(h('h2', {}, 'How rides work'), h('dl', { class: 'how' }, h('dt', {}, 'Get to the Way Out before midnight'), h('dd', {}, 'You only have a few seconds. That\'s not enough on your own.'), h('dt', {}, 'Then the night starts again'), h('dd', {}, 'But the last you stays behind and does the same things over. That\'s your echo.'), h('dt', {}, 'So help yourself'), h('dd', {}, 'Stand on a plate this time to hold a gate open. Next time, walk through it.')), h('div', { class: 'go' }, btn('Go in', 'ticket', () => { save.w.rideTold = true; keep(); closeCard(); begin(n); })));
+} };
 function enterFair(at = null, yaw = null) {
   closeCard(); clearHud(); G.lobby = false; G.lent = null; for (const e of G.echoes) e.person.dispose(); G.echoes = []; for (const p of G.peers.values()) dropPeer(p); G.peers.clear(); G.guest?.person?.dispose(); G.guest = null; G.paused = false; const go = () => { G.roam.enter(at, yaw); news().then((n) => { if (n?.helped > (save.helped || 0)) { save.helped = n.helped; keep(); say('Somebody on another night just used one of your echoes.', 5); } }); };
   if (G.roam) return go(); const w = h('div', { class: 'load' }, h('h2', {}, 'Midnight Again'), h('p', {}, 'Opening the gates')); ui.append(w); G.mode = 'load'; setTimeout(() => { G.roam = new Roam(G, stage, api); go(); setTimeout(() => { w.style.opacity = 0; setTimeout(() => w.remove(), 600); }, 200); }, 60);
@@ -78,7 +81,7 @@ function hud() {
   clearHud(); const e = h('div', { class: 'echoes', 'aria-label': 'Echoes' }, Array.from({ length: G.lv.echoes }, () => h('i')));
   G.windB = h('button', { class: 'round wind', type: 'button', 'aria-label': 'Wind the night back', onclick: () => { wake(); windBack(); } }, icon(IC.wind));
   G.hud = h('div', { class: 'hud' }, h('div', { class: 'bar' }, e, (G.clockE = h('div', { class: 'clock' }, '11:59')), h('button', { class: 'round', type: 'button', 'aria-label': 'Menu', onclick: () => { sfx('tap'); pause(); } }, icon(IC.menu))),
-    G.lv.masks && (G.lendE = h('div', { class: 'lend' })), h('div', { class: 'keys' }, G.room && h('button', { class: 'round', type: 'button', 'aria-label': 'Wave', onclick: () => { wake(); G.me.play('wave'); G.waved = true; sfx('hello'); G.room.send('em', { e: 'wave' }); } }, icon(IC.wave)), G.windB)); G.dots = e; ui.append(G.hud); drawDots(); drawLent(); rest();
+    G.lv.masks && (G.lendE = h('div', { class: 'lend' })), h('div', { class: 'keys' }, h('button', { class: 'round', type: 'button', 'aria-label': 'Zoom', onclick: () => { sfx('tap'); const f = rideFar(); zoomTo(f < 1.4 ? 1.5 : f < 1.8 ? 1.9 : 1.15); } }, icon(IC.zoom)), G.room && h('button', { class: 'round', type: 'button', 'aria-label': 'Wave', onclick: () => { wake(); G.me.play('wave'); G.waved = true; sfx('hello'); G.room.send('em', { e: 'wave' }); } }, icon(IC.wave)), G.windB)); G.dots = e; ui.append(G.hud); drawDots(); drawLent(); rest();
 }
 // Rides that lend you masks: changing yours starts this night again. Your echoes keep theirs.
 function drawLent() { if (G.lv.masks) G.lendE?.replaceChildren(...G.lv.masks.map((m) => h('button', { type: 'button', 'aria-pressed': String(m === (G.nextMask ?? G.lent)), onclick: () => { sfx('tap'); if (G.mode !== 'play' || m === G.lent) return; if (G.room && G.room.others().length) { G.nextMask = m; say(`You'll be the ${MASKS[m].name} from the next night.`, 3); drawLent(); return; } wearLent(m); G.night--; nextNight(); } }, h('b', {}, MASKS[m].name), h('span', {}, CAN[canOf(m)].name)))); }
@@ -194,6 +197,12 @@ function lift() { if (drag) { drag = null; G.drag = null; if (G.hud) rest(); els
 addEventListener('pointerdown', (e) => { wake(); if (!G.hud || UI.card || e.target.closest?.('button, .sheet, a, .talk, .stall') || G.roam?.busy) return; if (G.mode === 'roam' && !G.turn && (e.pointerType === 'mouse' || e.clientX > innerWidth * 0.5)) { G.turn = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; G.stick?.remove(); G.stick = h('div', { class: 'stick', style: `left:${e.clientX}px;top:${e.clientY}px` }, h('i')); ui.append(G.stick); });
 addEventListener('pointermove', (e) => { if (G.turn?.id === e.pointerId) { const R = G.roam, k = e.pointerType === 'mouse' ? 0.0045 : 0.0078; R.yaw -= (e.clientX - G.turn.x) * k; R.tilt = Math.max(0.05, Math.min(1.05, R.tilt + (e.clientY - G.turn.y) * k * 0.7)); R.turned = R.now; G.turn.x = e.clientX; G.turn.y = e.clientY; return; } if (drag?.id !== e.pointerId) return; let dx = e.clientX - drag.x, dy = e.clientY - drag.y; const d = Math.hypot(dx, dy), m = 46; if (d > m) { if (d > m * 1.7) { drag.x += (dx / d) * (d - m * 1.7); drag.y += (dy / d) * (d - m * 1.7); if (G.stick) { G.stick.style.left = drag.x + 'px'; G.stick.style.top = drag.y + 'px'; } } dx *= m / d; dy *= m / d; } if (G.stick) G.stick.firstChild.style.transform = `translate(${dx}px, ${dy}px)`; const k = Math.min(1, Math.max(0, (d - 7) / 26)); G.drag = d > 7 ? { x: (dx / Math.min(d, m)) * k, z: (dy / Math.min(d, m)) * k } : null; });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (G.turn?.id === e.pointerId) G.turn = null; if (drag?.id === e.pointerId) lift(); });
+// Two fingers that land together, or both on the right, are a pinch. A thumb on each side is walking and looking.
+let pinch = null, landed = 0; const span = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+addEventListener('touchstart', (e) => { const t = e.touches; if (t.length === 1) landed = e.timeStamp; if (t.length !== 2 || !(G.mode === 'roam' ? !G.roam.busy : inRide()) || UI.card) return; const right = [...t].every((q) => q.clientX > innerWidth * 0.5); if (!right && e.timeStamp - landed > 130) return; pinch = { d: span(t), far: zoomNow() }; G.turn = null; lift(); }, { passive: true });
+addEventListener('touchmove', (e) => { if (!pinch || e.touches.length !== 2) return; G.turn = null; if (drag) lift(); zoomTo(pinch.far * pinch.d / Math.max(30, span(e.touches))); }, { passive: true });
+for (const n of ['touchend', 'touchcancel']) addEventListener(n, () => { pinch = null; });
+addEventListener('wheel', (e) => { if ((G.mode === 'roam' ? !G.roam.busy : inRide()) && !UI.card) zoomTo(zoomNow() * (1 + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(n, (e) => e.preventDefault());
 addEventListener('touchmove', (e) => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
 addEventListener('resize', () => stage?.resize());
@@ -258,13 +267,17 @@ function step(dt, raw = dt) {
 function clockFace() {
   if (!G.clockE) return; const left = Math.max(0, G.lv.time - G.sim.t), s = Math.min(59, Math.floor(60 - left)); const text = left <= 0.02 ? '12:00:00' : `11:59:${String(s).padStart(2, '0')}`; if (G.clockT !== text) { G.clockT = text; G.clockE.textContent = text; G.clockE.classList.toggle('late', left < 5 && G.mode === 'play'); if (left < 5.05 && G.mode === 'play' && G.lastTick !== s) { G.lastTick = s; sfx('tick', s); } }
 }
+// The rides have their own zoom, from close to the whole room.
+const rideFar = () => save.w.rideFar || 1.15, inRide = () => G.mode === 'play';
+const zoomNow = () => (G.mode === 'roam' ? save.w.far || 1 : rideFar());
+function zoomTo(k) { if (G.mode === 'roam') G.roam.zoom(k); else { save.w.rideFar = Math.max(0.8, Math.min(1.9, k)); keep(); } }
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
 function camera(dt) {
   const tall = stage.tall, W = G.sim.w; let r = 3.5;
   if (G.mode === 'title') { const s = Math.sin(G.t * 0.16), z = G.pos.z, up = UI.card ? -0.75 : 0; if (tall) { eye.set(1.1 + s * 0.35, 1.25, z + 6.2); look.set(0.1, 1.85 + up, z); } else { eye.set(2.1 + s * 0.4, 1.25, z + 5.2); look.set(1.5, 2.1 + up * 0.6, z); } if (!G.camSet) { stage.eye.copy(eye); stage.look.copy(look); G.camSet = true; } r = 3; }
   else {
-    const over = Math.max(0, W - (tall ? 5.2 : 11)), x = Math.max(-over, Math.min(over, G.me.x)); G.swoop = Math.max(0, (G.swoop || 0) - dt * 0.42); const k = G.swoop * G.swoop * (3 - 2 * G.swoop), z = G.me.z + (tall ? -1.6 : -1.2);
-    look.set(x + (G.sim.exit.x - x) * k, 0.6 + k, z + (G.sim.exit.z - z) * k); eye.set(look.x * 1.0, (tall ? 15.5 : 10.2) - k * 5, look.z + (tall ? 18.5 : 14.5) - k * 5); if (G.mode === 'won') { const e = G.sim.exit; look.lerp(V.set(e.x, 1.3, e.z), Math.min(1, G.wonT * 0.8)); eye.lerp(V.set(e.x, 3.6, e.z + 9), Math.min(1, G.wonT * 0.7)); } r = G.mode === 'won' ? 2.5 : 5;
+    const over = Math.max(0, W - (tall ? 5.2 : 11) * rideFar()), x = Math.max(-over, Math.min(over, G.me.x)); G.swoop = Math.max(0, (G.swoop || 0) - dt * 0.42); const k = G.swoop * G.swoop * (3 - 2 * G.swoop), z = G.me.z + (tall ? -1.6 : -1.2);
+    look.set(x + (G.sim.exit.x - x) * k, 0.6 + k, z + (G.sim.exit.z - z) * k); { const f = rideFar(); eye.set(look.x * 1.0, (tall ? 15.5 : 10.2) * f - k * 5, look.z + (tall ? 18.5 : 14.5) * f - k * 5); } if (G.mode === 'won') { const e = G.sim.exit; look.lerp(V.set(e.x, 1.3, e.z), Math.min(1, G.wonT * 0.8)); eye.lerp(V.set(e.x, 3.6, e.z + 9), Math.min(1, G.wonT * 0.7)); } r = G.mode === 'won' ? 2.5 : 5;
   }
   const a = Math.min(1, dt * r); stage.eye.lerp(eye, a); stage.look.lerp(look, a);
 }
