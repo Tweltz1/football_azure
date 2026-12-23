@@ -82,11 +82,12 @@ button:active,.cam:active{transform:translateY(calc(3px*var(--s)))!important;box
 <h1 class="t">Burple Run</h1>
 <div id="plots"></div>
 <ul id="goals"></ul>
-<div class="row"><button id="bBook">Friends</button><button id="bHats">Hats</button><label class="cam"><span id="camt">Real snack</span><input id="cam" type="file" accept="image/*" capture="environment" aria-label="Feed Burple the color of a real thing, using the camera"></label></div>
+<div class="row"><button id="bBook">Friends</button><button id="bHats">Hats</button><label class="cam"><span id="camt">Photo snack</span><input id="cam" type="file" accept="image/*" capture="environment" aria-label="Feed Burple the color of a real thing, using the camera"></label></div>
 <button class="go" id="play">Play</button>
 </section>
 <div id="hud"><span id="m" class="t"></span><span class="pill"><svg viewBox="0 0 18 22"><path d="M9 1c4 6 7.500 9 7.500 13a7.500 7.500 0 01-15 0C1.500 10 5 7 9 1z" fill="#1f7ae8" stroke="#2b1b45" stroke-width="2"/></svg><span id="d">0</span></span><button id="mute" aria-label="Sound on or off"></button></div>
 <div id="say" role="status"><b></b></div>
+<section id="ptip" class="scr sheet"><div><h2 class="t">Photo snack</h2><p style="margin:0">Take a photo of something colorful. Burple eats the color and starts your next run with its power.</p><p style="margin:0">The photo is never saved or sent.</p><button class="go" id="ptgo">Take a photo</button><button class="plain" id="ptno">Not now</button></div></section>
 <section id="pause" class="scr sheet"><div><h2 class="t">Paused</h2><button class="go" id="res">Keep going</button><button class="plain" id="quit">Back to town</button></div></section>
 <section id="over" class="scr sheet"><div><h2 class="t" id="oh"></h2><div class="t" id="big"></div><p id="od" style="margin:0"></p><ul id="rg"></ul><button class="go" id="again">Go again</button><button class="plain" id="town">Back to town</button></div></section>
 <section id="build" class="scr sheet"><div><h2 class="t" id="bn"></h2><canvas id="bc" width="260" height="240" style="width:36%"></canvas><p id="bp" style="margin:0"></p><button class="go" id="bb"></button><button class="plain" id="bx">Close</button></div></section>
@@ -348,7 +349,7 @@ function home(){
   mode='home';hold=false;burping(false);show('home');hud();$('d').textContent=store.drops;$('m').textContent='';
   $('plots').replaceChildren(...BLD.map((b,i)=>{const l=store.b[i],e=document.createElement('button'),s=document.createElement('span'),can=l<5&&store.drops>=COST[l];e.id='plot'+i;s.textContent=b[0];if(can)e.className='can';s.dataset.l=l;e.append(s);e.setAttribute('aria-label',`${b[0]}, level ${l}`);e.onclick=()=>build(i);return e}));
   $('goals').replaceChildren(...store.goals.map(([k,l])=>{const D=GOALS[k];return goalRow(D[0](D[1]+D[2]*l),`+${D[3]+l*20}`)}));
-  $('camt').textContent=store.real?'Fed: '+NAME[store.real]:'Real snack';
+  $('camt').textContent=store.real?'Fed: '+NAME[store.real]:'Photo snack';
 }
 let cur=0;
 function build(i){
@@ -380,6 +381,7 @@ function colorOf(d){
     let h=M===r?((g-b)/c+6)%6:M===g?(b-r)/c+2:(r-g)/c+4;h*=60;const k=h<16||h>=338?1:h<43?3:h<68?2:h<165?6:h<255?4:5,w=c/M;n[k]=(n[k]||0)+w;vivid++}
   if(vivid<d.length/4*.12)return 0;return+Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
 }
+$('cam').addEventListener('click',e=>{if(!store.tip){e.preventDefault();store.tip=1;save();$('ptip').classList.add('on')}});$('ptgo').onclick=()=>{$('ptip').classList.remove('on');$('cam').click()};$('ptno').onclick=()=>$('ptip').classList.remove('on');
 $('cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{const k=document.createElement('canvas');k.width=k.height=96;const y=k.getContext('2d'),q=Math.min(im.width,im.height)*.6;y.drawImage(im,(im.width-q)/2,(im.height-q)/2,q,q,0,0,96,96);URL.revokeObjectURL(u);
     const c=colorOf(y.getImageData(0,0,96,96).data);if(c){store.real=c;save();home();audio();snd.chomp();say(`Yum, ${NAME[c]}! You start with ${POW[c][0].replace('!','').toLowerCase()}.`,3)}else say('Bleh, too plain! Find something colorful.',2.6)};
