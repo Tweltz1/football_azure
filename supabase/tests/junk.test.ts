@@ -7,6 +7,7 @@ import {
   type JunkDetection, type JunkDeps, type JunkItem, type JunkMessage, type JunkStore,
 } from '../functions/_shared/junk.ts';
 import type { JunkClaim } from '../functions/_shared/junkClaims.ts';
+import { alertDue, isOutside, readForecast, type JunkRain } from '../functions/_shared/junkRain.ts';
 import type { ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import type { JunkLabelFix, JunkReview, JunkWant } from '../functions/_shared/junk.ts';
 import type { JunkPartner, JunkPlus, JunkSaved } from '../functions/_shared/junkPlus.ts';
@@ -55,6 +56,11 @@ function world(detection: JunkDetection | null = null) {
   const pushed: { tokens: string[]; title: string; body: string; path?: string }[] = [];
   const chatKept: ChatHistoryRow[] = [];
   const freeAlerts = new Map<string, string>();
+  // Rain alerts: off until a test sets a forecast (hourly chance of rain from the current hour).
+  let sky: ((nowMs: number) => unknown) | 'down' | null = null;
+  const rainRows = new Map<string, JunkRain & { owner?: string; neighbors?: string }>();
+  const rainTold = new Map<string, string>();
+  const lookups: string[] = [];
   let clock = Date.parse('2026-11-08T15:00:00Z');
   let seq = 0;
 
@@ -227,6 +233,28 @@ function world(detection: JunkDetection | null = null) {
       if (!jws.startsWith('signed.')) throw new Error('not signed by Apple');
       return JSON.parse(Buffer.from(jws.slice(7), 'base64').toString());
     },
+    get rain() {
+      return sky ? {
+        store: {
+          async outdoorItems(since: string) { return [...items.values()].filter((i) => (i.status === 'available' || i.status === 'pending') && i.updatedAt >= since).map(clone); },
+          async rainFor(ids: string[]) { return ids.flatMap((id) => (rainRows.has(id) ? [clone(rainRows.get(id)!)] : [])); },
+          async saveRain(rows: JunkRain[]) { rows.forEach((r) => rainRows.set(r.itemId, { ...rainRows.get(r.itemId), ...clone(r) })); },
+          async claimRainAlert(id: string, who: 'owner' | 'neighbors', at: string, before: string) {
+            const r = rainRows.get(id);
+            if (!r || (r[who] && r[who]! >= before)) return false;
+            r[who] = at;
+            return true;
+          },
+          async claimRainTold(u: string, at: string, before: string) { if ((rainTold.get(u) ?? '') >= before) return false; rainTold.set(u, at); return true; },
+        },
+        async fetchJson(url: string) {
+          lookups.push(url);
+          if (sky === 'down') throw new Error('forecast 500');
+          if (url.includes('/points/')) return { properties: { forecastHourly: 'https://api.weather.gov/gridpoints/MPX/1,1/forecast/hourly' } };
+          return (sky as (n: number) => unknown)(clock);
+        },
+      } : null;
+    },
     push: {
       async send(targets, note) {
         pushed.push({ tokens: targets.map((t) => t.token), ...note });
@@ -267,7 +295,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { freeAlerts, photoFilter: (v: typeof filter) => { filter = v; }, checked, uploads, chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { lookups, rainRows, weather: (v: typeof sky) => { sky = v; }, freeAlerts, photoFilter: (v: typeof filter) => { filter = v; }, checked, uploads, chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -2027,4 +2055,97 @@ test('badges: Founder numbers stop at 50', async () => {
   assert.equal(nos[0], 1);
   assert.equal(nos[49], 50);
   assert.equal(nos[50], null);
+});
+
+/** An hourly forecast in Central time: `wet` maps hours from now to a chance of rain. */
+const hourly = (wet: Record<number, number>, words = 'Rain Likely') => (nowMs: number) => {
+  const first = Math.floor(nowMs / 3_600_000) * 3_600_000;
+  return { properties: { periods: Array.from({ length: 48 }, (_, h) => ({
+    startTime: `${new Date(first + (h - 6) * 3_600_000).toISOString().slice(0, 19)}-06:00`,
+    probabilityOfPrecipitation: { value: wet[h] ?? 0 }, shortForecast: wet[h] ? words : 'Sunny',
+  })) } };
+};
+
+test('rain forecast: next wet hour on the local clock, snow, already raining, and when alerts go out', () => {
+  const now = Date.parse('2026-11-08T18:20:00Z'); // 12:20 PM Central
+  let f = readForecast(hourly({ 2: 60 })(now), now)!;
+  assert.deepEqual(f, { hour: 12, wetNow: false, wet: { at: '2026-11-08T20:00:00.000Z', clock: '2 PM', kind: 'rain' } });
+  assert.equal(alertDue(f, now), true);
+  f = readForecast(hourly({ 6: 90 }, 'Heavy Snow Showers')(now), now)!;
+  assert.equal(f.wet!.kind, 'snow');
+  assert.equal(readForecast(hourly({ 6: 90 }, 'Rain And Snow Likely')(now), now)!.wet!.kind, 'rain');
+  assert.equal(alertDue(f, now), false, 'too far off at noon');
+  assert.equal(readForecast(hourly({ 3: 40 })(now), now)!.wet, null, 'a small chance is not rain');
+  assert.equal(readForecast(hourly({ 30: 90 })(now), now)!.wet, null, 'tomorrow night is too far off');
+  f = readForecast(hourly({ 0: 90, 1: 90 })(now), now)!;
+  assert.equal(f.wetNow, true);
+  assert.equal(alertDue(f, now), false, 'too late');
+  // 7 PM looks through the night; 2 AM never wakes anyone.
+  const evening = Date.parse('2026-11-09T01:10:00Z');
+  assert.equal(alertDue(readForecast(hourly({ 8: 80 })(evening), evening)!, evening), true);
+  const night = Date.parse('2026-11-09T08:10:00Z');
+  assert.equal(alertDue(readForecast(hourly({ 1: 80 })(night), night)!, night), false);
+  assert.equal(readForecast({ title: 'Not Found' }, now), null);
+  const base = { handoff: 'porch' as const, placeName: '', pickup: '' };
+  assert.equal(isOutside({ ...base, outside: null, pickup: 'On the curb, any time' }), true);
+  assert.equal(isOutside({ ...base, outside: null }), false);
+  assert.equal(isOutside({ ...base, outside: false, pickup: 'On the curb' }), false);
+  assert.equal(isOutside({ ...base, outside: true, handoff: 'meet' }), false);
+});
+
+test('rain alerts: the poster and neighbors who want it each hear once; indoor stuff and people on the way stay quiet', async () => {
+  const w = world();
+  for (const [who, c] of [[ALICE, 'a'], [BOB, 'b'], [CARL, 'c']]) await w.call(who, 'POST', 'junk/push', { token: c.repeat(64) });
+  await w.call(BOB, 'POST', 'junk/searches', { q: 'dresser', ...HOME, miles: 10 });
+  await w.call(CARL, 'POST', 'junk/searches', { q: 'piano', ...HOME, miles: 10 });
+  w.freeAlerts.set(BOB, 'x');
+  const dresser = await w.post(ALICE, { outside: true });
+  const chair = await w.post(ALICE, { title: 'Desk chair', tags: [], description: '', outside: true });
+  await w.post(ALICE, { title: 'Oak dresser two', outside: false });
+  w.tick(3 * 3_600_000); // noon Central
+  w.pushed.length = 0;
+  w.weather(hourly({ 2: 70 }));
+  const res = await w.call(null, 'POST', 'junk/tick');
+  assert.deepEqual((res?.body as { rain: unknown }).rain, { checked: 1, owners: 1, neighbors: 1 });
+  assert.equal(w.lookups.length, 2, 'one spot, one lookup for everything in it');
+  assert.match(w.lookups[0], /points\/44\.98,-93\.2[67]$/);
+  const bob = w.pushed.find((p) => p.tokens[0].startsWith('b'))!;
+  assert.equal(bob.title, 'Grab it before the rain: Oak dresser');
+  assert.equal(bob.path, `/junk/item/${dresser.id}`);
+  const alice = w.pushed.find((p) => p.tokens[0].startsWith('a'))!;
+  assert.match(alice.title, /^Rain expected around 2 PM$/);
+  assert.equal(alice.body, '2 things you posted are still outside. Cover them up or bring them in.');
+  assert.equal(w.pushed.length, 2, 'Carl wants a piano');
+
+  // Browse and the listing show it; indoor listings don't.
+  const list = (await w.call(null, 'GET', 'junk/items', undefined, { ...HOME, km: 10 }))?.body as { title: string; wet: { clock: string } | null }[];
+  assert.deepEqual(list.map((i) => `${i.title}: ${i.wet?.clock ?? 'dry'}`).sort(), ['Desk chair: 2 PM', 'Oak dresser two: dry', 'Oak dresser: 2 PM']);
+  assert.equal(((await w.call(null, 'GET', `junk/items/${chair.id}`))?.body as { wet: { kind: string } }).wet.kind, 'rain');
+
+  // Checked again only after an hour, and nobody is told twice.
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.lookups.length, 2);
+  w.tick(60 * MIN);
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.lookups.length, 3);
+  assert.equal(w.pushed.length, 2);
+  // Someone is already on the way: neighbors aren't sent after it.
+  const y = world();
+  await y.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await y.call(BOB, 'POST', 'junk/searches', { q: 'dresser', ...HOME, miles: 10 });
+  y.freeAlerts.set(BOB, 'x');
+  const taken = await y.post(ALICE, { outside: true });
+  y.tick(3 * 3_600_000);
+  await y.call(CARL, 'POST', `junk/items/${taken.id}/claim`, { ...NORTH });
+  y.weather(hourly({ 2: 70 }));
+  y.pushed.length = 0;
+  await y.call(null, 'POST', 'junk/tick');
+  assert.equal(y.claims.length, 1);
+  assert.equal(y.pushed.length, 0);
+
+  // An outage keeps the last answer and never breaks the tick.
+  w.weather('down');
+  w.tick(20 * MIN);
+  w.tick(40 * MIN);
+  assert.equal((await w.call(null, 'POST', 'junk/tick'))?.status, 200);
 });

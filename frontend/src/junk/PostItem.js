@@ -20,7 +20,7 @@ const MAX_PHOTOS = 6;
 const GEMINI_BACKUP = false;
 
 // handoff here is 'porch', 'meet' or 'public' (sent as 'meet' plus placeName). pin: null = where you are when posting.
-const EMPTY = { title: '', description: '', category: '', condition: 'good', tags: [], pickup: '', spot: '', handoff: 'porch', firstCome: false, pin: null, placeName: '' };
+const EMPTY = { title: '', description: '', category: '', condition: 'good', tags: [], pickup: '', spot: '', handoff: 'porch', outside: true, firstCome: false, pin: null, placeName: '' };
 const MAX_PIECES = 12;
 let pieceSeq = 0;
 const newPiece = (fields = {}) => ({ key: `n${++pieceSeq}`, title: '', category: '', box: null, photo: 0, gone: false, guess: null, ...fields });
@@ -91,7 +91,7 @@ export default function PostItem() {
       if (!item.mine) { navigate(`/junk/item/${id}`, { replace: true }); return; }
       setForm({
         title: item.title, description: item.description, category: item.category, condition: item.condition, tags: item.tags, pickup: item.pickup, spot: item.spot || '',
-        handoff: item.placeName ? 'public' : item.handoff || 'porch', firstCome: !!item.firstCome, pin: item.pin || null, placeName: item.placeName || '',
+        handoff: item.placeName ? 'public' : item.handoff || 'porch', outside: item.outside !== false, firstCome: !!item.firstCome, pin: item.pin || null, placeName: item.placeName || '',
       });
       savedPin.current = item.pin || null;
       savedPlace.current = item.placeName || '';
@@ -294,6 +294,7 @@ export default function PostItem() {
         ...rest,
         handoff: form.handoff === 'public' ? 'meet' : form.handoff,
         placeName: form.handoff === 'public' ? placeName : '',
+        outside: form.handoff === 'porch' && form.outside,
         ...(pinOut && pinOut !== savedPin.current ? { pin: pinOut } : {}),
         title: form.title.trim() || (multi ? bundleTitle(named) : ''),
         category: multi ? (named[0].category || 'other') : form.category || 'other',
@@ -474,6 +475,16 @@ export default function PostItem() {
                 : 'Safest: leave it out and nobody has to meet.'}
           </small>
         </div>
+
+        {form.handoff === 'porch' && (
+          <label className="jk-toggle">
+            <input type="checkbox" checked={form.outside} onChange={(e) => set('outside', e.target.checked)} />
+            <span>
+              <strong>It's outside, not covered</strong>
+              <small>We'll show neighbors when rain or snow is coming, and warn you before it gets wet.</small>
+            </span>
+          </label>
+        )}
 
         {sameSpot && <p className="jk-muted jk-same-spot">Same pickup spot as your last post. Change anything below if this one is different.</p>}
         <div className="jk-field jk-pin-field">

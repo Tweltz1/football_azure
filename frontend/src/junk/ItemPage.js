@@ -11,6 +11,8 @@ import { ContactSheet, MemberCard, SafetyTipsSheet, SpotCard, TrustLine, shareTr
 import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, IconShare, IconSparkle, IconSprout, IconTrash } from './icons';
 import { FOUNDER_SLOTS } from './badges';
 import { HaulerCard } from './Plus';
+import { alertStatus, turnOnAlerts } from './store';
+import { dryFor, wetLabel } from './rain';
 
 const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away', not_started: 'hasn\'t headed out yet' };
 /** Close enough to the item to tap "Got it" (the server agrees at 0.6 km). */
@@ -150,6 +152,31 @@ function PieceList({ item, myIds, pick, onPick, onToggleTaken, busy }) {
         );
       })}
     </ul>
+  );
+}
+
+/** Rain or snow on the way for something left outside. The poster can turn on a phone alert for it. */
+function RainCard({ item }) {
+  const [alerts, setAlerts] = useState('none');
+  const [note, setNote] = useState('');
+  const up = item.status === 'available' || item.status === 'pending';
+  const offer = item.mine && item.outside && up;
+  useEffect(() => { if (offer) alertStatus().then(setAlerts); }, [offer]);
+  const label = up ? wetLabel(item.wet) : '';
+  const canAsk = offer && (alerts === 'ask' || alerts === 'denied');
+  if (!label && !canAsk && !note) return null;
+  const turnOn = async () => {
+    const r = await turnOnAlerts();
+    setNote(r.ok ? 'Done. We\'ll warn you before it rains or snows.' : r.reason);
+    if (r.ok) setAlerts('granted');
+  };
+  return (
+    <div className="jk-rain" role="status">
+      {label && <p><strong>{label}</strong>{dryFor(item.wet) ? `. ${dryFor(item.wet)}.` : '.'}</p>}
+      {item.mine && label && <p className="jk-muted">Cover it up or bring it in if you can.</p>}
+      {canAsk && !note && <button type="button" className="jk-link" onClick={turnOn}>Warn me before it rains</button>}
+      {note && <p className="jk-muted">{note}</p>}
+    </div>
   );
 }
 
@@ -493,6 +520,8 @@ export default function ItemPage() {
           <span>Posted {timeAgo(item.createdAt)}</span>
           <span>by {item.mine ? 'you' : item.ownerName}</span>
         </p>
+
+        <RainCard item={item} />
 
         <div className="jk-facts">
           {!multiItem && <div><span className="jk-fact-label">Category</span><span>{categoryIcon(item.category)} {categoryLabel(item.category)}</span></div>}

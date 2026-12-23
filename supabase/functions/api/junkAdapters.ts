@@ -4,6 +4,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4';
 import type { JunkItem, JunkMessage, JunkPhotos, JunkStore, JunkWant } from '../_shared/junk.ts';
 import { distanceKm } from '../_shared/junk.ts';
 import { COMP_FOREVER, COMP_PRODUCT, type JunkPartner, type JunkPlus, type JunkSaved } from '../_shared/junkPlus.ts';
+import type { JunkRain, RainStore } from '../_shared/junkRain.ts';
 import type { JunkClaim } from '../_shared/junkClaims.ts';
 
 interface ClaimDb {
@@ -29,7 +30,7 @@ const OPEN = ['active', 'arrived'];
 interface ItemDb {
   id: string; owner_id: string; owner_name: string; title: string; description: string; category: string; tags: string[];
   condition: string; pickup: string; photos: string[]; lat: number; lng: number; status: string; ai_detected: boolean; first_come?: boolean; pieces?: JunkItem['pieces']; private_spot?: string; handoff?: string;
-  pin_lat?: number | null; pin_lng?: number | null; place_name?: string;
+  pin_lat?: number | null; pin_lng?: number | null; place_name?: string; outside?: boolean | null;
   reports: number; search_text: string; created_at: string; updated_at: string;
 }
 interface MessageDb { id: string; item_id: string; from_id: string; to_id: string; from_name: string; body: string; created_at: string; read_at: string | null; edited_at?: string | null; unsent_at?: string | null }
@@ -39,13 +40,13 @@ const itemRow = (r: ItemDb): JunkItem => ({
   category: r.category as JunkItem['category'], tags: r.tags ?? [], condition: r.condition as JunkItem['condition'],
   pickup: r.pickup, photos: r.photos ?? [], lat: r.lat, lng: r.lng, status: r.status as JunkItem['status'],
   aiDetected: r.ai_detected, firstCome: !!r.first_come, pieces: Array.isArray(r.pieces) ? r.pieces : [], spot: r.private_spot ?? '', handoff: r.handoff === 'meet' ? 'meet' : 'porch',
-  pinLat: r.pin_lat ?? null, pinLng: r.pin_lng ?? null, placeName: r.place_name ?? '', reports: r.reports, searchText: r.search_text, createdAt: r.created_at, updatedAt: r.updated_at,
+  pinLat: r.pin_lat ?? null, pinLng: r.pin_lng ?? null, placeName: r.place_name ?? '', outside: r.outside ?? null, reports: r.reports, searchText: r.search_text, createdAt: r.created_at, updatedAt: r.updated_at,
 });
 const itemDb = (i: JunkItem): ItemDb => ({
   id: i.id, owner_id: i.ownerId, owner_name: i.ownerName, title: i.title, description: i.description, category: i.category,
   tags: i.tags, condition: i.condition, pickup: i.pickup, photos: i.photos, lat: i.lat, lng: i.lng, status: i.status,
   ai_detected: i.aiDetected, first_come: !!i.firstCome, pieces: i.pieces, private_spot: i.spot ?? '', handoff: i.handoff ?? 'porch',
-  pin_lat: i.pinLat ?? null, pin_lng: i.pinLng ?? null, place_name: i.placeName ?? '', reports: i.reports, search_text: i.searchText, created_at: i.createdAt, updated_at: i.updatedAt,
+  pin_lat: i.pinLat ?? null, pin_lng: i.pinLng ?? null, place_name: i.placeName ?? '', outside: i.outside ?? null, reports: i.reports, search_text: i.searchText, created_at: i.createdAt, updated_at: i.updatedAt,
 });
 const messageRow = (r: MessageDb): JunkMessage => ({
   id: r.id, itemId: r.item_id, fromId: r.from_id, toId: r.to_id, fromName: r.from_name, body: r.body, createdAt: r.created_at, readAt: r.read_at,
@@ -193,6 +194,7 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       must(await db.from('junk_saved_searches').delete().eq('user_id', userId));
       must(await db.from('junk_push_tokens').delete().eq('user_id', userId));
       must(await db.from('junk_free_alerts').delete().eq('user_id', userId));
+      must(await db.from('junk_rain_told').delete().eq('user_id', userId));
       // Purchase records and sponsor/hauler taps go too (the privacy policy says so; Apple keeps its own billing record).
       must(await db.from('junk_plus').delete().eq('user_id', userId));
       must(await db.from('junk_tips').delete().eq('user_id', userId));
@@ -445,6 +447,49 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     },
     async claimFreeAlert(userId, itemId, at) {
       const { error } = await db.from('junk_free_alerts').insert({ user_id: userId, item_id: itemId, sent_at: at });
+      if (error && (error as { code?: string }).code === '23505') return false;
+      if (error) throw error;
+      return true;
+    },
+  };
+}
+
+interface RainDb { item_id: string; checked_at: string; wet_at: string | null; wet_clock: string; kind: string }
+
+export function createRainStore(db: SupabaseClient): RainStore {
+  return {
+    async outdoorItems(since) {
+      const data = must(await db.from('junk_items').select('*').in('status', ['available', 'pending']).neq('handoff', 'meet')
+        .or('outside.is.null,outside.eq.true').gte('updated_at', since).order('created_at', { ascending: false }).limit(500)) as ItemDb[] | null;
+      return (data ?? []).map(itemRow);
+    },
+    async rainFor(itemIds) {
+      const out: JunkRain[] = [];
+      // In batches, so the address of the request stays short.
+      for (let i = 0; i < itemIds.length; i += 100) {
+        const data = must(await db.from('junk_rain').select('item_id, checked_at, wet_at, wet_clock, kind').in('item_id', itemIds.slice(i, i + 100))) as RainDb[] | null;
+        for (const r of data ?? []) {
+          out.push({ itemId: r.item_id, checkedAt: r.checked_at, wet: r.wet_at ? { at: r.wet_at, clock: r.wet_clock, kind: r.kind === 'snow' ? 'snow' : 'rain' } : null });
+        }
+      }
+      return out;
+    },
+    async saveRain(rows) {
+      if (!rows.length) return;
+      must(await db.from('junk_rain').upsert(rows.map((r) => ({
+        item_id: r.itemId, checked_at: r.checkedAt, wet_at: r.wet?.at ?? null, wet_clock: r.wet?.clock ?? '', kind: r.wet?.kind ?? 'rain',
+      }))));
+    },
+    async claimRainAlert(itemId, who, at, before) {
+      const col = who === 'owner' ? 'owner_told_at' : 'neighbors_told_at';
+      const data = must(await db.from('junk_rain').update({ [col]: at }).eq('item_id', itemId)
+        .or(`${col}.is.null,${col}.lt.${before}`).select('item_id')) as unknown[] | null;
+      return !!data?.length;
+    },
+    async claimRainTold(userId, at, before) {
+      const data = must(await db.from('junk_rain_told').update({ told_at: at }).eq('user_id', userId).lt('told_at', before).select('user_id')) as unknown[] | null;
+      if (data?.length) return true;
+      const { error } = await db.from('junk_rain_told').insert({ user_id: userId, told_at: at });
       if (error && (error as { code?: string }).code === '23505') return false;
       if (error) throw error;
       return true;

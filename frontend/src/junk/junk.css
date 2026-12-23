@@ -1089,3 +1089,8 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-rate-note { font-size: 13px; margin: 0 0 16px; }
 .jk-share-card .jk-post-another { display: block; margin: 12px auto 0; font-size: 15px; }
 .jk-same-spot { margin: 0 0 6px; }
+
+/* Rain or snow on the way for something left outside */
+.jk-card-meta .jk-wet { color: var(--jk-ink); font-weight: 700; }
+.jk-rain { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--jk-accent-soft); }
+.jk-rain p { margin: 0; line-height: 1.4; }

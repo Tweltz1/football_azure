@@ -15,6 +15,7 @@ import {
   type ClaimStore, type JunkClaim,
 } from './junkClaims.ts';
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
+import { isOutside, rainPass, wetOut, type JunkRain, type RainDeps } from './junkRain.ts';
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
 import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
 import type { DeviceChecker } from './junkDeviceCheck.ts';
@@ -57,6 +58,8 @@ export interface JunkItem {
   spot?: string;
   /** "porch": left out for no-contact pickup (the default); "meet": handed over in person. */
   handoff?: JunkHandoff;
+  /** Sitting outside (gets rain alerts, junkRain.ts). Null: posted from an app that didn't ask. */
+  outside?: boolean | null;
   /** The exact pickup pin (curb, end of the driveway, or a public meeting spot), never rounded. Only the poster and
    *  whoever may see the spot get it, as directions: the app never writes out a street address. */
   pinLat?: number | null;
@@ -250,7 +253,7 @@ export interface JunkDetector { detect(jpegBase64: string): Promise<JunkDetectio
 /** Our own free nudity/sexual photo filter (the photo-check function, NudeNet + NSFWJS; see photoVerdict.ts). */
 export interface JunkPhotoCheck { check(jpeg: Uint8Array): Promise<'ok' | 'blocked'> }
 
-export interface JunkDeps extends PlusDeps {
+export interface JunkDeps extends PlusDeps, RainDeps {
   store: JunkStore;
   photos: JunkPhotos;
   detector: JunkDetector | null;
@@ -474,7 +477,7 @@ export interface OwnerCard {
 
 const itemOut = (
   deps: JunkDeps, i: JunkItem, me: string | null, km?: number, claims: JunkClaim[] = [],
-  extra: { spotOk?: boolean; owner?: OwnerCard; cards?: Map<string, OwnerCard>; now?: Date } = {},
+  extra: { spotOk?: boolean; owner?: OwnerCard; cards?: Map<string, OwnerCard>; now?: Date; rain?: JunkRain } = {},
 ) => ({
   id: i.id,
   title: i.title,
@@ -497,6 +500,9 @@ const itemOut = (
   firstCome: !!i.firstCome,
   handoff: i.handoff === 'meet' ? 'meet' : 'porch',
   publicSpot: !!i.placeName,
+  outside: isOutside(i),
+  // Rain or snow due where it's sitting: { at, clock: "6 PM", kind } or null.
+  wet: wetOut(i, extra.rain, extra.now ?? new Date()),
   // The private spot for the poster, whoever is on the way (only while their trip is open), and people the poster
   // wrote to (only while it's still up). lat/lng is the exact pin when there is one, for the Directions button;
   // before that nobody gets a point, only the distance.
@@ -567,6 +573,7 @@ function readFields(body: Body, userId: string, prev: JunkItem | null): { fields
   if (!prev || 'firstCome' in body) fields.firstCome = body.firstCome === true;
   if (!prev || 'spot' in body) fields.spot = longStr(body.spot, 300);
   if (!prev || 'handoff' in body) fields.handoff = body.handoff === 'meet' ? 'meet' : 'porch';
+  if ('outside' in body) fields.outside = body.outside === true;
   if (!prev || 'photos' in body) {
     if (!Array.isArray(body.photos)) return { error: 'Photos missing.' };
     const photos = [...new Set(body.photos.filter((p): p is string => typeof p === 'string'))];
@@ -647,6 +654,12 @@ export async function junkRoute(
   if (!deps) return { status: 503, body: 'Curbsy is not set up here yet.' };
   // Curbsy Plus, tips, saved searches, notifications, haulers and sponsors (junkPlus.ts).
   const money = await junkPlusRoute(ctx, deps, method, parts, data, params);
+  // The same cron call that sends free first alerts looks after rain alerts for stuff left outside.
+  if (money && parts[1] === 'tick' && money.status === 200 && deps.rain) {
+    const rain = await rainPass(ctx, deps, daysAgo(ctx.now(), FRESH_DAYS), async (id) => (await deps.store.openClaimsForItems([id])).length > 0)
+      .catch((error) => { ctx.log.warn('junk: rain pass failed', error); return null; });
+    return ok({ ...(money.body as object), rain });
+  }
   if (money) return money;
   const { store, photos } = deps;
   const me = ctx.userId;
@@ -694,6 +707,11 @@ export async function junkRoute(
     }
     for (const list of byItem.values()) list.sort((x, y) => x.createdAt.localeCompare(y.createdAt));
     return byItem;
+  };
+  /** What the forecast says for these listings (none when it can't be read: browsing never waits on the weather). */
+  const rainOf = async (ids: string[]) => {
+    const rows = deps.rain && ids.length ? await deps.rain.store.rainFor(ids).catch(() => [] as JunkRain[]) : [];
+    return new Map(rows.map((r) => [r.itemId, r]));
   };
   const liveClaimsOn = async (itemId: string) => (await liveClaimsFor([itemId])).get(itemId) ?? [];
   const endClaim = async (c: JunkClaim, status: JunkClaim['status'], reason: string) => {
@@ -810,7 +828,8 @@ export async function junkRoute(
     const claims = await liveClaimsFor(shown.map((r) => r.id));
     // Items someone is already driving to go after the ones still up for grabs (the order is otherwise kept).
     // First come, first served listings stay where they are.
-    const out = shown.map(fresh).map((r) => ({ ...itemOut(deps, r, me, r.km, claims.get(r.id), { now }), ...(plus && r.ownerId !== me && isEarly(r.createdAt, now) ? { early: true } : {}) }));
+    const rain = await rainOf(shown.map((r) => r.id));
+    const out = shown.map(fresh).map((r) => ({ ...itemOut(deps, r, me, r.km, claims.get(r.id), { now, rain: rain.get(r.id) }), ...(plus && r.ownerId !== me && isEarly(r.createdAt, now) ? { early: true } : {}) }));
     const held = (o: typeof out[number]) => !o.firstCome && o.onTheWay > 0 && o.pieces.every((p) => p.gone || p.held);
     return ok([...out.filter((o) => !held(o)), ...out.filter(held)]);
   }
@@ -824,7 +843,7 @@ export async function junkRoute(
     const claims = await liveClaimsOn(item.id);
     if (reopened.has(item.id)) item.status = 'available';
     return ok(itemOut(deps, item, me, km, claims, {
-      now,
+      now, rain: (await rainOf([item.id])).get(item.id),
       spotOk: await canSeeSpot(item, claims), owner: await ownerCard(item.ownerId),
       ...(me && me === item.ownerId && claims.length ? { cards: await claimerCards(claims) } : {}),
     }));
@@ -1184,7 +1203,7 @@ export async function junkRoute(
       id: ctx.newId(), ownerId: me, ownerName: myName,
       title: f.title!, description: f.description!, category: f.category!, tags: f.tags!, condition: f.condition!,
       pickup: f.pickup!, photos: f.photos!, lat: f.lat!, lng: f.lng!, aiDetected: f.aiDetected!, firstCome: f.firstCome!,
-      pieces: f.pieces ?? [], spot: f.spot ?? '', handoff: f.handoff ?? 'porch',
+      pieces: f.pieces ?? [], spot: f.spot ?? '', handoff: f.handoff ?? 'porch', outside: f.outside ?? null,
       pinLat: f.pinLat ?? null, pinLng: f.pinLng ?? null, placeName: f.placeName ?? '',
       status: 'available', reports: 0, searchText: '', createdAt: nowIso, updatedAt: nowIso,
     };

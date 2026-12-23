@@ -1999,3 +1999,54 @@ test('bowl alerts through the tick: ESPN pulled once per pass for every league, 
   assert.deepEqual(sent.map((s) => s.userIds[0]), ['pat']);
   assert.equal(rows.get('A')!.league.teams[0].bowlPoints, 55);
 });
+
+test('after-game alerts: only teams with players in that game, once, after stats settle, with their points', async () => {
+  const kick = Date.parse('2027-01-16T21:30:00Z');
+  let state: 'in' | 'post' = 'in';
+  const board = () => ({ events: [
+    { id: 'g1', date: new Date(kick).toISOString(), status: { type: { state, completed: state === 'post', shortDetail: 'Final' } },
+      competitions: [{ competitors: [{ homeAway: 'home', team: { abbreviation: 'BUF' }, score: '27', winner: true }, { homeAway: 'away', team: { abbreviation: 'DEN' }, score: '20', winner: false }] }] },
+    { id: 'g2', date: new Date(kick + 86_400_000).toISOString(), status: { type: { state: 'pre', completed: false } },
+      competitions: [{ competitors: [{ homeAway: 'home', team: { abbreviation: 'KC' } }, { homeAway: 'away', team: { abbreviation: 'LAC' } }] }] },
+  ] });
+  const fetchJson = async (url: string) => {
+    if (url.includes('scoreboard')) { if (url.includes('week=1&')) return board(); return { events: [] }; }
+    if (url.includes('/19?') || url.includes('week=19') || /\/2026\/1\b/.test(url)) return [
+      { player_id: '1', stats: { gp: 1, pts_ppr: 28.4, pts_half_ppr: 28.4, pts_std: 28.4 } },
+      { player_id: '2', stats: { gp: 1, pts_ppr: 6, pts_half_ppr: 6, pts_std: 6 } },
+    ];
+    return [];
+  };
+  const pick = (n: number, teamId: string, id: string, name: string, team: string) => ({ n, round: 1, teamId, slot: 'QB', player: { id: `sleeper-${id}`, name, position: 'QB', team } });
+  const league = {
+    id: 'L', name: 'Dads', season: 2026, commissionerId: 'boss', viewers: [], bowlOffers: [], createdAt: '2026-12-01T00:00:00Z',
+    settings: { scoring: 'ppr', slots: ['QB'], sleeperWeeks: { WC: 1, DIV: 2, CONF: 3, SB: 4 }, challenges: [], playoffTeams: [] },
+    draft: { status: 'done', order: [], teamGames: { BUF: 1 }, picks: [pick(1, 't1', '1', 'Josh Allen', 'BUF'), pick(2, 't1', '2', 'Bo Nix', 'DEN'), pick(3, 't2', '3', 'Patrick Mahomes', 'KC')] },
+    teams: [{ id: 't1', ownerId: 'pat', name: 'P' }, { id: 't2', ownerId: 'sam', name: 'S' }],
+    points: {}, yards: {}, plays: {}, manualPoints: {}, eliminated: [], challenges: {}, chat: [],
+  } as unknown as PlayoffLeague;
+  let row = { league, version: 1 };
+  const store = {
+    async get() { return clone(row); }, async listActive() { return [clone(row)]; },
+    async put(l: PlayoffLeague, v: number) { if (row.version !== v) return false; row = { league: clone(l), version: v + 1 }; return true; },
+  } as unknown as PlayoffStore;
+  const sent: { userIds: string[]; title: string; body: string }[] = [];
+  const deps = { store, notify: async (userIds: string[], n: { title: string; body: string }) => { sent.push({ userIds, ...n }); } };
+  let t = kick + 3600_000;
+  const tick = async (min: number) => { t += min * 60_000; await playoffTick({ now: () => new Date(t), fetchJson }, deps); };
+  await tick(1);
+  assert.equal(sent.length, 0, 'nothing while the game is on');
+  state = 'post';
+  await tick(120);
+  await tick(5);
+  assert.equal(sent.length, 0, 'waits for the stats');
+  await tick(6);
+  assert.deepEqual(sent, [{ userIds: ['pat'], title: 'BUF beat DEN 27-20: you got 34.4 points', body: "Josh Allen 28.4, Bo Nix 6. You're 1st of 2 with 34.4. Dads.", path: '/playoffs/L' }]);
+  await tick(5);
+  assert.equal(sent.length, 1, 'once');
+  // A league that finishes its draft later isn't told about old games.
+  row.league.reminders = {};
+  await tick(24 * 60);
+  await tick(30);
+  assert.equal(sent.filter((s) => s.title.startsWith('BUF')).length, 1);
+});
