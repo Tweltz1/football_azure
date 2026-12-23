@@ -26,5 +26,5 @@ jobs:
           [ "$(curl -sS "$API/me?tag=$T" | jq .helped)" = 0 ]
       - name: Two friends in a room
         run: |
-          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.56 >/dev/null && npx playwright install --with-deps chromium >/dev/null
-          cp "$GITHUB_WORKSPACE/midnight-again/tools/duo.cjs" . && node duo.cjs https://weltzcraft.com/midnight/
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.56 >/dev/null
+          cp "$GITHUB_WORKSPACE/midnight-again/tools/duo.cjs" . && sed -i "s#require('playwright')#require('playwright-core')#" duo.cjs && PW_CHANNEL=chrome node duo.cjs https://weltzcraft.com/midnight/
