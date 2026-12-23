@@ -13,12 +13,12 @@ const maybe = (p) => api(p).catch((e) => { if (e.status === 404) return null; th
 async function all(p) { const out = []; for (let next = p; next;) { const r = await api(next); out.push(...r.data); next = r.links?.next; } return out; }
 
 async function pack(app, bundle, p, picture) {
-  const productId = `${bundle}.${p.id}`;
+  const productId = p.id;
   if (p.name.length > 30 || p.text.length > 45) throw new Error(`${productId}: name ${p.name.length}/30, text ${p.text.length}/45`);
   const old = (await all(`/v1/apps/${app.id}/inAppPurchasesV2?limit=200`)).find((x) => x.attributes.productId === productId);
   const iap = old || (await send('POST', '/v2/inAppPurchases', {
     type: 'inAppPurchases',
-    attributes: { name: `${app.attributes.name} ${p.name}`, productId, inAppPurchaseType: 'NON_CONSUMABLE', reviewNote: p.note },
+    attributes: { name: p.name, productId, inAppPurchaseType: 'NON_CONSUMABLE', reviewNote: p.note },
     relationships: { app: one('apps', app.id) },
   })).data;
   const rel = { inAppPurchaseV2: one('inAppPurchases', iap.id) };
@@ -67,6 +67,10 @@ async function pack(app, bundle, p, picture) {
     const dir = path.join(__dirname, '../../store-listings', bundle);
     const app = (await api(`/v1/apps?filter[bundleId]=${bundle}`)).data.find((x) => x.attributes.bundleId === bundle);
     console.log(`\n== ${app.attributes.name}`);
+    // The first three were made with a working name in their IDs. Remove them while they have never been submitted.
+    for (const x of await all(`/v1/apps/${app.id}/inAppPurchasesV2?limit=200`)) {
+      if (/^com\.weltzcraft\.burple/.test(x.attributes.productId) && ['MISSING_METADATA', 'READY_TO_SUBMIT'].includes(x.attributes.state)) await step(`remove ${x.attributes.productId}`, () => api(`/v2/inAppPurchases/${x.id}`, { method: 'DELETE' }).then(() => ''));
+    }
     for (const p of JSON.parse(fs.readFileSync(path.join(dir, 'packs.json'), 'utf8'))) await step(p.id, () => pack(app, bundle, p, path.join(dir, 'packs.jpg')).then(() => ''));
     await new Promise((r) => setTimeout(r, 15000)); // Apple takes a moment to work out each purchase's state
     for (const x of await all(`/v1/apps/${app.id}/inAppPurchasesV2?limit=200`)) console.log(`CHECK ${x.attributes.productId}: ${x.attributes.state}`);

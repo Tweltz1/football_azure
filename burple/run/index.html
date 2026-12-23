@@ -453,7 +453,7 @@ function award(){const got=[];for(const[k,i,,f,n]of PRIZES)if(!(store.own[k]??=[
 {const c=document.createElement('style');c.textContent=A.closetCss;document.head.append(c)}
 function hats(){mode='menu';award();A.closet($('wd'),{st:store,rate:RATE,unit:'coins',how:HOW,money:()=>store.drops,pay:n=>{store.drops-=n},done(w,x){audio();save();$('d').textContent=store.drops;if(w==='buy')snd.build();else if(w==='wear')snd.chomp();else if(w==='far')say(`${x} more coins to go`,2);else if(w==='prize')say(x+' to win this!',2.6);else if(w==='pack')Packs.open(x)}});show('closet')}
 $('bPk').onclick=()=>{audio();Packs.open()};
-const Packs=packs({game:'burplerun',title:'Burple Run',world:'A new place to fly: egg nests, lava fields, a night valley and flying dinos. Comes with the Dino hood.',store,save,audio,say,changed(){},close(){if(mode!=='menu')return;if($('closet').classList.contains('on'))hats();else if($('places').classList.contains('on'))$('bPl').onclick()}});
+const Packs=packs({game:'run',title:'Burple Run',world:'A new place to fly: egg nests, lava fields, a night valley and flying dinos. Comes with the Dino hood.',store,save,audio,say,changed(){},close(){if(mode!=='menu')return;if($('closet').classList.contains('on'))hats();else if($('places').classList.contains('on'))$('bPl').onclick()}});
 $('bHats').onclick=hats;
 // A little postcard of a place: its sky, its ground and one of its buildings.
 const cards={};

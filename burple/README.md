@@ -8,6 +8,8 @@ them at sleepy critters.
 - `shared/` is used by both: `art3d.js` (every model, built in code with Three.js), `packs.js` (the packs page and the
   question for a grown-up), Three.js itself and the fonts.
   `icon.html` draws the art: `?icon` for Run, `?icon-splat` for Splat, `?splash` for the launch screen.
+- `name.json` holds the names. The games are written with the working name Burple, and `ios-app/name.js` swaps it
+  when the app is built, so a new name only has to change there (plus the store listings, icon art and web pages).
 - No build step. To play one in a browser, copy `shared/` and the game's `index.html` into one folder and serve it.
 - `ios-app/` is the Capacitor shell for both. `.github/workflows/burple-ios.yml` builds the iPhone apps.
 

@@ -48,7 +48,6 @@ jobs:
     env:
       GAME: ${{ matrix.game }}
       BUNDLE: com.weltzcraft.burple${{ matrix.game }}
-      TITLE: Burple ${{ matrix.game == 'run' && 'Run' || 'Splat' }}
       UPLOAD: ${{ inputs.upload || contains(github.event.head_commit.message, format('[testflight {0}]', matrix.game)) }}
     runs-on: macos-15
     timeout-minutes: 45
@@ -62,6 +61,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Name from burple/name.json
+        run: echo "TITLE=$(node burple/ios-app/name.js "$GAME")" >> "$GITHUB_ENV"
 
       - name: App ID and App Store Connect record
         env:
@@ -78,18 +80,20 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           mkdir -p www && cp -R ../shared/. www/ && rm www/icon.html && cp "../$GAME/index.html" www/
+          node name.js "$GAME" www
           sed -i '' "s/com.weltzcraft.burplerun/$BUNDLE/; s/Burple Run/$TITLE/" capacitor.config.json
           npx cap add ios
           npx cap sync ios
           cd ios/App
           PLIST=App/Info.plist
+          HERO=$(node -p "require('../../../name.json').hero")
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName '$TITLE'" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string '$TITLE'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :UIViewControllerBasedStatusBarAppearance false" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Take a photo of something colorful and Burple eats that color. The photo stays on this phone and is not saved." "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pick a colorful photo and Burple eats that color. The photo stays on this phone." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Take a photo of something colorful and $HERO eats that color. The photo stays on this phone and is not saved." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Pick a colorful photo and $HERO eats that color. The photo stays on this phone." "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST"
           ICONS=App/Assets.xcassets/AppIcon.appiconset

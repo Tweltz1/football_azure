@@ -1,27 +1,27 @@
 [
   {
-    "id": "pirates",
+    "id": "com.weltzcraft.run.pirates",
     "name": "Pirate Outfits",
     "text": "Hat, spyglass, parrot, fur and a coin trail",
     "price": "1.99",
     "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks five outfit pieces. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
   },
   {
-    "id": "space",
+    "id": "com.weltzcraft.run.space",
     "name": "Space Outfits",
     "text": "Saucer hat, alien eyes, wings, fur and trail",
     "price": "1.99",
     "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks five outfit pieces. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
   },
   {
-    "id": "world",
+    "id": "com.weltzcraft.run.world",
     "name": "Dino Valley",
     "text": "Fly past volcanoes, dino nests and lava",
     "price": "2.99",
     "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks an extra place to fly, at the end of the Places page. Also unlocks the Dino hood. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
   },
   {
-    "id": "all",
+    "id": "com.weltzcraft.run.all",
     "name": "Everything",
     "text": "Every pack, including ones added later",
     "price": "5.99",
