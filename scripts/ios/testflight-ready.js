@@ -1,6 +1,7 @@
 // Gets a new app ready to install from TestFlight: reports its name, builds and tester groups, and if it
 // has no internal group yet, makes one that receives every build and adds the account holder to it.
-// Never prints names or emails (this repo's logs are public). Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8.
+// Never prints people's names or emails (this repo's logs are public). Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8,
+// and RENAME to change the app's name in every language of its editable version.
 const crypto = require('crypto');
 
 function token() {
@@ -30,6 +31,16 @@ async function api(path, method = 'GET', data) {
   const app = (await api(`apps?filter[bundleId]=${id}`)).data.find((a) => a.attributes.bundleId === id);
   if (!app) { console.log('record: missing (a person has to create it on appstoreconnect.apple.com)'); return; }
   console.log(`name: ${app.attributes.name}`);
+  const rename = process.env.RENAME;
+  if (rename) {
+    const info = (await api(`apps/${app.id}/appInfos`)).data.find((i) => i.attributes.state === 'PREPARE_FOR_SUBMISSION' || i.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
+    if (!info) throw new Error('No editable version to rename');
+    for (const l of (await api(`appInfos/${info.id}/appInfoLocalizations`)).data) {
+      if (l.attributes.name === rename) continue;
+      const done = await api(`appInfoLocalizations/${l.id}`, 'PATCH', { type: 'appInfoLocalizations', id: l.id, attributes: { name: rename } });
+      console.log(`renamed ${l.attributes.locale}: ${done.data.attributes.name}`);
+    }
+  }
 
   const builds = (await api(`builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5`)).data;
   for (const b of builds) console.log(`build ${b.attributes.version}: ${b.attributes.processingState}`);

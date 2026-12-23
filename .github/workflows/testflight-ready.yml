@@ -12,6 +12,9 @@ on:
       name:
         description: 'App name, used only when the bundle ID is new'
         default: Burple Run
+      rename:
+        description: 'New App Store name (leave empty to keep the current one)'
+        default: ''
   push:
     branches: [claude/project-thread-u23eho]
     paths: ['scripts/ios/testflight-ready.js', '.github/workflows/testflight-ready.yml']
@@ -33,6 +36,7 @@ jobs:
         env:
           BUNDLE: ${{ matrix.app.bundle }}
           NAME: ${{ matrix.app.name }}
+          RENAME: ${{ inputs.rename }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
