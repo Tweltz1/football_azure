@@ -135,6 +135,7 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" midnight-app-screenshots
 
       - name: Sign and upload to TestFlight
+        timeout-minutes: 20   # usually 6; a Mac that stops responding once held it for 30
         if: ${{ env.UPLOAD == 'true' }}
         working-directory: midnight-again/ios-app/ios/App
         env:
