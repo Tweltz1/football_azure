@@ -15,7 +15,7 @@ on:
         default: skip
   push:
     branches: [claude/project-thread-u23eho]
-    paths: ['store-listings/**', 'scripts/ios/app-listing.js', '.github/workflows/app-listing.yml']
+    paths: ['store-listings/*/listing.json', 'store-listings/*/iphone/**', 'store-listings/*/ipad/**']
 
 permissions:
   contents: read
