@@ -1,0 +1,10 @@
+{
+  "appId": "com.weltzcraft.burplerun",
+  "appName": "Burple Run",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#8fd6ff"
+  },
+  "backgroundColor": "#8fd6ff"
+}

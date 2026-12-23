@@ -1,0 +1,9 @@
+<!DOCTYPE html><style>*{margin:0}body{background:#2f97f5}canvas{display:block;width:100vw;height:100vh}</style><canvas id="g"></canvas>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+// Draws the app icon (?icon) and the launch screen (?splash) from the game's own models.
+import * as A from './art3d.js';
+const sp=location.search==='?splash',st=A.stage(document.getElementById('g'));st.fit(innerWidth,innerHeight,sp?14:2.4,sp?-7:-.98,1);
+st.theme({sky:['#1f8cf5','#7fd0ff'],sun:'#fff0d8'});if(sp){st.sky.visible=false;st.S.background=new A.T.Color('#8fd6ff')}else st.S.fog=null;
+const b=A.burple();for(let i=0;i<60;i++)b.set({t:1.2,belly:5,open:.85,look:[.1,.15],fly:!sp,hat:0});b.rotation.set(.02,-.22,sp?0:.05);b.position.y=sp?0:-.18;st.S.add(b);st.R.render(st.S,st.cam);requestAnimationFrame(()=>{st.R.render(st.S,st.cam);window.done=1});
+</script>
