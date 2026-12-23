@@ -855,7 +855,7 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-// MARK: - Notifications for saved-search alerts
+// MARK: - Notifications (saved searches, messages, pickups, rain)
 // AppDelegate hands the device token and notification taps to PushRouter, which passes them to PushPlugin.
 final class PushRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PushRouter()
@@ -874,10 +874,17 @@ final class PushRouter: NSObject, UNUserNotificationCenterDelegate {
         list.forEach { $0(.failure(error)) }
     }
 
-    // Show alerts while the app is open too.
+    /// The page the app is on now (set by PushPlugin).
+    var currentPath: (() -> String?)?
+
+    // Show alerts while the app is open too, except for the chat that's already on screen.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list, .sound])
+        let path = notification.request.content.userInfo["path"] as? String ?? ""
+        DispatchQueue.main.async {
+            let reading = path.hasPrefix("/junk/chat/") && path == self.currentPath?()
+            completionHandler(reading ? [] : [.banner, .list, .sound])
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -899,6 +906,7 @@ public class PushPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     override public func load() {
+        PushRouter.shared.currentPath = { [weak self] in self?.bridge?.webView?.url?.path }
         PushRouter.shared.onOpen = { [weak self] path in
             self?.notifyListeners("open", data: ["path": path], retainUntilConsumed: true)
         }

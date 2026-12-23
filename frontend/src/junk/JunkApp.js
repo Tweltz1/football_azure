@@ -366,9 +366,9 @@ function Shell() {
     refreshPlus();
     return onStoreUpdates((next) => { if (next) setPlus(next); });
   }, [me, refreshPlus]);
-  const isPlus = !!(plus && plus.plus);
-  useEffect(() => { if (me && isPlus) refreshAlerts().catch(() => {}); }, [me, isPlus]);
-  // A tapped saved-search alert opens the listing.
+  // Alerts for messages and pickups go to everyone who allowed them, not just Plus members.
+  useEffect(() => { if (me) refreshAlerts().catch(() => {}); }, [me]);
+  // A tapped alert opens the listing or chat it's about.
   useEffect(() => onAlertOpen((path) => navigate(path)), [navigate]);
 
   // While a claim is open: keep the position going to the server and check on it every 20 seconds.

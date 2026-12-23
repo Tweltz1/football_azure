@@ -193,6 +193,7 @@ function world(detection: JunkDetection | null = null) {
     async seeSavedSearch(userId, id, at) { saved.forEach((s) => { if (s.userId === userId && s.id === id) s.seenAt = at; }); },
     async savedSearchesNear() { return saved.map(clone); },
     async savePushToken(userId, token, sandbox) { const k = tokens.findIndex((t) => t.token === token); if (k >= 0) tokens.splice(k, 1); tokens.push({ userId, token, sandbox }); },
+    async removePushToken(userId, token) { const k = tokens.findIndex((t) => t.token === token && t.userId === userId); if (k >= 0) tokens.splice(k, 1); },
     async pushTokens(userIds) { return tokens.filter((t) => userIds.includes(t.userId)).map(clone); },
     async dropPushTokens(list) { for (let k = tokens.length - 1; k >= 0; k--) if (list.includes(tokens[k].token)) tokens.splice(k, 1); },
     async partnersNear(kind) { return partners.filter((p) => p.kind === kind).map(clone); },
@@ -2148,4 +2149,59 @@ test('rain alerts: the poster and neighbors who want it each hear once; indoor s
   w.tick(20 * MIN);
   w.tick(40 * MIN);
   assert.equal((await w.call(null, 'POST', 'junk/tick'))?.status, 200);
+});
+
+test('message alerts: both people hear about new messages, with alerts on, and never your own', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Is this still available?' });
+  assert.equal(w.pushed.length, 0, 'alerts off: nothing sent, the message still saves');
+  assert.equal(w.messages.length, 1);
+
+  await w.call(ALICE, 'POST', 'junk/push', { token: 'a'.repeat(64) });
+  await w.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: `Hello\n\n${'x'.repeat(400)}` });
+  assert.equal(w.pushed.length, 1);
+  assert.deepEqual([w.pushed[0].tokens, w.pushed[0].title, w.pushed[0].path], [['a'.repeat(64)], 'Bob · Oak dresser', `/junk/chat/${item.id}/${BOB}`]);
+  assert.equal([...w.pushed[0].body].length, 160);
+  assert.match(w.pushed[0].body, /^Hello x+…$/);
+
+  await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}`, { body: 'Yes, come by!' });
+  assert.deepEqual(w.pushed[1], { tokens: ['b'.repeat(64)], title: 'Alice · Oak dresser', body: 'Yes, come by!', path: `/junk/chat/${item.id}/${ALICE}` });
+
+  // Blocked people can't reach you, and a signed-out phone hears nothing more (only that account's own token goes).
+  await w.call(BOB, 'POST', 'junk/push/off', { token: 'a'.repeat(64) });
+  assert.equal(w.tokens.length, 2);
+  await w.call(ALICE, 'POST', 'junk/push/off', { token: 'a'.repeat(64) });
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'On Tuesday?' });
+  assert.equal(w.pushed.length, 2);
+  await w.call(BOB, 'POST', 'junk/block', { userId: ALICE });
+  assert.equal((await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}`, { body: 'Hi' }))?.status, 403);
+  assert.equal(w.pushed.length, 2);
+});
+
+test('trip alerts: the poster hears when someone is on the way, holds, asks for time, leaves or cancels', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const path = `/junk/item/${item.id}`;
+  await w.call(ALICE, 'POST', 'junk/push', { token: 'a'.repeat(64) });
+  const near = { lat: HOME.lat + 0.05, lng: HOME.lng };
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, near))?.status, 200);
+  assert.deepEqual(w.pushed, [{ tokens: ['a'.repeat(64)], title: 'Bob is on the way', body: 'About 10 min out, picking up: Oak dresser', path }]);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, near);
+  await w.call(BOB, 'POST', 'junk/claim/ping', near);
+  assert.equal(w.pushed.length, 1, 'tapping again or a position update sends nothing');
+  await w.call(BOB, 'POST', 'junk/claim/cancel');
+  assert.deepEqual([w.pushed[1].title, w.pushed[1].body], ['Bob isn\'t coming after all', 'They cancelled their trip for: Oak dresser']);
+
+  assert.equal((await w.call(CARL, 'POST', `junk/items/${item.id}/claim`, { ...near, holdMin: 15 }))?.status, 200);
+  assert.deepEqual([w.pushed[2].title, w.pushed[2].body], ['Carl is coming in a bit', 'They\'ll head over in about 15 min for: Oak dresser']);
+  await w.call(CARL, 'POST', 'junk/claim/ask', { min: 60 });
+  assert.deepEqual([w.pushed[3].title, w.pushed[3].body], ['Carl asked for more time', 'Can you hold your Oak dresser about 1 hour longer? Tap to say yes or no.']);
+  await w.call(CARL, 'POST', 'junk/push', { token: 'c'.repeat(64) });
+  await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { yes: true });
+  assert.deepEqual(w.pushed[4], { tokens: ['c'.repeat(64)], title: 'Alice · Oak dresser', body: 'Sure, I\'ll hold it about 1 hour longer for you.', path: `/junk/chat/${item.id}/${ALICE}` });
+  await w.call(CARL, 'POST', 'junk/claim/hold', { holdMin: 0 });
+  assert.deepEqual(w.pushed[5], { tokens: ['a'.repeat(64)], title: 'Carl is on the way', body: 'About 10 min out, picking up: Oak dresser', path });
+  assert.equal(w.pushed.length, 6);
 });
