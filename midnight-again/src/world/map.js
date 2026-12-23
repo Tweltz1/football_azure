@@ -211,11 +211,12 @@ export class Ground {
     this.props = props; this.B = BOUNDS; this.W = this.B.x1 - this.B.x0; this.H = this.B.z1 - this.B.z0; this.bins = new Map(); this.chimes = 0;
     this.shapes = props.filter((p) => { const k = KINDS[p.kind]; return k.r || k.w; }).map(shape);
     // Arch posts, and a gate across each arch that is still shut.
-    this.gates = ARCHES.map((a) => { const x = a.dir === 'x'; for (const s of [-3.3, 3.3]) this.shapes.push({ x: a.x + (x ? 0 : s), z: a.z + (x ? s : 0), r: 0.45, h: 0 }); return { x: a.x, z: a.z, w: x ? 0.25 : 3.3, d: x ? 3.3 : 0.25, c: 1, s: 0, h: 0, R: 3.4, need: a.need, gate: true }; });
+    this.gates = ARCHES.map((a) => { const x = a.dir === 'x'; for (const s of [-3.3, 3.3]) this.shapes.push({ x: a.x + (x ? 0 : s), z: a.z + (x ? s : 0), r: 0.45, h: 0, post: true }); return { x: a.x, z: a.z, w: x ? 0.25 : 3.3, d: x ? 3.3 : 0.25, c: 1, s: 0, h: 0, R: 3.4, need: a.need, gate: true }; });
     this.shapes.push(...this.gates);
     for (const c of this.shapes) { const r = (c.r || c.R) + 1; for (let i = Math.floor((c.x - r) / 6); i <= Math.floor((c.x + r) / 6); i++) for (let j = Math.floor((c.z - r) / 6); j <= Math.floor((c.z + r) / 6); j++) { const k = i * 1000 + j; if (!this.bins.has(k)) this.bins.set(k, []); this.bins.get(k).push(c); } }
+    // Routes keep well clear of the gate posts, so the lights lead through the middle of a gate.
     this.static = new Uint8Array(this.W * this.H); this.cells = new Uint8Array(this.W * this.H);
-    for (let j = 0; j < this.H; j++) for (let i = 0; i < this.W; i++) { const x = this.B.x0 + i + 0.5, z = this.B.z0 + j + 0.5; this.static[j * this.W + i] = !areaAt(x, z) || isWater(x, z) || this.near(x, z).some((c) => !c.gate && gap(c, x, z) < BODY + 0.12) ? 1 : 0; }
+    for (let j = 0; j < this.H; j++) for (let i = 0; i < this.W; i++) { const x = this.B.x0 + i + 0.5, z = this.B.z0 + j + 0.5; this.static[j * this.W + i] = !areaAt(x, z) || isWater(x, z) || this.near(x, z).some((c) => !c.gate && gap(c, x, z) < BODY + (c.post ? 0.55 : 0.12)) ? 1 : 0; }
     this.setChimes(0);
   }
   near(x, z) { return this.bins.get(Math.floor(x / 6) * 1000 + Math.floor(z / 6)) || []; }

@@ -12,11 +12,18 @@ import { FOLK } from './folk.js';
 import { CAN, canOf, maskNo } from './masks.js';
 import { Crowd } from './crowd.js';
 import { Minutes, Guide, Fireworks, item, nook, mark, hoop } from './things.js';
+import { looseHorse } from '../build.js';
 import { playGame, GAME_INFO } from './games.js';
 import * as panels from './panels.js';
 
 // Walking about the open fair: moving, the camera, who's nearby, and what you can do there.
 export const RUN = 5.6;
+// Juniper, out for a walk. Once she's had her sugar she gallops off, and over the fence.
+function pony() {
+  const g = new THREE.Group(), m = looseHorse(), S = 1.4; let gone = -1; m.scale.setScalar(S); m.position.y = 0.68 * S; g.add(m); g.userData.set = () => { gone = Math.max(gone, 0); };
+  g.userData.tick = (t, dt) => { if (gone < 0) { m.rotation.x = Math.max(0, Math.sin(t * 0.9)) * 0.1; m.rotation.y = 0.7 + Math.sin(t * 0.4) * 0.25; return; } gone += dt; g.visible = gone < 3.2; m.rotation.y += (0 - m.rotation.y) * Math.min(1, dt * 6); m.position.z += dt * Math.min(9, gone * 8); m.position.y = 0.68 * S + Math.abs(Math.sin(gone * 6)) * 0.45 + (m.position.z > 4 && m.position.z < 14 ? Math.sin(((m.position.z - 4) / 10) * Math.PI) * 1.8 : 0); m.rotation.x = Math.cos(gone * 12) * 0.12; };
+  return g;
+}
 const AMBER = new THREE.Color(1, 0.62, 0.24), PEERS = ['#7fe0d0', '#ff9a8a', '#ffd76a', '#b7a0ff'];
 const clockText = (t) => { const s = Math.min(3599, 3240 + Math.floor(t)); return `11:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -29,7 +36,7 @@ export class Roam {
     this.story = new Story(this.w, (n, d) => this.on(n, d), () => { const id = MASKS[api.save.mask].id; return { id, can: canOf(api.save.mask) }; }); this.crowd = new Crowd(this.ground, root, this.story, () => api.look());
     this.hours = new Minutes(this.mins, root); this.guide = new Guide(root); this.works = new Fireworks(root); this.things = new Map(); this.marks = new Map(); this.arrow = mark('here'); root.add(this.arrow); this.vel = { x: 0, z: 0 }; this.pos = { x: 0, z: 0 }; this.yaw = 0; this.tilt = 0.3; this.dist = 6; this.t = this.w.t || 0; this.hist = []; this.now = 0; this.queue = [];
     // Things the camera shouldn't end up behind or inside: tall props and hedges. (Trees in the way are simply not drawn, see view.js.)
-    this.tall = new Map(); for (const p of props) { const k = KINDS[p.kind], tree = p.kind === 'hedge' || p.kind === 'hedgelong' ? [1.2, 2.2, 0] : null; if (!tree && !k.h) continue; const c = tree ? { x: p.x, z: p.z, r: tree[0], top: tree[1], low: tree[2] } : { ...(k.r ? { x: p.x, z: p.z, r: k.r } : { x: p.x, z: p.z, w: k.w / 2, d: k.d / 2, c: Math.cos(p.rot), s: Math.sin(p.rot) }), top: k.h, low: 0 }, r = (c.r || Math.hypot(c.w, c.d)) + 1; for (let i = Math.floor((c.x - r) / 6); i <= Math.floor((c.x + r) / 6); i++) for (let j = Math.floor((c.z - r) / 6); j <= Math.floor((c.z + r) / 6); j++) { const q = i * 1000 + j; if (!this.tall.has(q)) this.tall.set(q, []); this.tall.get(q).push(c); } }
+    this.tall = new Map(); for (const p of props) { const k = KINDS[p.kind], tree = p.kind === 'hedge' || p.kind === 'hedgelong' ? [1.2, 2.2, 0] : p.kind === 'bandstand' ? [4.4, 5.2, 3.4] : null; if (!tree && !k.h) continue; const c = tree ? { x: p.x, z: p.z, r: tree[0], top: tree[1], low: tree[2] } : { ...(k.r ? { x: p.x, z: p.z, r: k.r } : { x: p.x, z: p.z, w: k.w / 2, d: k.d / 2, c: Math.cos(p.rot), s: Math.sin(p.rot) }), top: k.h, low: 0 }, r = (c.r || Math.hypot(c.w, c.d)) + 1; for (let i = Math.floor((c.x - r) / 6); i <= Math.floor((c.x + r) / 6); i++) for (let j = Math.floor((c.z - r) / 6); j <= Math.floor((c.z + r) / 6); j++) { const q = i * 1000 + j; if (!this.tall.has(q)) this.tall.set(q, []); this.tall.get(q).push(c); } }
     // One hoop waits at the start of every course.
     this.starts = RACES.map((r) => { const o = hoop(); o.position.set(r.start[0], 0, r.start[1]); o.rotation.y = Math.atan2(r.pts[0][0] - r.start[0], r.pts[0][1] - r.start[1]); o.userData.m.material.color.setRGB(0.95, 0.6, 0.28); o.userData.l.material.opacity = 0.1; root.add(o); return o; }); this.next2 = [hoop(), hoop()]; for (const o of this.next2) { o.visible = false; root.add(o); }
     for (const s of this.secrets) { const o = nook(s.can); o.position.set(s.x, 0, s.z); o.rotation.y = ((s.id * 1.7) % 1.2) - 0.6; o.userData.set(this.w.secrets.includes(s.id), true); root.add(o); s.o = o; }
@@ -46,6 +53,7 @@ export class Roam {
     const p = at || w.pos || SPOTS.start; this.pos = { x: p[0], z: p[1] }; const c = this.ground.stand(p[0], p[1]); if (c < 0) this.pos = { x: SPOTS.start[0], z: SPOTS.start[1] }; this.vel.x = this.vel.z = 0; this.api.dress(); G.me.place(this.pos.x, this.pos.z); G.me.root.visible = true; G.me.root.rotation.set(0, 0, 0); G.me.root.position.y = 0; if (yaw !== null) { this.yaw = yaw; G.me.yaw = yaw + Math.PI; }
     this.dist = 6; this.snap = true; this.hist = []; this.dropEcho(); this.hud(); this.refresh(); this.view.pick = null; this.view.cull(true); this.away = 0; this.first = !w.met.length;
     if (!w.coached && w.met.length) w.coached = true; if (!w.coached) this.lesson = null; if (!w.intro && !w.chimes.length) panels.howTo(this, true);
+    if (this.story.offers.some((q) => q.id === 'practice') && !w.twins.length && !w.clockTold) { w.clockTold = true; this.queue.push(() => say('Not sure what the round clock button does? Talk to Pip in Ticket Square for a quick lesson.', 9)); }
   }
   // ---- The first minute: one thing at a time, and each stays up until it's been done ----
   coach(dt) {
@@ -86,11 +94,19 @@ export class Roam {
   }
   wearMask(n) { this.api.save.mask = n; this.api.keep(); this.api.dress(); this.G.me.place(this.pos.x, this.pos.z); sfx('take'); this.G.room?.set({ mask: n, coat: this.w.coat, hat: this.w.hat }); this.actsKey = ''; this.stale = true; }
 
+  // What to do next at an echo chest, step by step, until the first one has been opened.
+  practice() {
+    const w = this.w, show = (k, text) => { if (this.told === k) return; this.told = k; say(text, text ? 9999 : 0); this.windB?.classList.toggle('ask', k === 'tap'); };
+    const q = !w.twins.length && !this.windB.hidden && !this.busy && !UI.card && !this.race && this.view.twins.find((o) => Math.hypot(o.chest[0] - this.pos.x, o.chest[1] - this.pos.z) < (w.track === 'practice' ? 13 : 7) && (w.track === 'practice' || this.echo || [o.a, o.b].some(([a, b]) => Math.hypot(a - this.pos.x, b - this.pos.z) < 1))); if (!q) { if (this.told) show('', ''); return; }
+    const on = (p) => (p ? [q.a, q.b].findIndex(([a, b]) => Math.hypot(p.x - a, p.z - b) < 0.95) : -1), me = on(this.pos), end = this.echo?.track.at(-1), its = end ? on({ x: end[0], z: end[1] }) : -1;
+    if (its >= 0) { if (me >= 0 && me !== its) show('hold', 'Stay there! Your echo is on its way to the other plate.'); else show('other', 'You jumped back 12 seconds. Your echo is going to the plate you stood on, so run to the other plate!'); } else if (me < 0) show('step', 'This chest needs somebody on both gold plates. Go and stand on one of them.'); else if (this.hist.length < 15) show('wait', 'Stay on the plate for a moment.'); else show('tap', 'Now stay on the plate and tap the round clock button.');
+  }
+
   // ---- What is there to do right here ----
   refresh() {
     // Quest things: make what is new, drop what is gone.
     const want = new Map(this.story.things().map((o) => [`${o.q}/${this.w.q[o.q].i}/${o.i ?? 'use'}`, o])); for (const [k, o] of this.things) if (!want.has(k)) { if (o.used) { o.o.userData.set?.(true); this.leftovers ||= []; this.leftovers.push(o); } else o.o.removeFromParent(); this.things.delete(k); }
-    for (const [k, o] of want) { if (this.things.has(k)) continue; let m; if (o.show === 'horse') { m = this.horse.clone(); m.visible = true; m.scale.setScalar(1.4); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); const g = new THREE.Group(); g.add(m); m = g; m.userData.tick = (t) => { m.children[0].position.y = -0.55 + Math.sin(t * 1.5) * 0.05; }; } else m = o.can ? nook(o.can === 'strong' && o.use ? 'crank' : o.can, { plain: true }) : item(o.item); if (o.item === 'balloon') m.userData.tint?.(o.i); if (o.item === 'star') { const s = item('star'); s.position.y = 1.1; m.add(s); const f = m.userData.tick; m.userData.tick = (t, dt) => { f?.(t, dt); s.userData.tick(t); s.visible = !o.used; }; } m.position.x = o.x; m.position.z = o.z; if (o.item === 'button') m.rotation.y = Math.PI / 2; this.root.add(m); this.things.set(k, { ...o, o: m, k }); }
+    for (const [k, o] of want) { if (this.things.has(k)) continue; let m; if (o.show === 'horse') { m = pony(); } else m = o.can ? nook(o.can === 'strong' && o.use ? 'crank' : o.can, { plain: true }) : item(o.item); if (o.item === 'balloon') m.userData.tint?.(o.i); if (o.item === 'star') { const s = item('star'); s.position.y = 1.1; m.add(s); const f = m.userData.tick; m.userData.tick = (t, dt) => { f?.(t, dt); s.userData.tick(t); s.visible = !o.used; }; } m.position.x = o.x; m.position.z = o.z; if (o.item === 'button') m.rotation.y = Math.PI / 2; this.root.add(m); this.things.set(k, { ...o, o: m, k }); }
     // Marks over people.
     const S = this.story, need = new Map(); for (const q of S.offers) if (S.open(...(this.crowd.place(q.who, this.t) || [0, 0]))) need.set(q.who, q.main ? 'story' : need.get(q.who) || 'side'); for (const [id, m] of this.marks) if (need.get(id) !== m.kind) { m.s.removeFromParent(); this.marks.delete(id); } for (const [id, kind] of need) if (!this.marks.has(id)) { const s = mark(kind); this.root.add(s); this.marks.set(id, { s, kind }); }
     this.route(true); this.stale = false;
@@ -128,11 +144,11 @@ export class Roam {
   travel(l) { closeCard(); this.film = { t: 0, len: 1.1, tick: (f) => { this.G.k = Math.sin(Math.min(1, f.t / f.len) * Math.PI) * 0.9; if (f.t > 0.5 && !f.moved) { f.moved = true; const c = this.ground.stand(l.x, l.z + 2.2), p = [((c % this.ground.W) + BOUNDS.x0 + 0.5), Math.floor(c / this.ground.W) + BOUNDS.z0 + 0.5]; this.jump(p[0], p[1]); this.yaw = 0; } } }; sfx('rewind'); }
   jump(x, z) { this.pos.x = x; this.pos.z = z; this.vel.x = this.vel.z = 0; this.G.me.place(x, z); this.snap = true; this.hist = []; this.stale = true; this.view.cull(true); this.sent = null; }
   door(d) {
-    const S = this.story, n = d.ride, on = (id, i) => S.done(id) || (this.w.q[id]?.i ?? -1) >= i; if (n === 7 && !on('vane', 3)) { sfx('wrong'); say('The tower door is shut. It\'s waiting for all twelve hours.', 5); return; } if (n === 15 && !on('you', 1)) { sfx('wrong'); say('There\'s nobody in there. Not yet.', 4); return; }
+    const S = this.story, n = d.ride, on = (id, i) => S.done(id) || (this.w.q[id]?.i ?? -1) >= i; if (n === 7 && !on('vane', 3)) { sfx('wrong'); say('The clock tower is locked. It opens near the end of the main story.', 5); return; } if (n === 15 && !on('you', 1)) { sfx('wrong'); say('This ride opens near the end of the main story.', 4); return; }
     this.api.ride(n);
   }
   windBack() {
-    if (this.busy || UI.card || this.race || this.catching) return; if (this.hist.length < 15) { say('Walk about for a moment first. The clock takes you back to where you were.', 4); return; } this.dropEcho(); const track = this.hist, p = track[0]; this.hist = []; const e = new Person(this.api.look(), { echo: AMBER }); this.root.add(e.root); this.echo = { p: e, track, t: 0 }; this.jump(p[0], p[1]); this.G.k = 0.9; sfx('rewind'); if (!this.windTold) { this.windTold = true; say('You\'re back where you were, and your echo is doing it all again.', 5); }
+    if (this.busy || UI.card || this.race || this.catching) return; if (this.hist.length < 15) { say('Walk around for a moment first, then try the clock button.', 4); return; } this.dropEcho(); const track = this.hist, p = track[0]; this.hist = []; const e = new Person(this.api.look(), { echo: AMBER }); this.root.add(e.root); this.echo = { p: e, track, t: 0 }; this.jump(p[0], p[1]); this.G.k = 0.9; sfx('rewind'); if (!this.windTold && this.w.twins.length) { this.windTold = true; say('You\'re back where you were, and your echo is doing it all again.', 5); }
   }
   dropEcho() { this.echo?.p.dispose(); this.echo = null; }
   waitFor(t) { this.film = { t: 0, len: 1.6, tick: (f) => { this.G.k = Math.sin(Math.min(1, f.t / f.len) * Math.PI) * 0.6; if (f.t > 0.8 && !f.moved) { f.moved = true; this.t = Math.max(this.t, t); } } }; sfx('tick'); }
@@ -167,7 +183,7 @@ export class Roam {
     const R = this.race, was = R.t; R.t += dt; if (R.t < 0) { const n = Math.ceil(-R.t); if (Math.ceil(-was) !== n || was === -3) { this.raceE.textContent = n; sfx('tick', n); } return; } if (was < 0) sfx('bell'); this.raceE.textContent = R.t.toFixed(1); if (R.rec.length / 2 < R.t * 10) R.rec.push(Math.round(this.pos.x * 20), Math.round(this.pos.z * 20));
     if (R.ghost) { const f = R.t * 10, i = Math.min(R.track.length / 2 - 1, Math.floor(f)), j = Math.min(R.track.length / 2 - 1, i + 1), k = f - Math.floor(f), at = (o) => (R.track[i * 2 + o] + (R.track[j * 2 + o] - R.track[i * 2 + o]) * k) / 20, x = at(0), z = at(1); R.ghost.power.value = Math.min(1, Math.hypot(x - this.pos.x, z - this.pos.z) / 1.5); R.ghost.update(dt, x, z); }
     const p = R.r.pts[R.k]; if (Math.hypot(p[0] - this.pos.x, p[1] - this.pos.z) < 2.3) { R.k++; sfx('plate'); if (R.k < R.r.pts.length) this.hoops(); else this.raceDone(); }
-    if (R.t > 120) { this.stopRace(); say('Out of time. The start is where you left it.', 4); }
+    if (R.t > 120) { this.stopRace(); say('Out of time! Go back to the start to try again.', 4); }
   }
   raceDone() {
     const { i, r, t, rec } = this.race, w = this.w, old = w.races[i], medal = t <= r.gold ? 3 : t <= r.silver ? 2 : 1, first = !old, up = medal > (old?.medal || 0), better = !old || t < old.time; this.stopRace(); if (better) w.races[i] = { time: t, medal: Math.max(medal, old?.medal || 0), track: rec }; const tk = up ? [0, 15, 30, 50][medal] : better ? 8 : 4; w.tickets += tk; sfx('win'); this.story.event('count'); this.api.keep();
@@ -183,7 +199,7 @@ export class Roam {
   }
   catch() {
     const root = new THREE.Group(); this.root.add(root); const [cx, cz] = SPOTS.gardenSouth, mk = () => { const o = item('dew'); o.clear(); const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.6, 1) })); o.add(s); root.add(o); return o; }, place = (f) => { for (let i = 0; i < 60; i++) { const x = cx + (Math.random() - 0.5) * 24, z = cz - 6 + (Math.random() - 0.5) * 18; if (this.ground.cells[this.ground.cell(x, z)] === 0 && Math.hypot(x - this.pos.x, z - this.pos.z) > 4) { f.x = f.hx = x; f.z = f.hz = z; f.s = Math.random() * 9; return; } } f.x = f.hx = cx; f.z = f.hz = cz; };
-    const L = Array.from({ length: 6 }, () => { const f = { o: mk() }; place(f); return f; }), e = h('div', { class: 'timer long' }, '45'); this.G.hud.append(e); say('Catch as many as you can. They\'re quicker than they look.', 3.5); this.catching = { t: 45, n: 0, root, e, tick: (dt) => { const c = this.catching; c.t -= dt; e.textContent = `${c.n} caught, ${Math.max(0, Math.ceil(c.t))} left`; for (const f of L) { f.s += dt; const fx = f.hx + Math.sin(f.s * 1.3) * 1.6, fz = f.hz + Math.cos(f.s * 0.9) * 1.6; f.x = fx; f.z = fz; f.o.position.set(fx, 1.1 + Math.sin(f.s * 3) * 0.25, fz); if (Math.hypot(fx - this.pos.x, fz - this.pos.z) < 1.15) { c.n++; sfx('take'); place(f); } } if (c.t <= 0) { root.removeFromParent(); e.remove(); this.catching = null; this.scored('fireflies', c.n); } } };
+    const L = Array.from({ length: 6 }, () => { const f = { o: mk() }; place(f); return f; }), e = h('div', { class: 'timer long' }, '45'); this.G.hud.append(e); say('Walk into the fireflies to catch them. Get as many as you can!', 3.5); this.catching = { t: 45, n: 0, root, e, tick: (dt) => { const c = this.catching; c.t -= dt; e.textContent = `${c.n} caught, ${Math.max(0, Math.ceil(c.t))} left`; for (const f of L) { f.s += dt; const fx = f.hx + Math.sin(f.s * 1.3) * 1.6, fz = f.hz + Math.cos(f.s * 0.9) * 1.6; f.x = fx; f.z = fz; f.o.position.set(fx, 1.1 + Math.sin(f.s * 3) * 0.25, fz); if (Math.hypot(fx - this.pos.x, fz - this.pos.z) < 1.15) { c.n++; sfx('take'); place(f); } } if (c.t <= 0) { root.removeFromParent(); e.remove(); this.catching = null; this.scored('fireflies', c.n); } } };
   }
 
   // ---- Every frame ----
@@ -191,7 +207,8 @@ export class Roam {
     const G = this.G, w = this.w, S = this.story; this.now += dt; const still = !!(UI.card || this.talking || this.game || this.film); this.flush();
     if (!still) { const slow = this.race?.t < 0 ? 0 : RUN, a = Math.min(1, dt * 12), s = Math.sin(this.yaw), c = Math.cos(this.yaw), vx = (c * wish.x + s * wish.z) * slow, vz = (-s * wish.x + c * wish.z) * slow; this.vel.x += (vx - this.vel.x) * a; this.vel.z += (vz - this.vel.z) * a; this.ground.move(this.pos, this.vel.x * dt, this.vel.z * dt); for (const o of this.crowd.show || []) if (!o.v && o.d < 0.8) { const dx = this.pos.x - o.x, dz = this.pos.z - o.z, l = Math.hypot(dx, dz) || 1; if (l < 0.75) this.ground.move(this.pos, (dx / l) * (0.75 - l), (dz / l) * (0.75 - l)); }
       if (this.now - (this.turned || -9) > 1.1) this.yaw -= wish.x * dt * 1.15 * (wish.z > 0.5 ? 0.6 : 1);
-      if (!this.race && !this.catching && (this.t += dt) >= NIGHT) this.midnight(); if (this.timer) { this.timer.left -= dt; if (this.timer.left <= 0) { this.timer = null; if (w.items.cocoa) { delete w.items.cocoa; sfx('lost'); say('It\'s gone cold. Granny Clove will have another.', 5); this.stale = true; } } if (this.timer && !w.items.cocoa) this.timer = null; }
+      if (!this.race && !this.catching && (this.t += dt) >= NIGHT) this.midnight(); if (this.timer) { this.timer.left -= dt; if (this.timer.left <= 0) { this.timer = null; if (w.items.cocoa) { delete w.items.cocoa; sfx('lost'); say('The cocoa went cold. Go back to Granny Clove for another.', 5); this.stale = true; } } if (this.timer && !w.items.cocoa) this.timer = null; }
+      for (const o of this.things.values()) if (o.show === 'horse' && !o.used) { const dx = this.pos.x - o.x, dz = this.pos.z - o.z, d = Math.hypot(dx, dz) || 1; if (d < 1.3) { this.pos.x = o.x + (dx / d) * 1.3; this.pos.z = o.z + (dz / d) * 1.3; } }
       const H = this.hist; if (!H.length || this.now - this.histAt >= 0.1) { this.histAt = this.now; H.push([this.pos.x, this.pos.z]); if (H.length > 120) H.shift(); } }
     if (this.race && !still) this.raceTick(dt); if (this.catching && !still) this.catching?.tick(dt);
     if (this.film) { const f = this.film; f.t += dt; f.tick(f, dt); if (f.t >= f.len) { this.film = null; f.done?.(); } }
@@ -208,9 +225,9 @@ export class Roam {
       for (const o of this.things.values()) if (!o.can && !o.use && !o.used && Math.hypot(o.x - x, o.z - z) < 1.5) { o.used = true; o.o.removeFromParent(); sfx('take'); S.event('get', o); this.stale = true; this.api.keep(); }
       if ((this.polled = (this.polled || 0) + dt) > 0.25) { this.polled = 0; if (S.event('at', { x, z, t: this.t })) this.stale = true; }
       // Echo locks: two plates, two different people.
-      const who = [this.pos, ...(this.echo?.x !== undefined ? [this.echo] : []), ...[...this.G.peers.values()].map((p) => p.at).filter(Boolean)]; for (const q of this.view.twins) { if (Math.hypot(q.chest[0] - x, q.chest[1] - z) > 26) continue; const on = [q.a, q.b].map(([a, b]) => who.some((p) => Math.hypot(p.x - a, p.z - b) < 0.95)); if (!q.open) for (const i of [0, 1]) if (on[i] && !q.down?.[i]) sfx('plate'); q.down = on; if (on[0] && on[1] && !q.open) { q.open = true; w.twins.push(q.id); w.tickets += 25; sfx('win'); say('You opened it together! 25 tickets.', 4); S.event('count'); this.api.keep(); } else if (!q.open && (on[0] || on[1]) && !this.twinTold && !this.windB.hidden) { this.twinTold = true; say('This chest opens when both plates are held. Stand here for a moment, tap the clock button, then run to the other plate.', 7); } }
+      const who = [this.pos, ...(this.echo?.x !== undefined ? [this.echo] : []), ...[...this.G.peers.values()].map((p) => p.at).filter(Boolean)]; for (const q of this.view.twins) { if (Math.hypot(q.chest[0] - x, q.chest[1] - z) > 26) continue; const on = [q.a, q.b].map(([a, b]) => who.some((p) => Math.hypot(p.x - a, p.z - b) < 0.95)); if (!q.open) for (const i of [0, 1]) if (on[i] && !q.down?.[i]) sfx('plate'); q.down = on; if (on[0] && on[1] && !q.open) { q.open = true; w.twins.push(q.id); w.tickets += 25; sfx('win'); this.told = ''; this.windB.classList.remove('ask'); say('You and your echo opened it together! 25 tickets.', 5); S.event('count'); this.api.keep(); } }
     }
-    if (this.stale && !this.talking) this.refresh(); this.route(); this.coach(dt); this.guide.update(t, x, z); this.hours.update(t, x, z, w.minutes);
+    if (this.stale && !this.talking) this.refresh(); this.route(); this.coach(dt); this.practice(); this.guide.update(t, x, z); this.hours.update(t, x, z, w.minutes);
     for (const o of this.things.values()) { o.o.visible = Math.hypot(o.x - x, o.z - z) < 60; if (o.o.visible) o.o.userData.tick?.(t, dt); } for (const o of this.leftovers || []) o.o.userData.tick?.(t, dt); for (const s of this.secrets) { s.o.visible = Math.hypot(s.x - x, s.z - z) < 48; if (s.o.visible) s.o.userData.tick(t, dt); } for (const o of [...this.starts, ...this.next2]) o.userData.m.rotation.z = t * 0.4; if (!this.race) this.starts.forEach((o, i) => (o.visible = Math.hypot(RACES[i].start[0] - x, RACES[i].start[1] - z) < 60));
     // Marks over heads.
     const g = this.goal?.at; for (const [id, m] of this.marks) { const o = this.crowd.show?.find((p) => p.id === id); m.s.visible = !!o && !this.talking && !this.film; if (o) m.s.position.set(o.x, 2.15 * o.b.size[1] + 0.35 + Math.sin(t * 2.4) * 0.06, o.z); } this.arrow.visible = !!g && !this.race && !this.busy && Math.hypot(g[0] - x, g[1] - z) < 26 && ![...this.marks.keys()].some((id) => { const o = this.crowd.show?.find((p) => p.id === id); return o && Math.hypot(o.x - g[0], o.z - g[1]) < 1; }); if (this.arrow.visible) this.arrow.position.set(g[0], 2.7 + Math.sin(t * 3) * 0.12, g[1]);
