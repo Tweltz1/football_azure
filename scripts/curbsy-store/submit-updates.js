@@ -10,13 +10,15 @@ const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'M
 const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submit-only.txt', 'utf8')).trim().split(/\s*,\s*|\n/).filter(Boolean);
 
 const PLAN = [
-  // 2026-12-23 (Tyler "Push to real apps once done"): Showdown 1.0.7 = alerts show while the app is open + taps open the page (PR 942).
-  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.7', min: 98, replaceWhatsNew: true,
+  // 2026-12-23 (Tyler "Push to real apps once done"): Curbsy 1.0.5 = rain warnings (PR 938), alerts while the app is open (PR 942).
+  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.5', min: 182, replaceWhatsNew: true,
     whatsNew: [
-      'Alerts now show up while you have the app open',
-      'Tap an alert to jump right to it',
-      'Bowl game alerts: game day, final score, trade offers and when the draft order is set',
-      'Small fixes',
+      'New in this update:',
+      '- See when rain or snow is coming for things left outside.',
+      '- Turn on alerts and get a warning before something you posted gets wet.',
+      '- Alerts now show while the app is open, and tapping one opens it.',
+      '- Look around before you sign in, then pick up right where you left off.',
+      '- Add another angle to your photos, plus small fixes.',
     ].join('\n') },
 ];
 
