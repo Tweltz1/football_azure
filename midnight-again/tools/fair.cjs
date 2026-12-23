@@ -1,0 +1,9 @@
+// Opens the fair in a real page and looks at it. node tools/fair.cjs [phone|laptop] — writes pictures to /tmp/s
+const { chromium } = require('playwright');
+(async () => {
+  const phone = process.argv[2] !== 'laptop', b = await chromium.launch({ channel: process.env.PW_CHANNEL, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), c = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } }), p = await c.newPage(), T = Date.now(), log = (...a) => console.log(((Date.now() - T) / 1000).toFixed(1), ...a); let bad = 0; p.on('pageerror', (e) => { bad++; log('ERR', (e.stack || e.message || String(e)).slice(0, 700)); if (bad > 3) process.exit(1); }); p.on('console', (m) => m.type() === 'error' && log('console', m.text().slice(0, 200)));
+  await p.goto(process.env.URL || 'http://localhost:5180/?test=1&net=local'); await p.waitForFunction('window.__ma?.mode === "title"', null, { timeout: 30000, polling: 100 }); await p.evaluate(() => { __ma.noDraw = true; }); const shot = async (n) => { await p.evaluate(() => { __ma.noDraw = false; __ma.step(0.016); __ma.step(0.016); __ma.noDraw = true; }); await p.screenshot({ path: `/tmp/s/${n}.jpg`, type: 'jpeg', quality: 80 }); log('shot', n); }, run = (s) => p.evaluate((s) => { for (let i = 0; i < s * 30; i++) __ma.step(1 / 30); }, s), tap = (t) => { const l = p.getByRole('button', { name: t }).first(); return phone ? l.tap() : l.click(); };
+  await shot('f0'); await tap('Go in'); await p.waitForFunction('window.__ma?.mode === "roam"', null, { timeout: 30000, polling: 100 }); await run(1); await shot('f1');
+  await p.evaluate(() => { const R = __ma.roam; R.jump(-6.6, 90.6); }); await run(1.5); await shot('f2'); await p.locator('.acts button').first()[phone ? 'tap' : 'click'](); await run(2.5); await shot('f3');
+  await b.close(); process.exit(bad ? 1 : 0);
+})();

@@ -15,13 +15,13 @@ export function materials() {
   // Fairground bulbs, chasing each other along the strings.
   bulb.onBeforeCompile = (s) => {
     s.uniforms.uT = clock;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <color_vertex>', '#include <color_vertex>\nvec3 wp = (modelMatrix * vec4(position, 1.)).xyz; float ph = floor(wp.x * 1.7) + floor(wp.y * 2.3) * 3. + floor(wp.z * 1.7) * 5.; vColor.rgb *= 1.55 + .75 * sin(uT * 2.6 + ph * 1.9);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\n#ifdef USE_INSTANCING\n#define INST instanceMatrix\n#else\n#define INST mat4(1.)\n#endif').replace('#include <color_vertex>', '#include <color_vertex>\nvec3 wp = (modelMatrix * vec4((INST * vec4(position, 1.)).xyz, 1.)).xyz; float ph = floor(wp.x * 1.7) + floor(wp.y * 2.3) * 3. + floor(wp.z * 1.7) * 5.; vColor.rgb *= 1.55 + .75 * sin(uT * 2.6 + ph * 1.9);');
   };
   bulb.customProgramCacheKey = () => 'bulb';
   return (mats = {
     paint: std({ ...surfaces.paint(), normalScale: new THREE.Vector2(0.6, 0.6) }),
     cloth: std({ ...surfaces.cloth(), side: THREE.DoubleSide }),
-    leaf: std({ ...surfaces.leaf(), normalScale: new THREE.Vector2(1.6, 1.6) }),
+    leaf: std({ ...surfaces.leaf(), envMapIntensity: 0.35, normalScale: new THREE.Vector2(1.6, 1.6) }),
     boards: std({ ...surfaces.boards() }),
     brass: std({ metalness: 1, roughness: 0.26 }),
     iron: std({ metalness: 0.65, roughness: 0.45 }),
@@ -51,9 +51,12 @@ export class Batch {
   }
 }
 
-const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 2, Math.min(r, x / 2.1, y / 2.1, z / 2.1));
-const cyl = (a, b, h, n = 16, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open);
-const orb = (r, n = 1) => new THREE.IcosahedronGeometry(r, n);
+// The open fair has thousands of pieces in view, so its copies use fewer triangles.
+let LIGHT = false;
+export const lightly = (fn) => { LIGHT = true; try { return fn(); } finally { LIGHT = false; } };
+const box = (x, y, z, r = 0.03) => (LIGHT && Math.min(x, y, z) < 0.12 ? new THREE.BoxGeometry(x, y, z) : new RoundedBoxGeometry(x, y, z, LIGHT ? 1 : 2, Math.min(r, x / 2.1, y / 2.1, z / 2.1)));
+const cyl = (a, b, h, n = 16, open = false) => new THREE.CylinderGeometry(a, b, h, LIGHT ? Math.min(n, a > 1 ? 32 : 10) : n, 1, open);
+const orb = (r, n = 1) => new THREE.IcosahedronGeometry(r, LIGHT && r < 0.09 ? 0 : n);
 const lathe = (pts, n = 24) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
 export const geo = { box, cyl, orb, lathe };
 const WARM = 0xffb45e;
@@ -95,7 +98,7 @@ export function tent(b, x, z, r, h, A, B, seed = 1) {
   });
 }
 
-export function stall(b, x, z, rot, A, B, kind = 0) {
+export function stall(b, x, z, rot, A, B, kind = 0) { // kind: 0 cans, 1 balloons, 2 toffee apples, 3 doughnuts, 4 lanterns, 5 cocoa and cakes
   b.group([x, 0, z], rot, 1, () => {
     for (let i = 0; i < 8; i++) b.add('paint', box(0.36, 1, 0.08, 0.02), i % 2 ? A : B, [(i - 3.5) * 0.37, 0.5, 0.9]);
     b.add('paint', box(3.2, 0.09, 0.62), 0xb9733c, [0, 1.05, 0.95]); b.add('paint', box(3, 2.5, 0.1), 0x4a2a44, [0, 1.25, -0.8]);
@@ -105,6 +108,9 @@ export function stall(b, x, z, rot, A, B, kind = 0) {
     if (kind === 0) b.add('paint', box(1.8, 0.08, 0.4), 0xb9733c, [0, 1.55, -0.55]);
     if (kind === 1) for (let i = 0; i < 7; i++) { const c = [0xe35d4f, 0xf4c25b, 0x5ab3a4, 0xb78be0, 0xf08fa0][i % 5]; b.add('paint', new THREE.SphereGeometry(0.24, 18, 14), c, [(i - 3) * 0.42, 1.75 + (i % 2) * 0.45, -0.5], [0, 0, 0], [1, 1.18, 1]); }
     if (kind === 2) for (let i = 0; i < 5; i++) { b.add('paint', orb(0.16, 3), 0xc63a32, [(i - 2) * 0.42, 1.36, 0.95]); b.add('paint', cyl(0.014, 0.014, 0.3, 6), 0xf0dcb4, [(i - 2) * 0.42, 1.58, 0.95]); }
+    if (kind === 3) { for (let i = 0; i < 11; i++) b.add('paint', new THREE.TorusGeometry(0.11, 0.05, 8, 14), [0xc98a4a, 0xf08fa0, 0x6a3a26][i % 3], [((i % 6) - 2.5) * 0.4, 1.15 + (i > 5 ? 0.1 : 0), 0.95 + (i > 5 ? 0.08 : 0)], [Math.PI / 2, 0, 0]); b.add('paint', new THREE.TorusGeometry(0.6, 0.27, 12, 26), 0xf08fa0, [0, 3.75, 0.4]); for (let i = 0; i < 16; i++) b.add('bulb', orb(0.05), WARM, [Math.cos(i * 0.3927) * 0.95, 3.75 + Math.sin(i * 0.3927) * 0.95, 0.45]); }
+    if (kind === 4) for (let i = 0; i < 7; i++) { const y = 1.75 + (i % 2) * 0.4, X = (i - 3) * 0.42; b.add('paint', lathe([[0.001, 0.2], [0.1, 0.17], [0.17, 0], [0.1, -0.17], [0.001, -0.2]], 12), [0xe35d4f, 0xf4c25b, 0x5ab3a4][i % 3], [X, y, 0.7]); b.add('bulb', orb(0.09), WARM, [X, y - 0.2, 0.7]); }
+    if (kind === 5) { for (let i = 0; i < 6; i++) b.add('paint', lathe([[0.001, 0], [0.06, 0], [0.075, 0.13], [0.06, 0.13], [0.055, 0.1], [0.001, 0.1]], 12), i % 2 ? 0xf6ead2 : 0x5ab3a4, [(i - 2.5) * 0.4, 1.1, 1.05]); b.add('brass', lathe([[0.001, 0], [0.2, 0], [0.24, 0.12], [0.2, 0.5], [0.08, 0.58], [0.001, 0.66]], 18), 0xe0a850, [0.9, 1.1, 0.75]); b.add('paint', lathe([[0.001, 0.2], [0.17, 0.18], [0.18, 0], [0.001, 0]], 18), 0xf08fa0, [-0.9, 1.1, 0.75]); }
   });
 }
 
@@ -145,9 +151,10 @@ export function wheel(r = 9) {
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832; b.add('iron', cyl(0.035, 0.05, r, 6), 0xb9708a, [Math.cos(a) * r / 2, Math.sin(a) * r / 2, z], [0, 0, a - Math.PI / 2]); for (let k = 2; k < 9; k++) b.add('bulb', orb(0.065), 0xffc070, [Math.cos(a) * r * k / 9.6, Math.sin(a) * r * k / 9.6, z * 1.1]); }
   }
   b.add('brass', cyl(0.5, 0.5, 2, 20), 0xe0a850, [0, 0, 0], [Math.PI / 2, 0, 0]); spin.add(b.mesh(false));
-  const cars = []; for (let i = 0; i < n; i++) { const c = new Batch(), col = cols[i % 4]; c.add('paint', lathe([[0.001, -1.5], [0.5, -1.45], [0.68, -1.1], [0.66, -0.9]], 18), col); c.add('cloth', lathe([[0.001, 0.12], [0.3, -0.05], [0.78, -0.28], [0.8, -0.36]], 18), (x, y, z) => (Math.floor((Math.atan2(z, x) / 6.2832 + 1) * 10) % 2 ? col : 0xf6ead2)); for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.78; c.add('brass', cyl(0.02, 0.02, 0.75, 6), 0xe0a850, [Math.cos(a) * 0.62, -0.62, Math.sin(a) * 0.62]); } c.add('bulb', orb(0.08), 0xffc070, [0, -0.45, 0]); const m = c.mesh(false); m.userData.a = (i / n) * 6.2832; cars.push(m); }
-  const out = new THREE.Group(); out.add(spin, ...cars); const legs = new Batch(); for (const z of [-1.3, 1.3]) for (const s of [-1, 1]) legs.add('iron', cyl(0.13, 0.2, Math.hypot(r + 1.6, 4.5), 8), 0x6a4a78, [s * 2.25, -(r + 1.6) / 2, z], [0, 0, s * Math.atan2(4.5, r + 1.6)]); out.add(legs.mesh(false));
-  out.userData.tick = (t) => { spin.rotation.z = t * 0.09; for (const c of cars) { const a = c.userData.a + t * 0.09; c.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); c.rotation.z = Math.sin(t * 1.3 + a * 3) * 0.05; } };
+  const cars = [], sets = []; for (let i = 0; i < 4; i++) { const c = new Batch(), col = cols[i]; c.add('paint', lathe([[0.001, -1.5], [0.5, -1.45], [0.68, -1.1], [0.66, -0.9]], 18), col); c.add('cloth', lathe([[0.001, 0.12], [0.3, -0.05], [0.78, -0.28], [0.8, -0.36]], 18), (x, y, z) => (Math.floor((Math.atan2(z, x) / 6.2832 + 1) * 10) % 2 ? col : 0xf6ead2)); for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.78; c.add('brass', cyl(0.02, 0.02, 0.75, 6), 0xe0a850, [Math.cos(a) * 0.62, -0.62, Math.sin(a) * 0.62]); } c.add('bulb', orb(0.08), 0xffc070, [0, -0.45, 0]); for (const q of c.mesh(false).children) { const m = new THREE.InstancedMesh(q.geometry, q.material, Math.ceil((n - i) / 4)); m.frustumCulled = false; sets.push([i, m]); } }
+  for (let i = 0; i < n; i++) cars.push({ a: (i / n) * 6.2832 });
+  const out = new THREE.Group(), M = new THREE.Matrix4(); out.add(spin, ...sets.map((s) => s[1])); const legs = new Batch(); for (const z of [-1.3, 1.3]) for (const s of [-1, 1]) legs.add('iron', cyl(0.13, 0.2, Math.hypot(r + 1.6, 4.5), 8), 0x6a4a78, [s * 2.25, -(r + 1.6) / 2, z], [0, 0, s * Math.atan2(4.5, r + 1.6)]); out.add(legs.mesh(false));
+  out.userData.tick = (t) => { spin.rotation.z = t * 0.09; for (const [c, m] of sets) { for (let i = c, k = 0; i < n; i += 4, k++) { const a = cars[i].a + t * 0.09; m.setMatrixAt(k, M.makeRotationZ(Math.sin(t * 1.3 + a * 3) * 0.05).setPosition(Math.cos(a) * r, Math.sin(a) * r, 0)); } m.instanceMatrix.needsUpdate = true; } };
   out.position.y = r + 1.6; return out;
 }
 
@@ -160,7 +167,7 @@ export function carousel() {
   for (let i = 0; i < 48; i++) { const a = (i / 48) * 6.2832; top.add('bulb', orb(0.075), i % 2 ? 0xffc070 : 0xff8a6a, [Math.cos(a) * 4.45, 4.22, Math.sin(a) * 4.45]); }
   for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832; top.add('paint', lathe([[0.001, 0.36], [0.24, 0], [0.001, -0.36]], 4), 0xf4c25b, [Math.cos(a) * 4.42, 4.28, Math.sin(a) * 4.42], [0, -a, 0], [0.3, 0.6, 1]); for (let k = 1; k < 5; k++) top.add('bulb', orb(0.05), 0xffc070, [Math.cos(a) * k * 0.95, 4.42 + (4 - k) * 0.24, Math.sin(a) * k * 0.95]); }
   const ring = new THREE.Group(); ring.add(top.mesh(false)); const horses = [], tint = [0xf6ead2, 0x8c5bb0, 0xf6ead2, 0x3f9c94, 0xf6ead2, 0xe35d4f, 0xf6ead2, 0xf4c25b];
-  for (let i = 0; i < 8; i++) { const h = new Batch(); horse(h, tint[i]); const m = h.mesh(false), a = (i / 8) * 6.2832; m.position.set(Math.cos(a) * 3.05, 1.5, Math.sin(a) * 3.05); m.rotation.y = -a; m.userData.a = a; horses.push(m); ring.add(m); }
+  for (let i = 0; i < 8; i++) { const h = new Batch(); horse(h, tint[i]); const m = h.mesh(false), a = (i / 8) * 6.2832; m.position.set(Math.cos(a) * 3.05, 1.5, Math.sin(a) * 3.05); m.rotation.y = -a; m.userData.a = a; horses.push(m); ring.add(m); } out.userData.horses = horses;
   out.add(ring); out.userData.tick = (t) => { ring.rotation.y = -t * 0.35; horses.forEach((h, i) => { h.position.y = 1.45 + Math.sin(t * 2 + i * 1.6) * 0.25; }); };
   return out;
 }

@@ -35,15 +35,16 @@ export class Sim {
     const q = Math.round(x / TILE + (this.w - 1) / 2), r = Math.round(z / TILE + (this.h - 1) / 2);
     return q < 0 || r < 0 || q >= this.w || r >= this.h ? null : this.cells[r * this.w + q];
   }
-  blocked(cell, from) {
+  blocked(cell, from, can) {
     if (!cell || cell.t === 'wall' || cell.t === 'water') return true;
     if (cell.t === 'gate' || cell.t === 'bridge') return !cell.open && cell !== from;
+    if (cell.t === 'pass') return cell.can !== can && cell !== from;
     return false;
   }
   // Slide a body along fences instead of sticking to them.
   move(b, dx, dz) {
     const from = this.cell(b.x, b.z);
-    const free = (x, z) => ![[-R, -R], [R, -R], [-R, R], [R, R]].some(([a, c]) => this.blocked(this.cell(x + a, z + c), from));
+    const free = (x, z) => ![[-R, -R], [R, -R], [-R, R], [R, R]].some(([a, c]) => this.blocked(this.cell(x + a, z + c), from, b.can));
     if (free(b.x + dx, b.z)) b.x += dx;
     if (free(b.x, b.z + dz)) b.z += dz;
   }
@@ -60,16 +61,17 @@ export class Sim {
     return { nose: null, soon: 99 };
   }
 
-  // bodies: [{ id, x, z, who: 'me' | 'echo' | 'stranger' | 'live' }]
+  // bodies: [{ id, x, z, can: what their mask can do, who: 'me' | 'echo' | 'stranger' | 'live' }]
   step(dt, bodies) {
     this.t += dt; const t = this.t; this.hit.clear();
     const near = (b, c, d) => Math.hypot(b.x - c.x, b.z - c.z) < d;
     for (const p of this.parts) {
       if (p.t !== 'plate') continue;
       const here = bodies.filter((b) => near(b, p, 0.95));
-      const ok = p.other && !this.shared ? here.filter((b) => b.who === 'stranger') : here;
+      const ok = p.other && !this.shared ? here.filter((b) => b.who === 'stranger') : p.can ? here.filter((b) => b.can === p.can) : here;
       p.down = ok.length > 0; p.wrong = !ok.length && here.length > 0;
     }
+    for (const p of this.parts) if (p.t === 'lamp' && p.can && !p.lit && bodies.some((b) => b.can === p.can && near(b, p, 1.6))) p.lit = true;
     const f = this.flame;
     if (f) {
       f.since += dt;

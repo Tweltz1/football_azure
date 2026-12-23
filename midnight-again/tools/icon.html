@@ -1,0 +1,11 @@
+<body style="margin:0;background:#1b1538"><canvas id=c></canvas><script type="module">
+import * as THREE from 'three'; import { loadPeople, Person, wear } from '/src/people.js'; await document.fonts.load('80px Limelight').catch(()=>0);
+const q=new URLSearchParams(location.search), splash=q.has('splash'), S=innerWidth, r=new THREE.WebGLRenderer({canvas:c,antialias:true}); r.setSize(S,S); r.toneMapping=THREE.ACESFilmicToneMapping; const s=new THREE.Scene(); s.background=new THREE.Color(0x1b1538);
+s.add(new THREE.HemisphereLight(0x8a86e8,0x4a2c4c,1.5)); const k=new THREE.DirectionalLight(0xffd9a0,3.2); k.position.set(-3,4,6); s.add(k); const rim=new THREE.DirectionalLight(0xff9a50,4); rim.position.set(4,3,-5); s.add(rim);
+const f=document.createElement('canvas'); f.width=f.height=1024; const g=f.getContext('2d'); g.translate(512,512); g.fillStyle='#d99a3c'; g.beginPath(); g.arc(0,0,508,0,7); g.fill(); g.fillStyle='#ffe9bd'; g.beginPath(); g.arc(0,0,462,0,7); g.fill(); g.fillStyle='#3a1c30'; for(let i=0;i<60;i++){g.save(); g.rotate(i*Math.PI/30); const b=i%5===0; g.fillRect(b?-11:-3,-440,b?22:6,b?74:28); g.restore();}
+g.lineCap='round'; g.strokeStyle='#3a1c30'; g.lineWidth=30; g.beginPath(); g.moveTo(0,0); g.lineTo(0,-400); g.stroke(); g.lineWidth=44; g.save(); g.rotate(-0.13); g.beginPath(); g.moveTo(0,0); g.lineTo(0,-300); g.stroke(); g.restore();
+const t=new THREE.CanvasTexture(f); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+await loadPeople('/models/person.glb'); const p=new Person(wear(0)); s.add(p.root); p.place(0,0); p.yaw=0.32; for(let i=0;i<20;i++)p.update(.05,0,0,{face:.32});
+const disc=new THREE.Mesh(new THREE.CircleGeometry(+q.get('r')||0.62,96),new THREE.MeshBasicMaterial({map:t,toneMapped:false})); disc.position.set(0,+q.get('cy')||1.78,-0.9); s.add(disc);
+const cam=new THREE.PerspectiveCamera(16,1,.1,50); const y=+q.get('y')||1.62; cam.position.set(0,y,+q.get('d')||4.6); cam.lookAt(0,y,0); r.render(s,cam); window.done=1;
+</script>
