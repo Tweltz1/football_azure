@@ -1,0 +1,30 @@
+[
+  {
+    "id": "com.weltzcraft.splat.pirates",
+    "name": "Pirate Outfits",
+    "text": "Hat, spyglass, parrot, fur and a coin trail",
+    "price": "1.99",
+    "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks five outfit pieces. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
+  },
+  {
+    "id": "com.weltzcraft.splat.space",
+    "name": "Space Outfits",
+    "text": "Saucer hat, alien eyes, wings, fur and trail",
+    "price": "1.99",
+    "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks five outfit pieces. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
+  },
+  {
+    "id": "com.weltzcraft.splat.world",
+    "name": "Dino Valley",
+    "text": "40 streets with dinos, eggs and volcanoes",
+    "price": "2.99",
+    "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks 40 extra streets, opened from Map, Dino Valley. Also unlocks the Dino hood. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
+  },
+  {
+    "id": "com.weltzcraft.splat.all",
+    "name": "Everything",
+    "text": "Every pack, including ones added later",
+    "price": "5.99",
+    "note": "In the game: Dress up, then Packs at the bottom of the page. Unlocks all packs in this app. A multiplication question for a grown-up comes before every purchase and restore. One-time purchase, no account."
+  }
+]

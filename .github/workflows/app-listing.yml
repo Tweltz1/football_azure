@@ -13,9 +13,13 @@ on:
         type: choice
         options: [skip, replace]
         default: skip
+      build:
+        description: 'Attach the newest TestFlight build (only once it has been tested)'
+        type: boolean
+        default: false
   push:
     branches: [claude/project-thread-u23eho]
-    paths: ['store-listings/**', 'scripts/ios/app-listing.js', '.github/workflows/app-listing.yml']
+    paths: ['store-listings/*/listing.json', 'store-listings/*/iphone/**', 'store-listings/*/ipad/**']
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ jobs:
         env:
           BUNDLES: ${{ inputs.bundles || 'com.weltzcraft.burplerun,com.weltzcraft.burplesplat' }}
           SHOTS: ${{ inputs.shots || 'replace' }}
+          BUILD: ${{ inputs.build && 'newest' || 'keep' }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}

@@ -1,6 +1,6 @@
 # Checks that an app's newest build can be installed from TestFlight, and gives a brand new app its
 # internal tester group. It also reserves the bundle ID, so the app record can be created with it. Run it by
-# hand for any app; a push to the thread branch checks both Burple games.
+# hand for any app; a push to the thread branch checks both Burpaloo games.
 name: TestFlight ready
 
 on:
@@ -11,7 +11,7 @@ on:
         default: com.weltzcraft.burplerun
       name:
         description: 'App name, used only when the bundle ID is new'
-        default: Burple Run
+        default: Burpaloo Run
       rename:
         description: 'New App Store name (leave empty to keep the current one)'
         default: ''
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        app: ${{ fromJSON(inputs.bundle && format('[{{"bundle":{0},"name":{1}}}]', toJSON(inputs.bundle), toJSON(inputs.name)) || '[{"bundle":"com.weltzcraft.burplerun","name":"Burple Run"},{"bundle":"com.weltzcraft.burplesplat","name":"Burple Splat"}]') }}
+        app: ${{ fromJSON(inputs.bundle && format('[{{"bundle":{0},"name":{1}}}]', toJSON(inputs.bundle), toJSON(inputs.name)) || '[{"bundle":"com.weltzcraft.burplerun","name":"Burpaloo Run"},{"bundle":"com.weltzcraft.burplesplat","name":"Burpaloo Splat"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

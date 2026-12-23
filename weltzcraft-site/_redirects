@@ -32,7 +32,14 @@
 /lakebound/privacy /hearthreach/privacy 301
 /lakebound/* /hearthreach/:splat 301
 # No page of their own yet; send the bare address to help.
-/burplerun /burplerun/support 302
-/burplerun/ /burplerun/support 302
-/burplesplat /burplesplat/support 302
-/burplesplat/ /burplesplat/support 302
+/burpaloorun /burpaloorun/support 302
+/burpaloorun/ /burpaloorun/support 302
+/burpaloosplat /burpaloosplat/support 302
+/burpaloosplat/ /burpaloosplat/support 302
+# The games were called Burple before they came out.
+/burplerun /burpaloorun/support 301
+/burplerun/ /burpaloorun/support 301
+/burplerun/* /burpaloorun/:splat 301
+/burplesplat /burpaloosplat/support 301
+/burplesplat/ /burpaloosplat/support 301
+/burplesplat/* /burpaloosplat/:splat 301

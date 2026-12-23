@@ -53,7 +53,7 @@ async function prepare(bundle) {
   const loc = (await api(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === 'en-US');
   const info = (await api(`/v1/apps/${app.id}/appInfos`)).data.find((x) => x.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION' || x.attributes.state === 'PREPARE_FOR_SUBMISSION');
 
-  await step('newest build', async () => {
+  if (process.env.BUILD === 'newest') await step('newest build', async () => {
     const r = await api(`/v1/builds?filter[app]=${app.id}&filter[processingState]=VALID&filter[expired]=false&sort=-uploadedDate&limit=1&include=preReleaseVersion`);
     const b = r.data[0];
     if (!b) throw new Error('no processed build');
@@ -67,9 +67,9 @@ async function prepare(bundle) {
     await patch('apps', app.id, { contentRightsDeclaration: 'DOES_NOT_USE_THIRD_PARTY_CONTENT' });
   });
   await step('text and links', () => patch('appStoreVersionLocalizations', loc.id, { description: a.description, keywords: a.keywords, promotionalText: a.promo, supportUrl: a.support, marketingUrl: a.marketing }).then(() => ''));
-  await step('subtitle and privacy link', async () => {
+  await step('name, subtitle and privacy link', async () => {
     const l = (await api(`/v1/appInfos/${info.id}/appInfoLocalizations`)).data.find((x) => x.attributes.locale === 'en-US');
-    await patch('appInfoLocalizations', l.id, { subtitle: a.subtitle, privacyPolicyUrl: a.privacy });
+    await patch('appInfoLocalizations', l.id, { name: a.name, subtitle: a.subtitle, privacyPolicyUrl: a.privacy });
   });
   await step('categories', async () => {
     const [p, s1, s2, second] = a.categories.map((c) => one('appCategories', c));

@@ -104,11 +104,12 @@ button:active,.cam:active{transform:translateY(calc(3px*var(--s)))!important;box
 <section id="book" class="scr full"><header><div><h2 class="t">Friends</h2><span id="count"></span></div><button data-home>Back</button></header><div class="grid" id="pals"></div></section>
 <section id="places" class="scr full"><header><div><h2 class="t">Places</h2><span id="pcount"></span></div><button data-home>Back</button></header><div id="plist"></div></section>
 <section id="mcard" class="scr sheet"><div><canvas id="mcv" width="600" height="340" style="width:100%;border-radius:calc(20px*var(--s))"></canvas><h2 class="t" id="mh"></h2><p id="mp" style="margin:0"></p><button class="go" id="mgo">Got it</button></div></section>
-<section id="closet" class="scr full"><header><h2 class="t">Dress up</h2><button data-home>Back</button></header><div id="wd"></div></section>
+<section id="closet" class="scr full"><header><h2 class="t">Dress up</h2><button data-home>Back</button></header><div id="wd"></div><button class="go" id="bPk">Packs</button></section>
 <div id="load">Waking Burple up…</div>
 </main>
 <script type="module">
 import * as A from './art3d.js';
+import {packs} from './packs.js';
 const T=A.T;
 {
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),W=500,PX=112,INK='#2b1b45',TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),any=a=>a[Math.floor(Math.random()*a.length)];
@@ -119,8 +120,10 @@ const NAME={1:'red',2:'yellow',4:'blue',3:'orange',6:'green',5:'purple'},HUES=[1
 const POW={1:['Rocket burp!',3.2],2:['Coin magnet!',8],4:['Bubble!',14],3:['Comet!',5.5],6:['Giant Burple!',7],5:['Double coins!',10]};
 const THEMES=A.THEMES.map(o=>[o.name]);
 // Places in the order they open: [look, painted buildings needed, what is different there, rules].
-const PL=[[0,0,'Where it all starts',{}],[1,60,'Bouncy bumpers',{bump:1,env:'beach'}],[20,150,'More friends to wake',{crit:1.8,env:'park'}],[2,300,'Fans that lift you up',{fan:1}],[21,500,'Bumpers and climbing frames',{bump:1.4,env:'play'}],[3,800,'Extra coins',{coin:1.35}],[4,1200,'Sleepyheads everywhere',{crit:2.2}],[12,1700,'Lots of snacks',{snack:1.7,env:'fair'}],[5,2300,'Light as a feather',{g:.62}],[6,3000,'Spinning thorns',{spin:1,coin:1.2,env:'ice'}],[22,3800,'Bumpers and extra coins',{bump:1.2,coin:1.3,env:'beach'}],[9,4700,'Swinging vines and friends',{spin:1,crit:1.8,env:'jungle'}],[7,5700,'Fans blowing up and down',{fan:2}],[17,7000,'Bumpers, friends and snacks',{bump:1.2,crit:1.5,snack:1.4,env:'fair'}],[14,8500,'Floaty, with lots of snacks',{g:.72,snack:1.5,env:'ice'}],[13,10000,'More vacuum bots, more coins',{bots:1.7,coin:1.5,env:'canyon'}],[16,12000,'Stormy fans, extra coins',{fan:2,coin:1.4,env:'harbor'}],[10,14000,'Coins everywhere',{coin:1.7}],[8,16500,'Sleepyheads and snacks',{crit:2.4,snack:1.5}],[15,19000,'Floaty and bouncy',{g:.72,bump:1.6,env:'beach'}],[18,22000,'Bots everywhere, coins too',{bots:2,coin:1.7,env:'robot'}],[11,26000,'Powers last longer',{pow:1.6,coin:1.3}],[19,30000,'A bit of everything',{g:.8,bump:1,crit:1.5,snack:1.4,coin:1.5,env:'castle'}]];
-const MED=[100,500,2000],MPAY=[100,400,1500],opened=()=>PL.filter(p=>store.paint>=p[1]).length,medals=th=>MED.filter(n=>(store.pp[th]||0)>=n).length,placeOf=th=>PL.find(p=>p[0]===th)||PL[0];
+const PL=[[0,0,'Where it all starts',{}],[1,60,'Bouncy bumpers',{bump:1,env:'beach'}],[20,150,'More friends to wake',{crit:1.8,env:'park'}],[2,300,'Fans that lift you up',{fan:1}],[21,500,'Bumpers and climbing frames',{bump:1.4,env:'play'}],[3,800,'Extra coins',{coin:1.35,env:'candy'}],[4,1200,'Sleepyheads everywhere',{crit:2.2}],[24,1450,'Coins growing everywhere',{coin:1.6,env:'farm'}],[12,1700,'Lots of snacks',{snack:1.7,env:'fair'}],[5,2300,'Light as a feather',{g:.62,env:'space'}],[6,3000,'Spinning thorns',{spin:1,coin:1.2,env:'ice'}],[23,3400,'Slow and floaty, with bumpers',{g:.7,bump:1,coin:1.2,env:'reef'}],[22,3800,'Bumpers and extra coins',{bump:1.2,coin:1.3,env:'beach'}],[9,4700,'Swinging vines and friends',{spin:1,crit:1.8,env:'jungle'}],[7,5700,'Fans blowing up and down',{fan:2}],[17,7000,'Bumpers, friends and snacks',{bump:1.2,crit:1.5,snack:1.4,env:'fair'}],[14,8500,'Floaty, with lots of snacks',{g:.72,snack:1.5,env:'ice'}],[13,10000,'More vacuum bots, more coins',{bots:1.7,coin:1.5,env:'canyon'}],[16,12000,'Stormy fans, extra coins',{fan:2,coin:1.4,env:'harbor'}],[10,14000,'Coins everywhere',{coin:1.7,env:'candy'}],[8,16500,'Sleepyheads and snacks',{crit:2.4,snack:1.5}],[15,19000,'Floaty and bouncy',{g:.72,bump:1.6,env:'beach'}],[18,22000,'Bots everywhere, coins too',{bots:2,coin:1.7,env:'robot'}],[11,26000,'Powers last longer',{pow:1.6,coin:1.3}],[19,30000,'A bit of everything',{g:.8,bump:1,crit:1.5,snack:1.4,coin:1.5,env:'castle'}]];
+// Dino Valley comes with a pack. A run that starts there stays there and tours its four parts.
+const PZ=[[25,0,'Eggs, friends and coins',{crit:1.8,coin:1.4,env:'dino'}],[27,0,'Floaty, with extra coins',{g:.7,coin:1.7,env:'dino'}],[26,0,'Hot air blowing up',{fan:1.5,bump:1,env:'dino'}],[25,0,'Bumpers and flying dinos',{bump:1.3,bots:1.6,snack:1.4,env:'dino'}]];
+const MED=[100,500,2000],MPAY=[100,400,1500],opened=()=>PL.filter(p=>store.paint>=p[1]).length,medals=th=>MED.filter(n=>(store.pp[th]||0)>=n).length,placeOf=th=>th===25?Packs.has('world')?PZ[0]:PL[0]:PL.find(p=>p[0]===th)||PL[0];
 const SP=[['Bloop',0,0,2],['Nibby',1,4,2],['Toot',2,2,1],['Pickle',1,5,2],['Zonk',3,1,3],['Moof',0,6,2],['Dinkle',4,2,2],['Plonk',3,0,1],['Snorf',2,1,2],['Noodle',1,3,1],['Tater',2,5,3],['Hiccup',4,6,1],['Wobbo',5,2,2],['Fuzzbert',0,3,3],['Biscuit',3,4,2],['Gurgle',5,1,1],['Squib',4,0,3],['Jellybert',2,3,2],['Blinky',0,5,1],['Quibble',5,4,3],['Gumbo',3,6,2],['Pippin',5,0,2],['Zazz',1,0,3],['Mumble',4,5,1],['Fizz',2,6,2],['Boggle',0,2,3],['Dot',5,3,1],['Crumb',3,3,2],['Waffles',4,1,2],['Splot',1,6,3]];
 const BLD=[['Snack bar','#f0323c',l=>`Snacks show up ${l*12}% more often.`],['Critter inn','#ff7f1f',l=>`Start each run with ${l} ${l===1?'friend':'friends'}.`],['Magnet shop','#ffc928',l=>`The coin magnet lasts ${l*2} seconds longer.`],['Rocket pad','#2fb457',l=>`Rocket burps last ${(l*.6).toFixed(1)} seconds longer.`],['Color lab','#1f7ae8',l=>`Mixed powers last ${l*20}% longer.`],['Coin bank','#a13fd6',l=>`Bring home ${l*10}% more coins.`]];
 const RATE=4,COST=[80,300,800,1800,3500],cost=l=>Math.round(COST[l]*(1+.35*Math.min(6,store.town||0))/10)*10;
@@ -178,7 +181,7 @@ function music(){
 function newRun(){
   {const d=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);if(store.today!==d){store.today=d;store.days=(store.days||0)+1}}
   const inn=store.b[1],known=Object.keys(store.book).map(Number);
-  G={d:0,px:0,sp:275,y:GY()-24,vy:0,held:0,low:0,lowBest:0,ob:[],drops:[],cr:[],snacks:[],bots:[],team:[],hist:[],nx:620,ns:900,nc:1300,nb:16000,pow:0,pt:0,pm:1,belly:5,inv:0,over:0,rot:0,open:0,got:0,n:0,wake:0,mix:0,smash:0,dodge:0,low0:0,bh:[],bx:0,at0:Math.max(0,PL.findIndex(p=>p[0]===store.place)),theme:placeOf(store.place)[0],R:placeOf(store.place)[3],fans:[],bp:[],zones:[],sx:store.runs<1?1e9:rnd(4600,5600),fl:1,pn:0,p0:store.paint,op0:opened(),nf:1700,nu:1500,flag:store.best*40,tut:store.runs<2,fresh:[],tip:0};
+  G={d:0,px:0,sp:275,y:GY()-24,vy:0,held:0,low:0,lowBest:0,ob:[],drops:[],cr:[],snacks:[],bots:[],team:[],hist:[],nx:620,ns:900,nc:1300,nb:16000,pow:0,pt:0,pm:1,belly:5,inv:0,over:0,rot:0,open:0,got:0,n:0,wake:0,mix:0,smash:0,dodge:0,low0:0,bh:[],bx:0,at0:Math.max(0,PL.findIndex(p=>p[0]===store.place)),theme:placeOf(store.place)[0],R:placeOf(store.place)[3],fans:[],bp:[],zones:[],sx:store.runs<1?1e9:rnd(4600,5600),fl:1,pn:0,p0:store.paint,op0:opened(),tour:placeOf(store.place)===PZ[0]?PZ:PL.slice(0,opened()),nf:1700,nu:1500,flag:store.best*40,tut:store.runs<2,fresh:[],tip:0};
   for(let i=0;i<inn;i++)G.team.push({sp:known.length?any(known):i,col:any(HUES)});
   G.bx=-90;while(G.bx<W*1.25)addHouse();
   if(store.real){power(store.real,true);store.real=0;save()}
@@ -193,7 +196,7 @@ function painted(h){
 // Now and then the burping stops and something else carries him. Which one depends on the place.
 const MOVES={pads:'Bounce pads! Hold to drop faster.',flip:'Flip! Tap to swap floor and ceiling.',bubble:'Bubble ride! Hold to float up.'},MV={0:'pads',1:'pads',21:'pads',3:'pads',12:'pads',17:'pads',13:'pads',15:'pads',5:'flip',7:'flip',18:'flip',19:'flip',11:'flip',4:'flip',2:'bubble',22:'bubble',14:'bubble',16:'bubble',6:'bubble',10:'bubble',8:'bubble',9:'pads',20:'bubble'};
 function stretch(x0){
-  const g=G,k=MV[PL[(g.at0+Math.floor(x0/12000))%g.op0][0]],sp=275+Math.min(255,x0/40*.2),hard=Math.min(1,x0/40/900),z={k,x0,pads:[],hit:0},coin=(x,y)=>g.drops.push({x,y});let x=x0+140;
+  const g=G,k=MV[g.tour[(g.at0+Math.floor(x0/12000))%g.tour.length][0]],sp=275+Math.min(255,x0/40*.2),hard=Math.min(1,x0/40/900),z={k,x0,pads:[],hit:0},coin=(x,y)=>g.drops.push({x,y});let x=x0+140;
   if(k==='pads')for(let i=0;i<8;i++){const T=1.13,D=sp*T*(i?rnd(.8,1):1);z.pads.push({x,hit:0});for(let j=1;j<7;j++){const q=j/7*T*D/(sp*T);coin(x+j/7*D,GY()-40-Math.max(0,760*q-675*q*q))}if(i>0&&i<7&&D>330)g.ob.push({x:x+D/2,y:GY()-8,L:Math.max(24,D/2-135),a:0,w:0,low:1});x+=D}
   if(k==='flip')for(let i=0;i<9;i++){const up=i%2^(Math.random()<.25?1:0);g.ob.push({x:x+120,y:up?top0()+34:GY()-40,L:46+hard*18,a:Math.PI/2,w:0});for(let j=0;j<5;j++)coin(x+60+j*30,up?GY()-24:top0()-6);x+=sp*rnd(.8,1.05)+60}
   if(k==='bubble')for(let i=0;i<7;i++){const c=(top0()+GY())/2+Math.sin(i*1.25+x0)*(GY()-top0())*.2,q=165-hard*25;for(const s of[-1,1])g.ob.push({x:x+150,y:c+s*(q+70),L:70,a:Math.PI/2,w:0});for(let j=0;j<6;j++)coin(x+j*42,c+Math.sin(j)*14);x+=390}
@@ -327,7 +330,7 @@ function step(dt){
   const cut=g.px-120;g.zones=g.zones.filter(z=>z.x1>cut);g.fans=g.fans.filter(f=>f.x>cut);g.bp=g.bp.filter(b=>b.x>cut);g.ob=g.ob.filter(o=>!o.off&&o.x>cut-80);g.drops=g.drops.filter(o=>!o.off&&o.x>cut);g.snacks=g.snacks.filter(o=>!o.off&&o.x>cut);g.cr=g.cr.filter(o=>!o.off&&o.x>cut);g.bots=g.bots.filter(b=>!b.off);
   while(g.bh[0].x+g.bh[0].w<g.px-70)g.bh.shift();while(g.bx<g.px+W+90)addHouse();
   for(const h of g.bh)if(h.rev)h.rev=Math.min(1,h.rev+dt*2.2);
-  const pi=(g.at0+Math.floor(g.d/300))%g.op0,th=PL[pi][0];if(th!==g.theme){g.theme=th;g.R=PL[pi][3];say(`${THEMES[th][0]}! ${PL[pi][2]}`,2.6)}
+  const pi=(g.at0+Math.floor(g.d/300))%g.tour.length,th=g.tour[pi][0];if(pi!==(g.pi??g.at0)){g.pi=pi;g.theme=th;g.R=g.tour[pi][3];say(`${THEMES[th][0]}! ${g.tour[pi][2]}`,2.6)}
   if(g.flag&&g.px+PX>g.flag&&!g.passed){g.passed=1;snd.win();words.push({s:'New best!',x:W/2,y:180,k:0,z:38});for(let i=0;i<40;i++)puff(W/2+rnd(-120,120),190,COL[any(HUES)],300,8)}
   if(g.tut&&g.d>38)g.tut=false;
   $('m').textContent=Math.floor(g.d)+' m';
@@ -358,7 +361,7 @@ function render(){
   for(const o of HP)o.visible=false;
   if(home){{const e=placeOf(store.place)[3].env;if(e&&++slot%12===0&&(HS[e]?.length||0)<8)stock(e)}homeScene();st.R.render(S3,st.cam);fx();return}
   // Get the next place's buildings ready a little ahead of time.
-  if(mode==='run'&&++slot%12===0){const n=PL[(g.at0+Math.floor((g.d+140)/300))%g.op0][3].env;for(const e of[g.R.env,n])if(e&&(HS[e]?.length||0)<8){stock(e);break}}
+  if(mode==='run'&&++slot%12===0){const n=g.tour[(g.at0+Math.floor((g.d+140)/300))%g.tour.length][3].env;for(const e of[g.R.env,n])if(e&&(HS[e]?.length||0)<8){stock(e);break}}
   town.theme(g.theme);pool.sync([],'hw');const jx=calm?0:rnd(-.5,.5)*shake/50,jy=calm?0:rnd(-.5,.5)*shake/50;st.cam.position.x=jx;st.cam.position.y=st.cy+jy;
   town.move(g.px/50+100,t,Y3(0));
   for(const h of g.bh){const m=h.m,a=(h.x+h.w/2-g.px-W/2)/50;if(!m||Math.abs(a)>8)continue;m.visible=true;m.position.set(a,0,HZ);m.u.uR.value=h.rev?h.rev*(h.h+190)/50:0;m.u.uC.value.set((h.rx-g.px-W/2)/50,Y3(h.ry),0);m.live(t+h.x*.01,!!h.col)}
@@ -373,7 +376,7 @@ function render(){
   pool.sync(g.cr.filter(d=>d.x<near),'c',critMake,(m,c)=>{put(m,c.x-g.px,c.y,.35);m.scale.setScalar(.44);m.set({t,awake:false,col:0,spark:c.spark,sq:Math.sin(t*3+c.ph)*.3});zs.push(c)});
   pool.sync(g.cr.filter(c=>c.x<near&&c.y<GY()-30),'cl',()=>['pad',()=>{const c=A.cloud(2);c.scale.set(.5,.42,.6);return c}],(m,c)=>put(m,c.x-g.px,c.y+34,.25));
   pool.sync(g.ob.filter(o=>o.x-o.L<near),'o',o=>{const L=Math.round(o.L/50*4)/4;return['br'+L,()=>A.bramble(L)]},(m,o)=>{put(m,o.x-g.px,o.y,0);m.rotation.z=-o.a;m.scale.x=o.L/50/(Math.round(o.L/50*4)/4);for(const h of m.heads)h.rotation.z=o.a+Math.sin(t*3+o.x)*.08});
-  pool.sync(g.bots.filter(b=>b.wait<=0),'b',()=>['bot',A.vacbot],(m,b)=>{put(m,b.x,b.y+Math.sin(t*30)*2,.4);m.rotation.set(Math.sin(t*9)*.08,-.35,0);m.scale.setScalar(.92)});
+  const dn=g.R?.env==='dino';pool.sync(dn?g.bots.filter(b=>b.wait<=0):[],'pt',()=>['ptero',A.ptero],(m,b)=>{put(m,b.x,b.y+Math.sin(t*6)*3,.4);m.flap(t);m.rotation.set(0,.25,0);m.scale.setScalar(.95)});pool.sync(dn?[]:g.bots.filter(b=>b.wait<=0),'b',()=>['bot',A.vacbot],(m,b)=>{put(m,b.x,b.y+Math.sin(t*30)*2,.4);m.rotation.set(Math.sin(t*9)*.08,-.35,0);m.scale.setScalar(.92)});
   pool.sync(g.team,'t',critMake,(m,f)=>{const i=g.team.indexOf(f),n=Math.min(g.hist.length-1,Math.round((i+1)*36/g.sp*90)),y=g.hist[n]??g.y;put(m,PX-(i+1)*36,Math.min(y+(g.pow===6?20:4),GY()-15),-.15-i*.12);m.scale.setScalar(.3);m.rotation.y=.35;m.set({t,col:f.col,awake:true,spark:f.spark,lx:.8,sq:Math.sin(t*14+i)*.5})});
   pool.sync(g.bye?[g.bye]:[],'y',critMake,(m,f)=>{put(m,f.x,f.y,.8);m.scale.setScalar(.34);m.rotation.y=0;m.set({t,col:f.col,awake:true})});
   const k=g.pow===6?1.02:.56,gnd=g.y>=GY()-26*(g.pow===6?1.8:1)-1&&!hold;me.visible=!(g.inv>0&&!tough(g)&&Math.floor(t*14)%2);
@@ -448,7 +451,9 @@ $('bBook').onclick=()=>{mode='menu';const n=Object.keys(store.book).length;$('co
 const PRIZES=[['hat',13,'Fly 1500 m in one run',()=>store.best>=1500,'Halo'],['hat',14,'Finish your first town',()=>store.town>0,'Star crown'],['face',7,'Meet 20 friends',()=>Object.keys(store.book).length>=20,'Monocle'],['back',5,'Finish 2 towns',()=>store.town>1,'Dragon wings'],['back',6,'Finish 3 towns',()=>store.town>2,'Rainbow cape'],['fur',7,'Fly 3000 m in one run',()=>store.best>=3000,'Gold fur'],['fur',8,'Finish 4 towns',()=>store.town>3,'Rainbow fur'],['trail',7,'Play 50 runs',()=>store.runs>=50,'Rainbow trail'],['hat',21,'Paint 3,000 buildings',()=>store.paint>=3000,'Volcano'],['hat',22,'Play on 30 different days',()=>store.days>=30,'Planet hat'],['face',12,'Paint 1,000 buildings',()=>store.paint>=1000,'Diamond glasses'],['back',10,'Win gold in 5 places',()=>PL.filter(p=>medals(p[0])>2).length>=5,'Phoenix wings'],['back',11,'Open 12 places',()=>opened()>=12,'Angel wings'],['fur',11,'Paint 10,000 buildings',()=>store.paint>=10000,'Galaxy fur'],['fur',12,'Open every place',()=>opened()>=PL.length,'Diamond fur'],['trail',11,'Fly 100 km in all',()=>store.km>=100000,'Comet trail']],HOW=Object.fromEntries(PRIZES.map(([k,i,x])=>[k+i,x]));
 function award(){const got=[];for(const[k,i,,f,n]of PRIZES)if(!(store.own[k]??=[]).includes(i)&&f()){store.own[k].push(i);got.push(n)}if(got.length)save();return got}
 {const c=document.createElement('style');c.textContent=A.closetCss;document.head.append(c)}
-function hats(){mode='menu';award();A.closet($('wd'),{st:store,rate:RATE,unit:'coins',how:HOW,money:()=>store.drops,pay:n=>{store.drops-=n},done(w,x){audio();save();$('d').textContent=store.drops;if(w==='buy')snd.build();else if(w==='wear')snd.chomp();else if(w==='far')say(`${x} more coins to go`,2);else if(w==='prize')say(x+' to win this!',2.6)}});show('closet')}
+function hats(){mode='menu';award();A.closet($('wd'),{st:store,rate:RATE,unit:'coins',how:HOW,money:()=>store.drops,pay:n=>{store.drops-=n},done(w,x){audio();save();$('d').textContent=store.drops;if(w==='buy')snd.build();else if(w==='wear')snd.chomp();else if(w==='far')say(`${x} more coins to go`,2);else if(w==='prize')say(x+' to win this!',2.6);else if(w==='pack')Packs.open(x)}});show('closet')}
+$('bPk').onclick=()=>{audio();Packs.open()};
+const Packs=packs({game:'run',title:'Burple Run',world:'A new place to fly: egg nests, lava fields, a night valley and flying dinos. Comes with the Dino hood.',store,save,audio,say,changed(){},close(){if(mode!=='menu')return;if($('closet').classList.contains('on'))hats();else if($('places').classList.contains('on'))$('bPl').onclick()}});
 $('bHats').onclick=hats;
 // A little postcard of a place: its sky, its ground and one of its buildings.
 const cards={};
@@ -457,7 +462,7 @@ function postcard([th,,,R],on){return cards[th+(on?'c':'g')]??=(()=>{const o=A.T
 $('bPl').onclick=()=>{audio();mode='menu';const n=opened(),el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};$('pcount').textContent=`${store.paint.toLocaleString('en-US')} buildings painted, ${n} of ${PL.length} places open`;
   $('plist').replaceChildren(...PL.slice(0,n+3).map((p,i)=>{const on=i<n,b=el('button'),d=el('div'),q=store.pp[p[0]]||0,m=medals(p[0]);b.append(postcard(p,on),d);b.className=on?store.place===p[0]?'sel':'':'lock';d.append(el('strong',THEMES[p[0]][0]),el('span',p[2]));
     const to=on?MED[Math.min(2,m)]:p[1],v=on?q:store.paint,r=el('div');d.append(el('span',on?m>2?'Gold medal!':`${q.toLocaleString('en-US')} of ${to.toLocaleString('en-US')} for ${['bronze','silver','gold'][m]}`:`Paint ${(p[1]-store.paint).toLocaleString('en-US')} more to open`));r.className='bar';r.innerHTML='<i></i>';r.firstChild.style.width=Math.min(100,v/to*100)+'%';d.append(r);
-    b.onclick=()=>{audio();if(!on){say(`Paint ${(p[1]-store.paint).toLocaleString('en-US')} more buildings first`,2.2);return}store.place=p[0];save();snd.chomp();$('bPl').onclick()};return b}));
+    b.onclick=()=>{audio();if(!on){say(`Paint ${(p[1]-store.paint).toLocaleString('en-US')} more buildings first`,2.2);return}store.place=p[0];save();snd.chomp();$('bPl').onclick()};return b}),(()=>{const on=Packs.has('world'),b=el('button'),d=el('div');b.append(postcard(PZ[0],true),d);b.className=on&&store.place===25?'sel':'';d.append(el('strong',THEMES[25][0]),el('span',on?store.place===25?'You start here':'Eggs, lava and flying dinos':'In a pack'));b.onclick=()=>{audio();if(!Packs.has('world')){Packs.open('world');return}store.place=25;save();snd.chomp();$('bPl').onclick()};return b})());
   if(!$('places').classList.contains('on')){show('places');const s=$('plist').querySelector('.sel');if(s&&n>4)s.scrollIntoView({block:'center'})}};
 // A finished town stays awake, and Burple moves on to a gray one with everything to build again.
 $('move').onclick=()=>{if(!store.b.every(l=>l>4))return;store.town=(store.town||0)+1;store.b=[0,0,0,0,0,0];const got=award();save();audio();snd.win();home();for(let i=0;i<60;i++)puff(rnd(20,W-20),rnd(80,H*.6),COL[any(HUES)],320,9);say(`Town ${store.town+1}! You keep 10% more coins from now on.${got.length?' You won the '+got[0]+'!':''}`,4.5)};
@@ -494,9 +499,9 @@ let last=0,acc=0,prev=0;
 function frame(n){acc+=Math.min(.1,Math.max(0,(n-last)/1000));last=n;let k=0;while(acc>=1/90&&k++<10){if(mode!=='pause')step(1/90);acc-=1/90}music();render();
   // Drop resolution, then shadows, on phones that can't keep up.
   if(mode==='run'){slow+=n-prev>25?1:-.4;slow=Math.max(0,slow);if(slow>70&&q3>.5){slow=0;q3-=.2;if(q3<.7)st.sun.castShadow=false;size()}}prev=n;requestAnimationFrame(frame)}
-function boot(d){if(d&&d.b)Object.assign(store,d);store.town??=0;store.pp??={};store.place??=0;store.days??=0;store.km??=0;store.paint??=Math.min(290,(store.runs||0)*25);store.fit??={hat:store.hat||0};store.own??={hat:(store.hats||[]).filter(Boolean)};ready=true;size();drawMute();setTimeout(()=>{makeHouses();home();render();$('load').remove();requestAnimationFrame(n=>{last=n;frame(n)})},30)}
+function boot(d){if(d&&d.b)Object.assign(store,d);store.town??=0;store.pp??={};store.place??=0;store.days??=0;store.km??=0;store.paint??=Math.min(290,(store.runs||0)*25);store.fit??={hat:store.hat||0};store.own??={hat:(store.hats||[]).filter(Boolean)};ready=true;size();drawMute();setTimeout(()=>{makeHouses();home();render();$('load').remove();requestAnimationFrame(n=>{last=n;frame(n)});Packs.sync()},30)}
 addEventListener('resize',size);
-window.burple={moveCard,PL,stock,stretch,zoneAt,opened,medals,get HS(){return HS},get g(){return G},get mode(){return mode},store,set hold(v){hold=v},step,render,GY,power:b=>power(b),home,run};
+window.burple={Packs,moveCard,PL,stock,stretch,zoneAt,opened,medals,get HS(){return HS},get g(){return G},get mode(){return mode},store,set hold(v){hold=v},step,render,GY,power:b=>power(b),home,run};
 (async()=>{let d=null;try{d=JSON.parse((await prefs?.get({key:KEY}))?.value||'null')}catch(e){}boot(d)})();
 }
 </script></body></html>
