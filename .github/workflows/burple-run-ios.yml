@@ -125,7 +125,12 @@ jobs:
           git init -q -b burple-run-screenshots
           git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "Screenshots from ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" burple-run-screenshots
+          # GitHub sometimes refuses a push for a moment. The build itself is fine, so try again instead of failing.
+          for TRY in 1 2 3 4; do
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" burple-run-screenshots && exit 0
+            sleep $((TRY * 10))
+          done
+          exit 1
 
       - name: Sign and upload to TestFlight
         if: ${{ env.UPLOAD == 'true' }}
