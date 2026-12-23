@@ -1,12 +1,20 @@
 {
+  "name": "Burpaloo Run",
   "subtitle": "Fly, burp and paint the town",
-  "privacy": "https://weltzcraft.com/burplerun/privacy",
-  "support": "https://weltzcraft.com/burplerun/support",
+  "privacy": "https://weltzcraft.com/burpaloorun/privacy",
+  "support": "https://weltzcraft.com/burpaloorun/support",
   "marketing": "https://weltzcraft.com",
-  "categories": ["GAMES", "GAMES_ACTION", "GAMES_CASUAL", "ENTERTAINMENT"],
-  "age": { "profanityOrCrudeHumor": "INFREQUENT_OR_MILD" },
+  "categories": [
+    "GAMES",
+    "GAMES_ACTION",
+    "GAMES_CASUAL",
+    "ENTERTAINMENT"
+  ],
+  "age": {
+    "profanityOrCrudeHumor": "INFREQUENT_OR_MILD"
+  },
   "keywords": "endless runner,flying,monster,offline,arcade,cute,color,town builder,dress up,one touch,jump,funny",
   "promo": "Hold to burp, let go to drop. Dodge the thorns, wake the critters and turn a gray town bright again.",
-  "description": "Burple is a round purple monster who flies by burping paint. Hold to go up, let go to drop, and color every house you pass.\n\nFLY\n- One finger is all you need.\n- Dodge grumpy thorn vines and runaway vacuum robots.\n- Eat a snack for a power: a rocket burp, a drop magnet or a bubble.\n- Mix two snacks for a bigger one, like Giant Burple or Comet.\n\nBUILD\n- Spend the paint drops you grab on a town with six buildings, each with its own perk.\n- Finish the town and Burple moves to a new gray one that needs color.\n\nCOLLECT\n- Wake 20 sleepy critters who join your parade.\n- Dress Burple up with 42 outfit pieces: hats, glasses, wings, fur colors and burp trails. Some can only be won.\n- Take a photo of something colorful and Burple eats that color. The photo stays on your phone and isn't saved.\n\nNo ads, no account and no internet needed.",
-  "notes": "No account or sign-in. The game works fully offline and makes no network calls. There are no ads, purchases, chat or links out of the app.\n\nHow to play: tap Play, hold anywhere to fly up and let go to drop.\n\nCamera: Photo snack on the home screen is optional. It opens the system camera or photo picker, reads one main color from the picture on the device, then discards it. Photos are never saved or sent.\n\nAge rating: we marked crude humor as infrequent because the main character burps paint. There is no rude language."
+  "description": "Burpaloo is a round purple monster who flies by burping paint. Hold to go up, let go to drop, and color every house you pass.\n\nFLY\n- One finger is all you need.\n- Dodge grumpy thorn vines and runaway vacuum robots.\n- Hop across bounce pads, flip upside down and float in a bubble.\n- Eat a snack for a power, or mix two for a bigger one, like Giant or Comet.\n\nEXPLORE\n- Paint more buildings to open 25 places, from a park and a farm to a coral reef and outer space.\n- Spend your coins on a town with six buildings, each with its own perk.\n\nCOLLECT\n- Wake 20 sleepy critters who join your parade.\n- Earn 68 outfit pieces: hats, glasses, wings, fur colors and burp trails. Some take a long time to get.\n- Take a photo of something colorful and Burpaloo eats that color. The photo stays on your phone and isn't saved.\n\nFree to play, with no ads, no account and no internet needed. Coins are earned by playing and can't be bought. Optional packs (pirate outfits, space outfits and Dino Valley) are bought once and kept, and a question for a grown-up comes first.",
+  "notes": "No account or sign-in. The game plays fully offline. The only network use is Apple's own store for in-app purchases. There are no ads, chat or links out of the app.\n\nHow to play: tap Play, hold anywhere to fly up and let go to drop.\n\nIn-app purchases: Dress up, then Packs at the bottom of the page. Four one-time purchases. A multiplication question for a grown-up comes before every purchase and restore. Coins are earned by playing only and can't be bought.\n\nCamera: Photo snack is optional. It opens the system camera or photo picker, reads one main color from the picture on the device, then discards it. Photos are never saved or sent.\n\nAge rating: we marked crude humor as infrequent because the main character burps paint. There is no rude language."
 }
