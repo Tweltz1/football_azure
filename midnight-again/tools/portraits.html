@@ -1,0 +1,9 @@
+<body style="margin:0;background:#222"><canvas id=c></canvas><script type="module">
+// Portraits of every mask and every character, in the fair's own light. Used by tools/portraits.cjs
+import * as THREE from 'three'; import '@fontsource/limelight/400.css'; import { Stage } from '/src/stage.js'; import { buildMap, BOUNDS } from '/src/world/map.js'; import { FairView, groundMask } from '/src/world/view.js'; import { loadPeople, Person, MASKS } from '/src/people.js'; import { LOOK, FOLK } from '/src/world/folk.js';
+await document.fonts.load('40px Limelight'); await loadPeople('/models/person.glb'); const st = new Stage(c); st.outdoors(groundMask(), BOUNDS); const V = new FairView(buildMap(), st); V.root.visible = true; st.open(true); V.setChimes(99, true); V.lanterns.forEach((l) => (l.lit = true));
+st.scene.fog = new THREE.FogExp2(0x2a2148, 0.0115); st.skyM.uniforms.fog.value.set(0x2a2148);
+window.who = { masks: MASKS.map((m) => m.id), folk: Object.keys(FOLK) };
+window.show = (kind, i, close) => { const p = new Person(kind === 'masks' ? i : LOOK(window.who.folk[i])), x = -6, z = 92; st.scene.add(p.root); p.place(x, z); p.yaw = 0.35; for (let k = 0; k < 20; k++) p.update(0.03, x, z); const h = p.size[1]; st.look.set(x, (close ? 1.68 : 0.95) * h, z); st.eye.set(x, (close ? 1.75 : 1.35) * h, z + (close ? 1.9 : 3.7)); st.key.position.set(x + 1.2, 2.6, z + 2.2); st.key.intensity = 9; for (let k = 0; k < 40; k++) V.update(0.05, 20 + k * 0.05, x, z, { left: 100 }); V.cull(true); for (let k = 0; k < 3; k++) st.render(0.016, 20); p.root.removeFromParent(); };
+window.done = 1;
+</script>

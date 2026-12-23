@@ -74,11 +74,11 @@ export const LEVELS = [
   },
   // ---- The second half of the fair (opened by the story, see world/story.js) ----
   {
-    name: 'The Centre Ring', time: 22, echoes: 3, look: 'ring',
-    note: 'The show needs four actors, and you\'re all of them.',
-    hints: ['The plate near you opens both side doors.', 'Leave one echo here, and one on the plate at each side.', 'All three plates are held. Run for the way out!'],
-    key: { ...K, 2: { t: 'plate', g: 2 }, 3: { t: 'plate', g: 2 }, B: { t: 'gate', g: 2 } },
-    map: ['###########', '#####X#####', '#####B#####', '#...#.#...#', '#.2.A.A.3.#', '#...#.#...#', '#####.#####', '#.........#', '#....1....#', '#....P....#', '###########'],
+    name: 'The Center Ring', time: 24, echoes: 3, look: 'ring',
+    note: 'There are four jobs, and you only have three echoes.',
+    hints: ['The left plate opens the left room. The plate in there opens the right room.', 'Your first echo can do two jobs. Hold the left plate until somebody is through, then run to the right plate.', 'The last door needs the plate in the right room and the plate at the front right.'],
+    key: { ...K, 2: { t: 'plate', g: 2 }, 3: { t: 'plate', g: 3 }, 4: { t: 'plate', g: 3 }, B: { t: 'gate', g: 2 }, C: { t: 'gate', g: 3 } },
+    map: ['###########', '#####X#####', '#####C#####', '#...#.#...#', '#.2.A.B.3.#', '#...#.#...#', '#####.#####', '#.........#', '#1.......4#', '#....P....#', '###########'],
   },
   {
     name: 'Two Wagons', time: 22, echoes: 3, look: 'wagon',
@@ -96,10 +96,10 @@ export const LEVELS = [
   },
   {
     name: 'Night Shift', time: 24, echoes: 3, look: 'train', train: [3.5, 7.5, 11.5, 15.5],
-    note: 'The trains come much more often here.',
-    hints: ['The trains come more often here. Count the seconds between them.', 'Put one echo by the gate, and one on each side of the track.'],
-    key: { ...K, 2: { t: 'plate', g: 2 }, 3: { t: 'plate', g: 2 }, B: { t: 'gate', g: 2 } },
-    map: ['###########', '#####X#####', '#####B#####', '#.......2.#', '#.........#', '###A###A###', '===========', '#.........#', '#.........#', '#1...P...3#', '###########'],
+    note: 'Two gates, two sides, and a lot of trains.',
+    hints: ['The front plates open one gate each. The way out is on the right.', 'Your first echo can hold the left plate, then cross over and hold the right one.', 'Send one echo to each back plate. Go right after a train has passed.'],
+    key: { ...K, 3: { t: 'plate', g: 2 }, D: { t: 'gate', g: 2 }, 2: { t: 'plate', g: 3 }, 4: { t: 'plate', g: 3 }, B: { t: 'gate', g: 3 } },
+    map: ['###########', '#######X###', '#######B###', '#.2.#.....#', '#...#....4#', '###A###D###', '===========', '#.........#', '#.........#', '#1...P...3#', '###########'],
   },
   {
     name: 'Low Tide', time: 26, echoes: 3, look: 'pier',
@@ -124,25 +124,25 @@ export const LEVELS = [
   },
   {
     name: 'Yours Truly', time: 26, echoes: 4, look: 'tower', train: [7.5, 14.5, 21.5],
-    note: 'Every echo in here is you.',
-    hints: ['There are four plates, so use four echoes.', 'Cross the boards first, then the track. The timing is the same every night.'],
-    key: { ...K, 2: { t: 'plate', g: 1 }, 3: { t: 'plate', g: 1 }, 4: { t: 'plate', g: 1 }, b: { t: 'bridge', on: [[2.5, 6], [10, 13], [18, 21]] } },
-    map: ['###########', '#####X#####', '#####A#####', '#1.......2#', '###.###.###', '===========', '#.........#', '##b#####b##', '##b#####b##', '#.........#', '#3...P...4#', '###########'],
+    note: 'Five plates, four echoes, and every one of them is you.',
+    hints: ['Each front corner opens the gate on its own side.', 'One echo can hold a corner until somebody is through, then move to the middle plate.', 'Both back plates and the middle one open the way out. Cross the boards first, then the track.'],
+    key: { ...K, 3: { t: 'plate', g: 1 }, 4: { t: 'plate', g: 2 }, C: { t: 'gate', g: 2 }, 1: { t: 'plate', g: 3 }, 2: { t: 'plate', g: 3 }, 5: { t: 'plate', g: 3 }, B: { t: 'gate', g: 3 }, b: { t: 'bridge', on: [[2.5, 6], [10, 13], [18, 21]] } },
+    map: ['###########', '#####X#####', '#####B#####', '#1.......2#', '###A###C###', '===========', '#.........#', '##b#####b##', '##b#####b##', '#....5....#', '#3...P...4#', '###########'],
   },
   // ---- Rides that lend you masks. An echo keeps the mask it was wearing ----
   {
-    name: 'Borrowed Faces', time: 20, echoes: 2, look: 'mirrors', masks: [4, 3],
-    note: 'Swap masks inside, and give each echo the right one.',
-    hints: ['Only a strong mask can press the heavy plate. Only a small mask fits through the hole.', 'Your echo keeps the mask it had on. Change your mask, and go again.', 'Bear on the heavy plate, cat through the hole. Then run out.'],
-    key: { ...K, 1: { t: 'plate', g: 1, can: 'strong' }, 2: { t: 'plate', g: 1 }, h: { t: 'pass', can: 'squeeze' } },
-    map: ['#########', '####X####', '####A####', '#.......#', '#h##.####', '#2##.####', '####.####', '#.......#', '#.1.P...#', '#########'],
+    name: 'Borrowed Faces', time: 22, echoes: 3, look: 'mirrors', masks: [4, 3, 1],
+    note: 'Swap masks inside, and work out who goes first.',
+    hints: ['The strong mask can press the heavy plate, the small one fits through the hole, and the rabbit can jump the hurdle.', 'Your echo keeps the mask it had on. Change your mask, and go again.', 'Bear first, then the cat, then the rabbit. Each one opens the way for the next.'],
+    key: { ...K, 1: { t: 'plate', g: 1, can: 'strong' }, 2: { t: 'plate', g: 2 }, 3: { t: 'plate', g: 3 }, B: { t: 'gate', g: 2 }, C: { t: 'gate', g: 3 }, h: { t: 'pass', can: 'squeeze' }, j: { t: 'pass', can: 'leap' } },
+    map: ['###########', '#####X#####', '#####C#####', '#.........#', '#h###.###j#', '#.###.###B#', '#2###A###3#', '#####.#####', '#.........#', '#.1..P....#', '###########'],
   },
   {
-    name: 'Hop and Glow', time: 22, echoes: 3, look: 'garden', masks: [1, 5, 4],
-    note: 'You need a jumper, a glow and somebody to stay behind.',
-    hints: ['The rabbit can jump the hurdle. The moth can light the dark lamp.', 'Give each echo the right mask for its job.', 'The lamp stays lit, but somebody has to stay on the plates.'],
-    key: { ...K, 1: { t: 'plate', g: 1 }, 2: { t: 'plate', g: 1, can: 'strong' }, L: { t: 'lamp', g: 1, can: 'glow' }, j: { t: 'pass', can: 'leap' } },
-    map: ['###########', '#####X#####', '#####A#####', '#...#.#...#', '#.L.#.#.1.#', '#...#.#...#', '#.###.###j#', '#.........#', '#..2.P....#', '###########'],
+    name: 'Hop and Glow', time: 24, echoes: 3, look: 'garden', masks: [1, 5, 4],
+    note: 'The bear lets the rabbit in, and the rabbit lets the moth in.',
+    hints: ['The bear\'s heavy plate opens the rabbit\'s path. The rabbit\'s plate opens the moth\'s path.', 'The lamp stays lit. The bear has to move to the other plate once the rabbit is through.', 'Bear, rabbit, moth. Then run for the way out.'],
+    key: { ...K, 2: { t: 'plate', g: 1, can: 'strong' }, 1: { t: 'plate', g: 2 }, D: { t: 'gate', g: 2 }, L: { t: 'lamp', g: 3, can: 'glow' }, 4: { t: 'plate', g: 3 }, C: { t: 'gate', g: 3 }, j: { t: 'pass', can: 'leap' } },
+    map: ['###########', '#####X#####', '#####C#####', '#...#.#...#', '#.L.#.#.1.#', '#...#.#...#', '#D###.###j#', '#.###.###A#', '#.........#', '#.2..P..4.#', '###########'],
   },
   {
     name: 'After You', time: 22, echoes: 2, look: 'wagon', masks: [3, 4, 1],
@@ -153,10 +153,10 @@ export const LEVELS = [
   },
   {
     name: 'The Whole Company', time: 24, echoes: 4, look: 'ring', masks: [2, 3, 4, 5], train: [5, 11, 17],
-    note: 'Five actors, and you play them all.',
-    hints: ['Some boards can only be seen by the owl.', 'There are four jobs, for four masks and four echoes.', 'Owl, cat, bear, moth. Then run for the way out.'],
-    key: { ...K, 1: { t: 'plate', g: 1 }, 2: { t: 'plate', g: 1 }, 3: { t: 'plate', g: 1, can: 'strong' }, L: { t: 'lamp', g: 1, can: 'glow' }, h: { t: 'pass', can: 'squeeze' }, s: { t: 'pass', can: 'sight' } },
-    map: ['#############', '######X######', '######A######', '#...........#', '#s####.####h#', '#s####.####h#', '#1####.####2#', '######.######', '=============', '#...........#', '#.3...P...L.#', '#############'],
+    note: 'Five actors, and they need each other.',
+    hints: ['The bear opens the gate by the track for everybody else.', 'Some boards can only be seen by the owl. The owl\'s plate opens the gate behind the cat\'s hole.', 'Bear, owl, cat, moth. Then run for the way out.'],
+    key: { ...K, 3: { t: 'plate', g: 1, can: 'strong' }, 1: { t: 'plate', g: 2 }, D: { t: 'gate', g: 2 }, 2: { t: 'plate', g: 3 }, L: { t: 'lamp', g: 3, can: 'glow' }, C: { t: 'gate', g: 3 }, h: { t: 'pass', can: 'squeeze' }, s: { t: 'pass', can: 'sight' } },
+    map: ['#############', '######X######', '######C######', '#L..........#', '#s####.####h#', '#s####.####D#', '#1####.####2#', '######A######', '=============', '#...........#', '#.3...P.....#', '#############'],
   },
 ];
 

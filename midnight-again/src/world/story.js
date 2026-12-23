@@ -30,7 +30,7 @@ export const QUESTS = [
   { id: 'barnaby', main: 2, name: 'The Secret Ingredient', who: 'barnaby', after: ['pip'], steps: [
     { do: 'talk', say: ['Would you like a doughnut? They\'re free, because they don\'t taste of anything.', 'My mother\'s recipe had a secret ingredient, and I\'ve forgotten it. She used to sing the recipe to me, and I\'ve lost the tune too.', 'Granny Clove was her best friend. She\'ll know the tune. She sells cocoa in Carousel Court. Could you ask her?'], goal: 'Talk to Barnaby at the doughnut stall' },
     { do: 'talk', who: 'clove', say: ['Barnaby\'s mother? She was a terrible singer, bless her. But she played that tune on the big organ, right over there.', 'The organ still remembers it. Listen to the notes, then play them back. Get four right in a row and you\'ll have the tune.'], goal: 'Ask Granny Clove about the tune' },
-    { do: 'game', id: 'organ', score: 4, goal: 'Copy 4 notes in a row at the organ' },
+    { do: 'game', id: 'organ', score: 6, goal: 'Copy 6 notes in a row at the organ' },
     { do: 'get', item: 'cinnamon', at: [[-52, 49.500], [-94, 35], [-66, 72]], goal: 'The tune is about cinnamon! Find 3 cinnamon sticks in Carousel Court' },
     { do: 'talk', say: ['That\'s the tune! And you\'ve brought cinnamon. That\'s it, CINNAMON was the secret ingredient!', 'I need one more thing, and that\'s salt. It\'s locked inside a ride called Somebody Else, here on the Midway.', 'The lock is a strange one. It won\'t open for me, and it won\'t open for you or your echoes. It only opens for another visitor.', 'Don\'t worry, one has been there before you, and left an echo. Go in, and run through when they open the gate.'], goal: 'Take the tune and the cinnamon to Barnaby', take: 'cinnamon' },
     { do: 'ride', n: 1, goal: 'Get the salt from the ride called Somebody Else' },
@@ -65,7 +65,7 @@ export const QUESTS = [
     { do: 'talk', who: 'sol', say: ['(Sol the clown doesn\'t speak. He starts to dance. He\'s terrible at it, and he doesn\'t care at all.)', '(He points at you, and then at the circus ring. He wants you to dance there, where Cosmo can see.)'], goal: 'Ask Silent Sol, the clown, how to be brave' },
     { do: 'dance', at: 'ringside', r: 9, goal: 'Dance in the circus ring, so Cosmo can see', text: 'You dance badly, in front of everybody. Cosmo starts to laugh. Now show him the tightrope.' },
     { do: 'game', id: 'rope', score: 20, goal: 'Walk 20 meters on the tightrope' },
-    { do: 'ride', n: 8, goal: 'Do the last act: escape the Centre Ring' },
+    { do: 'ride', n: 8, goal: 'Do the last act: escape the Center Ring' },
     { do: 'talk', say: ['You did all that in front of everybody. You wobbled, and it was fine!', 'Right. My turn. LADIES AND GENTLEMEN! I AM VERY FRIGHTENED, AND HERE IS THE SHOW!', 'They\'re clapping! They\'ve been waiting such a long time. How many nights have I been too scared to start?', 'I found this in my hat. It\'s a clock chime, so you have it. And take a lion mask. It glows, so you can light dark lamps with it.'], goal: 'Tell Cosmo it\'s his turn' }],
     end: { chime: 5, mask: 'lion', tickets: 80, hat: 'tophat', wakes: ['cosmo', 'sol'] } },
 

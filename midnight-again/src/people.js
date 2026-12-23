@@ -7,25 +7,25 @@ import { surfaces } from './textures.js';
 // Fairgoers: a long coat, boots, mittens and a painted papier-mache animal head. The clothes are shaped
 // here, in the rig's T-pose (metres, facing +z), and move with Quaternius' free (CC0) motion clips.
 export const MASKS = [
-  { id: 'fox', name: 'Fox', coat: 0x1f7a78, trim: 0xf4c25b },
-  { id: 'rabbit', name: 'Rabbit', coat: 0x8c3b5e, trim: 0xf2d9c4 },
-  { id: 'owl', name: 'Owl', coat: 0xc9822f, trim: 0x3c2a4d },
-  { id: 'cat', name: 'Cat', coat: 0xc03a3a, trim: 0xf6e3b4 },
-  { id: 'bear', name: 'Bear', coat: 0x4f7a3f, trim: 0xe9b04a },
-  { id: 'moth', name: 'Moth', coat: 0x5b63a8, trim: 0xe8dcff },
+  { id: 'fox', name: 'Fox', coat: 0x1f8f88, trim: 0xf4c25b },
+  { id: 'rabbit', name: 'Rabbit', coat: 0xe0708f, trim: 0xfff0dc },
+  { id: 'owl', name: 'Owl', coat: 0xe8952f, trim: 0x6a4fa8 },
+  { id: 'cat', name: 'Cat', coat: 0xe0483f, trim: 0xf6e3b4 },
+  { id: 'bear', name: 'Bear', coat: 0x5fa045, trim: 0xffc85a },
+  { id: 'moth', name: 'Moth', coat: 0x7a80dc, trim: 0xfff0b8 },
   // The rest are earned by helping the people who wear them.
-  { id: 'mouse', name: 'Mouse', coat: 0xb3323f, trim: 0xf4d9a8 },
-  { id: 'crow', name: 'Crow', coat: 0x3a3a52, trim: 0xc9a35a },
-  { id: 'stag', name: 'Stag', coat: 0x54301f, trim: 0xe0a850 },
-  { id: 'frog', name: 'Frog', coat: 0x7d4a9c, trim: 0xf4c25b },
-  { id: 'badger', name: 'Badger', coat: 0x274a58, trim: 0xe35d4f },
-  { id: 'goose', name: 'Goose', coat: 0x27507c, trim: 0xf6ead2 },
-  { id: 'hedgehog', name: 'Hedgehog', coat: 0x5f7a45, trim: 0xe9c07a },
-  { id: 'lion', name: 'Lion', coat: 0xa8263a, trim: 0xffd27a },
-  { id: 'elephant', name: 'Elephant', coat: 0xd08a34, trim: 0x7d1f3a },
-  { id: 'moon', name: 'Moon', coat: 0x2c2f66, trim: 0xe8dcff },
-  { id: 'sun', name: 'Sun', coat: 0xe39a2e, trim: 0xfbeed2 },
-  { id: 'ram', name: 'Ram', coat: 0x7a5a8c, trim: 0xf0d6a0 },
+  { id: 'mouse', name: 'Mouse', coat: 0xd8404c, trim: 0xffe6b0 },
+  { id: 'crow', name: 'Crow', coat: 0x3a86c8, trim: 0xffcf5a },
+  { id: 'stag', name: 'Stag', coat: 0x2f9a72, trim: 0xffcf6a },
+  { id: 'frog', name: 'Frog', coat: 0xa05cc8, trim: 0xffd05a },
+  { id: 'badger', name: 'Badger', coat: 0x3a9ab0, trim: 0xff7a5c },
+  { id: 'goose', name: 'Goose', coat: 0x3a78c8, trim: 0xfff2d8 },
+  { id: 'hedgehog', name: 'Hedgehog', coat: 0x86b048, trim: 0xffd890 },
+  { id: 'lion', name: 'Lion', coat: 0xd0364c, trim: 0xffdc7a },
+  { id: 'elephant', name: 'Elephant', coat: 0xf0a040, trim: 0xd0486a },
+  { id: 'moon', name: 'Moon', coat: 0x5a5cc8, trim: 0xf4e6ff },
+  { id: 'sun', name: 'Sun', coat: 0xf0902e, trim: 0xfff2d2 },
+  { id: 'ram', name: 'Ram', coat: 0xa070c8, trim: 0xffe2a8 },
 ];
 export const COATS = [['Your own', null], ['Teal', 0x1f7a78], ['Plum', 0x6d2f5c], ['Marigold', 0xd99a2b], ['Forest', 0x2f6a45], ['Ruby', 0xb3202f], ['Midnight', 0x232a5c], ['Rose', 0xd9778a], ['Cream', 0xe9d8b4], ['Copper', 0xb0603a], ['Seafoam', 0x6fb8a4], ['Ink', 0x25202e]];
 export const HATS = [['No hat', null], ['Bowler', 'bowler'], ['Top hat', 'tophat'], ['Conductor\'s cap', 'cap'], ['Sailor\'s hat', 'sailor'], ['Baker\'s hat', 'chef'], ['Flower crown', 'flowers'], ['Party cone', 'cone'], ['Beret', 'beret'], ['Pointed hat', 'pointed'], ['Jester\'s bells', 'jester'], ['Gold crown', 'crown']];
@@ -79,7 +79,7 @@ function tube(rings, seg, axis = 'y', bump = () => 1) {
 
 function outfit(m) {
   const key = [m.id, m.coat, m.trim, m.hat, m.style, m.prop, m.apron].join(); if (coatGeo[key]) return coatGeo[key];
-  const coat = C(m.coat), dark = coat.clone().multiplyScalar(0.45), trim = C(m.trim), trousers = C(0x2b2436), boot = C(0x4a2b22), sole = C(0x1a1216), parts = [];
+  const coat = C(m.coat), dark = coat.clone().multiplyScalar(0.55), trim = C(m.trim), stripe = coat.clone().lerp(C(0xffffff), 0.12), trousers = coat.clone().lerp(C(0x4a4270), 0.6), boot = C(0x8a4e34), sole = C(0x4a2c28), parts = [];
   // Coat body: narrow shoulders, belted waist, a swinging hem with folds.
   const rings = [[0, 1.5, 0, 0.075, 0.07], [0, 1.485, -0.005, 0.12, 0.095], [0, 1.44, -0.02, 0.185, 0.12], [0, 1.37, -0.02, 0.2, 0.135], [0, 1.25, -0.01, 0.19, 0.138], [0, 1.13, -0.005, 0.175, 0.135], [0, 1.06, -0.005, 0.17, 0.135], [0, 1.0, 0, 0.185, 0.15], [0, 0.88, 0, 0.225, 0.185], [0, 0.75, 0, 0.262, 0.222], [0, 0.64, 0, 0.29, 0.25], [0, 0.625, 0, 0.29, 0.25], [0, 0.63, 0, 0.255, 0.215]];
   const body = (x, y) => {
@@ -102,7 +102,7 @@ function outfit(m) {
   const buckle = new THREE.BoxGeometry(0.06, 0.05, 0.02); buckle.translate(0, 1.06, 0.135); parts.push(skin(buckle, C(0xffd27a), body));
   // Collar and scarf.
   const col = new THREE.TorusGeometry(0.105, 0.045, 12, 28); col.rotateX(Math.PI / 2 - 0.12); col.scale(1.08, 0.95, 1); col.translate(0, 1.495, 0.004); parts.push(skin(col, trim, only('spine_03')));
-  const tail = tube([[0.09, 1.49, 0.1, 0.03, 0.02], [0.1, 1.42, 0.135, 0.042, 0.016], [0.105, 1.3, 0.15, 0.047, 0.013], [0.11, 1.19, 0.15, 0.052, 0.012], [0.11, 1.185, 0.15, 0.001, 0.001]], 12); parts.push(skin(tail, (x, y) => (y < 1.23 ? coat.clone().multiplyScalar(1.5) : trim), only('spine_03')));
+  const tail = tube([[0.09, 1.49, 0.1, 0.03, 0.02], [0.1, 1.42, 0.135, 0.042, 0.016], ...[1.4, 1.399, 1.365, 1.364, 1.33, 1.329, 1.295, 1.294, 1.26, 1.259, 1.225, 1.224].map((y) => [0.1 + (1.42 - y) * 0.045, y, 0.15 - (y - 1.3) * 0.1 * (y > 1.3), 0.043 + (1.42 - y) * 0.04, 0.014]), [0.11, 1.19, 0.15, 0.052, 0.012], [0.11, 1.185, 0.15, 0.001, 0.001]], 12); parts.push(skin(tail, (x, y) => (y < 1.4 && Math.floor((1.3995 - y) / 0.035) % 2 === 0 ? stripe : trim), only('spine_03')));
   for (const s of [1, -1]) {
     const q = s > 0 ? 'l' : 'r', flip = (g) => { if (s < 0) { g.scale(-1, 1, 1); const i = g.index; if (i) for (let k = 0; k < i.count; k += 3) { const a = i.getX(k); i.setX(k, i.getX(k + 2)); i.setX(k + 2, a); } g.computeVertexNormals(); } return g; };
     // Sleeve, with a turned-up cuff and a mitten.
@@ -111,7 +111,7 @@ function outfit(m) {
     parts.push(skin(flip(sl), (x) => (Math.abs(x) > 0.637 ? trim : coat), armW));
     const mit = new THREE.SphereGeometry(0.062, 18, 14); mit.scale(1.32, 0.78, 1); mit.translate(0.805, 1.436, -0.06);
     const th = new THREE.SphereGeometry(0.028, 12, 10); th.scale(1.5, 0.9, 1); th.rotateY(-0.7); th.translate(0.79, 1.42, 0.008);
-    for (const g of [mit, th]) parts.push(skin(flip(g), dark, only('hand_' + q)));
+    for (const g of [mit, th]) parts.push(skin(flip(g), trim, only('hand_' + q)));
     // Trousers tucked into chunky boots.
     const leg = tube([[0.092, 0.92, 0, 0.085, 0.09], [0.09, 0.7, 0, 0.082, 0.085], [0.089, 0.54, 0, 0.07, 0.072], [0.089, 0.4, -0.01, 0.07, 0.074], [0.089, 0.3, -0.016, 0.068, 0.072]], 18);
     parts.push(skin(flip(leg), trousers, (x, y) => { const k = S(0.62, 0.45, y); return [['thigh_' + q, 1 - k + 0.001], ['calf_' + q, k + 0.001]]; }));
@@ -120,7 +120,7 @@ function outfit(m) {
     const foot = new THREE.SphereGeometry(1, 24, 16); { const p = foot.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.35) p.setY(i, -0.35 + (y + 0.35) * 0.15); } foot.computeVertexNormals(); } foot.scale(0.084, 0.105, 0.17); foot.translate(0.092, 0.062, 0.055);
     parts.push(skin(flip(foot), (x, y) => (y < 0.032 ? sole : boot), (x, y, z) => { const k = S(0.08, 0.16, z); return [['foot_' + q, 1 - k + 0.001], ['ball_' + q, k + 0.001]]; }));
   }
-  if (m.hat) for (const [q, c] of hat(m)) parts.push(skin(q, C(c), only('Head')));
+  if (m.hat) for (const [q, c] of hat(m)) parts.push(skin(BIG(q), C(c), only('Head')));
   if (m.prop) for (const [q, c, b] of prop(m)) parts.push(skin(q, C(c), only(b)));
   const g = mergeGeometries(parts.map((p) => { p = p.index ? p.toNonIndexed() : p; for (const k of Object.keys(p.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].includes(k)) p.deleteAttribute(k); return p; }));
   return (coatGeo[key] = g);
@@ -128,7 +128,7 @@ function outfit(m) {
 
 // ---- Hats and things to carry, shaped in the same pose as the coat ----
 const spin = (pts, n = 28) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
-const SIT = { frog: 0.0, elephant: 0.01, moon: 0.0, crow: -0.01, goose: 0.01, lion: 0.03 };
+const SIT = { frog: 0.04, elephant: 0.01, moon: 0.0, crow: -0.01, goose: -0.012, lion: 0.03 };
 function hat(m) {
   const c = m.hatCol ?? m.coat, t = m.trim, out = [], put = (g, col, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); out.push([g, col]); };
   if (m.hat === 'tophat') { put(spin([[0.001, 0.25], [0.125, 0.25], [0.13, 0.24], [0.115, 0.03], [0.2, 0.02], [0.21, 0.035], [0.2, 0], [0.001, 0]]), c); put(spin([[0.121, 0.04], [0.124, 0.085]]), t); }
@@ -180,6 +180,11 @@ const SHAPE = {
   ram: (d) => { const n = G(d, 0, -0.32, 1, 0.17); return [0.9 - 0.06 * n, 1.0, 0.95 + 0.5 * n, -0.03 * n]; },
 };
 
+// Where the eyes sit on each face (across, up) and how big they are.
+const EYES = { fox: [0.42, 0.17, 0.052], rabbit: [0.36, 0.1, 0.054], owl: [0.36, 0.06, 0.07], cat: [0.38, 0.08, 0.055], bear: [0.36, 0.12, 0.046], moth: [0.38, 0.04, 0.062], mouse: [0.37, 0.12, 0.05], crow: [0.38, 0.14, 0.054], stag: [0.42, 0.16, 0.05], frog: [0, 0, 0.055], badger: [0.36, 0.14, 0.047], goose: [0.38, 0.2, 0.05], hedgehog: [0.36, 0.14, 0.05], lion: [0.36, 0.12, 0.05], elephant: [0.4, 0.14, 0.048], moon: [0.34, 0.12, 0.05], sun: [0.34, 0.12, 0.052], ram: [0.4, 0.14, 0.05] };
+// Heads are a size up on the bodies, like a cartoon's. Hats grow with them.
+const BIG = (g) => { g.translate(0, -1.55, 0); g.scale(1.24, 1.24, 1.24); g.translate(0, 1.55, 0); return g; };
+
 function headShape(m) {
   const hk = m.id + (m.lo ? '-lo' : ''); if (headGeo[hk]) return headGeo[hk];
   const g = new THREE.IcosahedronGeometry(1, m.lo ? 15 : 26), p = g.attributes.position, uv = g.attributes.uv, d = new THREE.Vector3();
@@ -220,30 +225,36 @@ function headShape(m) {
   const pipe = (pts, r0, r1, u, n = 14) => { for (const s of [1, -1]) { const k = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), t = new THREE.TubeGeometry(k, n, 1, 8), q = t.attributes.position; for (let i = 0; i <= n; i++) { const o = k.getPointAt(i / n), w = r0 + (r1 - r0) * (i / n); for (let j = 0; j <= 8; j++) { const e = i * 9 + j; q.setXYZ(e, o.x + (q.getX(e) - o.x) * w, o.y + (q.getY(e) - o.y) * w, o.z + (q.getZ(e) - o.z) * w); } } t.computeVertexNormals(); parts.push(flat(t, ...sw(u))); if (pts.every((p) => !p[0])) return; } };
   const cone = (x, y, z, r, l, u, dir, flatten = 1, n = 12) => { const b = new THREE.ConeGeometry(r, l, n); b.scale(1, 1, flatten); b.translate(0, l / 2, 0); b.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize())); b.translate(x, y, z); parts.push(flat(b, ...sw(u))); };
   if (m.id === 'mouse') { for (const s of [1, -1]) { ball(s * 0.17, 0.15, -0.02, 0.105, 0, 1, 0.35); ball(s * 0.168, 0.148, 0.012, 0.075, 3, 1, 0.35); } ball(0, -0.066, 0.302, 0.02, 4, 0.85); }
-  if (m.id === 'crow') { pipe([[0, -0.03, 0.17], [0, -0.03, 0.3], [0, -0.07, 0.42], [0, -0.15, 0.5]], 0.062, 0.006, 3); for (let i = 0; i < 7; i++) cone((i - 3) * 0.03, 0.17, -0.02 - Math.abs(i - 3) * 0.01, 0.022, 0.12, i % 2 ? 0 : 2, [(i - 3) * 0.16, 1, -0.7], 0.5); }
+  if (m.id === 'crow') { pipe([[0, -0.03, 0.17], [0, -0.03, 0.23], [0, -0.04, 0.29], [0, -0.06, 0.33]], 0.06, 0.012, 3); for (let i = 0; i < 7; i++) cone((i - 3) * 0.03, 0.17, -0.02 - Math.abs(i - 3) * 0.01, 0.022, 0.12, i % 2 ? 0 : 2, [(i - 3) * 0.16, 1, -0.7], 0.5); }
   if (m.id === 'stag') { ear(0.15, 0.06, -0.02, 0.045, 0.17, 0.03, 1.15, false, 0, 1); pipe([[0.06, 0.18, 0], [0.12, 0.3, -0.03], [0.22, 0.4, -0.03], [0.21, 0.56, 0.02]], 0.022, 0.007, 3); pipe([[0.14, 0.33, -0.03], [0.12, 0.42, 0.05], [0.13, 0.48, 0.09]], 0.015, 0.005, 3, 8); pipe([[0.21, 0.42, -0.03], [0.3, 0.47, 0], [0.33, 0.55, 0.03]], 0.014, 0.005, 3, 8); ball(0, -0.07, 0.31, 0.034, 4, 0.75, 0.6); }
-  if (m.id === 'frog') for (const s of [1, -1]) { ball(s * 0.125, 0.14, 0.05, 0.075, 0); ball(s * 0.13, 0.15, 0.092, 0.052, 1, 1, 0.8); ball(s * 0.133, 0.152, 0.125, 0.028, 2, 1.1, 0.6); }
+  if (m.id === 'frog') for (const s of [1, -1]) { ball(s * 0.125, 0.14, 0.05, 0.075, 0); }
   if (m.id === 'badger') { for (const s of [1, -1]) { ball(s * 0.15, 0.125, -0.02, 0.05, 2, 1, 0.6); ball(s * 0.15, 0.125, 0.006, 0.03, 1, 1, 0.5); } ball(0, -0.055, 0.335, 0.03, 4, 0.75, 0.8); }
   if (m.id === 'goose') { const b = new THREE.SphereGeometry(1, 20, 14); b.scale(0.062, 0.034, 0.17); b.rotateX(0.16); b.translate(0, -0.05, 0.27); parts.push(flat(b, ...sw(3))); const c = new THREE.SphereGeometry(1, 20, 14); c.scale(0.05, 0.02, 0.12); c.rotateX(0.3); c.translate(0, -0.087, 0.24); parts.push(flat(c, ...sw(4))); ball(0, -0.005, 0.2, 0.04, 3, 0.8, 0.8); }
-  if (m.id === 'hedgehog') { for (let i = 0; i < 130; i++) { const y = 1 - (i / 130) * 1.55, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.3 - y * 0.25) continue; cone(x * 0.19, y * 0.18, z * 0.185, 0.02, 0.12, i % 3 ? 0 : 3, [x, y + 0.25, z - 0.4], 1, 6); } for (const s of [1, -1]) ball(s * 0.155, 0.09, 0.07, 0.045, 1, 1, 0.5); ball(0, -0.05, 0.335, 0.03, 4, 0.9); }
-  if (m.id === 'lion') { for (let r = 0; r < 2; r++) for (let i = 0; i < 18; i++) { const a = (i + r * 0.5) * 0.349; cone(Math.cos(a) * 0.17, Math.sin(a) * 0.165, -0.01 - r * 0.06, 0.05, 0.15 + r * 0.03, r ? 2 : 3, [Math.cos(a), Math.sin(a), 0.12 - r * 0.45], 0.45, 8); } for (const s of [1, -1]) ball(s * 0.12, 0.165, 0.05, 0.045, 0, 1, 0.5); ball(0, -0.04, 0.268, 0.028, 4, 0.7); }
-  if (m.id === 'elephant') { for (const s of [1, -1]) { ball(s * 0.27, 0.0, -0.04, 0.17, 0, 1.15, 0.16); ball(s * 0.27, -0.01, -0.012, 0.13, 3, 1.15, 0.08); cone(s * 0.085, -0.12, 0.16, 0.02, 0.13, 1, [s * 0.25, -0.5, 1]); } pipe([[0, -0.03, 0.17], [0, -0.1, 0.26], [0, -0.25, 0.29], [0, -0.36, 0.33], [0, -0.38, 0.42]], 0.068, 0.028, 0, 18); }
+  if (m.id === 'hedgehog') { for (let i = 0; i < 130; i++) { const y = 1 - (i / 130) * 1.55, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.3 - y * 0.25) continue; cone(x * 0.19, y * 0.18, z * 0.185, 0.026, 0.085, i % 3 ? 0 : 3, [x, y + 0.25, z - 0.4], 1, 6); } for (const s of [1, -1]) ball(s * 0.155, 0.09, 0.07, 0.045, 1, 1, 0.5); ball(0, -0.05, 0.335, 0.03, 4, 0.9); }
+  if (m.id === 'lion') { for (let r = 0; r < 2; r++) for (let i = 0; i < 18; i++) { const a = (i + r * 0.5) * 0.349; ball(Math.cos(a) * (0.2 + r * 0.03), Math.sin(a) * (0.195 + r * 0.03), -0.02 - r * 0.07, 0.062, r ? 2 : 3, 1, 0.8); } for (const s of [1, -1]) ball(s * 0.12, 0.165, 0.05, 0.045, 0, 1, 0.5); ball(0, -0.04, 0.268, 0.028, 4, 0.7); }
+  if (m.id === 'elephant') { for (const s of [1, -1]) { ball(s * 0.27, 0.0, -0.04, 0.17, 0, 1.15, 0.16); ball(s * 0.27, -0.01, -0.012, 0.13, 3, 1.15, 0.08); cone(s * 0.085, -0.12, 0.16, 0.02, 0.07, 1, [s * 0.25, -0.3, 1]); } pipe([[0, -0.03, 0.17], [0, -0.08, 0.26], [0, -0.17, 0.3], [0, -0.21, 0.37], [0, -0.16, 0.43]], 0.064, 0.034, 0, 18); }
   if (m.id === 'sun') for (let i = 0; i < 16; i++) { const a = i * 0.3927; cone(Math.cos(a) * 0.195, Math.sin(a) * 0.195, -0.01, 0.042, i % 2 ? 0.1 : 0.16, i % 2 ? 3 : 0, [Math.cos(a), Math.sin(a), 0], 0.4, 10); }
   if (m.id === 'moon') { pipe([[0, 0.21, 0], [0, 0.3, 0.02], [0, 0.34, 0.08]], 0.006, 0.004, 2, 8); cone(0, 0.34, 0.09, 0.035, 0.05, 3, [0, 1, 0], 0.4, 4); cone(0, 0.34, 0.09, 0.035, 0.05, 3, [0, -1, 0], 0.4, 4); }
   if (m.id === 'ram') { const P = []; for (let i = 0; i <= 16; i++) { const a = -0.6 + i * 0.36, r = 0.13 - i * 0.0055; P.push([0.13 + i * 0.0085, 0.05 + Math.cos(a) * r, -0.05 - Math.sin(a) * r]); } pipe(P, 0.05, 0.012, 3, 34); ball(0, -0.065, 0.29, 0.024, 4, 0.7); for (let i = 0; i < 16; i++) ball(Math.cos(i * 2.4) * 0.09 * Math.sqrt(i / 16), 0.17 - (i % 3) * 0.012, 0.03 + Math.sin(i * 2.4) * 0.09 * Math.sqrt(i / 16), 0.042, 1); }
+  // Big round eyes that stand out from the face, looking a little inward, each with a spark of light.
+  const E = EYES[m.id], ey = new THREE.Vector3(E[0], E[1], 0); if (m.id !== 'frog') { ey.z = Math.sqrt(Math.max(0.05, 1 - E[0] ** 2 - E[1] ** 2)); const [a, b, c, e] = SHAPE[m.id](ey); ey.set(ey.x * a * RAD, (ey.y * b + e) * RAD, ey.z * c * RAD); } else ey.set(0.13, 0.152, 0.112);
+  const R = E[2]; for (const s of [1, -1]) { const X = s * ey.x, z = ey.z - R * 0.05; ball(X, ey.y, z, R, 5, 1.12, 0.8); ball(X, ey.y - R * 0.03, z + R * 0.36, R * 0.68, 6, 1.14, 0.72); ball(X + R * 0.24, ey.y + R * 0.34, z + R * 0.74, R * 0.2, 8, 1, 0.6); ball(X - R * 0.2, ey.y - R * 0.32, z + R * 0.74, R * 0.1, 8, 1, 0.6); }
   const all = mergeGeometries(parts.map((q) => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute('uv1'); return q; }));
-  all.translate(0, CY, 0.015); all.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(all.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : bones.Head)), 4));
+  all.translate(0, CY, 0.015); BIG(all); all.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(all.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : bones.Head)), 4));
   all.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(all.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
   return (headGeo[hk] = all);
 }
 
 const PAINT = {
-  fox: ['#d9662b', '#fbeed6', '#3a2030', '#f4c25b', '#20141c'], rabbit: ['#f3e7dc', '#ffffff', '#7d3c56', '#e79aa6', '#c2566c'], owl: ['#8a5a3a', '#f6e4c0', '#3b2636', '#f0a63a', '#20141c'],
-  cat: ['#2e2a44', '#f3e6d6', '#17142a', '#ef8f8a', '#ef8f8a'], bear: ['#8c5836', '#f0d6ae', '#40241e', '#d99a63', '#20141c'], moth: ['#d8cdee', '#ffffff', '#4a3f76', '#f3c1a0', '#4a3f76'],
-  mouse: ['#a89a94', '#efe2d4', '#4a3a44', '#eaa6a6', '#d9707e'], crow: ['#2b2a3a', '#5b5a78', '#14121e', '#d9a548', '#14121e'], stag: ['#9a5f38', '#f3e2c4', '#4a2a20', '#e8cfa0', '#20141c'], frog: ['#6fa04a', '#f0eec4', '#2c3a1e', '#f4c25b', '#2c3a1e'],
-  badger: ['#5a5662', '#f6f0e4', '#1e1a26', '#c9bccc', '#1a1218'], goose: ['#f6f1e6', '#ffffff', '#5a5468', '#ee9a3a', '#c9742a'], hedgehog: ['#7a5236', '#f0d9b4', '#3c2620', '#b98a5a', '#20141c'], lion: ['#dfa04a', '#fbeed2', '#7d3f1f', '#b8622a', '#3a1c18'],
-  elephant: ['#8f95ae', '#fbf4e4', '#3e3f58', '#d9a0a8', '#3e3f58'], moon: ['#e9e2f4', '#ffffff', '#4b4585', '#f4c25b', '#4b4585'], sun: ['#f2a83a', '#ffe7a4', '#8a3f1a', '#e0692e', '#8a3f1a'], ram: ['#e9dcc4', '#fbf4e4', '#4a3844', '#b98f5a', '#3a2430'],
+  fox: ['#f07a2e', '#fff3dc', '#5a2c30', '#ffce62', '#3a2028'], rabbit: ['#e2cbbf', '#f0e2d8', '#a8506e', '#f6a6b6', '#e0708a'], owl: ['#a8683c', '#ffeccb', '#5a3450', '#ffb03e', '#3a2028'],
+  cat: ['#6a62b0', '#fbeee0', '#3a3270', '#ff9d98', '#ff8f96'], bear: ['#b0703f', '#fbe2ba', '#5a3228', '#eda86a', '#3a2028'], moth: ['#e2d6fa', '#ffffff', '#6a5cae', '#ffc9a4', '#6a5cae'],
+  mouse: ['#c2b2b4', '#fbefe4', '#6a5262', '#ffb4b8', '#ef7f92'], crow: ['#4a62ac', '#8fa6e6', '#2a386e', '#ffbe48', '#2a386e'], stag: ['#c07a46', '#fff0d2', '#6a3a2a', '#f0d6aa', '#4a2a2a'], frog: ['#7fc04e', '#fbf8cc', '#3a5a28', '#ffce62', '#3a5a28'],
+  badger: ['#8a8698', '#fffaf0', '#3c364e', '#d8ccdc', '#3a2a34'], goose: ['#ddd4c4', '#efe8dc', '#5a5468', '#ee9a3a', '#c9742a'], hedgehog: ['#a06c42', '#ffe8c6', '#5a382c', '#d8a468', '#3a2028'], lion: ['#f2b450', '#fff3d8', '#a85424', '#dd7a30', '#5a2c22'],
+  elephant: ['#9fb0d4', '#fffaec', '#4c5684', '#f2b0b8', '#4c5684'], moon: ['#f6eeff', '#ffffff', '#5a52a8', '#ffce62', '#5a52a8'], sun: ['#ffbe42', '#fff0b0', '#a84c1c', '#f28038', '#a84c1c'], ram: ['#dcc8a8', '#efe4d2', '#6a4e62', '#d0a468', '#d0788a'],
 };
+// Smiles: how wide, how high up the face, how far the corners lift. Beaks and trunks do their own smiling.
+const SMILE = { fox: [0.36, -0.52, 0.16], rabbit: [0.3, -0.46, 0.13], cat: [0.3, -0.46, 0.13], bear: [0.3, -0.5, 0.13], moth: [0.26, -0.42, 0.12], mouse: [0.28, -0.52, 0.13], stag: [0.26, -0.6, 0.12], badger: [0.28, -0.52, 0.13], hedgehog: [0.28, -0.5, 0.13], lion: [0.32, -0.5, 0.14], moon: [0.3, -0.44, 0.14], ram: [0.24, -0.56, 0.12] };
+const CHEEK = { fox: [0.62, -0.16], owl: [0.66, -0.32], moth: [0.62, -0.3], crow: [0.62, -0.2], badger: [0.66, -0.24] };
 function paintHead(m) {
   if (headTex[m.id]) return headTex[m.id];
   const c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = e.width = 1024; c.height = e.height = 512;
@@ -259,7 +270,7 @@ function paintHead(m) {
   if (m.id === 'rabbit') { fill('#e9c9c4', (g) => g.ellipse(0.56, -0.24, 0.17, 0.12, 0, 0, 7)); line(dark, 0.022, (g) => P(g, 0, -0.32, 0.06, -0.48, 0.2, -0.42)); line(acc, 0.03, (g) => { P(g, 0.15, 0.55, 0.3, 0.75, 0.12, 0.88); }); for (const [a, b] of [[0.3, 0.62], [0.42, 0.52], [0.2, 0.42]]) fill(acc, (g) => g.arc(a, b, 0.028, 0, 7)); }
   if (m.id === 'owl') { fill(light, (g) => g.ellipse(0.36, 0.06, 0.4, 0.44, 0, 0, 7)); for (let i = 0; i < 26; i++) line(acc, 0.014, (g) => { const a = (i / 26) * 6.283; g.moveTo(0.36 + Math.cos(a) * 0.29, 0.06 + Math.sin(a) * 0.31); g.lineTo(0.36 + Math.cos(a) * 0.38, 0.06 + Math.sin(a) * 0.42); }); fill(dark, (g) => P(g, 0, 0.32, 0.18, 0.6, 0.62, 0.72, 0.2, 0.86, 0, 0.62)); }
   if (m.id === 'owl') for (let r = 0; r < 4; r++) for (let q = 0; q < 6; q++) for (const b of [false, true]) line(light, 0.02, (g) => { const a = q * 0.2 + (r % 2) * 0.1, t = b ? 0.55 - r * 0.3 : -0.52 - r * 0.13; g.arc(a, t, 0.07, Math.PI, 0); }, b);
-  if (m.id === 'cat') { fill(light, (g) => P(g, 0, -0.1, 0.32, -0.12, 0.4, -0.4, 0.2, -0.8, 0, -0.85)); line(light, 0.016, (g) => { g.moveTo(0.4, -0.24); g.lineTo(0.86, -0.14); g.moveTo(0.4, -0.32); g.lineTo(0.86, -0.36); }); line(acc, 0.022, (g) => P(g, 0, -0.3, 0.05, -0.44, 0.17, -0.38)); for (const [a, b, t] of [[0, 0.62, 0.05], [0.13, 0.55, 0.035], [0.24, 0.62, 0.028]]) fill('#f4c25b', (g) => g.arc(a, b, t, 0, 7)); line('#f4c25b', 0.02, (g) => g.arc(0, 0.62, 0.11, 0, 7)); }
+  if (m.id === 'cat') { fill(light, (g) => P(g, 0, -0.1, 0.32, -0.12, 0.4, -0.4, 0.2, -0.8, 0, -0.85)); line(light, 0.016, (g) => { g.moveTo(0.4, -0.24); g.lineTo(0.86, -0.14); g.moveTo(0.4, -0.32); g.lineTo(0.86, -0.36); }); line(acc, 0.022, (g) => P(g, 0, -0.3, 0.05, -0.44, 0.17, -0.38)); for (const a of [0, 0.14]) line(dark, 0.035, (g) => P(g, a, 0.5, a, 0.62, a * 1.2, 0.78)); }
   if (m.id === 'bear') { fill(light, (g) => g.ellipse(0, -0.3, 0.38, 0.3, 0, 0, 7)); line(dark, 0.026, (g) => P(g, 0, -0.26, 0.02, -0.46, 0.17, -0.42)); fill(acc, (g) => g.ellipse(0.62, -0.16, 0.14, 0.1, 0, 0, 7)); line(light, 0.035, (g) => P(g, 0.03, 0.4, 0.18, 0.6, 0.06, 0.8)); }
   if (m.id === 'moth') { fill('#b7a6dd', (g) => P(g, 0, -0.2, 0.7, -0.3, 0.95, 0.3, 0.6, 0.98, 0, 0.7)); fill(acc, (g) => g.ellipse(0.5, 0.52, 0.13, 0.13, 0, 0, 7)); fill(dark, (g) => g.arc(0.5, 0.52, 0.06, 0, 7)); line(dark, 0.02, (g) => P(g, 0, -0.42, 0.06, -0.5, 0.13, -0.44)); for (let i = 0; i < 5; i++) for (const b of [false, true]) line(light, 0.022, (g) => g.arc(0, b ? 0.9 : -1.1, 0.5 + i * 0.12, 0, 3.14), b); }
   if (m.id === 'mouse') { fill(light, (g) => P(g, 0, -0.05, 0.3, -0.1, 0.42, -0.4, 0.2, -0.85, 0, -0.9)); line(dark, 0.013, (g) => { for (const k of [-0.2, -0.3, -0.4]) { g.moveTo(0.34, -0.3); g.lineTo(0.86, k); } }); line(acc, 0.03, (g) => P(g, 0.05, 0.5, 0.2, 0.7, 0.05, 0.85)); fill(acc, (g) => g.ellipse(0.55, -0.2, 0.13, 0.09, 0, 0, 7)); }
@@ -271,18 +282,15 @@ function paintHead(m) {
   if (m.id === 'hedgehog') { fill(light, (g) => P(g, 0, 0.42, 0.35, 0.5, 0.62, 0.3, 0.8, 0, 0.6, -0.6, 0.3, -0.95, 0, -0.95)); line(dark, 0.022, (g) => P(g, 0, -0.42, 0.06, -0.54, 0.18, -0.48)); fill('#e6a98a', (g) => g.ellipse(0.56, -0.22, 0.12, 0.09, 0, 0, 7)); }
   if (m.id === 'lion') { fill(light, (g) => P(g, 0, -0.08, 0.34, -0.1, 0.42, -0.4, 0.2, -0.8, 0, -0.85)); line(dark, 0.022, (g) => P(g, 0, -0.3, 0.06, -0.46, 0.2, -0.4)); fill('#b8622a', (g) => P(g, 0, 0.35, 0.05, 0.6, 0, 0.85, 0.1, 0.6, 0.12, 0.42, 0.05, 0.36, 0, 0.35)); for (const [a, b] of [[0.2, -0.3], [0.28, -0.24], [0.26, -0.36]]) fill(dark, (g) => g.arc(a, b, 0.013, 0, 7)); }
   if (m.id === 'elephant') { for (let i = 0; i < 4; i++) line('#747a94', 0.018, (g) => P(g, 0, 0.45 + i * 0.12, 0.15, 0.5 + i * 0.12, 0.26, 0.42 + i * 0.12)); fill('#f4c25b', (g) => P(g, 0, 0.55, 0.08, 0.68, 0, 0.82)); fill('#d9a0a8', (g) => g.ellipse(0.6, -0.22, 0.12, 0.08, 0, 0, 7)); }
-  if (m.id === 'moon') { x.save(); face(x); x.beginPath(); x.arc(-0.42, 0.12, 0.98, 0, 7); x.fillStyle = '#5d56a4'; x.fill(); x.restore(); for (const [a, b, r] of [[0.7, 0.5, 0.05], [0.78, -0.3, 0.07], [0.62, -0.66, 0.045]]) { x.save(); face(x); x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#cfc4e4'; x.fill(); x.restore(); } line(dark, 0.024, (g) => P(g, 0, -0.44, 0.1, -0.5, 0.2, -0.4)); fill('#e8a8b8', (g) => g.ellipse(0.52, -0.24, 0.1, 0.07, 0, 0, 7)); }
+  if (m.id === 'moon') { x.save(); face(x); x.beginPath(); x.arc(-0.42, 0.12, 0.98, 0, 7); x.fillStyle = '#8f86e0'; x.fill(); x.restore(); for (const [a, b, r] of [[0.7, 0.5, 0.05], [0.78, -0.3, 0.07], [0.62, -0.66, 0.045]]) { x.save(); face(x); x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#cfc4e4'; x.fill(); x.restore(); } line(dark, 0.024, (g) => P(g, 0, -0.44, 0.1, -0.5, 0.2, -0.4)); fill('#e8a8b8', (g) => g.ellipse(0.52, -0.24, 0.1, 0.07, 0, 0, 7)); }
   if (m.id === 'sun') { for (let i = 0; i < 12; i++) line(acc, 0.02, (g) => { const a = i * 0.27 - 1.5; g.moveTo(Math.cos(a) * 0.78, Math.sin(a) * 0.78); g.lineTo(Math.cos(a) * 0.95, Math.sin(a) * 0.95); }); fill(acc, (g) => g.ellipse(0.52, -0.24, 0.14, 0.11, 0, 0, 7)); line(dark, 0.03, (g) => P(g, 0, -0.52, 0.2, -0.52, 0.34, -0.34)); }
-  if (m.id === 'ram') { fill(dark, (g) => P(g, 0, 0.2, 0.18, 0.1, 0.2, -0.3, 0.16, -0.7, 0, -0.75)); line(light, 0.02, (g) => P(g, 0, -0.44, 0.06, -0.52, 0.14, -0.47)); fill('#e6b49a', (g) => g.ellipse(0.5, -0.2, 0.11, 0.08, 0, 0, 7)); }
-  // Eyes: a dark carved almond with a light burning inside.
-  const E = { fox: [0.37, 0.12, 0.19, 0.115, 0.42], rabbit: [0.42, 0.1, 0.15, 0.19, 0.1], owl: [0.36, 0.06, 0.21, 0.21, 0], cat: [0.42, 0.1, 0.21, 0.145, 0.32], bear: [0.36, 0.12, 0.12, 0.13, 0], moth: [0.4, 0.04, 0.22, 0.25, -0.25], mouse: [0.38, 0.12, 0.14, 0.16, 0], crow: [0.42, 0.14, 0.15, 0.15, 0], stag: [0.44, 0.16, 0.16, 0.13, 0.25],
-    frog: [0.4, 0.12, 0.001, 0.001, 0], badger: [0.36, 0.14, 0.12, 0.12, 0.2], goose: [0.4, 0.16, 0.13, 0.15, 0], hedgehog: [0.36, 0.14, 0.13, 0.15, 0], lion: [0.38, 0.12, 0.17, 0.11, 0.25], elephant: [0.4, 0.12, 0.14, 0.13, -0.15], moon: [0.34, 0.1, 0.16, 0.1, 0.2], sun: [0.36, 0.1, 0.16, 0.14, 0.1], ram: [0.42, 0.14, 0.15, 0.12, -0.25] }[m.id];
-  const eye = (g, k) => g.ellipse(E[0], E[1], E[2] * k, E[3] * k, E[4], 0, 7);
-  fill(dark, (g) => eye(g, 1.22)); fill('#120a16', (g) => eye(g, 1));
-  for (const [k, col] of [[0.74, '#7a3a10'], [0.6, '#ffb84a'], [0.36, '#fff0c0']]) both(y, (g) => { eye(g, k); g.fillStyle = col; g.fill(); });
+  if (m.id === 'ram') { fill(light, (g) => P(g, 0, 0.0, 0.24, -0.04, 0.3, -0.36, 0.2, -0.72, 0, -0.75)); line(dark, 0.024, (g) => P(g, 0, -0.44, 0.06, -0.52, 0.14, -0.47)); fill('#e6b49a', (g) => g.ellipse(0.5, -0.2, 0.11, 0.08, 0, 0, 7)); }
+  // Rosy cheeks for everybody, and an easy smile.
+  if (!['frog', 'moon', 'sun'].includes(m.id)) { x.globalAlpha = 0.55; fill('#ff8f8a', (g) => g.ellipse(...(CHEEK[m.id] || [0.6, -0.2]), 0.12, 0.085, 0, 0, 7)); x.globalAlpha = 1; }
+  const Q = SMILE[m.id]; if (Q) line(Q[3] || dark, 0.045, (g) => P(g, 0, Q[1], Q[0] * 0.6, Q[1] - 0.02, Q[0], Q[1] + Q[2]));
   // Hand-painted wear.
-  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${i % 2 ? '40,20,30' : '255,240,220'},${0.05 + (i % 7) * 0.006})`; const a = (i * 97.3) % 1024, b = (i * 53.7) % 480; x.fillRect(a, b, 2 + (i % 5), 1 + (i % 3)); }
-  [fur, light, dark, acc, nose].forEach((k, i) => { x.fillStyle = k; x.fillRect(1024 * (0.022 + i * 0.04), 494, 36, 18); }); y.fillStyle = '#000'; y.fillRect(0, 490, 1024, 22);
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${i % 2 ? '40,20,30' : '255,240,220'},${0.018 + (i % 7) * 0.003})`; const a = (i * 97.3) % 1024, b = (i * 53.7) % 480; x.fillRect(a, b, 2 + (i % 5), 1 + (i % 3)); }
+  [fur, light, dark, acc, nose, '#fffaf0', '#2b1a26', '#7a4a2c'].forEach((k, i) => { x.fillStyle = k; x.fillRect(1024 * (0.022 + i * 0.04), 494, 36, 18); }); for (const k of [0, 1]) { y.fillStyle = ['#4a453c', '#fff6e4'][k]; y.fillRect(1024 * (0.022 + (k ? 8 : 5) * 0.04), 494, 36, 18); x.fillStyle = '#fffaf0'; x.fillRect(1024 * (0.022 + (k ? 8 : 5) * 0.04), 494, 36, 18); }
   const t = [c, e].map((q) => { const k = new THREE.CanvasTexture(q); k.colorSpace = THREE.SRGBColorSpace; k.anisotropy = 4; return k; });
   return (headTex[m.id] = t);
 }
@@ -316,7 +324,7 @@ export class Person {
     const add = (geo, mat) => { const q = new THREE.SkinnedMesh(geo, mat); q.bind(first.skeleton, first.bindMatrix); q.frustumCulled = false; q.castShadow = !echo; q.receiveShadow = !echo; first.parent.add(q); return q; };
     if (echo) { const g = ghostMat(echo, this.power); this.meshes = [add(outfit(m), g), add(headShape(m), g)]; this.meshes[0].material.vertexColors = false; } else {
       const s = surfaces.cloth(); coatMat ||= new THREE.MeshStandardMaterial({ ...s, vertexColors: true, normalScale: new THREE.Vector2(0.7, 0.7), side: THREE.DoubleSide });
-      const [t, e] = paintHead(m); headMats[m.id] ||= new THREE.MeshStandardMaterial({ map: t, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 2.4, roughness: 0.38 });
+      const [t, e] = paintHead(m); headMats[m.id] ||= new THREE.MeshStandardMaterial({ map: t, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.38 });
       this.meshes = [add(outfit(m), coatMat), add(headShape(m), headMats[m.id])];
     }
     old.forEach((o) => o.removeFromParent());

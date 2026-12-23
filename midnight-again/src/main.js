@@ -275,7 +275,7 @@ function step(dt, raw = dt) {
   if (G.mode === 'wait' && G.room && G.night) { G.waited += raw; if (G.room.host && G.waited > 0.35) { G.room.send('go', { l: G.n, n: G.night + 1 }); nextNight(); } }
   if (G.mode === 'play' && G.me.sp > 2 && (foot += raw * G.me.sp) > 1.55) { foot = 0; sfx('step'); }
   G.ride.update(raw, G.t, hand); clockFace(); camera(raw);
-  stage.key.position.set(G.me.x + 0.9, 2.7, G.me.z + 1.3); const f = G.sim.flame; stage.fly.intensity = f ? 22 : 0; if (f) stage.fly.position.set(G.ride.fly.position.x, 1.7, G.ride.fly.position.z);
+  stage.key.position.set(G.me.x + 1.3, 3.2, G.me.z + 2.1); const f = G.sim.flame; stage.fly.intensity = f ? 22 : 0; if (f) stage.fly.position.set(G.ride.fly.position.x, 1.7, G.ride.fly.position.z);
   G.flash = Math.max(0, (G.flash || 0) - raw * 2.2); stage.grade.uniforms.k.value = Math.max(G.k, G.flash * 0.6); if (!G.noDraw) stage.render(raw, G.t);
 }
 function clockFace() {
