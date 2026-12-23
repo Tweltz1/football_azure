@@ -113,12 +113,14 @@ jobs:
           xcrun simctl status_bar "$DEV" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
           xcrun simctl install "$DEV" "$APP"
           START=$(date "+%Y-%m-%d %H:%M:%S")
-          xcrun simctl launch "$DEV" "$BUNDLE"
+          xcrun simctl launch --stdout="$RUNNER_TEMP/page.txt" --stderr="$RUNNER_TEMP/page-err.txt" "$DEV" "$BUNDLE"
           sleep 25
           xcrun simctl io "$DEV" screenshot "shots/$TAG-title.png"
           sleep 35
           xcrun simctl io "$DEV" screenshot "shots/$TAG-after-1-min.png"
           xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "App"' 2>/dev/null | tail -400 > "shots/$TAG-app-log.txt" || true
+          cat "$RUNNER_TEMP/page.txt" "$RUNNER_TEMP/page-err.txt" | grep -v '^$' | cut -c1-600 | tail -60 | tee "shots/$TAG-page-log.txt" || true
+          system_profiler SPDisplaysDataType | head -20 || true
           xcrun simctl terminate "$DEV" "$BUNDLE" || echo "::warning::The app was not running after a minute (crashed?)"
           sleep 3
           xcrun simctl io "$DEV" screenshot "shots/$TAG-home-screen.png"
