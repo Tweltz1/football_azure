@@ -81,6 +81,26 @@ jobs:
           rm -f "$f"
           # The old Google Cloud Vision photo check is gone (Tyler 2026-12-11: free filter instead of linking billing).
           supabase secrets unset --project-ref "$SUPABASE_PROJECT_ID" GOOGLE_VISION_API_KEY > /dev/null 2>&1 || true
+      # Phone alerts (Showdown, Hood League, Curbsy) go straight to Apple with one APNs key (.p8) from
+      # developer.apple.com > Keys. Copied into the function's secrets when set in GitHub; without it no alert is sent.
+      - name: Apple push key
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_PRIVATE_KEY: ${{ secrets.APNS_PRIVATE_KEY }}
+          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID || secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APNS_KEY_ID:-}" ] || [ -z "${APNS_PRIVATE_KEY:-}" ] || [ -z "${APNS_TEAM_ID:-}" ]; then
+            echo "::warning::No APNs key in GitHub secrets (APNS_KEY_ID + APNS_PRIVATE_KEY): phone alerts are off."; exit 0
+          fi
+          # The .p8 text on one line (header, footer and line breaks dropped); the function reads it either way.
+          body=$(printf '%s' "$APNS_PRIVATE_KEY" | sed -e 's/-----[^-]*-----//g' | tr -d ' \r\n\t')
+          f="$RUNNER_TEMP/apns.env"
+          printf 'APNS_KEY_ID=%s\nAPNS_TEAM_ID=%s\nAPNS_PRIVATE_KEY=%s\n' "$APNS_KEY_ID" "$APNS_TEAM_ID" "$body" > "$f"
+          supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$f" > /dev/null
+          rm -f "$f"
+          echo "APNs key: set"
       - uses: actions/setup-node@v4
         if: steps.secrets.outputs.ready == 'true'
         with:
