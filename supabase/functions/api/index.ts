@@ -20,7 +20,7 @@ import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
 import { totetrackProRoute, type TotetrackProDeps } from '../_shared/totetrackPro.ts';
-import { applePushSender, liveActivitySender } from '../_shared/applePush.ts';
+import { applePushSender, liveActivitySender, type PushResult } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
 import { confirmBySms, createSmsSender, runCron, shopRoute, stopReminders, stripeWebhook, type ShopDeps } from '../_shared/shop.ts';
 import { incomingSms, incomingTelnyxSms } from '../_shared/shopSms.ts';
@@ -347,9 +347,19 @@ async function notifyApp(app: 'league' | 'playoffs', userIds: string[], note: { 
   const { data, error } = await db.from('league_push_tokens').select('token, sandbox').eq('app', app).in('user_id', ids);
   if (error) throw error;
   const targets = (data ?? []) as { token: string; sandbox: boolean }[];
-  if (!targets.length) return 0;
-  const dead = await sender.send(targets, note);
+  if (!targets.length) {
+    await db.from('push_log').insert({ app, user_ids: ids, title: note.title.slice(0, 120), phones: 0, accepted: 0, results: [] }).then(() => {}, () => {});
+    return 0;
+  }
+  const results: PushResult[] = [];
+  const dead = await sender.send(targets, note, (r) => results.push(r));
   if (dead.length) await db.from('league_push_tokens').delete().in('token', dead);
+  // What Apple said, kept 30 days, so "I didn't get an alert" can be checked (token tail only, never the whole token).
+  await db.from('push_log').insert({
+    app, user_ids: ids, title: note.title.slice(0, 120), phones: targets.length,
+    accepted: results.filter((r) => r.status === 200).length,
+    results: results.map((r) => ({ tail: r.token.slice(-6), status: r.status, ...(r.reason ? { reason: r.reason } : {}) })),
+  }).then(() => {}, () => {});
   return targets.length - dead.length;
 }
 const notifyLeague = (userIds: string[], note: { title: string; body: string; path?: string }) => notifyApp('league', userIds, note);
