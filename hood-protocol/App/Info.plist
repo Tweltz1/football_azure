@@ -39,4 +39,6 @@
 <string>UIInterfaceOrientationLandscapeLeft</string>
 <string>UIInterfaceOrientationLandscapeRight</string>
 </array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The Secret Call plays through the earpiece, which uses your iPhone's call audio. Hood Protocol never records you.</string>
 </dict></plist>

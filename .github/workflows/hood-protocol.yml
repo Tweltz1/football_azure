@@ -150,6 +150,9 @@ jobs:
           }
           shoot 1-home home 8
           shoot 2-role role 8
+          shoot 7-call call 6
+          # Picks up by itself: shows the call audio starts without crashing or asking for the microphone.
+          shoot 8-answer answer 8
           shoot 3-game game 12
           shoot 4-game-later game 45
           shoot 5-looks looks 6
