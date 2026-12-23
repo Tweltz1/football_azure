@@ -1,0 +1,30 @@
+# Shows why an app might not appear in TestFlight, by comparing its builds, groups and testers with apps that
+# do. Read only, and people appear as codes, never names or emails.
+name: TestFlight compare
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundles:
+        description: 'Bundle IDs, comma separated'
+        default: com.weltzcraft.burplerun,com.weltzcraft.burplesplat
+  push:
+    branches: [claude/project-thread-u23eho]
+    paths: ['scripts/ios/testflight-compare.js', '.github/workflows/testflight-compare.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/ios/testflight-compare.js
+        env:
+          BUNDLES: ${{ inputs.bundles || 'com.weltzcraft.burplerun,com.weltzcraft.burplesplat,com.weltzcraft.playoffs' }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
