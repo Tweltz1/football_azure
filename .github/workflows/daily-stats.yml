@@ -59,6 +59,7 @@ jobs:
             --argjson waitlist_hoodprotocol "$(n "select count(*) from public.weltzcraft_site_requests where kind = 'notify' and site = 'hoodprotocol'")" \
             --argjson waitlist_games "$(n "select count(*) from public.weltzcraft_site_requests where kind = 'notify' and site = 'games'")" \
             --argjson waitlist_hoodleague "$(n "select count(*) from public.weltzcraft_site_requests where kind = 'notify' and site = 'hoodleague'")" \
+            --argjson waitlist_midnight "$(n "select count(*) from public.weltzcraft_site_requests where kind = 'notify' and site = 'midnight'")" \
             --argjson league_drafts_24h "$(n "select count(*) from public.draft_history where completed_at > $day")" \
             --argjson league_chat_questions_24h "$(n "select count(*) from public.ask_log where created_at > $day")" \
             --argjson games_sessions_24h "$(n "select count(*) from public.game_sessions where updated_at > $day")" \
