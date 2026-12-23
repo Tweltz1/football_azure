@@ -11,6 +11,9 @@ struct RulesView: View {
                     line("Crashers", "A few players. Win by passing 5 Chaos rules, or by getting the Snitch made Wingman once 3 Chaos rules are down.", Theme.breach)
                     line("The Snitch", "One of the Crashers. Plays it cool so the Crew trusts them.", Theme.rogue)
                 }
+                card("The Secret Call", "phone.fill") {
+                    Text("Every phone rings when the game starts. Answer it and hold it to your ear, and a voice tells only you which side you're on. In a loud room, tap Read it instead.")
+                }
                 card("Lights out", "moon.fill") {
                     Text("At the start everyone closes their eyes. The Crashers open theirs and see each other, and the Snitch puts a thumb up so the Crashers know who it is. The Snitch keeps their eyes closed, so they don't know the Crashers, except at a 5 or 6 player table where they get to look too.")
                 }

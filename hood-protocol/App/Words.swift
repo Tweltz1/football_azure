@@ -30,6 +30,17 @@ extension Role {
         case .rogueAI: return "Stay low-key. Get made Wingman after 3 Chaos rules and the party's over."
         }
     }
+
+    /// What the Secret Call says. All three run about as long, so timing doesn't give anyone away.
+    var callWords: String {
+        let middle: String
+        switch self {
+        case .crew: middle = "You are Crew. Some of the people in this room are Crashers, and one of them is the Snitch. Pass five Chill rules, or kick out the Snitch."
+        case .saboteur: middle = "You are a Crasher. Blend in with the Crew. Pass five Chaos rules, or get the Snitch made Wingman after three Chaos rules."
+        case .rogueAI: middle = "You are the Snitch. Be the nicest person in this room. Get made Wingman after three Chaos rules, and the night is yours."
+        }
+        return "Hey. Don't say anything, and don't smile. \(middle) Now hang up, and act like it was your mom."
+    }
 }
 
 extension Power {

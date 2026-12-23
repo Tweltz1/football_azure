@@ -203,14 +203,11 @@ struct RoleRevealView: View {
             Spacer()
             switch stage {
             case 0:
-                LookPortrait(code: view.seats[view.mySeat].info.look, size: 110)
-                Text("Your secret role is waiting.").font(.title3)
-                Text("Make sure nobody's looking at your screen.").font(.footnote).foregroundStyle(.secondary)
-                Button("Reveal my role") { withAnimation { stage = 1 } }.buttonStyle(.borderedProminent)
+                SecretCallView(role: view.myRole, onHeard: { lightsOut() }, onRead: { withAnimation { stage = 1 } })
             case 1:
                 LookPortrait(code: view.seats[view.mySeat].info.look, size: 110)
                 RoleCard(view: view, showAllies: false)
-                Button("Lights out") { withAnimation(.easeInOut(duration: 0.6)) { stage = 2 } }.buttonStyle(.borderedProminent)
+                Button("Lights out", action: lightsOut).buttonStyle(.borderedProminent)
             default:
                 LightsOutView(view: view)
                 Button("Lights on", action: onReady).buttonStyle(.borderedProminent)
@@ -218,6 +215,8 @@ struct RoleRevealView: View {
             Spacer()
         }
     }
+
+    private func lightsOut() { withAnimation(.easeInOut(duration: 0.6)) { stage = 2 } }
 }
 
 /// Heads down at the start of the night. Crashers open their eyes and see each other, and the Snitch
