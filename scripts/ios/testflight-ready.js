@@ -31,6 +31,7 @@ async function api(path, method = 'GET', data) {
   const app = (await api(`apps?filter[bundleId]=${id}`)).data.find((a) => a.attributes.bundleId === id);
   if (!app) { console.log('record: missing (a person has to create it on appstoreconnect.apple.com)'); return; }
   console.log(`name: ${app.attributes.name}`);
+  console.log(`App Store id: ${app.id}`);
   const rename = process.env.RENAME;
   if (rename) {
     const info = (await api(`apps/${app.id}/appInfos`)).data.find((i) => i.attributes.state === 'PREPARE_FOR_SUBMISSION' || i.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');

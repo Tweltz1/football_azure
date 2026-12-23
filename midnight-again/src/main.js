@@ -16,7 +16,7 @@ import { fresh } from './world/engine.js';
 import { DOORS } from './world/map.js';
 import { CAN, canOf } from './world/masks.js';
 
-const Q = new URLSearchParams(location.search), TEST = Q.has('test');
+const Q = new URLSearchParams(location.search), TEST = Q.has('test'), IN_APP = location.protocol === 'capacitor:';
 const AMBER = new THREE.Color(1, 0.62, 0.24), VIOLET = new THREE.Color(0.62, 0.42, 1), PEERS = ['#7fe0d0', '#ff9a8a', '#ffd76a', '#b7a0ff'];
 const save = { done: 0, mask: 0, word: Math.floor(Math.random() * WORDS.length), ...JSON.parse(localStorage.getItem('ma-save') || '{}') };
 // The open fair's save. Anybody who played before it opened keeps the rides they've escaped.
@@ -53,8 +53,20 @@ const addPerson = (mask, echo) => { const p = new Person(mask, { echo }); stage.
 function title() {
   leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
   G.news = h('p', {}, save.w.flags.includes('dawn') ? 'It\'s a brand new night at the fair.' : save.w.met.length ? `${save.w.chimes.length} of 12 chimes are home. The fair is waiting.` : 'A fair stuck on its last night. You\'re the only one who remembers.');
-  G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
+  G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), IN_APP ? null : btn('iPhone app', 'link', tellMe), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
   ui.append(G.screen);
+}
+// "Tell me when it's out": one email when the iPhone app is on the App Store (website only, never inside the app).
+function tellMe() {
+  const inp = h('input', { type: 'email', class: 'mail', maxlength: 200, placeholder: 'you@example.com', autocomplete: 'email', 'aria-label': 'Email address', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); } }), err = h('p', { class: 'err', role: 'status' }), go = btn('Tell me when it\'s out', 'ticket', () => send());
+  const form = h('div', {}, h('p', {}, 'We\'ll send one email the day Midnight Again is on the App Store, then delete the address.'), h('p', { class: 'soft' }, 'Under 13? Ask a parent to type theirs.'), inp, err, h('div', { class: 'go' }, go));
+  async function send() {
+    const email = inp.value.trim(); if (go.disabled) return; if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Type an email address.'; inp.focus(); return; }
+    go.disabled = true; err.textContent = '';
+    try { const r = await fetch('/api/notify-me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'midnight', email }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That didn\'t save. Try again in a minute.'); form.replaceChildren(h('p', { role: 'status' }, 'You\'re on the list. We\'ll email you once, the day it\'s out.'), h('div', { class: 'go' }, btn('Done', 'ticket', closeCard))); }
+    catch (e) { go.disabled = false; err.textContent = e instanceof TypeError ? 'No connection. Try again in a minute.' : e.message; }
+  }
+  card(cardTop('Coming to iPhone', closeCard), form); inp.blur();
 }
 const soundButton = () => { const b = btn(soundOn() ? 'Sound is on' : 'Sound is off', 'link', () => { setSound(!soundOn()); b.textContent = soundOn() ? 'Sound is on' : 'Sound is off'; }); return b; };
 function masks() {

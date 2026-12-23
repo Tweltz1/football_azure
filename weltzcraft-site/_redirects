@@ -31,3 +31,8 @@
 /lakebound/ /hearthreach/ 301
 /lakebound/privacy /hearthreach/privacy 301
 /lakebound/* /hearthreach/:splat 301
+# No page of their own yet; send the bare address to help.
+/burplerun /burplerun/support 302
+/burplerun/ /burplerun/support 302
+/burplesplat /burplesplat/support 302
+/burplesplat/ /burplesplat/support 302

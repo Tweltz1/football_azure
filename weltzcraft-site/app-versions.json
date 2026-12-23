@@ -8,6 +8,7 @@
     "playoffs": { "id": 6843855410, "name": "Fantasy Playoff Showdown", "minimum": "", "message": "" },
     "hoodleague": { "id": 6823646596, "name": "Hood League", "minimum": "", "message": "" },
     "games": { "id": 6830993432, "name": "Weltzcraft Games", "minimum": "", "message": "" },
-    "hoodprotocol": { "id": 6826935314, "name": "Hood Protocol", "minimum": "", "message": "" }
+    "hoodprotocol": { "id": 6826935314, "name": "Hood Protocol", "minimum": "", "message": "" },
+    "midnight": { "id": 6850986165, "name": "Midnight Again", "minimum": "", "message": "" }
   }
 }

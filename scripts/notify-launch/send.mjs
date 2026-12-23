@@ -9,7 +9,9 @@ if (!token || !ref) { console.log('No Supabase secrets; skipping launch emails.'
 
 const live = JSON.parse(readFileSync('weltzcraft-site/app-store-versions.json', 'utf8')).apps;
 const meta = JSON.parse(readFileSync('weltzcraft-site/app-versions.json', 'utf8')).apps;
-const PAGES = { hoodprotocol: 'https://weltzcraft.com/hoodprotocol/', games: 'https://weltzcraft.com/games/', hoodleague: 'https://weltzcraft.com/apps/hood-league' };
+const PAGES = { hoodprotocol: 'https://weltzcraft.com/hoodprotocol/', games: 'https://weltzcraft.com/games/', hoodleague: 'https://weltzcraft.com/apps/hood-league', midnight: 'https://weltzcraft.com/midnight/' };
+// Children play this one, so its privacy page promises the address is deleted once the email has gone out.
+const FORGET = new Set(['midnight']);
 
 async function sql(query) {
   const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
@@ -37,7 +39,7 @@ for (const [app, page] of Object.entries(PAGES)) {
       method: 'POST', headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: 'Weltzcraft Studios <hoodgames@weltzcraft.com>', to: [row.email], subject: `${name} is out`, text, html }),
     });
-    if (r.ok) { sent++; await sql(`update public.weltzcraft_site_requests set status = 'sent' where id = ${Number(row.id)}`); } else failed++;
+    if (r.ok) { sent++; await sql(`update public.weltzcraft_site_requests set status = 'sent'${FORGET.has(app) ? ", data = '{}'::jsonb" : ''} where id = ${Number(row.id)}`); } else failed++;
     await new Promise((res) => setTimeout(res, 600)); // Resend allows a few per second
   }
   console.log(`${app}: emailed ${sent}, failed ${failed}.`);
