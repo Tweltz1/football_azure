@@ -160,6 +160,7 @@ const playoff = {
   // The app's Lock Screen draft card (Live Activity) updates; the sender is set up below with the APNs key.
   liveCard: { send: (targets: Parameters<NonNullable<ReturnType<typeof liveActivitySender>>['send']>[0]) => playoffLiveCards?.send(targets) ?? Promise.resolve([]) },
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
+  testAlertWaitMs: 8000,
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
     return await notifyApp('playoffs', userIds, note).catch((e) => { log.warn('playoff alert failed', e); return 0; });
   },

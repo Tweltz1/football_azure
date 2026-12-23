@@ -871,6 +871,8 @@ export interface PlayoffDeps {
   nflRace?: (season: number) => Promise<NflRace | null>;
   /** Phone alerts in the Fantasy Playoff Showdown app (draft started, you're on the clock). Never throws. */
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<number | void>;
+  /** Account > Send a test alert waits this long first, so the phone can be locked (live: 8 s). */
+  testAlertWaitMs?: number;
   /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
   demoLeagueId?: string;
   /** One-time "Pick your draft time" note to an organizer: a phone alert if they have the app, else an email.
@@ -1995,6 +1997,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   // Account > Send a test alert: proves alerts reach this person's phone (how many phones got it).
   if (id === 'alerts-test' && method === 'POST' && !action) {
     if (!deps.notify) return ok({ sent: 0 });
+    // A few seconds' wait, so you can lock the phone and see the alert the way a real one arrives.
+    if (deps.testAlertWaitMs) await new Promise((r) => setTimeout(r, deps.testAlertWaitMs));
     const sent = await deps.notify([userId], { title: 'Alerts are working', body: "This is how you'll hear about your pick, @mentions and round results.", path: '/playoffs' });
     return ok({ sent: typeof sent === 'number' ? sent : 0 });
   }
