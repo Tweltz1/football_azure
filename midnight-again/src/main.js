@@ -6,27 +6,24 @@ import { LEVELS, HZ, hasStranger } from './levels.js';
 import { Sim, Recorder, SPEED, at, helps } from './sim.js';
 import { Stage } from './stage.js';
 import { Ride } from './ride.js';
-import { loadPeople, Person, MASKS } from './people.js';
+import { loadPeople, Person, MASKS, wear } from './people.js';
 import { WORDS, nameOf } from './names.js';
 import { stranger, leaveEcho, usedEcho, news, Room, newCode, cleanCode, MAX_FRIENDS } from './net.js';
 import { wake, sfx, soundOn, setSound } from './audio.js';
+import { UI, ui, h, icon, IC, btn, card, cardTop, closeCard, say } from './ui.js';
+import { Roam } from './world/roam.js';
+import { fresh } from './world/engine.js';
+import { DOORS } from './world/map.js';
+import { CAN, canOf } from './world/masks.js';
 
 const Q = new URLSearchParams(location.search), TEST = Q.has('test');
 const AMBER = new THREE.Color(1, 0.62, 0.24), VIOLET = new THREE.Color(0.62, 0.42, 1), PEERS = ['#7fe0d0', '#ff9a8a', '#ffd76a', '#b7a0ff'];
 const save = { done: 0, mask: 0, word: Math.floor(Math.random() * WORDS.length), ...JSON.parse(localStorage.getItem('ma-save') || '{}') };
-const keep = () => localStorage.setItem('ma-save', JSON.stringify(save)); keep();
+// The open fair's save. Anybody who played before it opened keeps the rides they've escaped.
+save.w = { ...fresh(MASKS[save.mask]?.id || 'fox'), ...(save.w || { rides: LEVELS.map((_, i) => i).filter((i) => i < save.done) }) };
+const keep = () => { try { localStorage.setItem('ma-save', JSON.stringify(save)); } catch (e) { console.warn('save', e?.message); } }; keep();
 
-// ---- Small page helpers. Text always goes in as text, never as HTML ----
-const ui = document.getElementById('ui');
-const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'class' ? (e.className = v) : v !== false && v != null && e.setAttribute(k, v === true ? '' : v); e.append(...kids.flat().filter((k) => k != null && k !== false)); return e; };
-const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of Object.entries({ d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(k, v); s.append(p); return s; };
-const IC = { wind: 'M4 5v5h5M4.600 10A8.200 8.200 0 1 1 4 14M12 8v5l3 2', menu: 'M5 7h14M5 12h14M5 17h14', x: 'M6 6l12 12M18 6L6 18', wave: 'M8 12V6.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-1.500-6-4.500L3.500 12.500a1.500 1.500 0 0 1 2.600-1.400L8 13.500' };
-const btn = (text, cls, fn, more = {}) => h('button', { class: cls, type: 'button', onclick: () => { wake(); sfx('tap'); fn(); }, ...more }, text);
-const card = (...kids) => { const s = h('div', { class: 'sheet' }, h('div', { class: 'card scroll', role: 'dialog' }, ...kids)); closeCard(); ui.append(s); G.card = s; s.querySelector('button:not(.x), input')?.focus({ preventScroll: true }); return s; };
-const closeCard = () => { G.card?.remove(); G.card = null; };
-const cardTop = (title, close) => h('div', { class: 'top' }, h('h2', {}, title), close && h('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: () => { sfx('tap'); close(); } }, icon(IC.x)));
-
-const G = { mode: 'load', echoes: [], peers: new Map(), night: 0, input: { x: 0, z: 0 }, vel: { x: 0, z: 0 }, card: null, room: null, t: 0, k: 0 };
+const G = { mode: 'load', echoes: [], peers: new Map(), night: 0, input: { x: 0, z: 0 }, vel: { x: 0, z: 0 }, room: null, t: 0, k: 0 };
 if (TEST) window.__ma = G;
 
 // ---- Starting up ----
@@ -41,49 +38,61 @@ async function start() {
 }
 
 function build(n, { shared = false } = {}) {
-  G.ride?.dispose(); for (const e of G.echoes) e.person.dispose(); for (const p of G.peers.values()) p.person?.dispose(); G.guest?.person?.dispose(); G.echoes = []; G.guest = null; G.peers.clear();
+  G.ride?.dispose(); for (const e of G.echoes) e.person.dispose(); for (const p of G.peers.values()) dropPeer(p); G.guest?.person?.dispose(); G.echoes = []; G.guest = null; G.peers.clear();
   G.n = n; G.lv = LEVELS[n]; G.sim = new Sim(G.lv, { shared }); G.ride = new Ride(G.lv, G.sim); stage.scene.add(G.ride.root); stage.mood(G.ride.look, G.ride); G.night = 0;
-  if (!G.me || G.me.mask !== save.mask) { G.me?.dispose(); G.me = new Person(save.mask); stage.scene.add(G.me.root); }
+  G.lent = G.lv.masks ? G.lv.masks[0] : null; G.nextMask = null; dress(); G.ride.can = canOf(mask());
   G.pos = { x: G.sim.start.x, z: G.sim.start.z }; G.me.place(G.pos.x, G.pos.z); G.me.yaw = Math.PI;
 }
+// The mask on your face: your own, or the one a ride has lent you.
+const mask = () => G.lent ?? save.mask, outfit = () => wear(mask(), save.w.coat, save.w.hat);
+function dress() { const k = `${mask()}/${save.w.coat}/${save.w.hat}`; if (G.me && G.wears === k) return; const y = G.me?.yaw; G.me?.dispose(); G.wears = k; G.me = new Person(outfit()); if (y !== undefined) G.me.yaw = y; stage.scene.add(G.me.root); }
+const dropPeer = (p) => { p.person?.dispose(); p.tagE?.remove(); };
 const addPerson = (mask, echo) => { const p = new Person(mask, { echo }); stage.scene.add(p.root); return p; };
 
 // ---- Title ----
 function title() {
-  leaveRoom(); clearHud(); closeCard(); G.mode = 'title'; build(0); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
-  G.news = h('p', {}, 'The same twenty seconds, over and over. Everything you did stays behind to help.');
-  G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.done ? 'Keep going' : 'Go in', 'ticket', () => (save.done ? rides() : begin(0))), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
+  leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
+  G.news = h('p', {}, save.w.flags.includes('dawn') ? 'It\'s a brand new night at the fair.' : save.w.met.length ? `${save.w.chimes.length} of 12 chimes are home. The fair is waiting.` : 'A fair stuck on its last night. You\'re the only one who remembers.');
+  G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
   ui.append(G.screen);
 }
 const soundButton = () => { const b = btn(soundOn() ? 'Sound is on' : 'Sound is off', 'link', () => { setSound(!soundOn()); b.textContent = soundOn() ? 'Sound is on' : 'Sound is off'; }); return b; };
 function masks() {
-  const pick = (i) => { save.mask = i; keep(); G.me.dispose(); G.me = new Person(i); stage.scene.add(G.me.root); G.me.place(G.pos.x, G.pos.z); G.me.yaw = 0.25; G.me.play('wave'); label(); draw(); }, label = () => { const w = document.getElementById('who'); if (w) w.textContent = `You are ${nameOf(save.word, save.mask)}`; name.textContent = nameOf(save.word, save.mask); };
-  const name = h('p', { class: 'soft' }, nameOf(save.word, save.mask)), grid = h('div', { class: 'masks' }), draw = () => grid.replaceChildren(...MASKS.map((m, i) => btn(m.name, '', () => pick(i), { 'aria-pressed': String(i === save.mask) })));
-  draw(); card(cardTop('Pick a mask', closeCard), name, grid, h('div', { class: 'go' }, btn('Another name', 'link', () => { save.word = (save.word + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length; keep(); label(); }), btn('Done', 'ticket', closeCard)));
+  const pick = (i) => { save.mask = i; if (!save.w.met.length) save.w.masks = [MASKS[i].id]; keep(); dress(); G.me.place(G.pos.x, G.pos.z); G.me.yaw = 0.25; G.me.play('wave'); label(); draw(); }, label = () => { const w = document.getElementById('who'); if (w) w.textContent = `You are ${nameOf(save.word, save.mask)}`; name.textContent = nameOf(save.word, save.mask); what.textContent = `${CAN[canOf(save.mask)].short}.`; };
+  const name = h('p', { class: 'soft' }, nameOf(save.word, save.mask)), grid = h('div', { class: 'masks two' }), what = h('p', {}), draw = () => grid.replaceChildren(...MASKS.map((m, i) => ({ m, i })).filter(({ m, i }) => (save.w.met.length ? save.w.masks.includes(m.id) : i < 6)).map(({ m, i }) => btn([h('b', {}, m.name), h('span', {}, CAN[canOf(i)].name)], '', () => pick(i), { 'aria-pressed': String(i === save.mask) })));
+  draw(); label(); card(cardTop('Pick a mask', closeCard), name, grid, what, save.w.met.length ? null : h('p', { class: 'soft' }, 'You\'ll earn the others by helping people.'), h('div', { class: 'go' }, btn('Another name', 'link', () => { save.word = (save.word + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length; keep(); label(); }), btn('Done', 'ticket', closeCard)));
 }
-function rides(pickFor = null) {
-  const go = (i) => { closeCard(); pickFor ? pickFor(i) : begin(i); };
-  card(cardTop('Tonight\'s rides', closeCard), h('div', { class: 'rides' }, LEVELS.map((l, i) => btn([h('b', {}, String(i + 1)), h('span', {}, l.name), h('i', {}, i < save.done ? 'Escaped' : i === save.done ? 'Next' : 'Closed')], '', () => go(i), { disabled: i > save.done && !TEST }))));
+
+// ---- The open fair ----
+const api = { save, keep, dress, look: outfit, home: () => title(), friends: () => friends(), rest: () => rest(), keys: () => keyed().x, ride(n) {
+  if (G.room && G.room.others().length) { if (G.room.host) hostStart(n); else { G.room.send('ask', { l: n }); say(`Calling everybody to ${LEVELS[n].name}.`, 4); } return; } begin(n); } };
+function enterFair(at = null, yaw = null) {
+  closeCard(); clearHud(); G.lobby = false; G.lent = null; for (const e of G.echoes) e.person.dispose(); G.echoes = []; for (const p of G.peers.values()) dropPeer(p); G.peers.clear(); G.guest?.person?.dispose(); G.guest = null; G.paused = false; const go = () => { G.roam.enter(at, yaw); news().then((n) => { if (n?.helped > (save.helped || 0)) { save.helped = n.helped; keep(); say('Somebody on another night just used one of your echoes.', 5); } }); };
+  if (G.roam) return go(); const w = h('div', { class: 'load' }, h('h2', {}, 'Midnight Again'), h('p', {}, 'Opening the gates')); ui.append(w); G.mode = 'load'; setTimeout(() => { G.roam = new Roam(G, stage, api); go(); setTimeout(() => { w.style.opacity = 0; setTimeout(() => w.remove(), 600); }, 200); }, 60);
 }
+// Out of a ride and back to its door.
+function toFair({ tell = true } = {}) { if (tell) G.room?.send('home'); const d = DOORS[G.n]; enterFair(G.roam ? d.at : null, G.roam ? d.rot + Math.PI : null); }
 
 // ---- Playing ----
 function hud() {
   clearHud(); const e = h('div', { class: 'echoes', 'aria-label': 'Echoes' }, Array.from({ length: G.lv.echoes }, () => h('i')));
   G.windB = h('button', { class: 'round wind', type: 'button', 'aria-label': 'Wind the night back', onclick: () => { wake(); windBack(); } }, icon(IC.wind));
   G.hud = h('div', { class: 'hud' }, h('div', { class: 'bar' }, e, (G.clockE = h('div', { class: 'clock' }, '11:59')), h('button', { class: 'round', type: 'button', 'aria-label': 'Menu', onclick: () => { sfx('tap'); pause(); } }, icon(IC.menu))),
-    h('div', { class: 'keys' }, G.room && h('button', { class: 'round', type: 'button', 'aria-label': 'Wave', onclick: () => { wake(); G.me.play('wave'); G.waved = true; sfx('hello'); G.room.send('em', { e: 'wave' }); } }, icon(IC.wave)), G.windB)); G.dots = e; ui.append(G.hud); drawDots(); rest();
+    G.lv.masks && (G.lendE = h('div', { class: 'lend' })), h('div', { class: 'keys' }, G.room && h('button', { class: 'round', type: 'button', 'aria-label': 'Wave', onclick: () => { wake(); G.me.play('wave'); G.waved = true; sfx('hello'); G.room.send('em', { e: 'wave' }); } }, icon(IC.wave)), G.windB)); G.dots = e; ui.append(G.hud); drawDots(); drawLent(); rest();
 }
-function clearHud() { G.hud?.remove(); G.hud = null; G.screen?.remove(); G.screen = null; G.sayE?.remove(); G.sayE = null; G.introE?.remove(); G.introE = null; G.stick?.remove(); G.stick = null; }
+// Rides that lend you masks: changing yours starts this night again. Your echoes keep theirs.
+function drawLent() { if (G.lv.masks) G.lendE?.replaceChildren(...G.lv.masks.map((m) => h('button', { type: 'button', 'aria-pressed': String(m === (G.nextMask ?? G.lent)), onclick: () => { sfx('tap'); if (G.mode !== 'play' || m === G.lent) return; if (G.room && G.room.others().length) { G.nextMask = m; say(`You'll be the ${MASKS[m].name} from the next night.`, 3); drawLent(); return; } wearLent(m); G.night--; nextNight(); } }, h('b', {}, MASKS[m].name), h('span', {}, CAN[canOf(m)].name)))); }
+function wearLent(m) { G.lent = m; G.nextMask = null; dress(); G.ride.can = canOf(m); G.room?.send('mk', { m }); drawLent(); sfx('take'); }
+function clearHud() { G.hud?.remove(); G.hud = null; G.screen?.remove(); G.screen = null; UI.sayE?.remove(); UI.sayE = null; G.introE?.remove(); G.introE = null; G.stick?.remove(); G.stick = null; }
 const drawDots = () => { const mine = G.echoes.filter((e) => e.mine).length; [...(G.dots?.children || [])].forEach((d, i) => d.classList.toggle('on', i < mine)); };
-function say(text, secs = 5, violet = false) { G.sayE?.remove(); G.sayE = null; clearTimeout(G.sayT); if (!text) return; G.sayE = h('div', { class: 'say' + (violet ? ' v' : ''), role: 'status' }, h('span', {}, text)); ui.append(G.sayE); G.sayT = setTimeout(() => { G.sayE?.remove(); G.sayE = null; }, secs * 1000); }
 
 function begin(n, { leave = false } = {}) {
-  closeCard(); clearHud(); build(n, { shared: leave || !!G.room }); G.leave = leave; hud(); G.fetching = !leave && !G.room && hasStranger(G.lv) ? stranger(n) : null;
+  closeCard(); if (G.mode === 'roam') G.roam.leave(); clearHud(); build(n, { shared: leave || !!G.room }); G.leave = leave; hud(); G.fetching = !leave && !G.room && hasStranger(G.lv) ? stranger(n) : null;
   G.introE = h('div', { class: 'intro' }, h('h2', {}, leave ? 'Leave an echo' : G.lv.name), h('p', {}, leave ? 'One night. Hold the violet plate as long as you can.' : G.lv.note)); ui.append(G.introE); setTimeout(() => { G.introE?.remove(); G.introE = null; }, 3600);
   G.swoop = 1; G.sent = 0; if (!G.room) nextNight(); else G.mode = 'wait';
 }
 async function nextNight() {
-  G.night++; G.sim.reset(); G.rec = new Recorder(); G.pos = { x: G.sim.start.x, z: G.sim.start.z }; if (G.room) { const i = Math.max(0, G.room.people.findIndex((p) => p.key === G.room.key)); G.pos.x += [0, 0.55, -0.55, 0][i]; G.pos.z -= i === 3 ? 0.55 : 0; }
+  G.night++; if (G.nextMask !== null) wearLent(G.nextMask); G.sim.reset(); G.rec = new Recorder(); G.pos = { x: G.sim.start.x, z: G.sim.start.z }; if (G.room) { const i = Math.max(0, G.room.people.findIndex((p) => p.key === G.room.key)); G.pos.x += [0, 0.55, -0.55, 0][i]; G.pos.z -= i === 3 ? 0.55 : 0; }
   G.me.place(G.pos.x, G.pos.z); G.me.yaw = Math.PI; G.vel.x = G.vel.z = 0; G.mode = 'play'; G.since = performance.now(); G.lastTick = 99; G.whistle = 0; G.ready = new Set(); G.windB?.classList.remove('set', 'ask'); G.sent = 0; G.plateFor = 0; G.wasWrong = false;
   for (const p of G.peers.values()) { p.track = []; }
   G.old = { down: {}, open: {}, lit: {}, by: null };
@@ -105,91 +114,100 @@ function endNight() {
   if (G.mode !== 'play') return; const track = G.rec.a.slice(); G.mode = 'rewind'; G.back = 0; G.endT = G.sim.t; G.myLast = track; say('');
   if (G.sim.t > G.lv.time - 0.2) sfx('midnight'); sfx('rewind');
   if (G.leave) { setTimeout(() => leftEcho(track), 1000); return; }
-  if (track.length >= HZ) { addEcho({ id: (G.room?.key || 'me') + '#' + G.night, mine: true, owner: G.room?.key || 'me', mask: save.mask, track }); G.room?.send('trk', { n: G.night, a: track }); }
+  if (track.length >= HZ) { addEcho({ id: (G.room?.key || 'me') + '#' + G.night, mine: true, owner: G.room?.key || 'me', mask: mask(), track }); G.room?.send('trk', { n: G.night, a: track, m: mask() }); }
 }
 function addEcho(e) {
   const room = G.room && G.room.people.length > 1, limit = room ? Math.min(G.lv.echoes, Math.floor(6 / G.room.people.length) || 1) : G.lv.echoes;
-  if (G.echoes.some((o) => o.id === e.id)) return; e.person = addPerson(e.mask, e.mine ? AMBER : new THREE.Color(PEERS[Math.max(0, G.room.people.findIndex((p) => p.key === e.owner)) % 4])); e.person.root.visible = false; G.echoes.push(e);
+  if (G.echoes.some((o) => o.id === e.id)) return; e.person = addPerson(e.mine ? wear(e.mask, save.w.coat, save.w.hat) : e.mask, e.mine ? AMBER : new THREE.Color(PEERS[Math.max(0, G.room.people.findIndex((p) => p.key === e.owner)) % 4])); e.person.root.visible = false; G.echoes.push(e);
   const his = G.echoes.filter((o) => o.owner === e.owner); if (his.length > limit) { const old = his[0]; old.person.dispose(); G.echoes.splice(G.echoes.indexOf(old), 1); if (e.mine) setTimeout(() => say(limit === 1 ? 'Only one echo fits here. The old one has faded.' : 'Your oldest echo has faded.', 4), 1600); }
   drawDots();
 }
 
 function won(by = null) {
   if (G.mode !== 'play') return; G.mode = 'won'; G.wonT = 0; say(''); sfx('win'); if (G.room && !by) G.room.send('win');
-  if (G.n >= save.done) { save.done = Math.max(save.done, G.n + 1); keep(); }
+  save.done = Math.max(save.done, G.n + 1); if (!save.w.rides?.includes(G.n)) (save.w.rides ||= []).push(G.n); G.roam?.story.event('ride', { n: G.n }); keep();
   if (G.guest && !G.guest.keeper) usedEcho(G.guest.id, false);
   setTimeout(() => {
-    const last = G.n === LEVELS.length - 1, guest = G.guest, nights = G.night === 1 ? 'on the first night' : `in ${G.night} nights`, host = !G.room || G.room.host;
+    const last = G.n === 7, guest = G.guest, nights = G.night === 1 ? 'on the first night' : `in ${G.night} nights`;
     const thanks = guest && !guest.keeper && btn(`Thank ${nameOf(guest.word, guest.mask)}`, 'ticket dark', () => { usedEcho(guest.id, true); thanks.textContent = 'They\'ll hear about it'; thanks.disabled = true; });
-    const next = last ? btn('Back to the gate', 'ticket', () => (G.room ? leaveRoom() : 0, title())) : btn('Next ride', 'ticket', () => (G.room ? hostStart(G.n + 1) : begin(G.n + 1)));
+    const next = btn(last ? 'Go up to him' : 'Back to the fair', 'ticket', () => toFair());
     const leave = guest && btn('Leave an echo for somebody', 'ticket red', () => begin(G.n, { leave: true }));
-    clearHud(); card(h('h2', {}, last ? 'Midnight, at last' : 'You\'re out'),
-      last ? h('p', {}, 'Nobody was ever trapped here. Somebody was holding the clock still, so that no one would have to go home alone. It lets go a little each time a stranger helps a stranger.') : h('p', {}, by ? `${by} found the way out ${nights}, with everybody's help.` : `You left ${G.lv.name} ${nights}${G.echoes.length ? `, with ${G.echoes.length === 1 ? 'an echo' : `${G.echoes.length} echoes`} to thank` : ''}.`),
+    clearHud(); card(h('h2', {}, last ? 'The top of the tower' : 'You\'re out'),
+      last ? h('p', {}, 'Mr. Vane is standing behind the clock face with both hands on the minute hand. He looks very tired.') : h('p', {}, by ? `${by} found the way out ${nights}, with everybody's help.` : `You left ${G.lv.name} ${nights}${G.echoes.length ? `, with ${G.echoes.length === 1 ? 'an echo' : `${G.echoes.length} echoes`} to thank` : ''}.`),
       guest && h('p', { class: 'soft' }, guest.keeper ? 'The Fairkeeper held the lock for you. No visitor has left an echo here yet, so you could be the first.' : `${nameOf(guest.word, guest.mask)} held the lock for you, on another night.`),
-      h('div', { class: 'go' }, thanks, leave, host ? next : h('p', { class: 'soft' }, 'Waiting for your friend to pick the next ride.'), btn(G.room ? 'Leave the room' : 'All the rides', 'link', () => (G.room ? title() : (title(), rides())))));
+      h('div', { class: 'go' }, thanks, leave, next, !last && !G.room ? btn('Ride it again', 'link', () => begin(G.n)) : null));
   }, 1700);
 }
 async function leftEcho(track) {
   clearHud(); const secs = helps(G.lv, track);
-  if (secs < 3) { card(h('h2', {}, 'Not quite long enough'), h('p', {}, 'Your echo needs to hold the violet plate for at least three seconds, or the next person won\'t make it.'), h('div', { class: 'go' }, btn('Try again', 'ticket', () => begin(G.n, { leave: true })), btn('Skip it', 'link', () => (G.n + 1 < LEVELS.length ? begin(G.n + 1) : title())))); return; }
+  if (secs < 3) { card(h('h2', {}, 'Not quite long enough'), h('p', {}, 'Your echo needs to hold the violet plate for at least three seconds, or the next person won\'t make it.'), h('div', { class: 'go' }, btn('Try again', 'ticket', () => begin(G.n, { leave: true })), btn('Skip it', 'link', () => toFair()))); return; }
   const r = await leaveEcho(G.n, save.word, save.mask, track);
-  card(h('h2', {}, r?.ok ? 'Your echo is at the fair' : 'The fair didn\'t hear that'), h('p', {}, r?.ok ? `Somebody you'll never meet will find ${nameOf(save.word, save.mask)} holding the lock for ${Math.round(secs)} seconds. We'll tell you when it helps.` : 'Your echo couldn\'t be saved. Check your connection and try again later.'), h('div', { class: 'go' }, btn(G.n + 1 < LEVELS.length ? 'Next ride' : 'Back to the gate', 'ticket', () => (G.n + 1 < LEVELS.length ? begin(G.n + 1) : title()))));
+  card(h('h2', {}, r?.ok ? 'Your echo is at the fair' : 'The fair didn\'t hear that'), h('p', {}, r?.ok ? `Somebody you'll never meet will find ${nameOf(save.word, save.mask)} holding the lock for ${Math.round(secs)} seconds. We'll tell you when it helps.` : 'Your echo couldn\'t be saved. Check your connection and try again later.'), h('div', { class: 'go' }, btn('Back to the fair', 'ticket', () => toFair())));
 }
 function pause() {
-  if (G.card) return closeCard(); G.paused = !G.room; const back = () => { closeCard(); G.paused = false; };
-  const c = card(cardTop(G.lv.name, back), h('div', { class: 'go' }, btn('Keep playing', 'ticket', back), !G.room && !G.leave && btn('Forget my echoes and start over', 'ticket dark', () => { back(); begin(G.n); }), soundButton(), btn(G.room ? 'Leave the room' : 'Leave the ride', 'link', () => { G.paused = false; title(); })));
+  if (UI.card) return closeCard(); G.paused = !G.room; const back = () => { closeCard(); G.paused = false; };
+  const c = card(cardTop(G.lv.name, back), h('div', { class: 'go' }, btn('Keep playing', 'ticket', back), !G.room && !G.leave && btn('Forget my echoes and start over', 'ticket dark', () => { back(); begin(G.n); }), soundButton(), btn('Back to the fair', 'link', () => { G.paused = false; toFair(); })));
   c.addEventListener('click', (e) => e.target === c && back());
 }
 
 // ---- Friends ----
+const outOfHere = () => (G.mode === 'roam' ? closeCard() : title());
 function friends() {
+  if (G.room) return lobby();
   const err = h('p', { class: 'err' }), inp = h('input', { maxlength: 8, placeholder: 'Code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Room code', oninput: () => { inp.value = cleanCode(inp.value); if (inp.value.length === 8) joinRoom(inp.value); }, onkeydown: (e) => e.stopPropagation() });
-  card(cardTop('Bring a friend', closeCard), h('p', {}, `Up to ${MAX_FRIENDS} of you, each on your own phone. Everybody leaves echoes, and everybody can use them.`), h('div', { class: 'go' }, btn('Start a room', 'ticket', () => joinRoom(newCode(), true))), h('p', {}, 'Or type a friend\'s code'), inp, err); inp.blur();
+  card(cardTop('Bring a friend', closeCard), h('p', {}, `Up to ${MAX_FRIENDS} of you, each on your own phone. Walk the fair together, go into the rides together, and use each other's echoes.`), h('div', { class: 'go' }, btn('Start a room', 'ticket', () => joinRoom(newCode(), true))), h('p', {}, 'Or type a friend\'s code'), inp, err); inp.blur();
 }
+let lobby = () => {};
 async function joinRoom(code, mine = false) {
-  leaveRoom(); const err = h('p', { class: 'err' }), who = h('ul', { class: 'who' }), go = h('div', { class: 'go' }), link = `${location.origin}${location.pathname}#${code}`;
+  leaveRoom(); const err = h('p', { class: 'err' }), who = h('ul', { class: 'who' }), go = h('div', { class: 'go' }), base = location.protocol.startsWith('http') && location.hostname !== 'localhost' ? location.origin + location.pathname : 'https://weltzcraft.com/midnight/', link = `${TEST ? location.origin + location.pathname : base}#${code}`;
   const share = btn('Send the link', 'ticket red', async () => { try { if (navigator.share) await navigator.share({ title: 'Midnight Again', text: 'Meet me at the fair before midnight.', url: link }); else { await navigator.clipboard.writeText(link); share.textContent = 'Link copied'; } } catch { /* closed the share sheet */ } });
-  const drawLobby = () => { if (!G.lobby || !G.room) return; who.replaceChildren(...G.room.people.map((p, i) => h('li', { style: `--c:${PEERS[i % 4]}` }, nameOf(p.word, p.mask) + (p.key === G.room.key ? ', that\'s you' : '')))); const n = G.room.people.length; go.replaceChildren(...[n < MAX_FRIENDS && share, G.room.host ? btn(n > 1 ? 'Pick a ride' : 'Waiting for a friend', 'ticket', () => rides(hostStart), { disabled: n < 2 }) : h('p', { class: 'soft' }, 'Your friend picks the ride. If they\'re already on one, you\'ll join at midnight.')].filter(Boolean)); };
-  G.lobby = true; card(cardTop('Your room', () => title()), h('span', { class: 'code' }, code), who, err, go); who.replaceChildren(h('li', { style: '--c:#6a58a0' }, 'Opening the gate'));
-  const room = (G.room = new Room(code, { word: save.word, mask: save.mask }, {
-    people: (list) => { if (G.room !== room) return; if (room.full) { leaveRoom(); card(h('h2', {}, 'That room is full'), h('p', {}, `Rooms hold ${MAX_FRIENDS} people.`), h('div', { class: 'go' }, btn('Back', 'ticket', title))); return; } drawLobby(); const keys = new Set(list.map((p) => p.key)); for (const [k, p] of G.peers) if (!keys.has(k)) { p.person?.dispose(); G.peers.delete(k); say('Somebody went home.', 3); } allReady(); },
-    go: (d) => { if (d.k !== G.room.people[0]?.key || !LEVELS[d.l]) return; const n = d.n | 0; if (G.mode === 'play') endNight(); if (G.lobby || G.n !== d.l || n === 1 || G.mode === 'title') { G.lobby = false; G.k = 0; begin(d.l); } G.night = n - 1; nextNight(); },
+  const drawLobby = () => { if (!G.lobby || !G.room) return; who.replaceChildren(...G.room.people.map((p, i) => h('li', { style: `--c:${PEERS[i % 4]}` }, nameOf(p.word, p.mask) + (p.key === G.room.key ? ', that\'s you' : '')))); const n = G.room.people.length; go.replaceChildren(...[n < MAX_FRIENDS && share, btn(G.mode === 'roam' ? 'Back to the fair' : 'Go into the fair', 'ticket', () => { G.lobby = false; if (G.mode === 'roam') { closeCard(); G.roam.hud(); G.roam.stale = true; } else enterFair(); }), n > 1 ? h('p', { class: 'soft' }, 'When one of you goes into a ride, everybody goes.') : h('p', { class: 'soft' }, 'Your friend can join whenever they like. You\'ll see them walk in.'), btn('Close the room', 'link', () => { const r = G.mode === 'roam'; for (const p of G.peers.values()) dropPeer(p); G.peers.clear(); leaveRoom(); if (r) { closeCard(); G.roam.hud(); G.roam.stale = true; } else title(); })].filter(Boolean)); };
+  lobby = () => { G.lobby = true; card(cardTop('Your room', () => { G.lobby = false; if (G.mode === 'roam') closeCard(); else title(); }), h('span', { class: 'code' }, code), who, err, go); drawLobby(); }; lobby(); who.replaceChildren(h('li', { style: '--c:#6a58a0' }, 'Opening the gate'));
+  const room = (G.room = new Room(code, { word: save.word, mask: save.mask, coat: save.w.coat, hat: save.w.hat }, {
+    people: (list) => { if (G.room !== room) return; if (room.full) { leaveRoom(); card(h('h2', {}, 'That room is full'), h('p', {}, `Rooms hold ${MAX_FRIENDS} people.`), h('div', { class: 'go' }, btn('Back', 'ticket', outOfHere))); return; } drawLobby(); const keys = new Set(list.map((p) => p.key)); for (const [k, p] of G.peers) if (!keys.has(k)) { dropPeer(p); G.peers.delete(k); say('Somebody went home.', 3); } for (const p of list) { const o = G.peers.get(p.key); if (o && G.mode === 'roam' && o.wears !== `${p.mask}/${p.coat}/${p.hat}`) { dropPeer(o); G.peers.delete(p.key); } else if (!o && p.key !== room.key && G.mode === 'roam') say(`${nameOf(p.word, p.mask)} is at the fair.`, 4); } allReady(); },
+    r: (d) => { if (G.mode !== 'roam') return; const p = peer(d.k); if (p) G.roam.heard(d, p); },
+    ask: (d) => { if (G.room.host && G.mode === 'roam' && LEVELS[d.l]) hostStart(d.l); },
+    home: () => { if (G.sim && !['roam', 'title', 'load'].includes(G.mode)) toFair({ tell: false }); },
+    mk: (d) => { const p = G.peers.get(d.k); if (p && G.lv.masks?.includes(d.m)) { p.rm = d.m; p.person.dispose(); p.person = addPerson(d.m); } },
+    go: (d) => { if (d.k !== G.room.people[0]?.key || !LEVELS[d.l]) return; const n = d.n | 0; if (G.mode === 'load') return; if (G.mode === 'play') endNight(); if (G.lobby || G.n !== d.l || n === 1 || G.mode === 'title' || G.mode === 'roam') { G.lobby = false; G.k = 0; begin(d.l); } G.night = n - 1; nextNight(); },
     p: (d) => { if (d.n !== G.night || !G.sim || !Array.isArray(d.a) || d.a.length > 20 || !d.a.every(Number.isInteger) || !(d.i >= 0 && d.i < 400)) return; const p = peer(d.k); if (!p) return; const T = p.track; while (T.length / 2 < d.i) T.push(...(T.length ? T.slice(-2) : d.a.slice(0, 2))); T.length = Math.min(T.length, d.i * 2); T.push(...d.a); p.seen = G.sim.t; },
-    trk: (d) => { const w = G.room.people.find((p) => p.key === d.k); if (!w || !G.sim || !Array.isArray(d.a) || d.a.length > 800 || d.a.length < 20 || !d.a.every(Number.isInteger)) return; addEcho({ id: `${d.k}#${d.n | 0}`, mine: false, owner: d.k, mask: w.mask, track: d.a }); },
+    trk: (d) => { const w = G.room.people.find((p) => p.key === d.k); if (!w || !G.sim || !Array.isArray(d.a) || d.a.length > 800 || d.a.length < 20 || !d.a.every(Number.isInteger)) return; addEcho({ id: `${d.k}#${d.n | 0}`, mine: false, owner: d.k, mask: G.lv.masks?.includes(d.m) ? d.m : w.mask, track: d.a }); },
     rw: (d) => { if (G.mode !== 'play') return; G.ready.add(d.k); const w = G.room.people.find((p) => p.key === d.k); if (!G.ready.has(G.room.key)) { say(`${nameOf(w.word, w.mask)} is ready to wind back.`, 3); G.windB?.classList.add('ask'); } allReady(); },
     end: () => endNight(),
     f: (d) => { const f = G.sim?.flame; if (G.mode === 'play' && f && f.by !== d.k) { f.last = f.by; f.by = d.k; f.since = 0; f.left = G.lv.life; } },
-    em: (d) => { peer(d.k)?.person.play('wave'); sfx('hello'); },
+    em: (d) => { if (!G.sim && G.mode !== 'roam') return; peer(d.k)?.person.play('wave'); sfx('hello'); },
     win: (d) => { const w = G.room.people.find((p) => p.key === d.k); won(nameOf(w.word, w.mask)); },
   }));
   try { await room.open(); drawLobby(); } catch (e) { if (G.room !== room) return; console.warn('room', e?.message); who.replaceChildren(); err.textContent = 'The gate won\'t open. Check your connection and try again.'; go.replaceChildren(btn('Try again', 'ticket', () => joinRoom(code, mine))); }
 }
-function peer(k) { let p = G.peers.get(k); const w = G.room?.people.find((q) => q.key === k); if (!p && w && G.mode !== 'title') { p = { track: [], person: addPerson(w.mask), x: 0, z: 0 }; p.person.root.visible = false; G.peers.set(k, p); } return p; }
+function peer(k) { let p = G.peers.get(k); const w = G.room?.people.find((q) => q.key === k); if (!p && w && G.mode !== 'title') { const m = MASKS[w.mask] ? w.mask : 0; p = { track: [], mask: m, wears: `${w.mask}/${w.coat}/${w.hat}`, person: addPerson(G.mode !== 'roam' && G.lv.masks ? G.lv.masks[0] : wear(m, w.coat | 0, w.hat | 0)), x: 0, z: 0 }; p.person.root.visible = false; G.peers.set(k, p); } return p; }
 function hostStart(n) { G.lobby = false; G.room.send('go', { l: n, n: 1 }); begin(n); nextNight(); }
 function leaveRoom() { G.room?.close(); G.room = null; G.lobby = false; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 
 // ---- Moving: drag anywhere, or arrow keys / WASD ----
 const keys = new Set(); let drag = null;
-addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; wake(); keys.add(e.key.toLowerCase()); if (e.repeat) return; if (e.key === 'r' || e.key === 'R') windBack(); if (e.key === 'Escape' && G.hud) pause(); if (/^Arrow| /.test(e.key) && G.hud) e.preventDefault(); });
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; wake(); keys.add(e.key.toLowerCase()); if (e.repeat) return; if (G.mode === 'roam') { roamKey(e); return; } if (e.key === 'r' || e.key === 'R') windBack(); if (e.key === 'Escape' && G.hud) pause(); if (/^Arrow| /.test(e.key) && G.hud) e.preventDefault(); });
+function roamKey(e) { const R = G.roam, k = e.key.toLowerCase(); if (/^arrow| /.test(k)) e.preventDefault(); if (UI.card) { if (k === 'escape') closeCard(); return; } if ((k === ' ' || k === 'enter' || k === 'e') && e.target.tagName !== 'BUTTON') { if (R.talking) R.talking.step(); else if (R.game) R.game.key(); else R.acts?.[0]?.go(); return; } if (R.busy) return; if (k === 'r') R.windBack(); if (k === 'm') R.open('map'); if (k === 'escape') R.open('menu'); }
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); lift(); });
 function rest() { G.stick?.remove(); if (!matchMedia('(pointer: coarse)').matches) { G.stick = null; return; } G.stick = h('div', { class: 'stick rest', style: `left:92px;top:${innerHeight - 110}px` }, h('i')); ui.append(G.stick); }
 function lift() { if (drag) { drag = null; G.drag = null; if (G.hud) rest(); else { G.stick?.remove(); G.stick = null; } } }
-addEventListener('pointerdown', (e) => { wake(); if (!G.hud || G.card || e.target.closest?.('button, .sheet, a') || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; G.stick?.remove(); G.stick = h('div', { class: 'stick', style: `left:${e.clientX}px;top:${e.clientY}px` }, h('i')); ui.append(G.stick); });
-addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId) return; let dx = e.clientX - drag.x, dy = e.clientY - drag.y; const d = Math.hypot(dx, dy), m = 46; if (d > m) { if (d > m * 1.7) { drag.x += (dx / d) * (d - m * 1.7); drag.y += (dy / d) * (d - m * 1.7); if (G.stick) { G.stick.style.left = drag.x + 'px'; G.stick.style.top = drag.y + 'px'; } } dx *= m / d; dy *= m / d; } if (G.stick) G.stick.firstChild.style.transform = `translate(${dx}px, ${dy}px)`; const k = Math.min(1, Math.max(0, (d - 7) / 26)); G.drag = d > 7 ? { x: (dx / Math.min(d, m)) * k, z: (dy / Math.min(d, m)) * k } : null; });
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => drag?.id === e.pointerId && lift());
+addEventListener('pointerdown', (e) => { wake(); if (!G.hud || UI.card || e.target.closest?.('button, .sheet, a, .talk, .stall') || G.roam?.busy) return; if (G.mode === 'roam' && !G.turn && (e.pointerType === 'mouse' || e.clientX > innerWidth * 0.5)) { G.turn = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; G.stick?.remove(); G.stick = h('div', { class: 'stick', style: `left:${e.clientX}px;top:${e.clientY}px` }, h('i')); ui.append(G.stick); });
+addEventListener('pointermove', (e) => { if (G.turn?.id === e.pointerId) { const R = G.roam, k = e.pointerType === 'mouse' ? 0.0045 : 0.0078; R.yaw -= (e.clientX - G.turn.x) * k; R.tilt = Math.max(0.05, Math.min(1.05, R.tilt + (e.clientY - G.turn.y) * k * 0.7)); R.turned = R.now; G.turn.x = e.clientX; G.turn.y = e.clientY; return; } if (drag?.id !== e.pointerId) return; let dx = e.clientX - drag.x, dy = e.clientY - drag.y; const d = Math.hypot(dx, dy), m = 46; if (d > m) { if (d > m * 1.7) { drag.x += (dx / d) * (d - m * 1.7); drag.y += (dy / d) * (d - m * 1.7); if (G.stick) { G.stick.style.left = drag.x + 'px'; G.stick.style.top = drag.y + 'px'; } } dx *= m / d; dy *= m / d; } if (G.stick) G.stick.firstChild.style.transform = `translate(${dx}px, ${dy}px)`; const k = Math.min(1, Math.max(0, (d - 7) / 26)); G.drag = d > 7 ? { x: (dx / Math.min(d, m)) * k, z: (dy / Math.min(d, m)) * k } : null; });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (G.turn?.id === e.pointerId) G.turn = null; if (drag?.id === e.pointerId) lift(); });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(n, (e) => e.preventDefault());
 addEventListener('touchmove', (e) => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
 addEventListener('resize', () => stage?.resize());
-function wish() { if (G.auto) return G.auto(); if (G.drag) return G.drag; const x = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0), z = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0), d = Math.hypot(x, z) || 1; return { x: x / d, z: z / d }; }
+function wish() { if (G.auto) return G.auto(); return G.drag || keyed(); }
+function keyed() { const x = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0), z = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0), d = Math.hypot(x, z) || 1; return { x: x / d, z: z / d }; }
 
 // ---- Every frame ----
 const tmp = {}, V = new THREE.Vector3(); let last = 0, slow = 0, frames = 0;
 function tick(dt) {
   const S = G.sim, w = wish(), a = Math.min(1, dt * 13); G.vel.x += (w.x * SPEED - G.vel.x) * a; G.vel.z += (w.z * SPEED - G.vel.z) * a;
-  S.move(G.pos, G.vel.x * dt, G.vel.z * dt); G.rec.add(S.t, G.pos); const key = G.room?.key || 'me', B = [{ id: key, who: 'me', x: G.pos.x, z: G.pos.z }];
-  for (const e of G.echoes) { at(e.track, S.t, e); B.push({ id: e.id, who: 'echo', x: e.x, z: e.z }); }
-  if (G.guest) { at(G.guest.track, S.t, G.guest); B.push({ id: 'stranger', who: 'stranger', x: G.guest.x, z: G.guest.z }); }
-  for (const [k, p] of G.peers) if (p.track.length) { at(p.track, Math.max(0, S.t - 0.65), p); B.push({ id: k, who: 'live', x: p.x, z: p.z }); }
+  G.pos.can = canOf(mask()); S.move(G.pos, G.vel.x * dt, G.vel.z * dt); G.rec.add(S.t, G.pos); const key = G.room?.key || 'me', B = [{ id: key, who: 'me', can: canOf(mask()), x: G.pos.x, z: G.pos.z }];
+  for (const e of G.echoes) { at(e.track, S.t, e); B.push({ id: e.id, who: 'echo', can: canOf(e.mask), x: e.x, z: e.z }); }
+  if (G.guest) { at(G.guest.track, S.t, G.guest); B.push({ id: 'stranger', who: 'stranger', can: canOf(G.guest.mask), x: G.guest.x, z: G.guest.z }); }
+  for (const [k, p] of G.peers) if (p.track.length) { at(p.track, Math.max(0, S.t - 0.65), p); B.push({ id: k, who: 'live', can: canOf(p.rm ?? G.lv.masks?.[0] ?? p.mask), x: p.x, z: p.z }); }
   S.step(dt, B); G.bodies = B; events(S, key);
   if (S.hit.has(key)) { sfx('hit'); const s = S.start; G.pos = { x: s.x, z: s.z }; G.me.place(s.x, s.z); G.vel.x = G.vel.z = 0; G.flash = 1; if (!G.hitSaid) { G.hitSaid = true; say(S.trackZ !== undefined && G.lv.train ? 'The train sends you back to the entrance.' : 'Splash. Back to the entrance.', 3); } }
   // Friends: five samples in a message, nothing at all while standing still.
@@ -223,6 +241,7 @@ function frame(now) {
 let foot = 0;
 function step(dt, raw = dt) {
   G.t += raw; G.k = Math.max(0, G.k - raw * 1.4);
+  if (G.mode === 'load') return; if (G.mode === 'roam') { const R = G.roam, w = wish(); R.update(Math.min(dt, 0.1), w); const a = Math.min(1, raw * R.camera(raw, eye, look)); stage.eye.lerp(eye, a); stage.look.lerp(look, a); stage.key.position.set(G.me.x + Math.sin(R.yaw) * 2, 2.6, G.me.z + Math.cos(R.yaw) * 2); stage.grade.uniforms.k.value = G.k; if (!G.noDraw) stage.render(raw, G.t); return; }
   if (G.mode === 'play' && dt) { let left = G.room ? Math.min(2, (performance.now() - G.since) / 1000 - G.sim.t) : dt; if (TEST && G.fast) left = dt; while (left > 0.0005 && G.mode === 'play') { const d = Math.min(left, 1 / 30); tick(d); left -= d; } }
   if (G.mode === 'title') { G.me.update(raw, G.pos.x, G.pos.z, { face: 0.25 }); if (Math.random() < raw * 0.12) G.me.play(Math.random() < 0.7 ? 'wave' : 'dance'); }
   else if (G.mode === 'play' || G.mode === 'wait') showPeople(dt);
@@ -242,12 +261,12 @@ function clockFace() {
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
 function camera(dt) {
   const tall = stage.tall, W = G.sim.w; let r = 3.5;
-  if (G.mode === 'title') { const s = Math.sin(G.t * 0.16), z = G.pos.z, up = G.card ? -0.75 : 0; if (tall) { eye.set(1.1 + s * 0.35, 1.25, z + 6.2); look.set(0.1, 1.85 + up, z); } else { eye.set(2.1 + s * 0.4, 1.25, z + 5.2); look.set(1.5, 2.1 + up * 0.6, z); } if (!G.camSet) { stage.eye.copy(eye); stage.look.copy(look); G.camSet = true; } r = 3; }
+  if (G.mode === 'title') { const s = Math.sin(G.t * 0.16), z = G.pos.z, up = UI.card ? -0.75 : 0; if (tall) { eye.set(1.1 + s * 0.35, 1.25, z + 6.2); look.set(0.1, 1.85 + up, z); } else { eye.set(2.1 + s * 0.4, 1.25, z + 5.2); look.set(1.5, 2.1 + up * 0.6, z); } if (!G.camSet) { stage.eye.copy(eye); stage.look.copy(look); G.camSet = true; } r = 3; }
   else {
     const over = Math.max(0, W - (tall ? 5.2 : 11)), x = Math.max(-over, Math.min(over, G.me.x)); G.swoop = Math.max(0, (G.swoop || 0) - dt * 0.42); const k = G.swoop * G.swoop * (3 - 2 * G.swoop), z = G.me.z + (tall ? -1.6 : -1.2);
     look.set(x + (G.sim.exit.x - x) * k, 0.6 + k, z + (G.sim.exit.z - z) * k); eye.set(look.x * 1.0, (tall ? 15.5 : 10.2) - k * 5, look.z + (tall ? 18.5 : 14.5) - k * 5); if (G.mode === 'won') { const e = G.sim.exit; look.lerp(V.set(e.x, 1.3, e.z), Math.min(1, G.wonT * 0.8)); eye.lerp(V.set(e.x, 3.6, e.z + 9), Math.min(1, G.wonT * 0.7)); } r = G.mode === 'won' ? 2.5 : 5;
   }
   const a = Math.min(1, dt * r); stage.eye.lerp(eye, a); stage.look.lerp(look, a);
 }
-if (TEST) Object.assign(G, { step, begin, title, stage: () => stage, windBack, joinRoom, LEVELS });
+if (TEST) Object.assign(G, { step, begin, title, stage: () => stage, windBack, joinRoom, LEVELS, enterFair, save, UI, wearLent });
 start();

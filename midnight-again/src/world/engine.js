@@ -55,7 +55,7 @@ export class Story {
   next(q) {
     const st = this.w.q[q.id], s = q.steps[st.i]; if (s.take) this.lose(s.take); if (s.give) this.w.items[s.give] = s.give === 'letter' ? 6 : 1; const then = s.then || {}; st.i++; st.got = [];
     if (then.flag) this.raise(then.flag); if (then.mask) this.gain({ mask: then.mask }); if (then.timer) this.on('timer', then.timer);
-    if (st.i >= q.steps.length) this.complete(q); else { const n = q.steps[st.i]; this.on('step', q); if (n.do === 'count' && this.tally(n.of) >= n.n) this.next(q); else if (n.do === 'ride' && (this.w.rides || []).includes(n.n) && !q.main) this.next(q); }
+    if (st.i >= q.steps.length) this.complete(q); else { const n = q.steps[st.i]; this.on('step', q); if (n.do === 'count' && this.tally(n.of) >= n.n) this.next(q); else if (n.do === 'ride' && (this.w.rides || []).includes(n.n)) this.next(q); }
     if (then.midnight) this.on('midnight', then.midnight);
   }
   raise(f) { if (!this.flag(f)) { this.w.flags.push(f); this.on('flag', f); } }

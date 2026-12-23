@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TILE } from './levels.js';
 import { Batch, geo, fence, post, hedge, lampPost, tent, stall, balloons, crates, rope, wheel, carousel, train as trainModel, tower } from './build.js';
 import { sign, glow, shade, clockFace, mist } from './textures.js';
+import { CAN } from './world/masks.js';
 
 // Turns a ride's map into a place: fences, gates, plates, the train, and the fair around it.
 export const LOOKS = {
@@ -45,6 +46,7 @@ export class Ride {
     this.#surround(b, L, W, H); this.root.add(b.mesh());
     this.gates = []; this.plates = []; this.bridges = []; this.lamps = [];
     for (const p of sim.parts) this['_' + p.t]?.(p);
+    this.dark = []; for (const c of sim.cells) if (c.t === 'pass') this.#pass(c); for (const p of sim.parts) if (p.can && p.t !== 'pass') this.#label(p.can, p.x, p.t === 'lamp' ? 2.7 : 1.25, p.z);
     this.#exit(sim.exit); if (sim.trackZ !== undefined) this.#train(); this.#wires();
     if (sim.flame) this.#fly();
   }
@@ -68,6 +70,18 @@ export class Ride {
     if (L.side === 'garden') for (let i = -3; i <= 3; i++) hedge(b, i * 3.1, back - 1.6 - Math.abs(i % 2), 1.6, 1.6, 2.6);
   }
 
+  // Ways only one kind of mask can go: a hole in a fence, a hurdle, or boards you can only see in the dark.
+  #pass(c) {
+    const b = new Batch(), g = new THREE.Group(); g.position.set(c.x, 0, c.z);
+    if (c.can === 'squeeze') { b.add('boards', box(2, 1.05, 0.2, 0.03), 0xb99a88, [0, 0.52, 0]); b.add('paint', box(2.1, 0.12, 0.28), this.look.A, [0, 1.06, 0]); for (const s of [-1, 1]) { b.add('iron', new THREE.CircleGeometry(0.36, 28, 0, Math.PI), 0x050308, [0, 0.03, s * 0.112], [0, s < 0 ? Math.PI : 0, 0]); b.add('brass', new THREE.TorusGeometry(0.37, 0.05, 8, 24, Math.PI), GOLD, [0, 0.03, s * 0.11]); } }
+    if (c.can === 'leap') { for (const s of [-1, 1]) { b.add('paint', cyl(0.09, 0.11, 1.2, 10), this.look.A, [s * 0.92, 0.6, 0]); b.add('brass', orb(0.13), GOLD, [s * 0.92, 1.28, 0]); } for (const y of [0.45, 0.85]) for (let i = 0; i < 6; i++) b.add('paint', cyl(0.07, 0.07, 0.31, 10), i % 2 ? 0xf6ead2 : this.look.A, [(i - 2.5) * 0.307, y, 0], [0, 0, Math.PI / 2]); }
+    if (c.can === 'sight') { const pit = new THREE.Mesh(new THREE.PlaneGeometry(1.98, 1.98), new THREE.MeshBasicMaterial({ color: 0x06040e })); pit.rotation.x = -Math.PI / 2; pit.position.y = 0.012; g.add(pit); for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.27), new THREE.MeshBasicMaterial({ color: 0x9a8cff, transparent: true, opacity: 0.05, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.03, (i - 2) * 0.4); g.add(m); this.dark.push(m); } }
+    g.add(b.mesh()); this.root.add(g); const S = this.sim, up = S.cells[(c.r - 1) * S.w + c.q]; if (!(up?.t === 'pass' && up.can === c.can)) this.#label(c.can, c.x, 1.75, c.z);
+  }
+  #label(can, x, y, z) {
+    const c = document.createElement('canvas'); c.width = 384; c.height = 96; const k = c.getContext('2d'); k.font = '800 58px "Figtree Variable", sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineJoin = 'round'; k.lineWidth = 14; k.strokeStyle = '#1c1228'; k.strokeText(CAN[can].name, 192, 50); k.fillStyle = '#ffe2a8'; k.fillText(CAN[can].name, 192, 50); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: m, transparent: true, depthWrite: false, toneMapped: false, fog: false })); s.scale.set(2.3, 0.575, 1); s.position.set(x, y, z); this.root.add(s);
+  }
   _plate(p) {
     const g = new THREE.Group(), v = p.other, b = new Batch(); b.add(v ? 'iron' : 'brass', lathe([[0.98, 0], [0.98, 0.05], [0.9, 0.09], [0.82, 0.09], [0.8, 0.05], [0, 0.05]], 40), v ? 0x6a55b8 : GOLD); g.add(b.mesh(false));
     const top = new Batch(); top.add(v ? 'iron' : 'brass', lathe([[0.76, 0], [0.76, 0.09], [0.72, 0.12], [0.001, 0.12]], 40), v ? 0x8a72e0 : 0xf0bc62);
@@ -124,7 +138,7 @@ export class Ride {
   // hand(id, out): where the person carrying the firefly holds it
   update(dt, t, hand) {
     const S = this.sim, k = (a, b, r = 10) => a + (b - a) * Math.min(1, dt * r);
-    for (const f of this.ticks) f(t); this.tower.userData.time(Math.max(0, S.level.time - S.t));
+    for (const f of this.ticks) f(t); for (const m of this.dark) m.material.opacity = k(m.material.opacity, this.can === 'sight' ? 0.75 : 0.05, 6); this.tower.userData.time(Math.max(0, S.level.time - S.t));
     for (const o of this.plates) { o.k = k(o.k, o.p.down ? 1 : 0, 14); o.t.position.y = -0.075 * Math.max(o.k, o.p.wrong ? 0.7 : 0); o.ring.material.opacity = 0.35 + 0.65 * o.k + (o.p.other ? 0.25 * Math.sin(t * 3) : 0); o.ring.material.color.set(o.p.wrong ? 0xff5060 : o.p.other ? 0x9a7cff : 0xffc468).multiplyScalar(1 + o.k * 1.6); o.halo.material.opacity = o.k * 0.55; }
     for (const o of this.gates) { o.k = k(o.k, o.p.open ? 1 : 0, 9); o.m.position.y = -2.15 * o.k; o.m.visible = o.k < 0.97; }
     for (const o of this.lamps) { o.k = k(o.k, o.p.lit ? 1 : 0, 6); o.core.material.color.setRGB(0.22 + o.k * 2.6, 0.18 + o.k * 1.9, 0.28 + o.k * 0.6); o.halo.material.opacity = o.k * 0.75; }

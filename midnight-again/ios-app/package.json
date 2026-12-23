@@ -1,0 +1,13 @@
+{
+  "name": "midnight-again-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Midnight Again iPhone app: the game (midnight-again/dist) in a Capacitor shell.",
+  "dependencies": {
+    "@capacitor/core": "8.5.3",
+    "@capacitor/ios": "8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.3"
+  }
+}

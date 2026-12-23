@@ -1,5 +1,6 @@
 // The whole fair as data: ten areas, what stands where, and what you can bump into. No graphics in here,
 // so the tests can walk the same fair the player does. x runs east, z runs south, 1 unit is a metre.
+import { QUESTS } from './story.js';
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 // need: how many chimes have to be home before the arch into this area opens.
@@ -76,14 +77,14 @@ export const TWINS = [
 
 // Races against your own best run.
 export const RACES = [
-  { name: 'Once Round the Midway', gold: 27, silver: 33, start: [0, 53], pts: [[13, 38], [13, 10], [0, 8], [-14, 10], [-14, 40], [0, 53]] },
-  { name: 'The Horses\' Mile', gold: 32, silver: 39, start: [-80, 64], pts: [[-94, 52], [-80, 36], [-66, 50], [-80, 64], [-100, 60], [-110, 44], [-80, 26]] },
-  { name: 'Hedge Dash', gold: 34, silver: 44, start: [-56, -31], pts: [[-90, -31], [-80, -58], [-52, -56], [-56, -31]] },
-  { name: 'Round the Big Top', gold: 28, silver: 34, start: [10, -14], pts: [[24, -28], [24, -48], [0, -57.5], [-24, -48], [-24, -28], [-10, -14]] },
-  { name: 'Plank Run', gold: 30, silver: 37, start: [60, 56], pts: [[89, 56], [89, 90], [89, 28], [89, 56], [108, 54]] },
-  { name: 'Beat the Train', gold: 34, silver: 42, start: [62, -20], pts: [[112, -18], [112, -42], [70, -44], [62, -20], [100, 4]] },
-  { name: 'Wagon Slalom', gold: 30, silver: 37, start: [-66, -88], pts: [[-82, -84], [-98, -96], [-90, -112], [-76, -117], [-64, -106], [-66, -88]] },
-  { name: 'Every Reflection', gold: 32, silver: 39, start: [76, -66], pts: [[60, -90], [80, -112], [100, -100], [88, -84], [108, -70], [76, -66]] },
+  { name: 'Once Round the Midway', gold: 25, silver: 31, start: [0, 53], pts: [[13, 38], [13, 10], [0, 8], [-14, 10], [-14, 40], [0, 53]] },
+  { name: 'The Horses\' Mile', gold: 31, silver: 38, start: [-80, 64], pts: [[-94, 52], [-80, 36], [-66, 50], [-80, 64], [-100, 60], [-110, 44], [-80, 26]] },
+  { name: 'Hedge Dash', gold: 27, silver: 34, start: [-56, -31], pts: [[-90, -31], [-80, -58], [-52, -56], [-56, -31]] },
+  { name: 'Round the Big Top', gold: 27, silver: 34, start: [10, -14], pts: [[24, -28], [24, -48], [0, -57.5], [-24, -48], [-24, -28], [-10, -14]] },
+  { name: 'Plank Run', gold: 33, silver: 41, start: [60, 56], pts: [[89, 56], [89, 90], [89, 28], [89, 56], [108, 54]] },
+  { name: 'Beat the Train', gold: 37, silver: 46, start: [62, -20], pts: [[112, -18], [112, -42], [70, -44], [62, -20], [100, 4]] },
+  { name: 'Wagon Slalom', gold: 22, silver: 28, start: [-66, -88], pts: [[-82, -84], [-98, -96], [-90, -112], [-76, -117], [-64, -106], [-66, -88]] },
+  { name: 'Every Reflection', gold: 32, silver: 40, start: [76, -66], pts: [[60, -90], [80, -112], [100, -100], [88, -84], [108, -70], [76, -66]] },
 ];
 
 export function buildMap() {
@@ -194,7 +195,7 @@ function maze(put) {
 export const shape = (p) => { const k = KINDS[p.kind]; return k.r ? { x: p.x, z: p.z, r: k.r, h: k.h } : { x: p.x, z: p.z, w: k.w / 2, d: k.d / 2, c: Math.cos(p.rot), s: Math.sin(p.rot), h: k.h, R: Math.hypot(k.w, k.d) / 2 }; };
 // Twenty-four secrets, each one only for the right kind of mask (see world/masks.js).
 export function secrets(ground, minutesAt) {
-  const R = rng(733), K = ['leap', 'strong', 'squeeze', 'sniff', 'sight', 'glow'], out = []; const was = ground.chimes; ground.setChimes(99); const F = ground.field(...SPOTS.start), far = [...minutesAt, ...Object.values(SPOTS), ...DOORS.map((d) => d.at), ...TWINS.map((t) => t.chest), ...LANTERNS.map((l) => [l.x, l.z])];
+  const R = rng(733), K = ['leap', 'strong', 'squeeze', 'sniff', 'sight', 'glow'], out = []; const was = ground.chimes; ground.setChimes(99); const F = ground.field(...SPOTS.start), far = [...minutesAt, ...Object.values(SPOTS), ...DOORS.map((d) => d.at), ...TWINS.map((t) => t.chest), ...LANTERNS.map((l) => [l.x, l.z]), ...QUESTS.flatMap((q) => q.steps.flatMap((s) => (s.do === 'get' ? s.at : s.do === 'use' ? [s.at] : [])))];
   const plan = { square: 2, midway: 3, court: 3, garden: 3, bigtop: 2, pier: 2, yard: 3, wagons: 2, mirrors: 2, tower: 2 }; let n = 0;
   for (const a of AREAS) for (let k = 0, t = 0; k < plan[a.id] && t < 6000; t++) { const x = Math.floor(a.x0 + 4 + R() * (a.x1 - a.x0 - 8)) + 0.5, z = Math.floor(a.z0 + 4 + R() * (a.z1 - a.z0 - 8)) + 0.5, c = ground.cell(x, z); if (ground.cells[c] || F[c] >= 1e9 || onWalk(x, z) < 3 || onWalk(x, z) > 14 || ground.near(x, z).some((s) => gap(s, x, z) < 1.5) || far.some(([p, q]) => Math.hypot(p - x, q - z) < 4) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 12)) continue; out.push({ id: n, can: K[n % 6], x, z, area: a.id }); n++; k++; }
   ground.setChimes(was); return out;

@@ -2623,6 +2623,18 @@ function maTrackOk(ride, a) {
   }
   return Math.hypot(a[0] - R.s[0], a[1] - R.s[1]) < 20 && on >= 30;
 }
+// The iPhone app is the same page, served from inside the phone, so its requests come from this address.
+const MA_APP = 'capacitor://localhost';
+async function midnightFor(request, env, url) {
+  const app = request.headers.get('Origin') === MA_APP;
+  if (app && request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': MA_APP, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' } });
+  const res = await midnightApi(request, env, url).catch(() => json(502, { error: 'Try again in a minute.' }));
+  if (!app) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Access-Control-Allow-Origin', MA_APP);
+  out.headers.append('Vary', 'Origin');
+  return out;
+}
 async function midnightApi(request, env, url) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json(503, { error: 'Not set up' });
   const what = url.pathname.slice('/api/midnight/'.length).replace(/\/$/, '');
@@ -2642,7 +2654,7 @@ async function midnightApi(request, env, url) {
   }
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   const origin = request.headers.get('Origin');
-  if (origin && new URL(origin).host !== url.host) return json(403, { error: 'Wrong site' });
+  if (origin && origin !== MA_APP && new URL(origin).host !== url.host) return json(403, { error: 'Wrong site' });
   if (Number(request.headers.get('Content-Length') || 0) > 8000) return json(413, { error: 'Too long' });
   let b;
   try { b = await request.json(); } catch (e) { return json(400, { error: 'Bad request' }); }
@@ -2697,7 +2709,7 @@ export default {
       try { return await tapsPage(env); } catch (e) { return new Response('Something went wrong. Try again in a minute.', { status: 500 }); }
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
-    if (url.pathname.startsWith('/api/midnight/')) return midnightApi(request, env, url).catch(() => json(502, { error: 'Try again in a minute.' }));
+    if (url.pathname.startsWith('/api/midnight/')) return midnightFor(request, env, url);
     if (url.pathname === '/api/notify-me') {
       try { return await notifyMe(request, env); } catch (e) { return json(500, { error: 'Something went wrong. Try again in a minute.' }); }
     }

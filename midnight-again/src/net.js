@@ -2,7 +2,7 @@ import { LEVELS, HZ } from './levels.js';
 import seeds from './seeds.json';
 
 // ---- Strangers: echoes left by real people, kept by weltzcraft.com (see /api/midnight in weltzcraft-site/_worker.js) ----
-const API = /weltzcraft\.com$|\.pages\.dev$|^localhost$/.test(location.hostname) ? '/api/midnight/' : 'https://weltzcraft.com/api/midnight/';
+const API = location.protocol !== 'capacitor:' && /weltzcraft\.com$|\.pages\.dev$|^localhost$/.test(location.hostname) ? '/api/midnight/' : 'https://weltzcraft.com/api/midnight/';
 const store = (k, make) => { let v = null; try { v = localStorage.getItem(k); if (!v && make) localStorage.setItem(k, (v = make())); } catch { v = make?.(); } return v; };
 // A random tag, only used to tell you when somebody used your echo.
 export const tag = () => store('ma-tag', () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''));

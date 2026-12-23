@@ -1,0 +1,11 @@
+{
+  "appId": "com.weltzcraft.midnightagain",
+  "appName": "Midnight Again",
+  "webDir": "../dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#1b1538",
+    "appendUserAgent": "MidnightAgainApp"
+  },
+  "backgroundColor": "#1b1538"
+}
