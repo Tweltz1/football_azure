@@ -2,11 +2,11 @@
 import { MASKS } from '../people.js';
 export const CAN = {
   leap: { name: 'Leap', verb: 'Leap up', short: 'Jumps over and up onto things', need: 'a mask that can leap', masks: ['rabbit', 'frog', 'stag'] },
-  strong: { name: 'Strength', verb: 'Heave', short: 'Moves what nobody else can', need: 'a strong mask', masks: ['bear', 'elephant', 'ram'] },
+  strong: { name: 'Strength', verb: 'Heave', short: 'Moves heavy things', need: 'a strong mask', masks: ['bear', 'elephant', 'ram'] },
   squeeze: { name: 'Squeeze', verb: 'Squeeze in', short: 'Fits through tiny places', need: 'a mask small enough to squeeze through', masks: ['cat', 'mouse', 'hedgehog'] },
-  sniff: { name: 'Nose', verb: 'Dig', short: 'Smells out what\'s buried nearby', need: 'a mask with a good nose', masks: ['fox', 'badger', 'crow'] },
-  sight: { name: 'Night eyes', verb: 'Read it', short: 'Sees what is written in the dark', need: 'a mask that sees in the dark', masks: ['owl', 'goose', 'moon'] },
-  glow: { name: 'Glow', verb: 'Light it', short: 'Lights dead lamps with a touch', need: 'a mask that can glow', masks: ['moth', 'lion', 'sun'] },
+  sniff: { name: 'Nose', verb: 'Dig', short: 'Finds things buried nearby', need: 'a mask with a good nose', masks: ['fox', 'badger', 'crow'] },
+  sight: { name: 'Night eyes', verb: 'Read it', short: 'Sees hidden things in the dark', need: 'a mask that sees in the dark', masks: ['owl', 'goose', 'moon'] },
+  glow: { name: 'Glow', verb: 'Light it', short: 'Lights dark lamps', need: 'a mask that can glow', masks: ['moth', 'lion', 'sun'] },
 };
 const by = Object.fromEntries(Object.entries(CAN).flatMap(([k, c]) => c.masks.map((m) => [m, k])));
 export const canOf = (mask) => by[MASKS[mask]?.id] || null;

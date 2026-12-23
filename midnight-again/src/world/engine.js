@@ -65,7 +65,7 @@ export class Story {
   }
   complete(q) {
     this.w.q[q.id] = 'done'; const e = q.end || {}; for (const p of e.wakes || []) if (!this.woke(p)) this.w.woke.push(p); if (e.flag) this.raise(e.flag); const got = this.gain(e); if (e.chime && !this.w.chimes.includes(e.chime)) this.w.chimes.push(e.chime);
-    if (this.w.track === q.id) this.w.track = (this.active.find((x) => x.main) || this.offers.find((x) => x.main) || this.active[0] || this.offers[0])?.id || null; this.on('done', { q, got, chime: e.chime });
+    if (this.w.track === q.id) this.w.track = (this.offers.find((x) => x.follows === q.id) || this.active.find((x) => x.main) || this.offers.find((x) => x.main) || this.active[0] || this.offers[0])?.id || null; this.on('done', { q, got, chime: e.chime });
   }
 
   // Something happened in the world. Every quest that was waiting for it moves on.
@@ -91,7 +91,7 @@ export class Story {
     const s = this.w.q[q.id] ? this.step(q) : { ...q.steps[0], do: 'talk' }; if (!s) return null; const spot = (a) => (typeof a === 'string' ? SPOTS[a] : a), near = (L) => L.filter(([a, b]) => this.open(a, b)).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0], out = { text: s.goal, at: null };
     if (s.do === 'talk') out.at = where(this.person(q, s)); if (s.do === 'run') out.at = where(this.w.items[s.take] ? s.who : s.from); if (s.do === 'go' || s.do === 'dance' || s.do === 'use') out.at = spot(s.at); if (s.do === 'ride') out.at = DOORS[s.n].at; if (s.do === 'game') out.at = SPOTS[GAMES[s.id]];
     if (s.do === 'get') { const got = this.w.q[q.id].got; out.at = near(s.at.filter((_, i) => !got.includes(i))); if (s.at.length > 1) out.n = [got.length, s.at.length]; } if (s.do === 'all') { const got = this.w.q[q.id].got, left = Object.keys(s.who).filter((k) => !got.includes(k)); out.at = near(left.map(where)); out.n = [got.length, Object.keys(s.who).length]; }
-    if (s.do === 'count') { out.n = [Math.min(this.tally(s.of), s.n), s.n]; if (s.of === 'lanterns') out.at = near(LANTERNS.filter((l) => !this.w.lanterns.includes(l.id)).map((l) => [l.x, l.z])); if (s.of === 'races' || s.of === 'silvers') out.at = near(RACES.map((r, i) => [r, i]).filter(([, i]) => (s.of === 'races' ? !this.w.races[i] : !(this.w.races[i]?.medal >= 2))).map(([r]) => r.start)); if (s.of === 'medals') out.at = near(Object.entries(GAMES).filter(([g]) => !(this.w.best[g] >= MEDALS[g][0])).map(([, a]) => SPOTS[a])); }
+    if (s.do === 'count') { if (s.at) out.at = s.at; out.n = [Math.min(this.tally(s.of), s.n), s.n]; if (s.n === 1) delete out.n; if (s.of === 'lanterns') out.at = near(LANTERNS.filter((l) => !this.w.lanterns.includes(l.id)).map((l) => [l.x, l.z])); if (s.of === 'races' || s.of === 'silvers') out.at = near(RACES.map((r, i) => [r, i]).filter(([, i]) => (s.of === 'races' ? !this.w.races[i] : !(this.w.races[i]?.medal >= 2))).map(([r]) => r.start)); if (s.of === 'medals') out.at = near(Object.entries(GAMES).filter(([g]) => !(this.w.best[g] >= MEDALS[g][0])).map(([, a]) => SPOTS[a])); }
     if (s.can && this.wearing().can !== s.can) out.can = s.can; if (s.as && this.wearing().id !== s.as) out.as = s.as; if (s.night) out.night = s.night; return out;
   }
 }

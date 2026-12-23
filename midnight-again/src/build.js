@@ -171,9 +171,11 @@ export function carousel() {
   out.add(ring); out.userData.tick = (t) => { ring.rotation.y = -t * 0.35; horses.forEach((h, i) => { h.position.y = 1.45 + Math.sin(t * 2 + i * 1.6) * 0.25; }); };
   return out;
 }
-function horse(b, col) {
+// One horse on its own, off its pole. Its feet are 0.68 below its middle.
+export function looseHorse(col = 0x3f9c94) { const b = new Batch(); horse(b, col, false); return b.mesh(); }
+function horse(b, col, pole = true) {
   const tube = (pts, r) => { const k = new THREE.CatmullRomCurve3(pts.map((p) => new V(...p))), n = 14, g = new THREE.TubeGeometry(k, n, 1, 12), p = g.attributes.position; for (let i = 0; i <= n; i++) { const c = k.getPointAt(i / n), q = (i / n) * (r.length - 1), j = Math.min(r.length - 2, Math.floor(q)), w = r[j] + (r[j + 1] - r[j]) * (q - j); for (let s = 0; s <= 12; s++) { const x = i * 13 + s; p.setXYZ(x, c.x + (p.getX(x) - c.x) * w, c.y + (p.getY(x) - c.y) * w, c.z + (p.getZ(x) - c.z) * w); } } g.computeVertexNormals(); return g; };
-  b.add('brass', cyl(0.035, 0.035, 5, 10), 0xe0a850, [0, 0.4, 0]);
+  if (pole) b.add('brass', cyl(0.035, 0.035, 5, 10), 0xe0a850, [0, 0.4, 0]);
   b.add('paint', tube([[0, 0, -0.75], [0, 0.04, -0.4], [0, -0.02, 0.05], [0, 0.06, 0.45], [0, 0.3, 0.68]], [0.05, 0.27, 0.24, 0.28, 0.17]), col); b.add('paint', tube([[0, 0.12, 0.5], [0, 0.5, 0.72], [0, 0.8, 0.82]], [0.23, 0.15, 0.12]), col); b.add('paint', tube([[0, 0.9, 0.74], [0, 0.82, 0.94], [0, 0.66, 1.14]], [0.07, 0.125, 0.07]), col);
   for (const s of [-1, 1]) { b.add('paint', new THREE.ConeGeometry(0.035, 0.14, 8), col, [s * 0.06, 0.98, 0.76]); b.add('paint', tube([[s * 0.13, -0.1, 0.42], [s * 0.14, -0.32, 0.72], [s * 0.14, -0.6, 0.62]], [0.11, 0.065, 0.045]), col); b.add('paint', tube([[s * 0.13, -0.05, -0.5], [s * 0.14, -0.4, -0.62], [s * 0.14, -0.62, -0.92]], [0.14, 0.065, 0.045]), col); b.add('brass', orb(0.06, 2), 0xe0a850, [s * 0.14, -0.62, 0.61]); b.add('brass', orb(0.06, 2), 0xe0a850, [s * 0.14, -0.64, -0.95]); b.add('paint', orb(0.02, 1), 0x1a1016, [s * 0.1, 0.84, 0.92]); }
   b.add('paint', tube([[0, 1.0, 0.72], [0, 0.72, 0.56], [0, 0.35, 0.4]], [0.05, 0.1, 0.05]), 0xe0a850); b.add('paint', tube([[0, 0.08, -0.72], [0, 0.05, -1], [0, -0.4, -1.08]], [0.06, 0.11, 0.03]), 0xe0a850); b.add('cloth', new RoundedBoxGeometry(0.58, 0.16, 0.52, 3, 0.07), 0xc8434a, [0, 0.2, -0.05]); b.add('paint', new THREE.TorusGeometry(0.29, 0.03, 8, 24), 0xc8434a, [0, 0.03, 0.34]);
