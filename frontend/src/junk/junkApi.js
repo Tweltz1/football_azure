@@ -141,6 +141,12 @@ export const rateMember = (claimId, stars) => call('POST', 'reviews', stars ? { 
 
 /** Signs out on this phone and stays in the Junk App (Hood League's sign-out goes to its own front page). */
 export const junkSignOut = async () => {
+  // This phone stops getting this account's alerts (they can show messages) before the sign-in goes.
+  const token = localStorage.getItem(ALERT_TOKEN_KEY);
+  if (token) {
+    await Promise.race([removePushToken(token).catch(() => {}), new Promise((resolve) => { window.setTimeout(resolve, 2000); })]);
+    localStorage.removeItem(ALERT_TOKEN_KEY);
+  }
   try {
     await Promise.race([
       supabase.auth.signOut({ scope: 'local' }),
@@ -151,6 +157,7 @@ export const junkSignOut = async () => {
 };
 
 // Safety (App Store guideline 1.2): Terms agreement, bans, and "Contact Curbsy".
+export const ALERT_TOKEN_KEY = 'junk.alertToken';
 export const getMember = () => call('GET', 'member');
 export const agreeToTerms = () => call('POST', 'terms', { agree: true });
 // The name neighbors see ('' goes back to the sign-in first name).
@@ -183,6 +190,7 @@ export const saveSearch = (s) => call('POST', 'searches', s);
 export const deleteSavedSearch = (id) => call('DELETE', `searches/${encodeURIComponent(id)}`);
 export const seeSavedSearch = (id) => call('POST', `searches/${encodeURIComponent(id)}/seen`, {});
 export const savePushToken = (token, sandbox) => call('POST', 'push', { token, sandbox });
+export const removePushToken = (token) => call('POST', 'push/off', { token });
 // kind: 'hauler' or 'sponsor'
 export const getPartners = (kind, here) => call('GET', `partners?${qs({ kind, lat: here.lat, lng: here.lng })}`);
 export const tapPartner = (id, itemId) => call('POST', `partners/${encodeURIComponent(id)}/tap`, itemId ? { itemId } : {});

@@ -155,27 +155,40 @@ function PieceList({ item, myIds, pick, onPick, onToggleTaken, busy }) {
   );
 }
 
-/** Rain or snow on the way for something left outside. The poster can turn on a phone alert for it. */
+/** Rain or snow on the way for something left outside. */
 function RainCard({ item }) {
+  const up = item.status === 'available' || item.status === 'pending';
+  const label = up ? wetLabel(item.wet) : '';
+  if (!label) return null;
+  return (
+    <div className="jk-rain" role="status">
+      <p><strong>{label}</strong>{dryFor(item.wet) ? `. ${dryFor(item.wet)}.` : '.'}</p>
+      {item.mine && <p className="jk-muted">Cover it up or bring it in if you can.</p>}
+    </div>
+  );
+}
+
+/** On your own listing: turn on phone alerts for messages, pickups and (left outside) rain. Gone once they're on. */
+function PickupAlertsCard({ item }) {
   const [alerts, setAlerts] = useState('none');
   const [note, setNote] = useState('');
-  const up = item.status === 'available' || item.status === 'pending';
-  const offer = item.mine && item.outside && up;
+  const offer = item.mine && (item.status === 'available' || item.status === 'pending');
   useEffect(() => { if (offer) alertStatus().then(setAlerts); }, [offer]);
-  const label = up ? wetLabel(item.wet) : '';
-  const canAsk = offer && (alerts === 'ask' || alerts === 'denied');
-  if (!label && !canAsk && !note) return null;
+  const what = item.outside ? 'someone messages you or is on the way, or rain is coming' : 'someone messages you or is on the way';
+  if (!note && !(offer && (alerts === 'ask' || alerts === 'denied'))) return null;
   const turnOn = async () => {
     const r = await turnOnAlerts();
-    setNote(r.ok ? 'Done. We\'ll warn you before it rains or snows.' : r.reason);
+    setNote(r.ok ? `Done. We'll tell you when ${what}.` : r.reason);
     if (r.ok) setAlerts('granted');
   };
   return (
     <div className="jk-rain" role="status">
-      {label && <p><strong>{label}</strong>{dryFor(item.wet) ? `. ${dryFor(item.wet)}.` : '.'}</p>}
-      {item.mine && label && <p className="jk-muted">Cover it up or bring it in if you can.</p>}
-      {canAsk && !note && <button type="button" className="jk-link" onClick={turnOn}>Warn me before it rains</button>}
-      {note && <p className="jk-muted">{note}</p>}
+      {note ? <p className="jk-muted">{note}</p> : (
+        <>
+          <p><strong>Know when someone's coming.</strong> Get an alert when {what}.</p>
+          <button type="button" className="jk-link" onClick={turnOn}>Turn on alerts</button>
+        </>
+      )}
     </div>
   );
 }
@@ -521,6 +534,7 @@ export default function ItemPage() {
           <span>by {item.mine ? 'you' : item.ownerName}</span>
         </p>
 
+        <PickupAlertsCard item={item} />
         <RainCard item={item} />
 
         <div className="jk-facts">

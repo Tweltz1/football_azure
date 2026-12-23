@@ -15,6 +15,7 @@ import {
   type ClaimStore, type JunkClaim,
 } from './junkClaims.ts';
 import { alertSavedSearches, isEarly, junkPlusRoute, maxKmFor, plusUntil, type PlusDeps, type PlusStore } from './junkPlus.ts';
+import { alertPerson, alertText, chatPath } from './junkAlerts.ts';
 import { isOutside, rainPass, wetOut, type JunkRain, type RainDeps } from './junkRain.ts';
 import { CHAT_RULES, LABEL_MIN_CONFIDENCE, LABEL_RULES, SAFETY_RULES, checkText, hasContactDetails, personalDetails } from './junkSafety.ts';
 import { type PhoneVerifier, phoneHash, phoneTail, usPhone } from './junkPhone.ts';
@@ -267,6 +268,8 @@ export interface JunkDeps extends PlusDeps, RainDeps {
   phonePepper?: string;
   /** Apple DeviceCheck (junkDeviceCheck.ts); null keeps it off. */
   deviceCheck?: DeviceChecker | null;
+  /** Lets a phone alert finish after the answer is sent, so sending a message never waits on Apple; without it, it's awaited. */
+  later?: (job: Promise<unknown>) => void;
 }
 
 type Body = Record<string, unknown>;
@@ -721,6 +724,20 @@ export async function junkRoute(
     return ended;
   };
 
+  /** Phone alert to the other person (junkAlerts.ts). */
+  const alert = async (userId: string, kind: 'message' | 'trip', note: { title: string; body: string; path: string }) => {
+    const job = alertPerson(ctx, deps, userId, kind, note);
+    if (deps.later) deps.later(job); else await job;
+  };
+  /** Saves a chat message and alerts the person it's for. */
+  const sendMessage = async (m: JunkMessage, itemTitle: string) => {
+    await store.addMessage(m);
+    await alert(m.toId, 'message', { title: `${m.fromName} · ${itemTitle}`, body: alertText(m.body), path: chatPath(m.itemId, m.fromId) });
+  };
+  /** Tells the poster about someone's trip. Opens the listing, where the trip card (and "Hold it") is. */
+  const alertPoster = (c: JunkClaim, title: string, body: string) => alert(c.ownerId, 'trip', { title, body, path: `/junk/item/${c.itemId}` });
+  const itemTitleOf = async (itemId: string) => (await store.getItem(itemId).catch(() => null))?.title ?? 'item';
+
   /** Whether `me` may see the listing's private pickup spot: they're on the way, or the poster wrote to them about it. */
   const canSeeSpot = async (item: JunkItem, claims: JunkClaim[]) => {
     if (!me) return false;
@@ -1099,7 +1116,7 @@ export async function junkRoute(
     }
     const text = `I saw you're looking for ${midSentence(want.title)}. I have this ${midSentence(item.title)} if you want it.${extra ? ` ${extra}` : ''}`;
     const msg: JunkMessage = { id: ctx.newId(), itemId: item.id, fromId: me, toId: want.ownerId, fromName: myName, body: text, createdAt: nowIso, readAt: null };
-    await store.addMessage(msg);
+    await sendMessage(msg, item.title);
     return ok({ itemId: item.id, otherId: want.ownerId });
   }
   if (section === 'wants' && a && b === 'close' && method === 'POST') {
@@ -1221,10 +1238,10 @@ export async function junkRoute(
     if (typeof body.wantId === 'string' && UUID.test(body.wantId)) {
       const want = await store.getWant(body.wantId);
       if (want && want.status === 'open' && want.ownerId !== me && !(await store.blocked(want.ownerId)).includes(me)) {
-        await store.addMessage({
+        await sendMessage({
           id: ctx.newId(), itemId: item.id, fromId: me, toId: want.ownerId, fromName: myName,
           body: `You were looking for ${want.title}. I just posted this one. It's free if you want it!`, createdAt: nowIso, readAt: null,
-        });
+        }, item.title);
       }
     }
     // newFounder: this post just made them a Founder, so the app can say so once.
@@ -1342,23 +1359,30 @@ export async function junkRoute(
     });
     const claim = asking ? askMoreTime(fresh0, asking, now) ?? fresh0 : fresh0;
     if (!await store.insertClaim(claim)) return { status: 409, body: 'Someone else just claimed it.' };
-    // Let the poster know in the item's chat.
+    // Let the poster know: in the item's chat, and on their phone.
+    const some = bundle && pieceIds.length < item.pieces.filter((p) => !p.gone).length
+      ? item.pieces.filter((p) => pieceIds.includes(p.id)).map((p) => p.title).join(', ') : '';
+    const what = some || (bundle ? 'all of it' : 'this');
+    const leaveIn = claim.holdUntil ? Math.round((Date.parse(claim.holdUntil) - now.getTime()) / 60_000) : 0;
+    const eta = roughEta(etaMinutes(km));
     await store.addMessage({
       id: ctx.newId(), itemId: item.id, fromId: me, toId: item.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
-      body: (() => {
-        const what = bundle && pieceIds.length < item.pieces.filter((p) => !p.gone).length
-          ? item.pieces.filter((p) => pieceIds.includes(p.id)).map((p) => p.title).join(', ')
-          : bundle ? 'all of it' : 'this';
-        const leaveIn = claim.holdUntil ? Math.round((Date.parse(claim.holdUntil) - now.getTime()) / 60_000) : 0;
-        return claim.status === 'arrived'
-          ? `I'm here to pick up ${what}! (sent by Curbsy)`
-          : claim.askMin
-            ? `I'd like ${what}! I can't make it right away. Could you hold it for me about ${hoursLabel(claim.askMin)} longer? You can say yes or no on the listing. (sent by Curbsy)`
+      body: claim.status === 'arrived'
+        ? `I'm here to pick up ${what}! (sent by Curbsy)`
+        : claim.askMin
+          ? `I'd like ${what}! I can't make it right away. Could you hold it for me about ${hoursLabel(claim.askMin)} longer? You can say yes or no on the listing. (sent by Curbsy)`
           : leaveIn > 0
             ? `I'd like ${what}! Can you hold it for me? I'll head over in about ${leaveIn} min. (sent by Curbsy)`
-            : `I'm on my way to pick up ${what}, about ${roughEta(etaMinutes(km))} min out. (sent by Curbsy)`;
-      })(),
+            : `I'm on my way to pick up ${what}, about ${eta} min out. (sent by Curbsy)`,
     }).catch((error) => ctx.log.warn('junk: claim message failed', error));
+    const thing = alertText(some || item.title);
+    await (claim.status === 'arrived'
+      ? alertPoster(claim, `${myName} is here`, `They're picking up: ${thing}`)
+      : claim.askMin
+        ? alertPoster(claim, `${myName} wants your ${item.title}`, `Can you hold it about ${hoursLabel(claim.askMin)} longer? Tap to say yes or no.`)
+        : leaveIn > 0
+          ? alertPoster(claim, `${myName} is coming in a bit`, `They'll head over in about ${leaveIn} min for: ${thing}`)
+          : alertPoster(claim, `${myName} is on the way`, `About ${eta} min out, picking up: ${thing}`));
     return ok({ claim: claimOut(claim, me, now) });
   }
 
@@ -1389,14 +1413,14 @@ export async function junkRoute(
     const next = answerAsk(c, yes, now);
     await store.updateClaim(next);
     const granted = yes && (next.extraMin ?? 0) > (c.extraMin ?? 0);
-    await store.addMessage({
+    await sendMessage({
       id: ctx.newId(), itemId: item.id, fromId: me, toId: c.claimerId, fromName: myName, createdAt: nowIso, readAt: null,
       body: granted
         ? `Sure, I'll hold it about ${hoursLabel(c.askMin!)} longer for you. (sent by Curbsy)`
         : yes
           ? 'Sounds good, see you soon. (sent by Curbsy)'
           : 'Sorry, I can\'t hold it that long. Come by sooner if you can. (sent by Curbsy)',
-    }).catch((error) => ctx.log.warn('junk: claim message failed', error));
+    }, item.title).catch((error) => ctx.log.warn('junk: claim message failed', error));
     return ok(itemOut(deps, item, me, undefined, await liveClaimsOn(item.id), { now }));
   }
 
@@ -1456,6 +1480,10 @@ export async function junkRoute(
           id: ctx.newId(), itemId: live.itemId, fromId: me, toId: live.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
           body: `I need a little more time. I'll head over in about ${leaveIn} min. (sent by Curbsy)`,
         }).catch((error) => ctx.log.warn('junk: claim message failed', error));
+        await alertPoster(next, `${myName} needs a little more time`, `They'll head over in about ${leaveIn} min for: ${await itemTitleOf(live.itemId)}`);
+      } else {
+        // "Leaving now" after a hold: the moment they're really on the way.
+        await alertPoster(next, `${myName} is on the way`, `About ${roughEta(etaMinutes(next.lastKm))} min out, picking up: ${await itemTitleOf(live.itemId)}`);
       }
       return ok({ claim: claimOut(next, me, now) });
     }
@@ -1479,6 +1507,7 @@ export async function junkRoute(
         id: ctx.newId(), itemId: live.itemId, fromId: me, toId: live.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
         body: `Could you hold it for me about ${hoursLabel(next.askMin!)} longer? You can say yes or no on the listing. (sent by Curbsy)`,
       }).catch((error) => ctx.log.warn('junk: claim message failed', error));
+      await alertPoster(next, `${myName} asked for more time`, `Can you hold your ${await itemTitleOf(live.itemId)} about ${hoursLabel(next.askMin!)} longer? Tap to say yes or no.`);
       return ok({ claim: claimOut(next, me, now) });
     }
     if (a === 'cancel') {
@@ -1488,6 +1517,7 @@ export async function junkRoute(
         id: ctx.newId(), itemId: open.itemId, fromId: me, toId: open.ownerId, fromName: myName, createdAt: nowIso, readAt: null,
         body: 'Change of plans, I\'m not coming for this after all. (sent by Curbsy)',
       }).catch((error) => ctx.log.warn('junk: claim message failed', error));
+      await alertPoster(ended, `${myName} isn't coming after all`, `They cancelled their trip for: ${await itemTitleOf(open.itemId)}`);
       return ok({ claim: claimOut(ended, me, now) });
     }
     if (a === 'done') {
@@ -1723,7 +1753,7 @@ export async function junkRoute(
         }
       }
       const msg: JunkMessage = { id: ctx.newId(), itemId: a, fromId: me, toId: other, fromName: myName, body: text, createdAt: nowIso, readAt: null };
-      await store.addMessage(msg);
+      await sendMessage(msg, item.title);
       return ok(messageOut(msg));
     }
   }

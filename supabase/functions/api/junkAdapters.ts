@@ -193,6 +193,7 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       must(await db.from('junk_label_fixes').delete().eq('user_id', userId));
       must(await db.from('junk_saved_searches').delete().eq('user_id', userId));
       must(await db.from('junk_push_tokens').delete().eq('user_id', userId));
+      must(await db.from('push_log').delete().eq('app', 'curbsy').contains('user_ids', [userId]));
       must(await db.from('junk_free_alerts').delete().eq('user_id', userId));
       must(await db.from('junk_rain_told').delete().eq('user_id', userId));
       // Purchase records and sponsor/hauler taps go too (the privacy policy says so; Apple keeps its own billing record).
@@ -422,6 +423,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     },
     async dropPushTokens(tokens) {
       if (tokens.length) must(await db.from('junk_push_tokens').delete().in('token', tokens));
+    },
+    async removePushToken(userId, token) {
+      must(await db.from('junk_push_tokens').delete().eq('user_id', userId).eq('token', token));
+    },
+    async logAlert(userId, kind, phones, results) {
+      must(await db.from('push_log').insert({
+        app: 'curbsy', user_ids: [userId], title: kind, phones, accepted: results.filter((r) => r.status === 200).length,
+        results: results.map((r) => ({ tail: r.token.slice(-6), status: r.status, ...(r.reason ? { reason: r.reason } : {}) })),
+      }));
     },
     async partnersNear(kind, lat, lng) {
       const data = must(await db.from('junk_partners').select('*').eq('kind', kind).eq('active', true).limit(500)) as PartnerDb[] | null;

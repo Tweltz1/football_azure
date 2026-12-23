@@ -11,7 +11,7 @@
 // running Curbsy adds in Supabase.
 
 import type { Ctx, Res } from './handlers.ts';
-import type { PushSender } from './applePush.ts';
+import type { PushResult, PushSender } from './applePush.ts';
 import { asCategory, distanceKm, searchWords, type JunkCategory, type JunkItem, type JunkSearch } from './junk.ts';
 
 export const BUNDLE_ID = 'com.hoodleague.junk';
@@ -91,6 +91,10 @@ export interface PlusStore {
   savePushToken(userId: string, token: string, sandbox: boolean, at: string): Promise<void>;
   pushTokens(userIds: string[]): Promise<{ userId: string; token: string; sandbox: boolean }[]>;
   dropPushTokens(tokens: string[]): Promise<void>;
+  /** Signing out: this phone stops getting that account's alerts. */
+  removePushToken(userId: string, token: string): Promise<void>;
+  /** Keeps what Apple answered for a message or trip alert (30 days), so "I didn't get an alert" can be checked. */
+  logAlert?(userId: string, kind: string, phones: number, results: PushResult[]): Promise<void>;
   /** Active partners of this kind whose area might include this spot (checked exactly afterwards). */
   partnersNear(kind: PartnerKind, lat: number, lng: number): Promise<JunkPartner[]>;
   getPartner(id: string): Promise<JunkPartner | null>;
@@ -414,6 +418,13 @@ export async function junkPlusRoute(
     if (!/^[0-9a-f]{32,200}$/i.test(token)) return bad('Bad token.');
     await store.savePushToken(me, token.toLowerCase(), body.sandbox === true, nowIso);
     return ok({ saved: true });
+  }
+  // Signing out on this phone: the next person to use it shouldn't see this account's messages.
+  if (section === 'push' && a === 'off' && method === 'POST') {
+    const token = str(body.token, 200);
+    if (!/^[0-9a-f]{32,200}$/i.test(token)) return bad('Bad token.');
+    await store.removePushToken(me, token.toLowerCase());
+    return ok({ removed: true });
   }
 
   return { status: 405, body: 'Not allowed.' };

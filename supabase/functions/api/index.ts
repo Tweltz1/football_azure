@@ -240,6 +240,10 @@ const junk: JunkDeps = {
     keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY'),
     topic: 'com.hoodleague.junk',
   }),
+  later: (job) => {
+    const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(job); else job.catch(() => {});
+  },
   // Rain alerts for stuff left outside: the National Weather Service's free forecast (it wants an app name on each request).
   rain: {
     store: createRainStore(db),
