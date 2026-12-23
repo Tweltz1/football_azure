@@ -1,0 +1,6 @@
+// A sheet of every mask, or every character. Dev server on 5180, then: node tools/portraits.cjs out.png [masks|folk] [close]
+const { chromium } = require('playwright');
+(async () => { const [, , out, kind = 'masks', close] = process.argv, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 260, height: close ? 280 : 380 } }), pics = [];
+  p.on('pageerror', (e) => console.log('ERR', e.stack.slice(0, 600))); await p.goto('http://localhost:5180/tools/portraits.html'); await p.waitForFunction('window.done', null, { timeout: 55000 }); const n = await p.evaluate((k) => who[k], kind);
+  for (let i = 0; i < n.length; i++) { await p.evaluate(([k, i, c]) => show(k, i, c), [kind, i, !!close]); pics.push((await p.screenshot({ type: 'jpeg', quality: 90 })).toString('base64')); }
+  const s = await b.newPage({ viewport: { width: 1590, height: 600 } }); await s.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${kind === 'masks' ? 6 : 8},auto);gap:4px;background:#fff;width:max-content">${pics.map((q) => `<img src="data:image/jpeg;base64,${q}">`).join('')}`); await s.locator('body').screenshot({ path: out }); await b.close(); })();
