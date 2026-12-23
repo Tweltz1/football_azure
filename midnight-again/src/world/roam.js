@@ -204,7 +204,7 @@ export class Roam {
   world(dt) {
     const { x, z } = this.pos, w = this.w, S = this.story, t = this.now;
     if (!UI.card && !this.busy) {
-      this.mins.forEach(([a, b], i) => { if (Math.abs(a - x) < 1.1 && Math.abs(b - z) < 1.1 && !w.minutes.includes(i)) { w.minutes.push(i); w.tickets += 2; sfx('minute'); const n = w.minutes.length; say(n === 1 ? 'A lost minute. Professor Quibble in the square collects these.' : n === 60 ? 'That\'s all sixty. A whole hour.' : `${n} lost minutes`, n === 1 ? 6 : 2); S.event('count'); this.api.keep(); } });
+      this.mins.forEach(([a, b], i) => { if (Math.abs(a - x) < 1.1 && Math.abs(b - z) < 1.1 && !w.minutes.includes(i)) { w.minutes.push(i); w.tickets += 2; sfx('minute'); const n = w.minutes.length; say(n === 1 ? 'A lost minute! Each one is worth 2 tickets, and Professor Quibble in the square gives prizes for them.' : n === 60 ? 'That\'s all sixty. Take them to Professor Quibble for the last prize.' : n === 10 || n === 30 ? `${n} lost minutes. Professor Quibble will want to see those.` : `${n} lost minutes. 2 more tickets.`, n === 1 ? 8 : n === 10 || n >= 30 && n % 30 === 0 ? 5 : 2.5); S.event('count'); this.api.keep(); } });
       for (const o of this.things.values()) if (!o.can && !o.use && !o.used && Math.hypot(o.x - x, o.z - z) < 1.5) { o.used = true; o.o.removeFromParent(); sfx('take'); S.event('get', o); this.stale = true; this.api.keep(); }
       if ((this.polled = (this.polled || 0) + dt) > 0.25) { this.polled = 0; if (S.event('at', { x, z, t: this.t })) this.stale = true; }
       // Echo locks: two plates, two different people.
