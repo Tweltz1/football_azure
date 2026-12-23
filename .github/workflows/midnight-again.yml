@@ -1,0 +1,22 @@
+name: Midnight Again
+
+# Read-only check: can the Cloudflare token run Workers for the online game?
+on:
+  push:
+    branches: ['claude/project-thread-gsqdei']
+    paths: ['.github/workflows/midnight-again.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - run: |
+          API=https://api.cloudflare.com/client/v4
+          cf() { curl --silent -H "Authorization: Bearer $CF_TOKEN" "$@"; }
+          z=$(cf "$API/zones?name=weltzcraft.com"); ZONE=$(echo "$z" | jq -r '.result[0].id'); ACCOUNT=$(echo "$z" | jq -r '.result[0].account.id')
+          echo "::add-mask::$ACCOUNT"; echo "::add-mask::$ZONE"
+          for p in "accounts/$ACCOUNT/workers/scripts" "zones/$ZONE/workers/routes" "accounts/$ACCOUNT/workers/durable_objects/namespaces" "accounts/$ACCOUNT/workers/subdomain"; do
+            cf "$API/$p" | jq -c '{success, errors: [.errors[]?.message], n: (.result | length)}'
+          done
