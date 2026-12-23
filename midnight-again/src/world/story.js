@@ -64,7 +64,7 @@ export const QUESTS = [
     { do: 'talk', say: ['My speech! Let me see. "Ladies and gentlemen, I am very frightened, and I\'m going to do it anyway." I\'d forgotten I wrote that.', 'But how do I actually do it? Ask Silent Sol, the clown. He\'s the bravest person I know. He never talks, but he\'ll show you.'], goal: 'Take the pages back to Cosmo', take: 'script' },
     { do: 'talk', who: 'sol', say: ['(Sol the clown doesn\'t speak. He starts to dance. He\'s terrible at it, and he doesn\'t care at all.)', '(He points at you, and then at the circus ring. He wants you to dance there, where Cosmo can see.)'], goal: 'Ask Silent Sol, the clown, how to be brave' },
     { do: 'dance', at: 'ringside', r: 9, goal: 'Dance in the circus ring, so Cosmo can see', text: 'You dance badly, in front of everybody. Cosmo starts to laugh. Now show him the tightrope.' },
-    { do: 'game', id: 'rope', score: 20, goal: 'Walk 20 metres on the tightrope' },
+    { do: 'game', id: 'rope', score: 20, goal: 'Walk 20 meters on the tightrope' },
     { do: 'ride', n: 8, goal: 'Do the last act: escape the Centre Ring' },
     { do: 'talk', say: ['You did all that in front of everybody. You wobbled, and it was fine!', 'Right. My turn. LADIES AND GENTLEMEN! I AM VERY FRIGHTENED, AND HERE IS THE SHOW!', 'They\'re clapping! They\'ve been waiting such a long time. How many nights have I been too scared to start?', 'I found this in my hat. It\'s a clock chime, so you have it. And take a lion mask. It glows, so you can light dark lamps with it.'], goal: 'Tell Cosmo it\'s his turn' }],
     end: { chime: 5, mask: 'lion', tickets: 80, hat: 'tophat', wakes: ['cosmo', 'sol'] } },
