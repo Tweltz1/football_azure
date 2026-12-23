@@ -1,5 +1,6 @@
 # Checks that an app's newest build can be installed from TestFlight, and gives a brand new app its
-# internal tester group. Run it by hand for any app; a push to the thread branch checks Burple Run.
+# internal tester group. It also reserves the bundle ID, so the app record can be created with it. Run it by
+# hand for any app; a push to the thread branch checks both Burple games.
 name: TestFlight ready
 
 on:
@@ -8,6 +9,9 @@ on:
       bundle:
         description: 'Bundle ID'
         default: com.weltzcraft.burplerun
+      name:
+        description: 'App name, used only when the bundle ID is new'
+        default: Burple Run
   push:
     branches: [claude/project-thread-u23eho]
     paths: ['scripts/ios/testflight-ready.js', '.github/workflows/testflight-ready.yml']
@@ -18,13 +22,17 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: ${{ fromJSON(inputs.bundle && format('[{{"bundle":{0},"name":{1}}}]', toJSON(inputs.bundle), toJSON(inputs.name)) || '[{"bundle":"com.weltzcraft.burplerun","name":"Burple Run"},{"bundle":"com.weltzcraft.burplesplat","name":"Burple Splat"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node scripts/ios/testflight-ready.js
+      - run: node scripts/ios/register-bundle-id.js && node scripts/ios/testflight-ready.js
         env:
-          BUNDLE: ${{ inputs.bundle || 'com.weltzcraft.burplerun' }}
+          BUNDLE: ${{ matrix.app.bundle }}
+          NAME: ${{ matrix.app.name }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}

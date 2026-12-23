@@ -28,7 +28,7 @@ async function api(path, method = 'GET', data) {
 (async () => {
   const id = process.env.BUNDLE;
   const app = (await api(`apps?filter[bundleId]=${id}`)).data.find((a) => a.attributes.bundleId === id);
-  if (!app) throw new Error(`No App Store Connect record for ${id}`);
+  if (!app) { console.log('record: missing (a person has to create it on appstoreconnect.apple.com)'); return; }
   console.log(`name: ${app.attributes.name}`);
 
   const builds = (await api(`builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5`)).data;
