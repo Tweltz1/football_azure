@@ -58,6 +58,7 @@ jobs:
         run: |
           if [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ] || [ -z "$KEY_P8" ]; then echo "No App Store Connect key here: skipping"; exit 0; fi
           NAME="Midnight Again" node scripts/ios/register-bundle-id.js
+          node scripts/ios/enable-apple-signin.js || [ "$UPLOAD" != "true" ]
           if [ "$UPLOAD" = "true" ]; then REQUIRE=1 node scripts/ios/app-record-exists.js; else node scripts/ios/app-record-exists.js; fi
 
       - name: Build the game
@@ -116,8 +117,8 @@ jobs:
           xcrun simctl launch --stdout="$RUNNER_TEMP/page.txt" --stderr="$RUNNER_TEMP/page-err.txt" "$DEV" "$BUNDLE"
           sleep 25
           xcrun simctl io "$DEV" screenshot "shots/$TAG-title.png"
-          sleep 35
-          xcrun simctl io "$DEV" screenshot "shots/$TAG-after-1-min.png"
+          sleep 120   # the Intel Macs are slow
+          xcrun simctl io "$DEV" screenshot "shots/$TAG-after-2-min.png"
           xcrun simctl spawn "$DEV" log show --start "$START" --style compact --predicate 'process == "App"' 2>/dev/null | tail -400 > "shots/$TAG-app-log.txt" || true
           cat "$RUNNER_TEMP/page.txt" "$RUNNER_TEMP/page-err.txt" | grep -v '^$' | cut -c1-600 | tail -60 | tee "shots/$TAG-page-log.txt" || true
           system_profiler SPDisplaysDataType | head -20 || true
@@ -162,7 +163,8 @@ jobs:
 
           APP_PATH="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
           find "$APP_PATH/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \; 2>/dev/null || true
-          codesign --force --sign - "$APP_PATH"
+          # The entitlement for Sign in with Apple goes in here; the export re-signs for the App Store and keeps it.
+          codesign --force --sign - --entitlements ../../App.entitlements "$APP_PATH"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>

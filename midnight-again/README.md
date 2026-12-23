@@ -12,6 +12,7 @@ Server: `/api/midnight/*` in `weltzcraft-site/_worker.js`, table in `server/midn
 
 - `npm test` proves every ride can be finished with the echoes it allows (`node tools/solve.mjs --write` also rewrites the Fairkeeper's echoes in `src/seeds.json`; do that after changing a map, and update `MA_RIDES` in the worker).
 - `node tools/bot.cjs <url>` plays all eight rides in the real page. `node tools/duo.cjs <url> [local]` plays two friends in a room.
+- `POSTGREST=/path/to/postgrest node tools/account.cjs [folder]` checks the optional Apple login, saved progress and friends (src/account.js, `midnightAccount` in the site worker) with a real database and a pretend Apple. The sign-in sheet itself is `ios-app/apple-login`.
 - `npm run build:site` puts the game in `weltzcraft-site/midnight`.
 
 Motion clips: Quaternius Universal Animation Library 1 and 2 (CC0), cut down by `tools/person.mjs`.
