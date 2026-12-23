@@ -1,0 +1,61 @@
+// Gets a new app ready to install from TestFlight: reports its name, builds and tester groups, and if it
+// has no internal group yet, makes one that receives every build and adds the account holder to it.
+// Never prints names or emails (this repo's logs are public). Env: BUNDLE, KEY_ID, ISSUER_ID, KEY_P8.
+const crypto = require('crypto');
+
+function token() {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64({ alg: 'ES256', kid: process.env.KEY_ID, typ: 'JWT' });
+  const body = b64({ iss: process.env.ISSUER_ID, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' });
+  const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key: process.env.KEY_P8, dsaEncoding: 'ieee-p1363' });
+  return `${head}.${body}.${sig.toString('base64url')}`;
+}
+async function api(path, method = 'GET', data) {
+  const res = await fetch(`https://api.appstoreconnect.apple.com/v1/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+    body: data && JSON.stringify({ data }),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const why = (() => { try { return JSON.parse(text).errors.map((e) => e.code).join(', '); } catch { return 'no details'; } })();
+    throw new Error(`${method} ${path.split('?')[0]}: ${res.status} ${why}`);
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+(async () => {
+  const id = process.env.BUNDLE;
+  const app = (await api(`apps?filter[bundleId]=${id}`)).data.find((a) => a.attributes.bundleId === id);
+  if (!app) throw new Error(`No App Store Connect record for ${id}`);
+  console.log(`name: ${app.attributes.name}`);
+
+  const builds = (await api(`builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5`)).data;
+  for (const b of builds) console.log(`build ${b.attributes.version}: ${b.attributes.processingState}`);
+  if (!builds.length) console.log('build: none yet');
+
+  let group = (await api(`betaGroups?filter[app]=${app.id}&limit=50`)).data.find((g) => g.attributes.isInternalGroup);
+  if (!group) {
+    group = (await api('betaGroups', 'POST', {
+      type: 'betaGroups',
+      attributes: { name: 'Team', isInternalGroup: true, hasAccessToAllBuilds: true },
+      relationships: { app: { data: { type: 'apps', id: app.id } } },
+    })).data;
+    console.log('internal group: made');
+  }
+  console.log(`internal group: all builds ${group.attributes.hasAccessToAllBuilds}`);
+
+  const testers = (await api(`betaGroups/${group.id}/betaTesters?limit=50`)).data;
+  if (!testers.length) {
+    const owner = (await api('users?filter[roles]=ACCOUNT_HOLDER&limit=1')).data[0];
+    if (!owner) throw new Error('No account holder found');
+    const { username, firstName, lastName } = owner.attributes;
+    await api('betaTesters', 'POST', {
+      type: 'betaTesters',
+      attributes: { email: username, firstName, lastName },
+      relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } },
+    });
+    console.log('testers: added the account holder');
+  } else console.log(`testers: ${testers.length}`);
+})().catch((e) => { console.log(`::error::${e.message}`); process.exit(1); });

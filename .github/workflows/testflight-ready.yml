@@ -1,0 +1,30 @@
+# Checks that an app's newest build can be installed from TestFlight, and gives a brand new app its
+# internal tester group. Run it by hand for any app; a push to the thread branch checks Burple Run.
+name: TestFlight ready
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle:
+        description: 'Bundle ID'
+        default: com.weltzcraft.burplerun
+  push:
+    branches: [claude/project-thread-u23eho]
+    paths: ['scripts/ios/testflight-ready.js', '.github/workflows/testflight-ready.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/ios/testflight-ready.js
+        env:
+          BUNDLE: ${{ inputs.bundle || 'com.weltzcraft.burplerun' }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
