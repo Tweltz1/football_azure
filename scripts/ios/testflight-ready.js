@@ -26,8 +26,27 @@ async function api(path, method = 'GET', data) {
   return text ? JSON.parse(text) : {};
 }
 
+// What each app's TestFlight looks like next to the others. Read only. People are shown as a short code, so the
+// same person has the same code in every app and nobody's email is printed.
+const who = (e) => crypto.createHash('sha256').update(`${process.env.ISSUER_ID}:${(e || '').toLowerCase()}`).digest('hex').slice(0, 6);
+async function compare() {
+  for (const u of (await api('users?limit=50')).data) console.log(`user ${who(u.attributes.username)}: ${u.attributes.roles.join(',')}`);
+  for (const app of (await api('apps?limit=50')).data) {
+    console.log(`\n== ${app.attributes.name} (${app.attributes.bundleId})`);
+    for (const b of (await api(`builds?filter[app]=${app.id}&sort=-uploadedDate&limit=2`)).data) {
+      const d = (await api(`builds/${b.id}/buildBetaDetail`)).data.attributes;
+      console.log(`build ${b.attributes.version}: ${b.attributes.processingState} expired=${b.attributes.expired} encryption=${b.attributes.usesNonExemptEncryption} minOS=${b.attributes.minOsVersion} internal=${d.internalBuildState} external=${d.externalBuildState}`);
+    }
+    for (const g of (await api(`betaGroups?filter[app]=${app.id}&limit=50`)).data) {
+      const t = (await api(`betaGroups/${g.id}/betaTesters?limit=50`)).data;
+      console.log(`group internal=${g.attributes.isInternalGroup} allBuilds=${g.attributes.hasAccessToAllBuilds}: ${t.map((x) => `${who(x.attributes.email)} ${x.attributes.inviteType} ${x.attributes.state}`).join(' | ') || 'nobody'}`);
+    }
+  }
+}
+
 (async () => {
   const id = process.env.BUNDLE;
+  if (id === 'compare') return compare();
   const app = (await api(`apps?filter[bundleId]=${id}`)).data.find((a) => a.attributes.bundleId === id);
   if (!app) { console.log('record: missing (a person has to create it on appstoreconnect.apple.com)'); return; }
   console.log(`name: ${app.attributes.name}`);
