@@ -11,10 +11,15 @@ import { CAN, canOf, maskNo, FROM } from './masks.js';
 // The cards you open while walking about: menu, map, stories, masks and clothes, prizes, and the ending.
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
+// What the game is about, in four lines: shown once at the gate, and from the menu whenever you like.
+export function howTo(R, start) {
+  const rows = [['The fair is stuck', 'It\'s the last night, over and over. At midnight everybody forgets, except you.'], ['Find the twelve chimes', 'The big clock has lost them. People here have one each and don\'t know it. Help them and they\'ll give it to you.'], ['Follow the lights', 'The words under the clock say what\'s next, and the glowing lights on the ground take you there.'], ['Try new masks', 'Each one can do something. A mouse fits through small gaps, a bear lifts heavy things.']];
+  const go = () => { R.w.intro = true; R.api.keep(); closeCard(); }; card(start ? h('h2', {}, 'How to play') : cardTop('How to play', () => menu(R)), h('dl', { class: 'how' }, rows.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), start ? h('div', { class: 'go' }, btn('Start', 'ticket', go)) : null);
+}
 export function menu(R) {
   const w = R.w, S = R.story, sound = btn(soundOn() ? 'Sound is on' : 'Sound is off', 'link', () => { setSound(!soundOn()); sound.textContent = soundOn() ? 'Sound is on' : 'Sound is off'; });
   const count = [['Chimes', w.chimes.length, 12], ['Stories', QUESTS.filter((q) => S.done(q.id)).length, QUESTS.length], ['Rides escaped', (w.rides || []).length, LEVELS.length], ['Lost minutes', w.minutes.length, 60], ['Masks', w.masks.length, MASKS.length], ['Notebook pages', w.secrets.length, NOTES.length], ['Echo chests', w.twins.length, 12], ['Races run', Object.keys(w.races).length, RACES.length]];
-  card(cardTop('The fair', closeCard), h('p', { class: 'soft' }, `${w.tickets} tickets`), h('dl', { class: 'tally' }, count.flatMap(([a, b, c]) => [h('dt', {}, a), h('dd', {}, `${b} of ${c}`)])), h('div', { class: 'go' }, btn('Stories', 'ticket', () => stories(R)), btn('Masks and clothes', 'ticket dark', () => masks(R)), w.secrets.length ? btn('The notebook', 'ticket dark', () => notebook(R)) : null, btn('Friends', 'ticket dark', () => R.api.friends()), h('div', { class: 'pair' }, sound, btn('Leave the fair', 'link', () => { closeCard(); R.api.home(); }))));
+  card(cardTop('The fair', closeCard), h('p', { class: 'soft' }, `${w.tickets} tickets`), h('dl', { class: 'tally' }, count.flatMap(([a, b, c]) => [h('dt', {}, a), h('dd', {}, `${b} of ${c}`)])), h('div', { class: 'go' }, btn('Stories', 'ticket', () => stories(R)), btn('Masks and clothes', 'ticket dark', () => masks(R)), w.secrets.length ? btn('The notebook', 'ticket dark', () => notebook(R)) : null, btn('Friends', 'ticket dark', () => R.api.friends()), btn('How to play', 'ticket dark', () => howTo(R)), h('div', { class: 'pair' }, sound, btn('Leave the fair', 'link', () => { closeCard(); R.api.home(); }))));
 }
 function notebook(R) { card(cardTop('The notebook', () => menu(R)), h('ol', { class: 'pages' }, NOTES.slice(0, R.w.secrets.length).map((n) => h('li', {}, n)))); }
 
