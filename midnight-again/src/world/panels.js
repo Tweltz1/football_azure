@@ -13,7 +13,7 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 // What the game is about, in four lines: shown once at the gate, and from the menu whenever you like.
 export function howTo(R, start) {
-  const rows = [['The fair is stuck', 'It\'s the last night, over and over. At midnight everybody forgets, except you.'], ['Find the twelve chimes', 'The big clock has lost them. People here have one each and don\'t know it. Help them and they\'ll give it to you.'], ['Follow the lights', 'The words under the clock say what\'s next, and the glowing lights on the ground take you there.'], ['Try new masks', 'Each one can do something. A mouse fits through small gaps, a bear lifts heavy things.']];
+  const rows = [['The fair is stuck', 'At midnight the night starts over and everybody forgets, except you. You keep everything, so there\'s no rush.'], ['Find the twelve chimes', 'The big clock has lost them. People here have one each and don\'t know it. Help them and they\'ll give it to you.'], ['Follow the lights', 'The words under the clock say what\'s next, and the glowing lights on the ground take you there.'], ['Try new masks', 'Each one can do something. A mouse fits through small gaps, a bear lifts heavy things.']];
   const go = () => { R.w.intro = true; R.api.keep(); closeCard(); }; card(start ? h('h2', {}, 'How to play') : cardTop('How to play', () => menu(R)), h('dl', { class: 'how' }, rows.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), start ? h('div', { class: 'go' }, btn('Start', 'ticket', go)) : null);
 }
 export function menu(R) {
