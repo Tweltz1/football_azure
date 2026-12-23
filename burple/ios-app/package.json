@@ -1,8 +1,8 @@
 {
-  "name": "burple-run-ios",
+  "name": "burple-ios",
   "version": "1.0.0",
   "private": true,
-  "description": "Burple Run iPhone app: the game (burple/run) in a Capacitor shell.",
+  "description": "Capacitor shell for the Burple Run and Burple Splat iPhone apps.",
   "dependencies": {
     "@capacitor/core": "8.5.3",
     "@capacitor/ios": "8.5.3",
