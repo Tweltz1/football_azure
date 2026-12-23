@@ -9,6 +9,7 @@ import { Ride } from './ride.js';
 import { loadPeople, Person, MASKS, wear } from './people.js';
 import { WORDS, nameOf } from './names.js';
 import { stranger, leaveEcho, usedEcho, news, Room, newCode, cleanCode, MAX_FRIENDS } from './net.js';
+import { Account, canSignIn } from './account.js';
 import { wake, sfx, soundOn, setSound } from './audio.js';
 import { UI, ui, h, icon, IC, btn, card, cardTop, closeCard, say } from './ui.js';
 import { Roam } from './world/roam.js';
@@ -21,16 +22,55 @@ const AMBER = new THREE.Color(1, 0.62, 0.24), VIOLET = new THREE.Color(0.62, 0.4
 const save = { done: 0, mask: 0, word: Math.floor(Math.random() * WORDS.length), ...JSON.parse(localStorage.getItem('ma-save') || '{}') };
 // The open fair's save. Anybody who played before it opened keeps the rides they've escaped.
 save.w = { ...fresh(MASKS[save.mask]?.id || 'fox'), ...(save.w || { rides: LEVELS.map((_, i) => i).filter((i) => i < save.done) }) };
-const keep = () => { try { localStorage.setItem('ma-save', JSON.stringify(save)); } catch (e) { console.warn('save', e?.message); } }; keep();
+const keep = () => { try { localStorage.setItem('ma-save', JSON.stringify(save)); } catch (e) { console.warn('save', e?.message); } acct?.touch(); }; let acct; keep();
 
 const G = { mode: 'load', echoes: [], peers: new Map(), night: 0, input: { x: 0, z: 0 }, vel: { x: 0, z: 0 }, room: null, t: 0, k: 0 };
 if (TEST) window.__ma = G;
+
+// ---- The optional Apple login: progress on another phone, and friends (account.js talks to the server) ----
+const tally = (s) => { const c = s.w?.chimes?.length || 0, r = s.w?.rides?.length || 0; return `${c} of 12 chimes, ${r} ${r === 1 ? 'ride' : 'rides'} escaped`; };
+acct = new Account(save, {
+  people: () => { const id = acct.me?.code; if (G.room && G.room.me.id !== id) G.room.set({ id }); G.redraw?.(); },
+  take: (s) => { acct.busy = () => true; localStorage.setItem('ma-save', JSON.stringify(s)); location.replace(location.pathname + location.search); },
+  other: (s) => new Promise((ok) => { const pick = (v) => () => { closeCard(); ok(v); }; card(h('h2', {}, 'Which night is yours?'), h('p', {}, 'Your account has different progress from this phone. Pick the one to keep. The other one will be gone.'), h('div', { class: 'list' }, btn([h('b', {}, 'From your account'), h('span', {}, tally(s))], 'story', pick(true)), btn([h('b', {}, 'From this phone'), h('span', {}, tally(save))], 'story', pick(false)))); }),
+  asked: (f) => { if (!G.room) say(`${nameOf(f.word, f.mask)} wants you at the fair. Open Friends to join.`, 7); },
+  wants: (f) => { if (!UI.card) say(`${nameOf(f.word, f.mask)} wants to be friends. Open Friends to answer.`, 7); },
+});
+// Never swap somebody's progress while they're playing. It waits for the title screen.
+acct.busy = () => G.mode !== 'title' && G.mode !== 'load';
+const befriend = async (code) => { await acct.befriend(code); G.room?.send('fr'); };
+const appleButton = (done) => { const e = h('p', { class: 'err' }), b = btn([h('i', {}, '\uF8FF'), 'Sign in with Apple'], 'apple', async () => { b.disabled = true; e.textContent = ''; const r = await acct.signIn(); b.disabled = false; if (r === 'in') done(); else if (r === 'failed') e.textContent = 'That didn\'t work. Check your connection and try again.'; }); return [b, e]; };
+function account() {
+  if (!acct.in) return card(cardTop('Your account', closeCard), h('p', {}, 'You don\'t need one to play. Signing in keeps your progress for a new phone and remembers your friends.'), h('p', { class: 'soft' }, 'We never see your name or email. Apple only lets people 13 and over sign in.'), h('div', { class: 'go' }, ...appleButton(account)));
+  const out = btn('Sign out', 'link', async () => { out.disabled = true; await acct.signOut(); account(); });
+  card(cardTop('Your account', closeCard), h('p', {}, `You're signed in as ${nameOf(save.word, save.mask)}. Your progress is saved as you play.`), h('div', { class: 'go' }, btn('Friends', 'ticket', () => friends()), out, btn('Delete my account', 'link', eraseCard)));
+}
+function eraseCard() {
+  const err = h('p', { class: 'err' }), go = btn('Delete it', 'ticket red', async () => { go.disabled = true; if (await acct.erase()) card(cardTop('Your account is gone', closeCard), h('p', {}, 'Your saved progress, friends and echoes are deleted. The game on this phone still has your progress.'), h('p', { class: 'soft' }, 'To take the game off your Apple account too, open iPhone Settings, tap your name, then Sign in with Apple.'), h('div', { class: 'go' }, btn('Done', 'ticket', closeCard))); else { go.disabled = false; err.textContent = 'That didn\'t work. Check your connection and try again.'; } });
+  card(cardTop('Delete your account?', account), h('p', {}, 'This deletes your saved progress, your friends list and the echoes you left. It can\'t be undone.'), err, h('div', { class: 'go' }, go, btn('Keep it', 'link', account)));
+}
+// Friends, and people who have asked. Everybody here has been in a room with you.
+function friendList() {
+  if (!canSignIn()) return null; const box = h('div', { class: 'pals' });
+  const draw = () => {
+    if (!acct.in) { box.replaceChildren(h('h3', {}, 'Remember your friends'), h('p', { class: 'soft' }, 'Sign in and you can add people you play with, then ask them back without a code.'), h('div', { class: 'go' }, ...appleButton(friends))); return; }
+    const row = (f, ...more) => h('li', {}, h('span', {}, nameOf(f.word, f.mask)), ...more);
+    const rows = [...acct.asks.map((f) => row(f, btn('Add', 'small', () => befriend(f.code)), btn('No', 'small dim', () => acct.unfriend(f.code)))), ...acct.friends.map((f) => row(f, f.room && f.room !== G.room?.code ? btn('Join', 'small', () => joinRoom(f.room)) : G.room && !G.room.people.some((p) => p.id === f.code) ? inviteButton(f) : null, btn('Remove', 'small dim', () => unfriendCard(f))))];
+    box.replaceChildren(h('h3', {}, 'Your friends'), rows.length ? h('ul', { class: 'who' }, rows) : h('p', { class: 'soft' }, 'Nobody yet. Play in a room with somebody, then tap Add next to their name.'), !G.room && acct.friends.length ? h('p', { class: 'soft' }, 'Start a room to ask them in.') : '');
+  };
+  G.redraw = () => { if (box.isConnected) draw(); }; draw(); acct.sync(); return box;
+}
+const inviteButton = (f) => { const b = btn('Ask in', 'small', async () => { b.disabled = true; b.textContent = (await acct.invite(f.code, G.room?.code)) ? 'Asked' : 'Try again'; b.disabled = b.textContent === 'Asked'; }); return b; };
+function unfriendCard(f) { card(cardTop(`Remove ${nameOf(f.word, f.mask)}?`, friends), h('p', {}, 'You\'ll both come off each other\'s lists.'), h('div', { class: 'go' }, btn('Remove', 'ticket red', async () => { await acct.unfriend(f.code); friends(); }), btn('Keep', 'link', friends))); }
+// Next to somebody in your room, when you're both signed in.
+function addButton(p) { if (!acct.in || !p.id || p.key === G.room.key || acct.friends.some((f) => f.code === p.id)) return null; if (acct.asked.includes(p.id)) return h('span', { class: 'soft' }, 'Asked'); return btn('Add', 'small', () => befriend(p.id)); }
+
 
 // ---- Starting up ----
 const loading = h('div', { class: 'load' }, h('h2', {}, 'Midnight Again'), h('p', {}, 'Lighting the lamps')); ui.append(loading);
 let stage;
 async function start() {
-  try { await Promise.all([loadPeople(new URL('models/person.glb', document.baseURI).href), document.fonts.load('40px Limelight')]); stage = new Stage(document.getElementById('view')); } catch (e) { console.error(e); loading.lastChild.textContent = 'This phone or browser can\'t draw the fair. Try a newer browser.'; return; }
+  try { await Promise.all([loadPeople(new URL('models/person.glb', document.baseURI).href), document.fonts.load('40px Limelight')]); stage = new Stage(document.getElementById('view')); } catch (e) { console.error(e); loading.lastChild.textContent = IN_APP ? 'The fair couldn\'t open. Close the game and try again.' : 'This phone or browser can\'t draw the fair. Try a newer browser.'; loading.append(h('small', {}, String(e?.message || e).slice(0, 160))); return; }
   const join = cleanCode(Q.get('room') || location.hash.replace('#', ''));
   title(); requestAnimationFrame(frame); setTimeout(() => { loading.style.opacity = 0; setTimeout(() => loading.remove(), 600); }, 250);
   if (join.length === 8) joinRoom(join);
@@ -53,7 +93,7 @@ const addPerson = (mask, echo) => { const p = new Person(mask, { echo }); stage.
 function title() {
   leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
   G.news = h('p', {}, save.w.flags.includes('dawn') ? 'It\'s a brand new night at the fair.' : save.w.met.length ? `${save.w.chimes.length} of 12 chimes are home. The fair is waiting.` : 'A fair stuck on its last night. You\'re the only one who remembers.');
-  G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), IN_APP ? null : btn('iPhone app', 'link', tellMe), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
+  acct.sync(); G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), canSignIn() ? btn('Account', 'link', account) : null, IN_APP ? null : btn('iPhone app', 'link', tellMe), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
   ui.append(G.screen);
 }
 // "Tell me when it's out": one email when the iPhone app is on the App Store (website only, never inside the app).
@@ -170,15 +210,15 @@ const outOfHere = () => (G.mode === 'roam' ? closeCard() : title());
 function friends() {
   if (G.room) return lobby();
   const err = h('p', { class: 'err' }), inp = h('input', { maxlength: 8, placeholder: 'Code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Room code', oninput: () => { inp.value = cleanCode(inp.value); if (inp.value.length === 8) joinRoom(inp.value); }, onkeydown: (e) => e.stopPropagation() });
-  card(cardTop('Bring a friend', closeCard), h('p', {}, `Up to ${MAX_FRIENDS} of you, each on your own phone. Walk the fair together, go into the rides together, and use each other's echoes.`), h('div', { class: 'go' }, btn('Start a room', 'ticket', () => joinRoom(newCode(), true))), h('p', {}, 'Or type a friend\'s code'), inp, err); inp.blur();
+  card(cardTop('Bring a friend', closeCard), h('p', {}, `Up to ${MAX_FRIENDS} of you, each on your own phone. Walk the fair together, go into the rides together, and use each other's echoes.`), h('div', { class: 'go' }, btn('Start a room', 'ticket', () => joinRoom(newCode(), true))), h('p', {}, 'Or type a friend\'s code'), inp, err, friendList()); inp.blur();
 }
 let lobby = () => {};
 async function joinRoom(code, mine = false) {
   leaveRoom(); const err = h('p', { class: 'err' }), who = h('ul', { class: 'who' }), go = h('div', { class: 'go' }), base = location.protocol.startsWith('http') && location.hostname !== 'localhost' ? location.origin + location.pathname : 'https://weltzcraft.com/midnight/', link = `${TEST ? location.origin + location.pathname : base}#${code}`;
   const share = btn('Send the link', 'ticket red', async () => { try { if (navigator.share) await navigator.share({ title: 'Midnight Again', text: 'Meet me at the fair before midnight.', url: link }); else { await navigator.clipboard.writeText(link); share.textContent = 'Link copied'; } } catch { /* closed the share sheet */ } });
-  const drawLobby = () => { if (!G.lobby || !G.room) return; who.replaceChildren(...G.room.people.map((p, i) => h('li', { style: `--c:${PEERS[i % 4]}` }, nameOf(p.word, p.mask) + (p.key === G.room.key ? ', that\'s you' : '')))); const n = G.room.people.length; go.replaceChildren(...[n < MAX_FRIENDS && share, btn(G.mode === 'roam' ? 'Back to the fair' : 'Go into the fair', 'ticket', () => { G.lobby = false; if (G.mode === 'roam') { closeCard(); G.roam.hud(); G.roam.stale = true; } else enterFair(); }), n > 1 ? h('p', { class: 'soft' }, 'When one of you goes into a ride, everybody goes.') : h('p', { class: 'soft' }, 'Your friend can join whenever they like. You\'ll see them walk in.'), btn('Close the room', 'link', () => { const r = G.mode === 'roam'; for (const p of G.peers.values()) dropPeer(p); G.peers.clear(); leaveRoom(); if (r) { closeCard(); G.roam.hud(); G.roam.stale = true; } else title(); })].filter(Boolean)); };
-  lobby = () => { G.lobby = true; card(cardTop('Your room', () => { G.lobby = false; if (G.mode === 'roam') closeCard(); else title(); }), h('span', { class: 'code' }, code), who, err, go); drawLobby(); }; lobby(); who.replaceChildren(h('li', { style: '--c:#6a58a0' }, 'Opening the gate'));
-  const room = (G.room = new Room(code, { word: save.word, mask: save.mask, coat: save.w.coat, hat: save.w.hat }, {
+  const drawLobby = () => { if (!G.lobby || !G.room) return; who.replaceChildren(...G.room.people.map((p, i) => h('li', { style: `--c:${PEERS[i % 4]}` }, h('span', {}, nameOf(p.word, p.mask) + (p.key === G.room.key ? ', that\'s you' : '')), addButton(p)))); const n = G.room.people.length; go.replaceChildren(...[n < MAX_FRIENDS && share, btn(G.mode === 'roam' ? 'Back to the fair' : 'Go into the fair', 'ticket', () => { G.lobby = false; if (G.mode === 'roam') { closeCard(); G.roam.hud(); G.roam.stale = true; } else enterFair(); }), n > 1 ? h('p', { class: 'soft' }, 'When one of you goes into a ride, everybody goes.') : h('p', { class: 'soft' }, 'Your friend can join whenever they like. You\'ll see them walk in.'), btn('Close the room', 'link', () => { const r = G.mode === 'roam'; for (const p of G.peers.values()) dropPeer(p); G.peers.clear(); leaveRoom(); if (r) { closeCard(); G.roam.hud(); G.roam.stale = true; } else title(); })].filter(Boolean)); };
+  lobby = () => { G.lobby = true; card(cardTop('Your room', () => { G.lobby = false; if (G.mode === 'roam') closeCard(); else title(); }), h('span', { class: 'code' }, code), who, err, go, acct.in ? friendList() : null); const pals = G.redraw; G.redraw = () => { if (acct.in) pals?.(); drawLobby(); }; drawLobby(); }; lobby(); who.replaceChildren(h('li', { style: '--c:#6a58a0' }, 'Opening the gate'));
+  const room = (G.room = new Room(code, { word: save.word, mask: save.mask, coat: save.w.coat, hat: save.w.hat, id: acct.me?.code }, {
     people: (list) => { if (G.room !== room) return; if (room.full) { leaveRoom(); card(h('h2', {}, 'That room is full'), h('p', {}, `Rooms hold ${MAX_FRIENDS} people.`), h('div', { class: 'go' }, btn('Back', 'ticket', outOfHere))); return; } drawLobby(); const keys = new Set(list.map((p) => p.key)); for (const [k, p] of G.peers) if (!keys.has(k)) { dropPeer(p); G.peers.delete(k); say('Somebody went home.', 3); } for (const p of list) { const o = G.peers.get(p.key); if (o && G.mode === 'roam' && o.wears !== `${p.mask}/${p.coat}/${p.hat}`) { dropPeer(o); G.peers.delete(p.key); } else if (!o && p.key !== room.key && G.mode === 'roam') say(`${nameOf(p.word, p.mask)} is at the fair.`, 4); } allReady(); },
     r: (d) => { if (G.mode !== 'roam') return; const p = peer(d.k); if (p) G.roam.heard(d, p); },
     ask: (d) => { if (G.room.host && G.mode === 'roam' && LEVELS[d.l]) hostStart(d.l); },
@@ -188,6 +228,7 @@ async function joinRoom(code, mine = false) {
     p: (d) => { if (d.n !== G.night || !G.sim || !Array.isArray(d.a) || d.a.length > 20 || !d.a.every(Number.isInteger) || !(d.i >= 0 && d.i < 400)) return; const p = peer(d.k); if (!p) return; const T = p.track; while (T.length / 2 < d.i) T.push(...(T.length ? T.slice(-2) : d.a.slice(0, 2))); T.length = Math.min(T.length, d.i * 2); T.push(...d.a); p.seen = G.sim.t; },
     trk: (d) => { const w = G.room.people.find((p) => p.key === d.k); if (!w || !G.sim || !Array.isArray(d.a) || d.a.length > 800 || d.a.length < 20 || !d.a.every(Number.isInteger)) return; addEcho({ id: `${d.k}#${d.n | 0}`, mine: false, owner: d.k, mask: G.lv.masks?.includes(d.m) ? d.m : w.mask, track: d.a }); },
     rw: (d) => { if (G.mode !== 'play') return; G.ready.add(d.k); const w = G.room.people.find((p) => p.key === d.k); if (!G.ready.has(G.room.key)) { say(`${nameOf(w.word, w.mask)} is ready to wind back.`, 3); G.windB?.classList.add('ask'); } allReady(); },
+    fr: () => acct.nudge(),
     end: () => endNight(),
     f: (d) => { const f = G.sim?.flame; if (G.mode === 'play' && f && f.by !== d.k) { f.last = f.by; f.by = d.k; f.since = 0; f.left = G.lv.life; } },
     em: (d) => { if (!G.sim && G.mode !== 'roam') return; peer(d.k)?.person.play('wave'); sfx('hello'); },
@@ -295,5 +336,5 @@ function camera(dt) {
   }
   const a = Math.min(1, dt * r); stage.eye.lerp(eye, a); stage.look.lerp(look, a);
 }
-if (TEST) Object.assign(G, { step, begin, title, stage: () => stage, windBack, joinRoom, LEVELS, enterFair, save, UI, wearLent });
+if (TEST) Object.assign(G, { step, begin, title, acct, friends, account, stage: () => stage, windBack, joinRoom, LEVELS, enterFair, save, UI, wearLent });
 start();

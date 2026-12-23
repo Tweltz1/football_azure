@@ -2635,6 +2635,87 @@ async function midnightFor(request, env, url) {
   out.headers.append('Vary', 'Origin');
   return out;
 }
+// ---- Midnight Again: the optional Apple login (iPhone app only) ----
+// Apple's sheet is asked for no name and no email, so all we get is Apple's number for this player in this app, and
+// that is saved scrambled. Players see each other only as the made-up name and mask, and only if both said yes to
+// being friends, which needs the short code that phones swap inside a shared room.
+const MA_ACCOUNT = new Set(['login', 'sync', 'save', 'befriend', 'unfriend', 'invite', 'logout', 'erase']);
+const MA_BUNDLE = 'com.weltzcraft.midnightagain';
+const MA_CODE = /^[0-9a-f]{16}$/;
+const maHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const maBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const maSmall = (n, max) => Number.isInteger(n) && n >= 0 && n < max;
+const maSaveOk = (s) => s && typeof s === 'object' && !Array.isArray(s) && s.w && typeof s.w === 'object' && Array.isArray(s.w.chimes) && Array.isArray(s.w.masks);
+/** Apple's number for the player, or null unless Apple signed this token for this app, just now, with this nonce. */
+async function maApple(token, nonce) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3 || token.length > 4000 || !/^[0-9a-f]{32,64}$/.test(nonce || '')) return null;
+  let head, body;
+  try { [head, body] = parts.slice(0, 2).map((x) => JSON.parse(new TextDecoder().decode(maBytes(x)))); } catch (e) { return null; }
+  const now = Date.now() / 1000;
+  if (head.alg !== 'RS256' || body.iss !== 'https://appleid.apple.com' || body.aud !== MA_BUNDLE || !(body.exp > now) || !(body.iat > now - 900) || body.nonce !== await sha(nonce) || typeof body.sub !== 'string' || !body.sub) return null;
+  const r = await fetch('https://appleid.apple.com/auth/keys');
+  if (!r.ok) throw new Error('apple keys ' + r.status);
+  const jwk = ((await r.json()).keys || []).find((k) => k.kid === head.kid && k.kty === 'RSA');
+  if (!jwk) return null;
+  const alg = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e }, alg, false, ['verify']);
+  return await crypto.subtle.verify(alg, key, maBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1])) ? body.sub : null;
+}
+async function midnightAccount(env, what, b, rpc) {
+  const busy = () => json(502, { error: 'Try again in a minute.' });
+  const rows = async (path, init) => { const r = await sb(env, path, init); if (!r.ok) throw new Error(path.split('?')[0] + ' ' + r.status); return r.json(); };
+  const back = { Prefer: 'return=representation' };
+  if (what === 'login') {
+    const sub = await maApple(b.token, b.nonce);
+    if (!sub) return json(401, { error: 'Apple sign-in didn\'t go through. Try again.' });
+    const apple = await sha('ma-apple:' + sub);
+    const find = () => rows('midnight_players?select=id,code,save,rev&apple=eq.' + apple);
+    let p = (await find())[0];
+    if (!p) {
+      const made = await sb(env, 'midnight_players?select=id,code,save,rev', { method: 'POST', headers: back, body: JSON.stringify({ apple, code: maHex(8), word: maSmall(b.word, 40) ? b.word : 0, mask: maSmall(b.mask, 18) ? b.mask : 0 }) });
+      p = made.ok ? (await made.json())[0] : (await find())[0];   // two phones at once: the second finds the first's
+      if (!p) return busy();
+    }
+    const key = maHex(32);
+    const r = await sb(env, 'midnight_sessions', { method: 'POST', body: JSON.stringify({ hash: await sha('ma-key:' + key), player: p.id }) });
+    return r.ok ? json(200, { key, code: p.code, save: p.save, rev: p.rev }) : busy();
+  }
+  if (!/^[0-9a-f]{64}$/.test(b.key || '')) return json(401, { error: 'Signed out' });
+  const hash = await sha('ma-key:' + b.key);
+  const me = (await rows('midnight_sessions?select=player&hash=eq.' + hash))[0]?.player;
+  if (!me) return json(401, { error: 'Signed out' });
+  if (what === 'logout') return (await sb(env, 'midnight_sessions?hash=eq.' + hash, { method: 'DELETE' })).ok ? json(200, { ok: true }) : busy();
+  if (what === 'erase') {
+    // Everything goes: progress, friends, invites, every signed-in phone, and the echoes this phone left.
+    const tag = await maTag(b.tag);
+    if (tag && !(await sb(env, 'midnight_echoes?tag=eq.' + tag, { method: 'DELETE' })).ok) return busy();
+    return (await sb(env, 'midnight_players?id=eq.' + me, { method: 'DELETE' })).ok ? json(200, { ok: true }) : busy();
+  }
+  if (what === 'save') {
+    if (!maSaveOk(b.save) || !maSmall(b.rev, 1e9) || !maSmall(b.word, 40) || !maSmall(b.mask, 18)) return json(400, { error: 'Bad request' });
+    // Only saves over the copy this phone last saw, so an old phone can't wipe out newer progress.
+    const done = await rows('midnight_players?select=rev&id=eq.' + me + '&rev=eq.' + b.rev, { method: 'PATCH', headers: back, body: JSON.stringify({ save: b.save, word: b.word, mask: b.mask, rev: b.rev + 1, seen_at: new Date().toISOString() }) });
+    if (done.length) return json(200, { rev: done[0].rev });
+    const p = (await rows('midnight_players?select=save,rev&id=eq.' + me))[0];
+    return p ? json(409, { save: p.save, rev: p.rev }) : json(401, { error: 'Signed out' });
+  }
+  if (what === 'sync') {
+    const p = (await rows('midnight_players?select=code,rev&id=eq.' + me))[0];
+    if (!p) return json(401, { error: 'Signed out' });
+    const people = await rpc('midnight_people', { p_me: me });
+    if (!Array.isArray(people)) return busy();
+    const out = { code: p.code, rev: p.rev, friends: people.filter((x) => x.ok).map(({ code, word, mask, room }) => ({ code, word, mask, room })), asks: people.filter((x) => !x.ok && !x.mine).map(({ code, word, mask }) => ({ code, word, mask })), asked: people.filter((x) => !x.ok && x.mine).map((x) => x.code) };
+    if (p.rev !== b.rev) out.save = (await rows('midnight_players?select=save&id=eq.' + me))[0]?.save;
+    return json(200, out);
+  }
+  if (!MA_CODE.test(b.code || '')) return json(400, { error: 'Bad request' });
+  if (what === 'befriend') { const is = await rpc('midnight_befriend', { p_me: me, p_code: b.code }); return typeof is === 'string' ? json(200, { is }) : busy(); }
+  if (what === 'unfriend') return (await sb(env, 'rpc/midnight_unfriend', { method: 'POST', body: JSON.stringify({ p_me: me, p_code: b.code }) })).ok ? json(200, { ok: true }) : busy();
+  if (!/^[A-Z0-9]{8}$/.test(b.room || '')) return json(400, { error: 'Bad request' });
+  const sent = await rpc('midnight_invite', { p_me: me, p_code: b.code, p_room: b.room });
+  return typeof sent === 'boolean' ? json(200, { ok: sent }) : busy();
+}
 async function midnightApi(request, env, url) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json(503, { error: 'Not set up' });
   const what = url.pathname.slice('/api/midnight/'.length).replace(/\/$/, '');
@@ -2655,10 +2736,12 @@ async function midnightApi(request, env, url) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   const origin = request.headers.get('Origin');
   if (origin && origin !== MA_APP && new URL(origin).host !== url.host) return json(403, { error: 'Wrong site' });
-  if (Number(request.headers.get('Content-Length') || 0) > 8000) return json(413, { error: 'Too long' });
+  const text = await request.text();
+  if (text.length > (MA_ACCOUNT.has(what) ? 60000 : 8000)) return json(413, { error: 'Too long' });
   let b;
-  try { b = await request.json(); } catch (e) { return json(400, { error: 'Bad request' }); }
+  try { b = JSON.parse(text); } catch (e) { return json(400, { error: 'Bad request' }); }
   if (!b || typeof b !== 'object') return json(400, { error: 'Bad request' });
+  if (MA_ACCOUNT.has(what)) return midnightAccount(env, what, b, rpc);
   if (what === 'used') {
     if (!/^[0-9a-f-]{36}$/.test(b.id || '')) return json(400, { error: 'Bad request' });
     await rpc('midnight_used', { p_id: b.id, p_thanks: b.thanks === true });

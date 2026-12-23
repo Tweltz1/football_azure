@@ -46,8 +46,8 @@ A whole fair to explore
 Play with friends
 Share a room code and up to four of you can walk the fair and solve rides together. You can also leave an echo behind to help somebody you'll never meet.
 
-There is no chat and no account. Players get made-up names, and strangers never meet live. There are no ads and no purchases.`;
-const NOTES = `Thanks for reviewing Midnight Again. It's a single-player story and puzzle game with optional play with friends. No account or sign-in is needed, and there are no purchases, ads or links to buy anything.
+There is no chat, and you don't need an account. You can sign in with Apple if you want your progress on another iPhone and a list of friends. Players get made-up names, and strangers never meet live. There are no ads and no purchases.`;
+const NOTES = `Thanks for reviewing Midnight Again. It's a single-player story and puzzle game with optional play with friends. No account is needed to play. Sign in with Apple is optional (Account, on the first screen): it saves progress for another iPhone and keeps a friends list, and it asks for no name or email. The account can be deleted from the same place with Delete my account. There are no purchases, ads or links to buy anything.
 
 How to try it:
 1. Start the game and walk with your thumb anywhere on the lower part of the screen. Follow the lights to Pip at the Ticket Gate. Pip's first job ends with the clock striking midnight and the night starting over, which is part of the story.
