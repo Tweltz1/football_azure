@@ -1,0 +1,30 @@
+name: Midnight Again live check
+
+# Plays the live game (weltzcraft.com/midnight): two friends in one room over Supabase Realtime, and one echo
+# left, found by somebody else, and deleted again. Run it by hand after changing the game.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Echoes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          API=https://weltzcraft.com/api/midnight; T=$(openssl rand -hex 12); H=$(printf 'ma-tag:%s' "$T" | sha256sum | cut -c1-32)
+          clean() { curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d "{\"query\":\"delete from public.midnight_echoes where tag = '$H' returning ride\"}"; echo; }
+          trap clean EXIT
+          jq -c --arg t "$T" '{ride:1, word:0, mask:0, track:.["1"], tag:$t}' midnight-again/src/seeds.json | curl -sS --fail-with-body -X POST "$API/echo" -H 'Content-Type: application/json' -d @-; echo
+          curl -sS --fail-with-body "$API/echo?ride=1" | jq -e '.id != null and (.track | length) > 100'
+          [ "$(curl -sS "$API/me?tag=$T" | jq .helped)" = 0 ]
+      - name: Two friends in a room
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.56 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cp "$GITHUB_WORKSPACE/midnight-again/tools/duo.cjs" . && node duo.cjs https://weltzcraft.com/midnight/

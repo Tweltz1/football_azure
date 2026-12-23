@@ -1,0 +1,25 @@
+{
+  "name": "midnight-again",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Midnight Again: an online time-loop puzzle game by Weltzcraft Studios.",
+  "scripts": {
+    "dev": "vite",
+    "test": "node tools/solve.mjs",
+    "build": "vite build",
+    "build:site": "vite build && rm -rf ../weltzcraft-site/midnight && cp -r dist ../weltzcraft-site/midnight"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/limelight": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "vite": "^8.4.5"
+  }
+}
