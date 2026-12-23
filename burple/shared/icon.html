@@ -1,0 +1,15 @@
+<!DOCTYPE html><style>*{margin:0}body{background:#2f97f5}canvas{display:block;width:100vw;height:100vh}</style><canvas id="g"></canvas>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+// Draws each app's icon (?icon, or ?icon-splat) and the shared launch screen (?splash) from the games' own models.
+import * as A from './art3d.js';
+const sp=location.search==='?splash',splat=location.search==='?icon-splat',st=A.stage(document.getElementById('g'));st.fit(innerWidth,innerHeight,sp?14:2.4,sp?-7:-.98,1);
+st.theme({sky:splat?['#ff8a1f','#ffd84a']:['#1f8cf5','#7fd0ff'],sun:'#fff0d8'});if(sp){st.sky.visible=false;st.S.background=new A.T.Color('#8fd6ff')}else st.S.fog=null;
+if(splat){ // Splat: a freshly painted critter with a drop of every main color flying past
+  const c=A.critter(['Bloop',0,1,2]);c.set({t:1.2,col:4,awake:true,lx:-.25,ly:.25});c.rotation.set(.02,.2,-.08);c.scale.setScalar(.98);c.position.y=-.16;st.S.add(c);
+  const p=new A.Blobs(40);p.begin();
+  for(const[x,y,z,r,k]of[[-.72,.74,.75,.3,1],[-1.0,.42,.6,.13,1],[-.4,1.0,.5,.11,1],[.84,-.62,.95,.24,2],[.6,-.86,.9,.11,2],[1.0,-.3,.8,.09,2],[-.86,-.66,.9,.19,6],[-.62,-.9,.9,.09,6]])p.add(x,y,z,r,A.COL[k]);
+  p.end();st.S.add(p.m);
+}else{const b=A.burple();for(let i=0;i<60;i++)b.set({t:1.2,belly:5,open:.85,look:[.1,.15],fly:!sp,hat:0});b.rotation.set(.02,-.22,sp?0:.05);b.position.y=sp?0:-.18;st.S.add(b)}
+st.R.render(st.S,st.cam);requestAnimationFrame(()=>{st.R.render(st.S,st.cam);window.done=1});
+</script>
