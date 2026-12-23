@@ -85,3 +85,5 @@ h1, h2, .clock { font-family: Limelight, Georgia, serif; font-weight: 400; margi
 #ui.film .stick { display: none; }
 .how { margin: 10px 0 0; display: grid; gap: 2px; text-align: left; } .how dt { font-weight: 700; font-size: 17px; } .how dd { margin: 0 0 12px; font-size: 16px; line-height: 1.4; opacity: .86; }
 .tally dd { text-align: right; } .tally dt { font-weight: 650; } .tally dt span { display: block; font-size: 14px; font-weight: 500; color: #cfc4ec; }
+.stall .score em { font-style: normal; font-size: 16px; font-weight: 600; color: #ffd76a; } .stall .score em:empty { display: none; }
+.stall .score em.got { justify-self: center; background: #231a45; border-radius: 13px; padding: 8px 14px; text-shadow: none; text-wrap: balance; }

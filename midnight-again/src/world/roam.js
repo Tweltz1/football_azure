@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { UI, ui, h, icon, IC, btn, card, closeCard, say } from '../ui.js';
-import { sfx } from '../audio.js';
+import { sfx, organ } from '../audio.js';
 import { Person, MASKS, HATS, COATS } from '../people.js';
 import { LEVELS } from '../levels.js';
 import { nameOf } from '../names.js';
@@ -58,7 +58,7 @@ export class Roam {
   // How far back the camera sits: near, further, far. Pinching or the mouse wheel sets anything between.
   zoom(k) { this.w.far = Math.max(0.8, Math.min(2.4, k)); this.api.keep(); }
   leave() {
-    this.stopRace(); this.endTalk(); this.G.hud?.remove(); this.G.hud = null; this.w.pos = [Math.round(this.pos.x * 10) / 10, Math.round(this.pos.z * 10) / 10]; this.w.t = Math.round(this.t); this.api.keep(); this.crowd.hide(); this.dropEcho(); this.root.visible = this.view.root.visible = false; this.stage.open(false); this.stage.key.intensity = 26; for (const l of [this.stage.side[0], this.stage.side[1]]) { l.userData.l = null; l.color.set(0xff9058); l.intensity = 60; l.distance = 16; } this.stage.exit.intensity = 40; this.stage.exit.color.set(0xff9a50); this.stage.exit.userData.l = this.stage.fly.userData.l = null; this.stage.fly.intensity = 0; this.stage.fly.color.set(0xffc050); this.G.me.root.visible = true; this.G.me.dancing = false; say('');
+    organ(0); this.stopRace(); this.endTalk(); this.G.hud?.remove(); this.G.hud = null; this.w.pos = [Math.round(this.pos.x * 10) / 10, Math.round(this.pos.z * 10) / 10]; this.w.t = Math.round(this.t); this.api.keep(); this.crowd.hide(); this.dropEcho(); this.root.visible = this.view.root.visible = false; this.stage.open(false); this.stage.key.intensity = 26; for (const l of [this.stage.side[0], this.stage.side[1]]) { l.userData.l = null; l.color.set(0xff9058); l.intensity = 60; l.distance = 16; } this.stage.exit.intensity = 40; this.stage.exit.color.set(0xff9a50); this.stage.exit.userData.l = this.stage.fly.userData.l = null; this.stage.fly.intensity = 0; this.stage.fly.color.set(0xffc050); this.G.me.root.visible = true; this.G.me.dancing = false; say('');
   }
   hud() {
     const G = this.G; G.hud?.remove(); this.clockE = h('div', { class: 'clock' }, '11:54:00'); this.goalB = h('button', { class: 'goal', type: 'button', onclick: () => { sfx('tap'); this.open('stories'); } }); this.actsE = h('div', { class: 'acts' });
@@ -175,7 +175,7 @@ export class Roam {
   }
 
   // ---- Carnival games ----
-  play(id) { if (this.busy) return; say(''); this.G.hud.style.visibility = 'hidden'; this.dropEcho(); if (id === 'fireflies') { this.G.hud.style.visibility = ''; return this.catch(); } this.game = playGame(id, this, (score) => this.scored(id, score)); }
+  play(id) { if (this.busy) return; this.playing = id; say(''); this.G.hud.style.visibility = 'hidden'; this.dropEcho(); if (id === 'fireflies') { this.G.hud.style.visibility = ''; return this.catch(); } this.game = playGame(id, this, (score) => this.scored(id, score)); }
   endGame() { const g = this.game; this.game = null; g?.close(); this.G.me.root.visible = true; this.G.me.root.rotation.set(0, this.G.me.yaw, 0); this.G.me.root.position.y = 0; this.G.me.place(this.pos.x, this.pos.z); if (this.G.hud) this.G.hud.style.visibility = ''; this.snap = true; this.stale = true; }
   scored(id, score) {
     const w = this.w, L = MEDALS[id], was = w.best[id] || 0, rank = (s) => L.filter((v) => s >= v).length, m = rank(score), up = m > rank(was), tk = (up ? [0, 15, 30, 60][m] - [0, 15, 30, 60][rank(was)] : 0) + Math.min(10, Math.round((score / L[2]) * 8)); w.tickets += tk; this.story.event('game', { id, score }); this.story.event('count'); this.api.keep(); sfx(m ? 'win' : 'lost'); const I = GAME_INFO[id];
@@ -195,7 +195,7 @@ export class Roam {
       const H = this.hist; if (!H.length || this.now - this.histAt >= 0.1) { this.histAt = this.now; H.push([this.pos.x, this.pos.z]); if (H.length > 120) H.shift(); } }
     if (this.race && !still) this.raceTick(dt); if (this.catching && !still) this.catching?.tick(dt);
     if (this.film) { const f = this.film; f.t += dt; f.tick(f, dt); if (f.t >= f.len) { this.film = null; f.done?.(); } }
-    ui.classList.toggle('film', !!this.film?.cam); if (this.game) this.game.tick(dt); this.talking?.tick(dt);
+    ui.classList.toggle('film', !!this.film?.cam); { const o = SPOTS.organ, d = Math.hypot(o[0] - this.pos.x, o[1] - this.pos.z); organ(Math.max(0, 1 - d / 22) ** 1.4, !!this.game && this.playing === 'organ'); } if (this.game) this.game.tick(dt); this.talking?.tick(dt);
     if (!this.game?.moves) { G.me.dancing = !!this.party; G.me.update(dt, this.pos.x, this.pos.z, { face: this.talking ? Math.atan2(this.talking.p[0] - this.pos.x, this.talking.p[1] - this.pos.z) : null }); }
     if (!still && G.me.sp > 2 && (this.foot = (this.foot || 0) + dt * G.me.sp) > 1.9) { this.foot = 0; sfx('step'); }
     if (this.echo) { const e = this.echo; e.t += dt; const f = e.t * 10, i = Math.min(e.track.length - 1, Math.floor(f)), j = Math.min(e.track.length - 1, i + 1), k = Math.min(1, f - i), x = e.track[i][0] + (e.track[j][0] - e.track[i][0]) * k, z = e.track[i][1] + (e.track[j][1] - e.track[i][1]) * k; e.x = x; e.z = z; const d = Math.hypot(x - this.pos.x, z - this.pos.z), end = e.track.length / 10 + 9; e.p.power.value += ((e.t > end - 1.5 ? 0.15 : d < 0.6 ? 0.3 : 1) - e.p.power.value) * Math.min(1, dt * 6); e.p.update(dt, x, z); if (e.t > end) this.dropEcho(); }
