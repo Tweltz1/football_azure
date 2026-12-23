@@ -203,6 +203,8 @@ addEventListener('touchstart', (e) => { const t = e.touches; if (t.length === 1)
 addEventListener('touchmove', (e) => { if (!pinch || e.touches.length !== 2) return; G.turn = null; if (drag) lift(); zoomTo(pinch.far * pinch.d / Math.max(30, span(e.touches))); }, { passive: true });
 for (const n of ['touchend', 'touchcancel']) addEventListener(n, () => { pinch = null; });
 addEventListener('wheel', (e) => { if ((G.mode === 'roam' ? !G.roam.busy : inRide()) && !UI.card) zoomTo(zoomNow() * (1 + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
+// iPhones only let sound start when a finger lifts.
+for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => wake(), { passive: true });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(n, (e) => e.preventDefault());
 addEventListener('touchmove', (e) => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
 addEventListener('resize', () => stage?.resize());

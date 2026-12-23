@@ -55,7 +55,7 @@ export class Story {
   next(q) {
     const st = this.w.q[q.id], s = q.steps[st.i]; if (s.take) this.lose(s.take); if (s.give) this.w.items[s.give] = s.give === 'letter' ? 6 : 1; const then = s.then || {}; st.i++; st.got = [];
     if (then.flag) this.raise(then.flag); if (then.mask) this.gain({ mask: then.mask }); if (then.timer) this.on('timer', then.timer);
-    if (st.i >= q.steps.length) this.complete(q); else { const n = q.steps[st.i]; this.on('step', q); if (n.do === 'count' && this.tally(n.of) >= n.n) this.next(q); else if (n.do === 'ride' && (this.w.rides || []).includes(n.n)) this.next(q); }
+    if (st.i >= q.steps.length) this.complete(q); else { const n = q.steps[st.i]; this.on('step', q); if (n.do === 'count' && this.tally(n.of) >= n.n) this.next(q); else if (n.do === 'ride' && (this.w.rides || []).includes(n.n)) this.next(q); else if (n.do === 'game' && this.w.best[n.id] >= n.score) this.next(q); }
     if (then.midnight) this.on('midnight', then.midnight);
   }
   raise(f) { if (!this.flag(f)) { this.w.flags.push(f); this.on('flag', f); } }
@@ -80,6 +80,8 @@ export class Story {
     } return hit;
   }
   close(s, d) { const [x, z] = typeof s.at === 'string' ? SPOTS[s.at] : s.at; return Math.hypot(d.x - x, d.z - z) < (s.r || 4); }
+  // The score somebody is waiting for at this stall, if anybody is.
+  wants(id) { return Math.max(0, ...this.active.map((q) => this.step(q)).filter((s) => s?.do === 'game' && s.id === id).map((s) => s.score)); }
   // Things lying about for the quests you're on.
   things() { const out = []; for (const q of this.active) { const s = this.step(q), st = this.w.q[q.id]; if (s.do === 'get') s.at.forEach(([x, z], i) => { if (!st.got.includes(i)) out.push({ q: q.id, i, x, z, item: s.item, can: s.can, act: s.act, show: s.show }); }); if (s.do === 'use') out.push({ q: q.id, use: true, x: s.at[0], z: s.at[1], can: s.can, act: s.act, show: s.show }); } return out; }
 
