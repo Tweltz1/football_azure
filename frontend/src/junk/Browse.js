@@ -5,6 +5,7 @@ import { useJunk } from './JunkApp';
 import { saveSearch, searchItems, seeSavedSearch } from './junkApi';
 import { SponsorCard, useSponsor } from './Plus';
 import { turnOnAlerts } from './store';
+import { wetLabel } from './rain';
 import { CATEGORIES, MILES, distanceLabel, milesToKm, timeAgo } from './device';
 import { IconBox, IconCamera, IconCar, IconClose, IconPin, IconSearch } from './icons';
 import { RequestsTeaser } from './Wants';
@@ -40,6 +41,7 @@ export function ItemCard({ item }) {
           {item.km !== undefined && <span>{distanceLabel(item.km)}</span>}
           <span>{timeAgo(item.createdAt)}</span>
           {item.firstCome && <span>First come</span>}
+          {wetLabel(item.wet) && <span className="jk-wet">{wetLabel(item.wet)}</span>}
         </p>
       </div>
     </Link>

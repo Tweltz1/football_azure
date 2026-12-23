@@ -217,6 +217,8 @@ export interface PlayoffLeague {
     bowlDay?: string[]; bowlFinal?: string[];
     /** The bowl-score draft order last announced (team ids joined). */
     bowlOrder?: string;
+    /** NFL playoff games that ended: when the server first saw it, then '' once their after-game alert went out. */
+    finals?: Record<string, string>;
   };
   playoffTeamsAutoAt?: string | null;
   /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
@@ -1282,6 +1284,58 @@ export function kickoffAlerts(l: PlayoffLeague, nowMs: number) {
   return notes;
 }
 
+/** Stats settle for a few minutes after the whistle, so the after-game alert waits this long. */
+export const FINAL_WAIT_MS = 10 * 60_000;
+/** Games that kicked off longer ago than this are old news (a league drafted late, a server catching up). */
+const FINAL_FRESH_MS = 12 * 3600_000;
+/**
+ * NFL playoff games whose after-game alert is due now. Remembers when each game was first seen final, and marks the
+ * due (and the old) ones as done, so each is announced once. Changes the league's reminders.
+ */
+export function gamesJustOver(l: PlayoffLeague, nowMs: number): NflPlayoffGame[] {
+  if (l.draft.status !== 'done' || l.featured) return [];
+  const due: NflPlayoffGame[] = [];
+  for (const g of l.nflGames ?? []) {
+    if (g.state !== 'post') continue;
+    const seen = l.reminders?.finals?.[g.id];
+    if (seen === '') continue;
+    const finals = ((l.reminders ??= {}).finals ??= {});
+    if (!(nowMs - Date.parse(g.date) <= FINAL_FRESH_MS)) finals[g.id] = '';
+    else if (!seen) finals[g.id] = new Date(nowMs).toISOString();
+    else if (nowMs - Date.parse(seen) >= FINAL_WAIT_MS) { finals[g.id] = ''; due.push(g); }
+  }
+  return due;
+}
+/**
+ * After a game: one alert to each team with players in it, and nobody else, with what those players scored.
+ * `withPlace` adds where the team stands (left out when the round-is-final alert says it in the same pass).
+ */
+export function gameOverAlerts(l: PlayoffLeague, games: NflPlayoffGame[], withPlace = true): Note[] {
+  const notes: Note[] = [];
+  const table = standings(l);
+  for (const g of games) {
+    const homeWon = (g.homeScore ?? 0) >= (g.awayScore ?? 0);
+    const [win, lose] = homeWon ? [g.home, g.away] : [g.away, g.home];
+    const [hi, lo] = homeWon ? [g.homeScore, g.awayScore] : [g.awayScore, g.homeScore];
+    for (const t of l.teams) {
+      if (!t.ownerId) continue;
+      const mine = l.draft.picks.filter((p) => p.teamId === t.id && (p.player.team === g.home || p.player.team === g.away))
+        .map((p) => ({ p, pts: playerRoundPoints(l, p.player.id, g.round) ?? 0 }))
+        .sort((a, b) => b.pts - a.pts);
+      if (!mine.length) continue;
+      const total = round1(mine.reduce((s, x) => s + x.pts, 0));
+      const row = table.find((x) => x.teamId === t.id)!;
+      const place = withPlace ? ` You're ${ordinal(row.place)} of ${table.length} with ${row.total}.` : '';
+      notes.push({
+        userIds: [t.ownerId], path: `/playoffs/${l.id}`,
+        title: `${win} beat ${lose}${hi != null && lo != null ? ` ${hi}-${lo}` : ''}: you got ${total} points`,
+        body: `${mine.map((x) => `${x.p.player.name} ${x.pts}`).join(', ')}.${place} ${l.name}.`,
+      });
+    }
+  }
+  return notes;
+}
+
 /** Clinch alerts go out 9 AM to 8 PM US Central; a late-night clinch waits for the morning pass. */
 export const clinchQuiet = (nowMs: number) => { const h = new Date(nowMs).getUTCHours(); return h >= 2 && h < 15; };
 const nickname = (name: string) => name.trim().split(/\s+/).at(-1) ?? name;
@@ -1586,8 +1640,16 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
       followBowlScores(league);
       bowlsSynced = true;
     }
+    // A playoff game ended: pull the points, then tell only the teams with players in it.
+    const over = isDemo ? [] : gamesJustOver(league, nowMs);
+    const finalBefore = { ...(league.roundsFinal ?? {}) };
+    if (over.length) {
+      await refreshAll(league, sharedFetch);
+      league.pointsUpdatedAt = ctx.now().toISOString();
+    }
+    const roundNews = over.length ? roundAlerts(finalBefore, league) : [];
     const bowlNews = isDemo ? [] : bowlAlerts(league, nowMs);
-    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(moved ? draftAlerts(clockBefore, league, null) : [])];
+    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...gameOverAlerts(league, over, !roundNews.length), ...roundNews, ...(moved ? draftAlerts(clockBefore, league, null) : [])];
     if (!moved && !bowlsSynced && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
     if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;

@@ -15,7 +15,7 @@ import { type FeedbackDeps, feedbackRoute } from '../_shared/playoffFeedback.ts'
 import { getPlayoffPlayers } from '../_shared/playoffPlayers.ts';
 import { makeNflRace } from '../_shared/nflRace.ts';
 import { junkRoute, type JunkDeps } from '../_shared/junk.ts';
-import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
+import { createJunkPhotos, createJunkStore, createRainStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
@@ -239,6 +239,15 @@ const junk: JunkDeps = {
     keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY'),
     topic: 'com.hoodleague.junk',
   }),
+  // Rain alerts for stuff left outside: the National Weather Service's free forecast (it wants an app name on each request).
+  rain: {
+    store: createRainStore(db),
+    fetchJson: async (url) => {
+      const res = await fetch(url, { headers: { Accept: 'application/geo+json', 'User-Agent': 'curbside-rain-check/1.0' }, signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) throw new Error(`forecast ${res.status}`);
+      return await res.json();
+    },
+  },
   deleteAccount: async (userId) => {
     const { error } = await db.auth.admin.deleteUser(userId);
     if (error) throw error;
