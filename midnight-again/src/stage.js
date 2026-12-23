@@ -29,16 +29,16 @@ export class Stage {
   }
   #ground() {
     this.rt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType }); this.mirror = new THREE.PerspectiveCamera(); this.tm = { value: new THREE.Matrix4() }; this.water = { value: 0 }; this.bounds = { value: new THREE.Vector2(9, 9) };
-    const s = surfaces.cobble(), m = (this.gmat = new THREE.MeshStandardMaterial({ ...s, normalScale: new THREE.Vector2(1.1, 1.1), color: 0xffffff })); const g = new THREE.PlaneGeometry(120, 120); g.rotateX(-Math.PI / 2); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 40, u.getY(i) * 40); }
+    const s = surfaces.cobble(), m = (this.gmat = new THREE.MeshStandardMaterial({ ...s, normalScale: new THREE.Vector2(0.75, 0.75), color: 0xffffff })); const g = new THREE.PlaneGeometry(120, 120); g.rotateX(-Math.PI / 2); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 40, u.getY(i) * 40); }
     const mirrored = (open) => (h) => {
       h.uniforms.tMir = { value: this.rt.texture }; h.uniforms.mMir = this.tm; h.uniforms.uW = this.water; h.uniforms.uB = this.bounds; h.uniforms.uT = clock;
       h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mMir; varying vec4 vM; varying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(position, 1.)).xyz; vM = mMir * vec4(vWp, 1.);');
       h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMir; uniform float uW, uT; uniform vec2 uB; varying vec4 vM; varying vec3 vWp; float vh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(vh(i), vh(i + vec2(1., 0.)), f.x), mix(vh(i + vec2(0., 1.)), vh(i + 1.), f.x), f.y); }')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat pud = smoothstep(.5, .66, vn(vWp.xz * .42) * .65 + vn(vWp.xz * 1.3 + 7.) * .35) * (1. - uW); roughnessFactor = mix(roughnessFactor, .07, pud * .85); diffuseColor.rgb *= 1. - pud * .45;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .74), roughnessFactor, uW); float pud = smoothstep(.62, .76, vn(vWp.xz * .42) * .65 + vn(vWp.xz * 1.3 + 7.) * .35) * (1. - uW); roughnessFactor = mix(roughnessFactor, .34, pud * .8); diffuseColor.rgb *= 1. - pud * .22;')
         .replace('#include <map_fragment>', '#include <map_fragment>\nvec2 rip = vec2(sin(vWp.x * 2.1 + uT * 1.1 + sin(vWp.z * 1.7 + uT)), sin(vWp.z * 2.7 - uT * 1.3 + sin(vWp.x * 1.3)));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .03, .06), uW);\nfloat outside = smoothstep(0., 1.2, max(abs(vWp.x) - uB.x, abs(vWp.z) - uB.y)); diffuseColor.rgb *= mix(vec3(1.12, 1.02, .98), vec3(.42, .4, .52), outside);')
         .replace('#include <opaque_fragment>', `vec2 mu = vM.xy / vM.w; vec3 wn = inverseTransformDirection(normal, viewMatrix); float wet = 1. - smoothstep(.1, .8, roughnessFactor); vec2 off = mix(wn.xz * .055, rip * .012, uW);
           vec3 refl = texture2D(tMir, mu + off).rgb * .5 + texture2D(tMir, mu + off * 1.8 + vec2(0., .006)).rgb * .3 + texture2D(tMir, mu + off * .4 - vec2(0., .01)).rgb * .2;
-          float fr = .16 + .84 * pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.); outgoingLight += min(refl, vec3(1.5)) * fr * mix(.22 + wet * 1.1, 1.25, uW);
+          float fr = .16 + .84 * pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.); outgoingLight += min(refl, vec3(1.5)) * fr * mix(.06 + wet * .5, 1.25, uW);
           #include <opaque_fragment>`);
       if (open) this.#fair(h, open);
     };
@@ -51,7 +51,7 @@ export class Stage {
     h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMask, tGrass, tBoards; uniform vec4 uO;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 mk = texture2D(tMask, vec2((vWp.x - uO.x) / uO.z, 1. - (vWp.z - uO.y) / uO.w)); if (mk.b > .5) discard; float soft = max(mk.r, mk.g); { vec2 gu = vWp.xz * .25; vec3 gr = texture2D(tGrass, gu).rgb * mix(.7, 1.25, vn(vWp.xz * .13)) * mix(vec3(1.), vec3(1.15, 1.1, .8), vn(vWp.xz * .05)); vec3 bd = texture2D(tBoards, gu.yx).rgb; diffuseColor.rgb = mix(diffuseColor.rgb * mix(.8, 1.05, vn(vWp.xz * .1)), gr * 1.5, smoothstep(.3, .7, mk.r + (vn(vWp.xz * 1.7) - .5) * .45)); diffuseColor.rgb = mix(diffuseColor.rgb, bd * 1.1, step(.5, mk.g)); }')
       .replace('float outside = smoothstep(0., 1.2, max(abs(vWp.x) - uB.x, abs(vWp.z) - uB.y)); diffuseColor.rgb *= mix(vec3(1.12, 1.02, .98), vec3(.42, .4, .52), outside);', '')
-      .replace('* (1. - uW); roughnessFactor', '* (1. - mk.r); roughnessFactor = mix(roughnessFactor, .96, mk.r); roughnessFactor').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, soft));').replace('mix(.22 + wet * 1.1, 1.25, uW)', '(.22 + wet * 1.1) * (1. - mk.r * .9)');
+      .replace('* (1. - uW); roughnessFactor', '* (1. - mk.r); roughnessFactor = mix(roughnessFactor, .96, mk.r); roughnessFactor').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, soft));').replace('mix(.06 + wet * .5, 1.25, uW)', '(.06 + wet * .5) * (1. - mk.r * .9)');
   }
   // mask: a canvas (red grass, green boards, blue water) covering bounds
   outdoors(canvas, B) {
@@ -75,7 +75,7 @@ export class Stage {
   }
   mood(look, ride) {
     if (this.wide) this.open(false); if (this.gone) for (const m of this.mists.children) m.position.set((Math.random() - 0.5) * 44, 0.9, -26 + Math.random() * 40); this.gone = false;
-    this.scene.fog = new THREE.FogExp2(look.fog, 0.021); this.skyM.uniforms.fog.value.set(look.fog); this.moon.color.set(look.moon); this.water.value = look.water ? 1 : 0; this.ground.position.y = look.water ? -0.75 : 0; this.gmat.roughness = look.water ? 0.25 : 1; this.gmat.normalScale.setScalar(look.water ? 0 : 1.1); this.gmat.envMapIntensity = look.water ? 0.3 : 1;
+    this.scene.fog = new THREE.FogExp2(look.fog, 0.021); this.skyM.uniforms.fog.value.set(look.fog); this.moon.color.set(look.moon); this.water.value = look.water ? 1 : 0; this.ground.position.y = look.water ? -0.75 : 0; this.gmat.roughness = look.water ? 0.25 : 1; this.gmat.normalScale.setScalar(look.water ? 0 : 0.75); this.gmat.envMapIntensity = look.water ? 0.3 : 1;
     this.exit.position.copy(ride.exitPos); const w = ride.sim.w; this.bounds.value.set(w - 2, ride.sim.h - 2); this.side[0].position.set(-w - 0.5, 3, -ride.sim.h * 0.35); this.side[1].position.set(w + 0.5, 3, ride.sim.h * 0.1);
   }
   resize() {
