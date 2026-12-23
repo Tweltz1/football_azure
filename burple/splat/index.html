@@ -261,6 +261,7 @@ function make(L,k){
   if(rush)for(const k of['gate','night','yawn','copy','jump','pop','wind'])o[k]=false;
   g.world=rx?Math.floor((L-RM-1)/10):hood<0?Math.floor(r()*20):hood;g.env=envOf(isDay(L)?0:lv,g.world);if(isDay(L)&&g.env==='street')g.env=['street','park','reef','play','farm','beach','space','candy','ice'][L%9];g.trip=isDay(L)||!!tripOf(lv,g.world);if(pv)g.env='dino';
   if(g.env!=='space')o.planet=false;
+  if(pv&&o.gate)o.wind=false;
   if(g.env==='space'||g.env==='reef')o.fan=o.rain=o.awn=false;if(g.env==='space')o.wind=false;
   if(g.env==='factory')o.rain=o.awn=false;
   g.gr=GR*(o.low?.45:1);g.low=!!o.low;
