@@ -319,8 +319,9 @@ function place(g,sim){
 }
 const mouth=()=>[W/2,base()-54];
 // One flight step, shared by real burps, the aiming dots and the street checker. Returns what stopped the paint.
+const windSeen=g=>{const n=isRx(g.lv)?g.lv-RM+80:g.lv;return n<13||failLv===g.lv&&fails>1?1:n<61?.6:.45};
 function fly(s,g,dt,real){
-  if(!s.soda)s.vy+=g.gr*dt;s.vx+=g.wind*(s.soda?.3:1)*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
+  if(!s.soda)s.vy+=g.gr*dt;s.vx+=g.wind*(s.soda?.3:1)*(s.see??1)*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
   if(s.x<12||s.x>W-12){s.x=Math.max(12,Math.min(W-12,s.x));s.vx=-s.vx;if(real)snd.boing()}
   if((s.soda||g.gr<0)&&s.y<-70)return'sky';
   s.warp=Math.max(0,(s.warp||0)-dt);
@@ -517,7 +518,7 @@ function render(){
   for(const w of words){const k=Math.min(1,w.k*6);x.save();x.translate(Math.max(76,Math.min(W-76,w.x)),w.y-w.k*26);x.rotate(-.07);x.scale(k,k);word(w.s,0,0,w.z*1.12,Math.max(0,Math.min(1,(1.15-w.k)*4)));x.restore()}
   if(mode==='play'&&g.hint)hand(g);
 }
-const fly1=(s,g)=>fly(s,g,1/90);
+const fly1=(s,g)=>{s.see=windSeen(g);return fly(s,g,1/90)};
 function word(s,a,b,z,al){x.save();x.globalAlpha=al;x.font=z+'px "Titan One","Baloo 2",sans-serif';x.textAlign='center';x.lineJoin='round';x.lineWidth=z*.3;x.strokeStyle='#fff';x.shadowColor='rgba(43,27,69,.3)';x.shadowOffsetY=3*S*dpr;x.shadowBlur=5;x.strokeText(s,a,b);x.shadowColor='transparent';x.fillStyle='#5a1cc4';x.fillText(s,a,b);x.restore()}
 // The thought bubble: the color a critter dreams of, and the snacks that make it.
 function wish(o){
@@ -593,7 +594,7 @@ function frame(n){acc+=Math.min(.1,(n-last)/1000);last=n;let k=0;while(acc>=1/90
 /* ---------- screens and input ---------- */
 function start(lv){G=build(lv);mode='play';aim=null;$('street').textContent=isDay(lv)?'Today':isRx(lv)?'Remix '+(lv-RM):lv>LAST?'Endless '+(lv-LAST):'Street '+lv;G.finale=0;for(const i of['title','win','book','map','shop','badges'])$(i).classList.remove('on');$('top').hidden=$('tray').hidden=false;
   $('tray').className=lv>10?'five':'';$('s3').hidden=lv<11;[1,2,4].forEach((b,i)=>$('s'+i).disabled=G.no===b);counts();tops();hud();
-  const tp=Object.values(TOPS).find(v=>v[0]===lv);say(isRx(lv)?(G.rush?'Rush! ':G.clock?'Beat the clock! ':'')+TW[G.tw][1]:NEW[lv]&&lv>2?NEW[lv]:tp?tp[1]:G.boss?(lv>=50&&lv%10===0?'Two Grumps today!':lv<10?'Uh oh. It’s the Grump!':'The Grump brought umbrellas!'):G.rush?`Rush! Wake ${G.rush.need} before time runs out!`:G.clock?'Beat the clock!'+(G.no?' No '+{1:'strawberries',2:'bananas',4:'blueberries'}[G.no]+' today.':''):G.no?'No '+{1:'strawberries',2:'bananas',4:'blueberries'}[G.no]+' today!':'',NEW[lv]||tp?3.4:2.6);if(tp&&NEW[lv])setTimeout(()=>{if(G.lv===lv&&mode==='play')say(tp[1],3)},3600)}
+  const tp=Object.values(TOPS).find(v=>v[0]===lv);say(isRx(lv)?(G.rush?'Rush! ':G.clock?'Beat the clock! ':'')+TW[G.tw][1]:NEW[lv]&&lv>2?NEW[lv]:tp?tp[1]:G.boss?(lv>=50&&lv%10===0?'Two Grumps today!':lv<10?'Uh oh. It’s the Grump!':'The Grump brought umbrellas!'):G.rush?`Rush! Wake ${G.rush.need} before time runs out!`:G.clock?'Beat the clock!'+(G.no?' No '+{1:'strawberries',2:'bananas',4:'blueberries'}[G.no]+' today.':''):G.no?'No '+{1:'strawberries',2:'bananas',4:'blueberries'}[G.no]+' today!':G.wind&&windSeen(G)<1?'Windy! Aim a little into it.':'',NEW[lv]||tp?3.4:2.6);if(tp&&NEW[lv])setTimeout(()=>{if(G.lv===lv&&mode==='play')say(tp[1],3)},3600)}
 const CLK='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M10 5v5l3.500 2" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/></svg>';
 function hud(){if(G.rush){$('left').className='rush';$('left').textContent=`${G.rush.got} of ${G.rush.need} awake, ${Math.max(0,Math.ceil(G.rush.left))} s`;return}$('left').className='';$('left').innerHTML=(G.clock?`<b class="clk${G.clock.left<10?' low':''}">${CLK}${Math.max(0,Math.ceil(G.clock.left))} s</b>`:'')+(G.max?Array.from({length:G.max},(_,i)=>`<i${i<G.max-G.shots?'':' class="u"'}></i>`).join(''):'')}
 const TI={time:'<circle cx="20" cy="22" r="13" fill="#fff"/><path d="M20 14v8l6 4M16 5h8" fill="none" stroke-width="3.500"/>',air:'<circle cx="15" cy="24" r="9" fill="#a338dc"/><circle cx="28" cy="14" r="6" fill="#a338dc"/><circle cx="30" cy="29" r="4" fill="#a338dc"/>',bag:'<path d="M9 14h22l3 22H6z" fill="#ff7a17"/><path d="M14 14c0-10 12-10 12 0" fill="none" stroke-width="3"/>',soda:'<path d="M13 8h14l3 5v20l-3 4H13l-3-4V13z" fill="#1fb6c9"/><path d="M10 17l20 8" stroke="#fff" stroke-width="5"/>',pepper:'<path d="M14 13c8-5 16 0 16 8 0 7-6 13-18 15 6-6 4-9 1-14-2-4-2-7 1-9z" fill="#f0323c"/><path d="M19 11c0-4 2-6 5-7" fill="none" stroke="#2fb457" stroke-width="5"/>',ghost:'<path d="M9 35V19a11 11 0 0122 0v16l-5-4-6 4-6-4z" fill="#d9ccff"/><path d="M16 19v2M24 19v2" stroke-width="4"/>'};
