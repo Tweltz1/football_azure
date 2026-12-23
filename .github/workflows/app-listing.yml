@@ -1,0 +1,44 @@
+# Gets App Store versions ready from store-listings/<bundle>/ and adds each app's newest TestFlight build.
+# It never submits anything to App Review.
+name: App Store listing
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundles:
+        description: 'Bundle IDs, comma separated'
+        default: com.weltzcraft.burplerun,com.weltzcraft.burplesplat
+      shots:
+        description: 'Screenshots: replace or skip'
+        type: choice
+        options: [skip, replace]
+        default: skip
+  push:
+    branches: [claude/project-thread-u23eho]
+    paths: ['store-listings/**', 'scripts/ios/app-listing.js', '.github/workflows/app-listing.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-listing
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/ios/app-listing.js
+        env:
+          BUNDLES: ${{ inputs.bundles || 'com.weltzcraft.burplerun,com.weltzcraft.burplesplat' }}
+          SHOTS: ${{ inputs.shots || 'replace' }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APP_REVIEW_FIRST_NAME: ${{ secrets.APP_REVIEW_FIRST_NAME }}
+          APP_REVIEW_LAST_NAME: ${{ secrets.APP_REVIEW_LAST_NAME }}
+          APP_REVIEW_PHONE: ${{ secrets.APP_REVIEW_PHONE }}
+          APP_REVIEW_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
