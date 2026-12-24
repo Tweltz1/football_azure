@@ -65,7 +65,7 @@ export default function TeamPacks({ team, save }) {
             <div key={p.id} className="sdx-pack">
               <button type="button" className="sdx-pack-head" aria-expanded={shown} disabled={has} onClick={() => { haptic('select'); setNote(''); setOpen(open === p.id ? '' : p.id); }}>
                 <strong>{p.name}</strong>
-                {!has && <span>{shown ? 'Close' : 'Look inside'}</span>}
+                {!has && <span>{shown ? 'Close' : canBuy() ? `Look inside, ${mine.price(p.product)}` : 'Look inside'}</span>}
               </button>
               <div className={has ? 'team-look-badges' : 'sdx-pack-pics'} {...(has ? { role: 'radiogroup', 'aria-label': `${p.name} pictures` } : {})}>
                 {p.pics.map((key) => (has ? choice(key) : disc(key)))}

@@ -730,6 +730,8 @@ button.hero-pill.is-done:hover { background: rgba(245, 184, 74, 0.26); }
 .team-look-head { all: unset; display: flex; align-items: center; gap: 12px; width: 100%; cursor: pointer; }
 .team-look-head strong, .team-look-head small { display: block; }
 .team-look-head small { opacity: 0.65; font-size: 13px; }
+/* An iPhone keeps :hover on the last thing tapped, so the site's gray button:hover stayed behind an open row. */
+button.team-look-head:hover:not(:disabled), button.team-look-head:active:not(:disabled) { background: none; box-shadow: none; transform: none; }
 .team-look-colors { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
 .team-look-colors button { flex: 0 0 auto; width: 32px; height: 32px; min-height: 0; border-radius: 50%; border: none; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.35); }
 .team-look-colors button.active { box-shadow: 0 0 0 2px var(--pa-bg, #fff), 0 0 0 4px currentColor; }
