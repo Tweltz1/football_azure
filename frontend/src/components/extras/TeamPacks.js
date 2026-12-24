@@ -1,5 +1,5 @@
-// My team > Team packs: three packs. Owned packs show their pictures and switches; the rest can be looked at
-// (everything moves) and bought in the iPhone app.
+// My team > Team packs: pick one of the three packs to see it (everything moves). An owned pack has its pictures and
+// switches; the others can be bought in the iPhone app.
 import React, { useState } from 'react';
 import { useAuth } from '../../AuthContext';
 import { haptic, inPlayoffApp, showSampleDraftCard, cardReasonText } from '../../playoffapp/native';
@@ -11,10 +11,12 @@ import { buy, canBuy, useOwned } from './store';
 import WalkupEffect from './WalkupEffect';
 import './extras.css';
 
-const Switch = ({ on, label, sub, onClick }) => (
+/** One thing a pack does: a small moving preview, what it is, and its switch once the pack is yours. */
+const PackRow = ({ demo, label, sub, on, onClick }) => (
   <div className="sdx-packrow">
-    <span><strong>{label}</strong><small>{sub}</small></span>
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className={`pa-switch${on ? ' is-on' : ''}`} onClick={onClick}><span /></button>
+    <span className="sdx-thumb" aria-hidden="true"><span>{demo}</span></span>
+    <span className="sdx-packrow-text"><strong>{label}</strong><small>{sub}</small></span>
+    {onClick && <button type="button" role="switch" aria-checked={on} aria-label={label} className={`pa-switch${on ? ' is-on' : ''}`} onClick={onClick}><span /></button>}
   </div>
 );
 
@@ -22,7 +24,7 @@ export default function TeamPacks({ team, save }) {
   const { user } = useAuth() || {};
   const mine = useOwned();
   const [all, setAll] = useState(false);
-  const [open, setOpen] = useState('');
+  const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
 
@@ -45,11 +47,9 @@ export default function TeamPacks({ team, save }) {
 
   const color = teamColor(team.id, team);
   const disc = (key, size = 44) => <span key={key} className="team-avatar" style={{ width: size, height: size, background: color, '--team-color': color }}><TeamPic name={key} size={Math.round(size * 0.86)} /></span>;
-  const choice = (key) => (
-    <button key={key} type="button" role="radio" aria-checked={team.badge === key} className={team.badge === key ? 'active' : ''} onClick={() => save({ badge: key })}>
-      {disc(key)}<small>{PACK_PICS[key].label}</small>
-    </button>
-  );
+  // Opens on the pack the team is wearing, then one they own, then the first.
+  const p = PACKS.find((x) => x.id === picked) || PACKS.find((x) => x.pics.includes(team.badge) || x.id === team.effect) || PACKS.find((x) => mine.packs.includes(x.id)) || PACKS[0];
+  const has = mine.packs.includes(p.id);
   return (
     <section className="playoff-card team-look">
       <button type="button" className="team-look-head" aria-expanded={all} onClick={() => setAll(!all)}>
@@ -58,37 +58,33 @@ export default function TeamPacks({ team, save }) {
         <span className="team-look-chevron" aria-hidden="true">{all ? '−' : '+'}</span>
       </button>
       {all && <div className="sdx-packs">
-        {PACKS.map((p) => {
-          const has = mine.packs.includes(p.id);
-          const shown = has || open === p.id;
-          return (
-            <div key={p.id} className="sdx-pack">
-              <button type="button" className="sdx-pack-head" aria-expanded={shown} disabled={has} onClick={() => { haptic('select'); setNote(''); setOpen(open === p.id ? '' : p.id); }}>
-                <strong>{p.name}</strong>
-                {!has && <span>{shown ? 'Close' : canBuy() ? `Look inside, ${mine.price(p.product)}` : 'Look inside'}</span>}
-              </button>
-              <div className={has ? 'team-look-badges' : 'sdx-pack-pics'} {...(has ? { role: 'radiogroup', 'aria-label': `${p.name} pictures` } : {})}>
-                {p.pics.map((key) => (has ? choice(key) : disc(key)))}
-              </div>
-              {shown && (
-                <>
-                  <div className="sdx-clockdemo"><WalkupEffect kind={p.id} loop /><strong>{team.name}</strong><small>On the clock</small></div>
-                  {has ? <Switch label="Walk-up effect" sub={p.walkup} on={team.effect === p.id} onClick={() => save({ effect: team.effect === p.id ? '' : p.id })} />
-                    : <p className="playoff-muted">{p.walkup} every time you're up. The whole league sees it.</p>}
-                  <div className="sdx-carddemo" style={{ background: p.look.back }}><small>Round 2, pick 14 of 135</small><strong style={{ color: p.look.title }}>Your pick is close</strong></div>
-                  {has ? <Switch label="Lock Screen card" sub="Your draft card on iPhone" on={team.cardStyle === p.id} onClick={() => save({ cardStyle: team.cardStyle === p.id ? '' : p.id })} />
-                    : <p className="playoff-muted">A matching Lock Screen card for your iPhone during the draft.</p>}
-                  {has && canBuy() && inPlayoffApp() && <button type="button" className="playoff-link" onClick={() => preview(p)}>Try it on my Lock Screen</button>}
-                  {!has && (canBuy()
-                    ? <button type="button" className="playoff-primary" disabled={!!busy || !mine.ready} onClick={() => get(p)}>{busy === p.id ? 'One moment' : `Get ${p.name} for ${mine.price(p.product)}`}</button>
-                    : <p>Sold in the <a href={PLAYOFF_APP_URL}>iPhone app</a>. Once you have it, it works here too.</p>)}
-                  {!has && <p className="playoff-muted">One payment. Use it in every league you play in.</p>}
-                </>
-              )}
-            </div>
-          );
-        })}
-        {note && <p role="status">{note}</p>}
+        <div className="sdx-packtabs" role="tablist" aria-label="Team packs">
+          {PACKS.map((x) => (
+            <button key={x.id} type="button" role="tab" aria-selected={x.id === p.id} className={x.id === p.id ? 'active' : ''} onClick={() => { haptic('select'); setNote(''); setPicked(x.id); }}>
+              {disc(x.pics[0], 40)}<strong>{x.name}</strong><small>{mine.packs.includes(x.id) ? 'Yours' : canBuy() ? mine.price(x.product) : 'Not yours yet'}</small>
+            </button>
+          ))}
+        </div>
+        <div className="sdx-pack" role="tabpanel" aria-label={p.name}>
+          <div className="sdx-pack-pics" {...(has ? { role: 'radiogroup', 'aria-label': `${p.name} pictures` } : {})}>
+            {p.pics.map((key) => {
+              const face = <>{disc(key, 52)}<small>{PACK_PICS[key].label}</small></>;
+              return has
+                ? <button key={key} type="button" role="radio" aria-checked={team.badge === key} className={team.badge === key ? 'active' : ''} onClick={() => save({ badge: key })}>{face}</button>
+                : <span key={key}>{face}</span>;
+            })}
+          </div>
+          <PackRow label="Walk-up effect" sub={p.walkup} on={team.effect === p.id} onClick={has ? () => save({ effect: team.effect === p.id ? '' : p.id }) : null}
+            demo={<span className="sdx-clockdemo"><WalkupEffect key={p.id} kind={p.id} loop /><strong>{team.name}</strong></span>} />
+          <PackRow label="Lock Screen card" sub="Your draft card on iPhone" on={team.cardStyle === p.id} onClick={has ? () => save({ cardStyle: team.cardStyle === p.id ? '' : p.id }) : null}
+            demo={<span className="sdx-carddemo" style={{ background: p.look.back }}><small>Round 2, pick 14</small><strong style={{ color: p.look.title }}>Your pick is close</strong></span>} />
+          {has && canBuy() && inPlayoffApp() && <button type="button" className="sdx-pack-try" onClick={() => preview(p)}>Try the card on my Lock Screen</button>}
+          {!has && (canBuy()
+            ? <button type="button" className="playoff-primary" disabled={!!busy || !mine.ready} onClick={() => get(p)}>{busy === p.id ? 'One moment' : `Get ${p.name} for ${mine.price(p.product)}`}</button>
+            : <p>Sold in the <a href={PLAYOFF_APP_URL}>iPhone app</a>. Once you have it, it works here too.</p>)}
+          {!has && <p className="playoff-muted">One payment. Use it in every league you play in.</p>}
+          {note && <p role="status">{note}</p>}
+        </div>
       </div>}
     </section>
   );
