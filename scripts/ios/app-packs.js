@@ -72,6 +72,19 @@ async function pack(app, bundle, p, picture) {
       if (/^com\.weltzcraft\.burple/.test(x.attributes.productId) && ['MISSING_METADATA', 'READY_TO_SUBMIT'].includes(x.attributes.state)) await step(`remove ${x.attributes.productId}`, () => api(`/v2/inAppPurchases/${x.id}`, { method: 'DELETE' }).then(() => ''));
     }
     for (const p of JSON.parse(fs.readFileSync(path.join(dir, 'packs.json'), 'utf8'))) await step(p.id, () => pack(app, bundle, p, path.join(dir, p.picture || 'packs.jpg')).then(() => ''));
+    // notify.txt: the API route Apple tells about refunds. Only filled in when empty; never replaces another address.
+    const notify = path.join(dir, 'notify.txt');
+    if (fs.existsSync(notify)) {
+      await step('refund notices', async () => {
+        const url = `https://${process.env.SUPABASE_PROJECT_ID || 'nkwedlskhnojseeroezm'}.supabase.co/functions/v1/api/${fs.readFileSync(notify, 'utf8').trim()}`;
+        const now = (await api(`/v1/apps/${app.id}?fields[apps]=subscriptionStatusUrl,subscriptionStatusUrlForSandbox`)).data.attributes;
+        const attributes = {};
+        for (const [key, ver] of [['subscriptionStatusUrl', 'subscriptionStatusUrlVersion'], ['subscriptionStatusUrlForSandbox', 'subscriptionStatusUrlVersionForSandbox']]) if (!now[key]) { attributes[key] = url; attributes[ver] = 'V2'; }
+        if (!Object.keys(attributes).length) return now.subscriptionStatusUrl === url ? 'already set' : 'left as it is (another address)';
+        await send('PATCH', `/v1/apps/${app.id}`, { type: 'apps', id: app.id, attributes });
+        return 'set';
+      });
+    }
     await new Promise((r) => setTimeout(r, 15000)); // Apple takes a moment to work out each purchase's state
     for (const x of await all(`/v1/apps/${app.id}/inAppPurchasesV2?limit=200`)) console.log(`CHECK ${x.attributes.productId}: ${x.attributes.state}`);
   }
