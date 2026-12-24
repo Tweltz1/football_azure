@@ -13,7 +13,8 @@
 export interface GradePick { n: number; round: number; teamId: string; player: { id: string; name: string; position: string; team: string }; auto?: boolean; rank?: number }
 export interface GradeSeed { team: string; seed: number; conf: 'AFC' | 'NFC' }
 export interface GradeRaceTeam { team: string; superBowlPct: number | null }
-export interface TeamGrade { teamId: string; grade: string; line: string; score: number }
+/** tease: only in leagues without the League Pass, the start of the team's savage roast. */
+export interface TeamGrade { teamId: string; grade: string; line: string; score: number; tease?: string }
 
 /** Expected playoff games per NFL team. With FPI odds: P(reach Super Bowl) spread evenly over the games before it. */
 export function expectedGames(seeds: GradeSeed[], race?: { teams: GradeRaceTeam[] } | null): Record<string, number> {

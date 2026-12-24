@@ -91,8 +91,6 @@ html.sd-look-throwback .pa-app .playoff-card h2 { color: #b5451c; }
 
 /* ---- League Pass page ---- */
 .sdx-swatch { display: block; width: 100%; height: auto; border-radius: 8px; }
-.sdx-pass-looks { display: flex; gap: 8px; }
-.sdx-pass-looks > * { flex: 1 1 0; min-width: 0; }
 .sdx-pass-lead { font-size: 1.05rem; }
 .sdx-pass > .playoff-primary { width: 100%; min-height: 50px; font-size: 1.02rem; }
 /* Draft room screenshots: a row to swipe, running to the card's edges. */
@@ -100,7 +98,6 @@ html.sd-look-throwback .pa-app .playoff-card h2 { color: #b5451c; }
 .sdx-rooms figure { flex: 0 0 216px; margin: 0; scroll-snap-align: start; }
 .sdx-rooms img { display: block; width: 100%; height: auto; border-radius: 14px; }
 .sdx-rooms figcaption { margin-top: 6px; font-size: 0.9rem; font-weight: 600; }
-.sdx-passcard h2 { margin-top: 14px; }
 .sdx-looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
 .pa-app .sdx-looks button { display: grid; gap: 6px; padding: 5px; border: none; background: none; box-shadow: none; border-radius: 12px; color: var(--pa-muted); font-size: 0.82rem; font-weight: 600; min-width: 0; }
 .pa-app .sdx-looks button.active { background: var(--pa-text); color: var(--pa-bg); }
@@ -148,3 +145,18 @@ html.sd-look-throwback .pa-app .playoff-card h2 { color: #b5451c; }
   [class*='sdx-'], .sdx-snowfall::before, .sdx-snowfall::after { animation: none !important; }
   .sdx-walkup:not(.is-loop), .sdx-snowfall { display: none; }
 }
+
+/* The few mentions of things for sale (promos.js). */
+.sdx-close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: none; color: var(--pa-muted, var(--muted)); box-shadow: none; }
+.sdx-lookrow { position: relative; }
+.sdx-lookrow h2 { padding-right: 40px; }
+.sdx-lookpics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0; max-width: 460px; }
+.sdx-lookpics img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 5; object-fit: cover; object-position: top; border-radius: 6px; }
+.grade-text .sdx-tease { margin-top: 3px; }
+.sdx-tease .sdx-tease-rest { filter: blur(5px); user-select: none; -webkit-user-select: none; }
+.sdx-tease-end { position: relative; padding: 4px 44px 4px 8px; margin-bottom: 12px; }
+.sdx-tease-end p { margin: 0 0 8px; }
+.sdx-tease-end .sdx-close { top: -8px; right: -4px; }
+.sdx-packlabel { position: relative; display: inline-flex; align-items: center; }
+.sdx-packlabel .playoff-link { min-height: 44px; }
+.sdx-packlabel .sdx-close { position: static; }

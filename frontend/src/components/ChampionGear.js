@@ -1,11 +1,14 @@
-// Once the last game is final: a shirt for the league's champion and one for last place, made to order on
-// weltzcraft.com. A real product people wear, so it's bought on the website with a card, not through Apple.
-import React from 'react';
+// Once the last game is final: the champion and last place each see their own shirt, with their team name on it, made to
+// order on weltzcraft.com. A real product people wear, so it's bought on the website with a card, not through Apple.
+// Everyone else finds the shop under More > Champion gear.
+import React, { useState } from 'react';
+import { CloseX, usePromo } from './extras/promos';
 import './ChampionGear.css';
 
-const SHOP = 'https://weltzcraft.com/showdown/gear';
+const SITE = 'https://weltzcraft.com';
+const yearOf = (league) => String(Number(league.season) + 1);
 
-export const gearLink = (league, design, team) => `${SHOP}?${new URLSearchParams({ design, team, league: league.name, year: String(Number(league.season) + 1) })}`;
+export const gearLink = (league, design, team) => `${SITE}/showdown/gear?${new URLSearchParams({ design, ...(team ? { team } : {}), league: league.name, year: yearOf(league) })}`;
 
 /** First and last in the final standings, or null while the season is still going (or nobody has points). */
 export function finalPlaces(league) {
@@ -16,20 +19,46 @@ export function finalPlaces(league) {
   return { champs: rows.filter((r) => r.total === top.total).slice(0, 3), last: rows.filter((r) => r.total === bottom.total).slice(-3) };
 }
 
-export default function ChampionGear({ league }) {
+/** The shirt this person earned: { design, name }, or null. */
+export function myGear(league) {
   const places = finalPlaces(league);
-  if (!places) return null;
-  const link = (row, design, label) => (
-    <a key={row.teamId} className="gear-link" href={gearLink(league, design, row.name)} target="_blank" rel="noopener noreferrer">
-      <strong>{row.name}</strong><span>{label}</span>
-    </a>
-  );
+  if (!places || !league.myTeamId) return null;
+  const mine = (rows) => rows.find((r) => r.teamId === league.myTeamId);
+  const row = mine(places.champs) || mine(places.last);
+  return row ? { design: mine(places.champs) ? 'champ' : 'last', name: row.name } : null;
+}
+
+/** More > Champion gear: opens on the champion's name once there is one. */
+export const gearShop = (league) => gearLink(league, 'champ', finalPlaces(league)?.champs[0].name);
+
+// Emoji don't print; same rule and lengths as the shop page.
+const tidy = (t, max) => Array.from(String(t || '').replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim();
+/** The shop's own drawing of the print. It answers with an error for names it can't print. */
+export function printUrl(league, gear) {
+  const bytes = new TextEncoder().encode(JSON.stringify([gear.design, 'tee', 'black', yearOf(league), tidy(gear.name, 28), tidy(league.name, 32)]));
+  return `${SITE}/api/gear/art/${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.svg`;
+}
+
+export default function ChampionGear({ league }) {
+  const [closed, close] = usePromo(`gear-${league.id}-${league.season}`);
+  const [noPrint, setNoPrint] = useState(false);
+  const gear = myGear(league);
+  if (!gear || closed) return null;
+  const champ = gear.design === 'champ';
   return (
     <section className="playoff-card champion-gear">
-      <h2>Wear the result</h2>
-      <p className="playoff-muted">Shirts and hoodies with the team name on them, shipped from weltzcraft.com.</p>
-      {places.champs.map((r) => link(r, 'champ', 'Champion shirt'))}
-      {places.last.map((r) => link(r, 'last', 'Last place shirt'))}
+      <CloseX label="Hide this shirt for good" onClick={close} />
+      {!noPrint && (
+        <div className="gear-shirt">
+          <img src={`${SITE}/img/gear/tee-black-blank.jpg`} alt="" width="1000" height="1000" onError={() => setNoPrint(true)} />
+          <img className="gear-print" src={printUrl(league, gear)} alt={`Black shirt with a ${champ ? 'champion' : 'last place'} print for ${gear.name}`} onError={() => setNoPrint(true)} />
+        </div>
+      )}
+      <div>
+        <h2>{champ ? 'You won. Wear it.' : 'Last place gets a shirt too'}</h2>
+        <p className="playoff-muted">{noPrint ? 'A shirt or hoodie with the name you choose' : 'Your team name, on a shirt or hoodie'}, printed and shipped by Weltzcraft.</p>
+        <a className="gear-button" href={gearLink(league, gear.design, gear.name)} target="_blank" rel="noopener noreferrer">See the shirt</a>
+      </div>
     </section>
   );
 }

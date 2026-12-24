@@ -37,7 +37,10 @@ import TeamPacks from './extras/TeamPacks';
 import TrophyCase from './extras/TrophyCase';
 import WalkupEffect from './extras/WalkupEffect';
 import TeamDrawPad from './TeamDrawPad';
-import ChampionGear from './ChampionGear';
+import ChampionGear, { gearShop } from './ChampionGear';
+import PackLabel from './extras/PackLabel';
+import { usePromo } from './extras/promos';
+import { RoastTease, RoastTeaseEnd, tellOrganizer } from './extras/RoastTease';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
@@ -185,6 +188,7 @@ export function PlayoffLeaguePage() {
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [setupSection, setSetupSection] = useState(null);
+  const [packOpen, setPackOpen] = useState(''); // the team pack My team opens on
   const [needLogin, setNeedLogin] = useState(false);
 
   // Every fetch and action gets a number; an answer older than one already shown is dropped. Without this a
@@ -305,6 +309,7 @@ export function PlayoffLeaguePage() {
     const [key, section = null] = String(target).split('/');
     if (key !== current) haptic('select');
     if (key === 'setup') setSetupSection(section);
+    if (key === 'myteam') setPackOpen(section || '');
     setTab(key); setMoreOpen(false); window.scrollTo(0, 0);
     // A copy older than 15 seconds (or the saved one shown at launch) gets a fresh fetch on every tab change.
     if (league.cached || !league.loadedAt || Date.now() - league.loadedAt > 15000) load();
@@ -363,7 +368,7 @@ export function PlayoffLeaguePage() {
       {current === 'chat' && <section className="playoff-card playoff-chat-page"><DraftChat league={league} act={act} /></section>}
       {current === 'standings' && <Standings {...props} />}
       {current === 'rosters' && <Rosters {...props} />}
-      {current === 'myteam' && <MyTeam {...props} />}
+      {current === 'myteam' && <MyTeam {...props} packOpen={packOpen} />}
       {current === 'mock' && <MockDraft league={league} />}
       {current === 'bracket' && <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={myNflTeams(league)} />}
       {current === 'challenges' && <Challenges {...props} />}
@@ -378,6 +383,7 @@ export function PlayoffLeaguePage() {
           {more.map(([key, label]) => (
             <button key={key} type="button" role="menuitem" className={current === key ? 'active' : ''} onClick={() => go(key)}>{label}</button>
           ))}
+          <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); window.open(gearShop(league), '_blank', 'noopener'); }}>Champion gear</button>
           <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); navigate('/playoffs/account', { state: { back: `/playoffs/${leagueId}` } }); }}>Account and settings</button>
         </div>
       )}
@@ -1517,13 +1523,15 @@ function SharePlayoffRoster({ league, grade, teamName }) {
 }
 
 function DraftGrades({ league, teamName, go, mineOnly = false }) {
+  const [closed, close] = usePromo(`roasts-${league.id}`);
   const grades = league.grades || [];
+  const tease = !mineOnly && !closed && !league.pass && !league.guest && !!(league.myTeamId || league.isCommissioner) && grades.some((g) => g.tease);
   if (!grades.length) return null;
   const mine = grades.find((g) => g.teamId === league.myTeamId);
   const row = (g) => (
     <li key={g.teamId} className={g.teamId === league.myTeamId && !mineOnly ? 'is-me' : ''}>
       <TeamAvatar id={g.teamId} name={teamName(g.teamId)} size={34} />
-      <span className="grade-text"><strong>{teamName(g.teamId)}</strong><span>{g.line}</span></span>
+      <span className="grade-text"><strong>{teamName(g.teamId)}</strong><span>{g.line}</span>{tease && g.tease && <RoastTease text={g.tease} />}</span>
       <span className={`grade-mark ${gradeTone(g.grade)}`}>{g.grade}</span>
     </li>
   );
@@ -1542,6 +1550,7 @@ function DraftGrades({ league, teamName, go, mineOnly = false }) {
       <h2>Draft grades</h2>
       <p className="playoff-muted">Value for where each player went, how far their NFL teams should go, and a little off for auto-picks. Graded on a curve.</p>
       <ul className="grade-list">{grades.map(row)}</ul>
+      {tease && <RoastTeaseEnd league={league} onClose={close} onPass={() => go('pass')} onTell={() => { chatStart = tellOrganizer(league); go('chat'); }} />}
       {mine && <SharePlayoffRoster league={league} grade={mine.grade} teamName={teamName} />}
       <DraftAwards league={league} teamName={teamName} />
     </section>
@@ -1725,6 +1734,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
               <p className="playoff-clock-needs">
                 {needs.map((n, i) => <span key={`${n}${i}`} className={`slot-badge pos-${n.toLowerCase()}`}>{n}</span>)}
               </p>
+              {effect && !myTurn && !league.paused && league.myTeamId && !league.guest && <PackLabel effect={effect} go={go} />}
               {last && <p className="playoff-muted playoff-clock-last">Last pick: <strong>{last.player.name}</strong> to {teamName(last.teamId)}{last.auto ? ' (auto)' : ''}</p>}
               {last && <PickReactions league={league} pick={last} act={act} />}
             </div>
@@ -1756,7 +1766,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
           <p className="playoff-muted">Every pick in order, each team's players by round, and the draft board.</p>
         </section>
       )}
-      {draft.status === 'done' && <DraftGrades league={league} teamName={teamName} />}
+      {draft.status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} />}
 
       <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
         {[...(draft.status === 'live' ? [['players', 'Players']] : []), ...(draft.status === 'live' && league.myTeamId ? [['queue', `Queue${queueCount ? ` (${queueCount})` : ''}`]] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
@@ -1955,12 +1965,14 @@ function ChatDot({ league }) {
   const n = useChatUnread(league);
   return n ? <span className="tab-badge" aria-label={`${n} new`}>{n > 9 ? '9+' : n}</span> : null;
 }
+let chatStart = ''; // text waiting in the box when the chat opens ("Tell your organizer")
 function DraftChat({ league, act }) {
   const { user } = useAuth() || {};
   const rootRef = React.useRef(null);
   // Seen once it's actually on screen (the Draft tab keeps it mounted but hidden on phones until Chat is picked).
   useEffect(() => { if (rootRef.current && rootRef.current.offsetParent !== null) markChatSeen(league); });
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => chatStart);
+  useEffect(() => { chatStart = ''; }, []);
   const [open, setOpen] = useState(null);
   const [hidden, setHidden] = useState(hiddenPeople);
   // People you hid follow your account between the website and the app.
@@ -2256,7 +2268,7 @@ function EditTeam({ league, team, act }) {
   );
 }
 
-function MyTeam({ league, act, teamName, go }) {
+function MyTeam({ league, act, teamName, go, packOpen = '' }) {
   const s = league.settings;
   const myTeam = league.teams.find((t) => t.id === league.myTeamId);
   const [vs, setVs] = useState('');
@@ -2274,7 +2286,7 @@ function MyTeam({ league, act, teamName, go }) {
   return (
     <>
       <EditTeam league={league} team={myTeam} act={act} />
-      <TeamPacks team={myTeam} save={(body) => act('look', { teamId: myTeam.id, ...body })} />
+      <TeamPacks open={packOpen} team={myTeam} save={(body) => act('look', { teamId: myTeam.id, ...body })} />
       <section className="playoff-card playoff-myteam">
         <div className="playoff-head">
           <div>
@@ -3149,7 +3161,7 @@ function NextSeason({ league, act, done }) {
   );
 }
 
-function Setup({ league, act, teamName, section, setSection }) {
+function Setup({ league, act, teamName, go, section, setSection }) {
   const navigate = useNavigate();
   const s = league.settings;
   const [basics, setBasics] = useState({
@@ -3391,6 +3403,7 @@ function Setup({ league, act, teamName, section, setSection }) {
         </div>
         <button type="submit" className="playoff-primary">Save draft time</button>
       </form>
+      {!started && <LeaguePassCard league={league} go={go} />}
 
       <section className="playoff-card">
         <h2>Draft order</h2>

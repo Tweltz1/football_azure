@@ -1,4 +1,7 @@
-import { finalPlaces, gearLink } from './ChampionGear';
+import { TextEncoder } from 'util';
+import { finalPlaces, gearLink, gearShop, myGear, printUrl } from './ChampionGear';
+
+global.TextEncoder = global.TextEncoder || TextEncoder;
 
 const league = (extra = {}) => ({
   name: 'Eau Claire Dads', season: 2026, draft: { status: 'done' }, roundsFinal: { WC: true, DIV: true, CONF: true, SB: true },
@@ -23,4 +26,18 @@ test('the link carries the team, league and the year the season ended', () => {
   const u = new URL(gearLink(league(), 'champ', 'B & Co'));
   expect(u.origin + u.pathname).toBe('https://weltzcraft.com/showdown/gear');
   expect(Object.fromEntries(u.searchParams)).toEqual({ design: 'champ', team: 'B & Co', league: 'Eau Claire Dads', year: '2027' });
+});
+
+test('only the champion and last place get a shirt on Home; everyone else has the shop under More', () => {
+  expect(myGear(league({ myTeamId: 'a' }))).toEqual({ design: 'champ', name: 'Waiver Wizards' });
+  expect(myGear(league({ myTeamId: 'c' }))).toEqual({ design: 'last', name: 'Fumble Bees' });
+  expect(myGear(league({ myTeamId: 'b' }))).toBeNull();
+  expect(myGear(league())).toBeNull();
+  expect(new URL(gearShop(league())).searchParams.get('team')).toBe('Waiver Wizards');
+  expect(new URL(gearShop(league({ roundsFinal: {} }))).searchParams.has('team')).toBe(false);
+});
+
+test('the shirt picture asks the shop for this print, without emoji', () => {
+  const code = printUrl(league(), { design: 'champ', name: '🏆 Mañana  Men' }).match(/art\/([\w-]+)\.svg$/)[1];
+  expect(JSON.parse(Buffer.from(code, 'base64').toString('utf8'))).toEqual(['champ', 'tee', 'black', '2027', 'Mañana Men', 'Eau Claire Dads']);
 });
