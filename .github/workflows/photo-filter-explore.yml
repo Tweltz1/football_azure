@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 2.119.0 } # same as deploy-supabase.yml
       - run: |
           (cd supabase/functions/photo-check/vendor && npm ci --no-audit --no-fund > /dev/null && node build.mjs)
           cp -r supabase/functions/photo-check supabase/functions/photo-check-trial
