@@ -3,7 +3,7 @@
 // set by the deploy workflow). With no key set it answers 503 and the page falls back to opening an email.
 // /api/merch/* is the merch shop (Stripe Checkout, then a Printful order); see below.
 import GEAR from './gear.json';
-import { DESIGNS, gearSvg } from './gear-art.mjs';
+import { DESIGNS, gearPdf, gearSvg } from './gear-art.mjs';
 import { checkText, NAME_MAX, LEAGUE_MAX } from './gear-check.mjs';
 
 const TO = 'sales@weltzcraft.com';
@@ -268,8 +268,8 @@ async function merchCheckout(request, env) {
 
 // ---- Champion gear (weltzcraft.com/showdown/gear) ---------------------------------------------------------------
 // A tee or hoodie with the buyer's own team name on it. Nothing is stored: the whole print is described by a short
-// code, GET /api/gear/art/<code>.svg draws it (the page's live preview and Printful's print file are the same
-// address), and the paid checkout carries the code to the webhook. Names are checked here every time (gear-check.mjs).
+// code: GET /api/gear/art/<code>.svg draws it for the page's live preview, .pdf is the same outlines for Printful
+// (which doesn't take SVG), and the paid checkout carries the code to the webhook. Names are checked here every time (gear-check.mjs).
 const b64url = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64url = (t) => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 const gearYears = () => { const y = new Date().getUTCFullYear(); return [y, y + 1].map(String); };
@@ -293,11 +293,11 @@ function gearDecode(code) {
   return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5] });
 }
 function gearArt(url) {
-  const code = url.pathname.slice('/api/gear/art/'.length).replace(/\.svg$/, '');
+  const code = url.pathname.slice('/api/gear/art/'.length).replace(/\.(svg|pdf)$/, ''), pdf = url.pathname.endsWith('.pdf');
   const g = code.length <= 600 ? gearDecode(code) : { error: 'Bad link' };
   if (g.error) return json(400, { error: g.error, field: g.field });
-  return new Response(gearSvg({ ...g.gear, ink: g.color.ink }, g.good.area), {
-    headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' },
+  return new Response((pdf ? gearPdf : gearSvg)({ ...g.gear, ink: g.color.ink }, g.good.area), {
+    headers: { 'Content-Type': pdf ? 'application/pdf' : 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' },
   });
 }
 const gearLabel = (g, size, qty) => [DESIGNS[g.design].name + ' ' + GEAR.goods[g.good].name, g.color, size, g.name.replace(/,\s*/g, ' ')].join(' / ') + ' x' + qty; // no commas: orders list items comma-separated
@@ -345,7 +345,7 @@ function gearOrderItem(m, origin) {
   return {
     variant_id: variant, quantity: qty, name: 'Showdown ' + DESIGNS[g.gear.design].name + ' ' + g.good.name,
     retail_price: (g.good.price + ({ '2XL': 2, '3XL': 3 }[m.gear_size] || 0)).toFixed(2),
-    files: [{ type: 'default', url: origin + '/api/gear/art/' + m.gear + '.svg' }],
+    files: [{ type: 'default', url: origin + '/api/gear/art/' + m.gear + '.pdf' }],
   };
 }
 

@@ -60,8 +60,11 @@ assert.equal(orders().length, 1); assert.ok(orders()[0].url.endsWith('confirm=tr
 const item = JSON.parse(orders()[0].body).items[0];
 assert.equal(item.variant_id, 4020); assert.equal(item.quantity, 2); assert.equal(item.retail_price, '30.00');
 const art = await req(new URL(item.files[0].url).pathname);
-assert.equal(art.status, 200); assert.equal(art.headers.get('Content-Type'), 'image/svg+xml');
-const svg = await art.text(); assert.match(svg, /^<svg .*width="1800" height="2400"/); assert.ok(!/NaN|undefined|<text/.test(svg));
+assert.equal(art.status, 200); assert.equal(art.headers.get('Content-Type'), 'application/pdf');
+const pdf = await art.text(); assert.match(pdf, /^%PDF-1\.4/); assert.ok(!/NaN|undefined/.test(pdf)); assert.equal(pdf.length, new TextEncoder().encode(pdf).length);
+// The picture on the page is the same drawing
+const pic = await req(new URL(item.files[0].url).pathname.replace('.pdf', '.svg')); assert.equal(pic.headers.get('Content-Type'), 'image/svg+xml');
+const svg = await pic.text(); assert.match(svg, /^<svg .*width="1800" height="2400"/); assert.ok(!/NaN|undefined|<text/.test(svg));
 const mails = calls.filter((c) => c.url.includes('resend')).map((c) => JSON.parse(c.body));
 assert.equal(mails.length, 2); console.log(mails.map((m) => m.subject + '\n' + m.text).join('\n-----\n'));
 // Stripe retries never order twice; a risky card is only a draft
