@@ -58,21 +58,27 @@ const pf = async (p, opts = {}) => {
 if (MODE === 'photos') {
   fs.mkdirSync(OUT, { recursive: true });
   let failed = 0;
-  for (const [g, d] of Object.entries(GOODS)) for (const c of d.colors) {
-    const shots = [['blank', `${g}-blank.png`], ['marks', `${g}-marks.png`], ['champ', `${g}-champ-${c.ink}.png`], ['last', `${g}-last-${c.ink}.png`]];
-    for (const [kind, file] of shots) {
-      const to = `${OUT}/${g}-${c.key}-${kind}.jpg`;
-      if (fs.existsSync(to)) continue;
+  // One request can photograph several colors, and Printful only allows a few requests a minute.
+  for (const [g, d] of Object.entries(GOODS)) {
+    const by = (f) => d.colors.filter(f);
+    const shots = [['blank', `${g}-blank.png`, d.colors], ['marks', `${g}-marks.png`, d.colors.slice(0, 1)],
+      ['champ', `${g}-champ-light.png`, by((c) => c.ink === 'light')], ['last', `${g}-last-dark.png`, by((c) => c.ink === 'dark')]];
+    for (const [kind, file, colors] of shots) {
+      const to = (c) => `${OUT}/${g}-${c.key}-${kind}.jpg`;
+      if (colors.every((c) => fs.existsSync(to(c)))) continue;
       try {
-        const t = await pf(`/mockup-generator/create-task/${d.product}`, { method: 'POST', body: JSON.stringify({ variant_ids: [c.variants.M], format: 'jpg',
+        const t = await pf(`/mockup-generator/create-task/${d.product}`, { method: 'POST', body: JSON.stringify({ variant_ids: colors.map((c) => c.variants.M), format: 'jpg',
           files: [{ placement: 'front', image_url: `${BASE}/${file}`, position: { area_width: d.area.w, area_height: d.area.h, width: d.area.w, height: d.area.h, top: 0, left: 0 } }] }) });
         let r;
         for (let i = 0; i < 45; i++) { await sleep(4000); r = await pf(`/mockup-generator/task?task_key=${encodeURIComponent(t.task_key)}`); if (r.status !== 'pending') break; }
         if (r.status !== 'completed') throw new Error(`${r.status} ${r.error || ''}`);
-        fs.writeFileSync(to, Buffer.from(await (await fetch(r.mockups[0].mockup_url)).arrayBuffer()));
-        console.log('ok', to);
-      } catch (e) { failed++; console.log(`::warning::${g}-${c.key}-${kind}: ${e.message}`); }
-      await sleep(1500);
+        for (const c of colors) {
+          const m = r.mockups.find((x) => x.variant_ids.includes(c.variants.M));
+          if (!m) { failed++; console.log(`::warning::no photo for ${to(c)}`); continue; }
+          fs.writeFileSync(to(c), Buffer.from(await (await fetch(m.mockup_url)).arrayBuffer()));
+          console.log('ok', to(c));
+        }
+      } catch (e) { failed++; console.log(`::warning::${g}-${kind}: ${e.message}`); }
     }
   }
   if (failed) process.exitCode = 1;
@@ -98,6 +104,8 @@ if (MODE === 'probe') {
     console.log(JSON.stringify(f));
     if (f.every((x) => x.status !== 'waiting')) break;
   }
+  const seen = (await pf(`/orders/${o.id}`)).items[0].files.find((x) => x.preview_url);
+  if (seen) fs.writeFileSync('/tmp/preview.png', Buffer.from(await (await fetch(seen.preview_url)).arrayBuffer()));
   await pf(`/orders/${o.id}`, { method: 'DELETE' });
   console.log('draft deleted');
 }

@@ -19,9 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/gear-photos.mjs probe
+      - name: Is the print file see-through (no white box)?
+        run: |
+          pip install -q pillow
+          python3 -c "from PIL import Image; i=Image.open('/tmp/preview.png').convert('RGBA'); print('PREVIEW', i.size, 'corner', i.getpixel((2,2)), 'share see-through', round(i.getchannel('A').histogram()[0]/(i.width*i.height),2))"
   photos:
     runs-on: ubuntu-latest
-    needs: probe
     concurrency: { group: gear-photos, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
