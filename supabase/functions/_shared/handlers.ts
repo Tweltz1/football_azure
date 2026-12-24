@@ -261,7 +261,7 @@ async function checkLeagueName(ctx: Ctx, query: URLSearchParams): Promise<Res> {
   return ok({ isUnique: existing == null });
 }
 
-/** A fresh copy of the master player list, minus positions the league doesn't roster. */
+/** A fresh copy of the master player list, minus positions the league doesn't roster and players on injured reserve. */
 function buildPlayerPool(ctx: Ctx, rosterSettings: RosterSettings): Player[] {
   const pool = ctx.playerPool();
   applyByesToPlayers(pool);
@@ -271,7 +271,7 @@ function buildPlayerPool(ctx: Ctx, rosterSettings: RosterSettings): Player[] {
     K: rosterSettings.k, DST: rosterSettings.def, DEF: rosterSettings.def,
   };
   return pool.filter((player) => {
-    if (!isKnownTeam(player.team)) return false;
+    if (player.ir || !isKnownTeam(player.team)) return false;
     const limit = positionAllowed[(player.position ?? '').toUpperCase()];
     return limit === undefined ? true : limit > 0;
   });
