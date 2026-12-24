@@ -203,6 +203,145 @@ const LINES: Record<string, string[]> = {
     'Somewhere in here is a championship team. Somewhere.',
   ],
 };
+/** Extra-savage lines (League Pass, organizer's switch): same situations, meaner. About the draft, never about the person. */
+const SAVAGE: Record<string, string[]> = {
+  noShow: [
+    'Drafted entirely by a computer, and the computer has asked not to be named.',
+    'Did not show up to the draft. The roster is honoring that tradition.',
+    'Zero picks made by hand. The empty chair was the best manager in the room.',
+    'The clock drafted this team and is already looking for a trade partner.',
+    'Ghosted the whole draft. The players would like to do the same.',
+  ],
+  autoHeavy: [
+    '{c} auto-picks. The timer carried this team and still wants out.',
+    'Missed the clock {c} times in one draft. Hard to do. Done.',
+    'The clock expired {c} times. So did the hope.',
+    '{c} picks by autopilot, and they are the good ones.',
+    'Let the computer pick {c} players, then somehow made it worse by hand.',
+  ],
+  earlyK: [
+    'A kicker in round {r}. {p} laughed, checked the number, and laughed again.',
+    'Round {r} for {p}. This is what the undo button was built for.',
+    'Took {p} at pick {n}. There were actual football players left.',
+    '{p} in round {r}. Somewhere a group chat got renamed after this pick.',
+    'Spent round {r} on a kicker. Frame it, so it never happens again.',
+    'Kicker, round {r}. The other teams sent a thank-you card.',
+  ],
+  earlyDef: [
+    '{P} in round {r}. Eleven players in one pick and still not enough.',
+    'Round {r} for {p}. Defense wins championships. This will not.',
+    'Took {p} at pick {n} while touchdowns were just sitting there.',
+    '{P}, round {r}. The rankings would like a word in private.',
+    'Reached for {p} in round {r}. The only thing getting sacked is this season.',
+  ],
+  reach: [
+    '{p} at pick {n}, ranked {k}. You could have waited. You could have waited days.',
+    'Took {p} at {n}. The rankings said {k}. The rankings are not returning calls.',
+    'Pick {n} on {p}, ranked {k}. That was not a reach, that was a stretching routine.',
+    'Nobody was going to take {p}. Nobody. Ranked {k}, gone at {n}.',
+    '{p} at {n}. Even {p} would have waited until {k}.',
+    'Panicked at pick {n} and grabbed {p}, ranked {k}. The league saw everything.',
+    'The board said {k}. This team said {n}. The scoreboard will say zero.',
+  ],
+  steal: [
+    'Stole {p} at pick {n}, ranked {k}. Enjoy it, because it is the only good pick here.',
+    '{p} at {n}, a top {k} player. Even a broken clock drafts well once.',
+    'Got {p} at pick {n}. Do not act like that was the plan.',
+    '{p} fell to pick {n}. Every other team should be embarrassed, and this one should be surprised.',
+    'Landed {p} at {n}, ranked {k}. Pure luck, and it will be described as skill for a year.',
+    'Pick {n}, {p}, ranked {k}. One great pick holding up a whole roster of apologies.',
+  ],
+  stack: [
+    '{c} {t}. That is not a strategy, that is a fan club with a login.',
+    'Drafted {c} {t}. One bad Sunday and this whole team is on the couch.',
+    '{c} {t} on one roster. When they lose, turn the phone off.',
+    'All in on the {t}. {c} players, one plane ride home.',
+    'Took {c} {t}. Diversify, they said. No, said this team, loudly.',
+  ],
+  favorite: [
+    '{c} {t}. Picked the favorite like it was a secret nobody else had.',
+    'Loaded up on the {t}. Bold of this team to back the obvious and still sweat it.',
+    '{c} players from the favorite and zero original thoughts.',
+    'Rode the {t} with {c} picks. Front-running, but make it fantasy.',
+  ],
+  longshot: [
+    '{c} players on teams that already packed. Season over by Sunday night.',
+    'Drafted {c} long shots. This roster has a checkout time.',
+    '{c} players about to be on vacation. At least someone is going somewhere.',
+    'Built around {c} players from teams just happy to be here. Same energy.',
+  ],
+  byes: [
+    '{c} players on a bye. A strong Wild Card weekend of absolutely nothing.',
+    'Scheduled {c} players off in round one of the playoffs. On purpose. We checked.',
+    '{c} byes. Last place on Sunday night, and it was planned.',
+    'Will start the playoffs with {c} players watching from home, like the rest of us.',
+  ],
+  oneConf: [
+    'Only drafted the {c}. Someone should mention there are two conferences.',
+    'Every pick from the {c}. Half the bracket, half the chance, full confidence.',
+    'All {c}. A tour of the rankings that stopped at the first page.',
+  ],
+  qbLate: [
+    'Waited until round {r} for a quarterback, and {p} looks like it.',
+    'Round {r}, {p}. That is not patience, that is forgetting.',
+    '{p} in round {r}. The quarterback was an afterthought and will play like one.',
+    'Every other team got a quarterback. This one got {p} in round {r}.',
+  ],
+  qbEarly: [
+    '{p} at pick {n}. One quarterback and a group of strangers.',
+    'Took {p} first and then stopped trying.',
+    'Pick {n} on {p}, who will have to throw it, catch it and kick it too.',
+    'Opened with {p}. It peaked at pick {n}.',
+  ],
+  anchor: [
+    '{p} in round one, then a slow walk downhill.',
+    'Has {p}. Also has some other players, legally speaking.',
+    '{p} and the backup dancers.',
+    'First pick {p}. Everything after that is evidence.',
+    'If the {t} lose early, this team can be deleted from the app.',
+    '{p} deserves better teammates.',
+  ],
+  gradeA: [
+    'Best draft in the league. Which mostly tells you about the league.',
+    'An actual good roster. Now go lose with it.',
+    'Top grade. Plenty of time to waste it.',
+    'Great draft. The excuses will have to be extra creative.',
+    'Won the draft. They do not hand out anything for that.',
+  ],
+  gradeB: [
+    'Good enough to talk trash, not good enough to back it up.',
+    'A solid B. The participation trophy of drafts.',
+    'Fine. Just fine. The oatmeal of rosters.',
+    'Decent team. Fourth place has always been a lovely spot.',
+    'Not bad, which is the nicest thing anyone will say about it in February.',
+  ],
+  gradeC: [
+    'The most forgettable draft here, and we have already forgotten it.',
+    'Average in every way a roster can be measured.',
+    'A team nobody fears and nobody will remember.',
+    'This roster has the energy of a halftime punt.',
+    'Mediocre on purpose would at least be a choice.',
+  ],
+  gradeD: [
+    'The draft is over. So is this team.',
+    'We graded on a curve and it still slid off.',
+    'This roster should come with an apology to the league.',
+    'Somebody has to finish last. This team volunteered early.',
+    'A historic draft. Historians will study what went wrong.',
+  ],
+  generic: [
+    'We looked for something nice to say. We are still looking.',
+    'This roster was assembled in the dark, during a fire drill.',
+    'Every pick was a surprise, including to the person picking.',
+    'Proof that anyone can enter a league.',
+    'The bye week is going to be this team at its best.',
+    'Drafted with heart. Should have used the rankings.',
+    'A brave attempt at something. Nobody is sure what.',
+    'Already preparing the "just for fun anyway" speech.',
+    'This team is one player away from needing a whole new team.',
+    'The mock draft computer beats this team nine times out of ten.',
+  ],
+};
 const fill = (s: string, f: Fill) => s.replace(/\{([a-zA-Z])\}/g, (_, k: string) => {
   if (k === 'P') return cap(String(f.p ?? ''));
   return String(f[k] ?? '');
@@ -218,11 +357,14 @@ export interface GradeInput {
   games: Record<string, number>;
   /** Player's rank among playoff-team players for picks that didn't store one (older drafts). */
   rankOf?: (id: string) => number | undefined;
+  /** League Pass: use the extra-savage lines. */
+  savage?: boolean;
 }
 
 /** Letter grade and roast for every team that drafted, best first. Empty until there are at least 2 teams with picks. */
 export function draftGrades(input: GradeInput): TeamGrade[] {
   const { picks, slots } = input;
+  const BOOK = input.savage ? SAVAGE : LINES;
   const teamIds = input.teams.map((t) => t.id).filter((id) => picks.some((p) => p.teamId === id));
   if (teamIds.length < 2) return [];
   const worst = Math.max(50, ...picks.map((p) => p.rank ?? input.rankOf?.(p.player.id) ?? 0)) + 20;
@@ -306,18 +448,18 @@ export function draftGrades(input: GradeInput): TeamGrade[] {
     const tries = [...specific.filter((f) => !usedKeys.has(f.key)), ...specific.filter((f) => usedKeys.has(f.key)), ...list.filter((f) => f.key.startsWith('grade'))];
     let line = '';
     for (const f of tries) {
-      const variants = shuffled(LINES[f.key].map((_, i) => i), `${input.id}:${f.key}:${g.teamId}`);
+      const variants = shuffled(BOOK[f.key].map((_, i) => i), `${input.id}:${f.key}:${g.teamId}`);
       const pickI = variants.find((i) => !usedLines.has(`${f.key}:${i}`));
       if (pickI == null) continue;
       usedLines.add(`${f.key}:${pickI}`); usedKeys.add(f.key);
-      line = fill(LINES[f.key][pickI], f.fill);
+      line = fill(BOOK[f.key][pickI], f.fill);
       break;
     }
     if (!line) {
-      const i = shuffled(LINES.generic.map((_, k) => k), `${input.id}:generic:${g.teamId}`).find((k) => !usedLines.has(`generic:${k}`));
-      if (i != null) { usedLines.add(`generic:${i}`); line = LINES.generic[i]; }
+      const i = shuffled(BOOK.generic.map((_, k) => k), `${input.id}:generic:${g.teamId}`).find((k) => !usedLines.has(`generic:${k}`));
+      if (i != null) { usedLines.add(`generic:${i}`); line = BOOK.generic[i]; }
     }
-    lines.set(g.teamId, line || LINES.generic[0]);
+    lines.set(g.teamId, line || BOOK.generic[0]);
   }
   return graded
     .map((g) => ({ teamId: g.teamId, grade: g.grade, line: lines.get(g.teamId)!, score: g.score }))
@@ -326,3 +468,4 @@ export function draftGrades(input: GradeInput): TeamGrade[] {
 
 /** Every roast line, for tests (no repeats, nothing App Review would flag). */
 export const ROAST_LINES = LINES;
+export const SAVAGE_LINES = SAVAGE;

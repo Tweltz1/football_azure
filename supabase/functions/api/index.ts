@@ -31,7 +31,7 @@ import { HOWTO_SCHEMA } from '../_shared/shopHowTo.ts';
 import { geminiPriceReader } from '../_shared/shopPriceImport.ts';
 import { createTurn } from './turn.ts';
 import {
-  createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
+  createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createPurchaseStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
 } from './supabaseAdapters.ts';
 import { gameDay } from './gameDay.ts';
 import { checkApi, checkIp, clientIp, dbRule, Limiter, tooMany } from './rateLimit.ts';
@@ -151,7 +151,7 @@ const playoff = {
       return (data ?? []).map((r: { pick_n: number; player_id: string; user_id: string; kind: string }) => ({ n: r.pick_n, playerId: r.player_id, userId: r.user_id, kind: r.kind }));
     },
   },
-  store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
+  store: createPlayoffStore(db), purchases: { verify: (jws: string) => verifyAppleJws(jws), store: createPurchaseStore(db) }, players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
   // Slow ESPN/Sleeper refreshes finish after the league is sent back (opening a league doesn't wait on them).
   later: (job: Promise<unknown>) => {
     const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
@@ -510,6 +510,7 @@ const appData = (ctx: Ctx): AppDataDeps => ({
       await forgetPlayoffUser(ctx, playoff, userId);
       await must(db.from('playoff_feedback').delete().eq('user_id', userId));
       await must(db.from('playoff_reactions').delete().eq('user_id', userId));
+      await must(db.from('playoff_purchases').delete().eq('user_id', userId));
       await must(db.from('league_push_tokens').delete().eq('user_id', userId).eq('app', 'playoffs'));
     },
     stork: async (userId) => {

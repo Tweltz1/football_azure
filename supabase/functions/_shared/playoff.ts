@@ -17,6 +17,10 @@ import { cleanCustom, fullPoints, scoreStats, scoringTable } from './playoffScor
 import { checkText } from './junkSafety.ts';
 import { editBlock, keepOriginal, UNSENT_TEXT, unsendBlock } from './chatEdits.ts';
 import { draftGrades, expectedGames, type TeamGrade } from './playoffGrades.ts';
+import {
+  DRAFT_THEMES, isPack, MAX_TROPHIES, packOfBadge, packsIn, type PackId, PASS_PRODUCT, PLAYOFF_BUNDLE_ID, type PurchaseStore,
+  readTransaction, type Trophy,
+} from './playoffExtras.ts';
 
 export const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'] as const;
 export type Round = typeof ROUNDS[number];
@@ -105,6 +109,9 @@ export interface FantasyTeam {
   drawing?: TeamDrawing;
   /** Walk-up GIF (GIPHY, G/PG): plays for the league while this team is on the clock. */
   walkup?: ChatGif;
+  /** Team pack extras: the walk-up effect and Lock Screen card style (playoffExtras.ts), kept while the owner has the pack. */
+  effect?: PackId;
+  cardStyle?: PackId;
   /** Invite link token for a team the organizer added for someone (hood-league.com/playoffs/join/CODE/TOKEN).
    *  Only works while the team is unclaimed, and is used up when someone joins with it. Organizer only. */
   invite?: string;
@@ -145,6 +152,9 @@ export interface Settings {
   pickSeconds: number;
   /** Seconds per pick for each round (index 0 = round 1); null or missing = use pickSeconds. */
   roundSeconds?: (number | null)[];
+  /** League Pass: the draft room's look (DRAFT_THEMES) and which roasts the draft grades use. */
+  theme?: string;
+  roast?: 'savage';
 }
 export interface PlayoffLeague {
   id: string;
@@ -225,6 +235,10 @@ export interface PlayoffLeague {
   sbKickoff?: string | null;
   /** Organizer turned on "anyone with the link can look": view-only, no sign-in needed. */
   publicView?: boolean;
+  /** League Pass: bought once for this league, lasts as long as the league does. */
+  pass?: { at: string; tx: string } | null;
+  /** Champions of earlier seasons, newest first (this season's is worked out from the standings). */
+  trophies?: Trophy[];
   /** Shown in every signed-in person's Playoffs list (view only for non-members), e.g. the demo league. */
   featured?: boolean;
 }
@@ -812,6 +826,30 @@ export async function refreshAll(l: PlayoffLeague, fetchJson: FetchJson): Promis
   autoChallenges(l);
 }
 
+// ---- Champions -----------------------------------------------------------------
+
+/** The Super Bowl is final and the stats are in, so the league has a champion. */
+export const seasonOver = (l: PlayoffLeague) => l.draft.status === 'done' && l.roundsFinal?.SB === true && standings(l).some((r) => r.total > 0);
+
+/** This season's trophy (ties share it), once the season is over. */
+export function seasonTrophy(l: PlayoffLeague): Trophy | null {
+  if (!seasonOver(l)) return null;
+  const table = standings(l);
+  const top = table.filter((r) => r.place === 1);
+  const owners = top.map((r) => hideEmail(l.teams.find((t) => t.id === r.teamId)?.ownerName ?? '')).filter(Boolean);
+  const last = table[table.length - 1];
+  return {
+    season: l.season, team: top.map((r) => hideEmail(r.name)).join(' and '), points: top[0].total,
+    ...(owners.length ? { owner: owners.join(' and ') } : {}),
+    ...(last.place > 1 ? { last: hideEmail(last.name) } : {}),
+  };
+}
+/** Every champion, newest season first. */
+export function trophyCase(l: PlayoffLeague): Trophy[] {
+  const now = seasonTrophy(l);
+  return [...(now ? [now] : []), ...(l.trophies ?? []).filter((t) => !now || t.season !== now.season)].sort((a, b) => b.season - a.season);
+}
+
 // ---- What the page gets --------------------------------------------------------
 
 export function view(l: PlayoffLeague, userId: string, nowMs = Date.now()) {
@@ -828,6 +866,10 @@ export function view(l: PlayoffLeague, userId: string, nowMs = Date.now()) {
     chatAlertAt: undefined,
     queues: undefined,
     liveCards: undefined,
+    pass: l.pass ? { at: l.pass.at } : null,
+    trophies: l.pass ? trophyCase(l) : [],
+    trophyCount: trophyCase(l).length,
+    seasonOver: seasonOver(l),
     chatMedia: { gifs: false, photos: false },
     myQueue: myTeam ? l.queues?.[myTeam.id] ?? [] : [],
     // Only the organizer sees who else is following; everyone sees owners' display names.
@@ -878,6 +920,8 @@ export interface PlayoffDeps {
   /** One-time "Pick your draft time" note to an organizer: a phone alert if they have the app, else an email.
    *  Returns whether it went out. Absent = no nudges. */
   nudgeOrganizer?: (userId: string, note: OrganizerNudge) => Promise<boolean>;
+  /** App Store purchases: Apple's signature check and the purchase table. Absent = nothing for sale. */
+  purchases?: { verify: (jws: string) => Promise<Record<string, unknown>>; store: PurchaseStore };
   /** GIPHY (family-safe ratings only). Absent = no GIF button. */
   gifs?: {
     search: (q: string) => Promise<ChatGif[]>;
@@ -962,6 +1006,7 @@ export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
     id: l.id, teams: l.teams, slots: l.settings.slots, picks: l.draft.picks, seeds: l.settings.playoffTeams,
     games: l.draft.teamGames ?? expectedGames(l.settings.playoffTeams, null),
     rankOf: (id) => ranks?.get(id),
+    savage: !!l.pass && l.settings.roast === 'savage',
   });
 }
 
@@ -1224,6 +1269,7 @@ export function liveCardState(l: PlayoffLeague, userId: string, nowMs: number) {
     ...(left != null && !paused ? { endsAt: Math.floor(nowMs / 1000) + left } : {}),
     lastPick: last ? `${last.player.name} to ${l.teams.find((x) => x.id === last.teamId)?.name ?? 'a team'}` : '',
     paused, done: l.draft.status === 'done',
+    ...(l.teams.find((x) => x.id === mine)?.cardStyle ? { style: l.teams.find((x) => x.id === mine)!.cardStyle } : {}),
   };
 }
 const cardKey = (l: PlayoffLeague) => `${clockKey(l)}:${l.draft.hold ? 'h' : ''}${l.draft.clockAt ? '' : 'p'}:${l.draft.picks.at(-1)?.player.id ?? ''}`;
@@ -1695,10 +1741,128 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const raceWhy = (deps: PlayoffDeps) => { const w = (deps.nflRace as { lastError?: string } | undefined)?.lastError; return w ? ` (${w})` : ''; };
 
 /** A team loses its owner but stays in the draft: their private queue, walk-up GIF and Lock Screen card go with them. */
+/** Takes pack extras off a team: the given pack's, or every pack's. */
+function stripPacks(team: FantasyTeam, only?: PackId) {
+  const hit = (p: PackId | null | undefined) => !!p && (!only || p === only);
+  if (team.badge && hit(packOfBadge(team.badge))) delete team.badge;
+  if (hit(team.effect)) delete team.effect;
+  if (hit(team.cardStyle)) delete team.cardStyle;
+}
+
+// ---- Purchases (playoffExtras.ts) ----------------------------------------------
+
+/** What this person owns: their packs, and League Passes not used on a league yet. */
+async function ownedBy(deps: PlayoffDeps, userId: string) {
+  const rows = deps.purchases ? await deps.purchases.store.list(userId) : [];
+  return { packs: packsIn(rows), unusedPasses: rows.filter((r) => r.productId === PASS_PRODUCT && !r.leagueId).length };
+}
+
+/** Puts a League Pass on a league the person runs. Null when it worked, else the reason. */
+async function usePass(ctx: Ctx, deps: PlayoffDeps, tx: string, leagueId: string): Promise<string | null> {
+  const store = deps.purchases!.store;
+  const row = await store.get(tx);
+  if (!row || row.productId !== PASS_PRODUCT || row.userId !== ctx.userId) return 'That League Pass was not found.';
+  if (row.leagueId && row.leagueId !== leagueId) return 'That League Pass is already used on another league.';
+  const found = await deps.store.get(leagueId);
+  if (!found) return 'That playoff league was not found.';
+  if (found.league.commissionerId !== ctx.userId) return 'Only the league organizer can add a League Pass.';
+  if (found.league.pass) return found.league.pass.tx === tx ? null : 'This league already has a League Pass.';
+  // Claimed first, so two requests at once can't put one pass on two leagues. A pass already claimed for this same
+  // league (the save after it failed) goes straight to the save.
+  if (!row.leagueId && !(await store.claim(tx, leagueId))) return 'That League Pass is already used on another league.';
+  let kept = '';
+  const res = await mutate(ctx, deps, leagueId, (l) => {
+    if (l.commissionerId !== ctx.userId) return forbidden();
+    if (!l.pass) l.pass = { at: ctx.now().toISOString(), tx };
+    kept = l.pass.tx;
+  }).catch(() => null);
+  if (res?.status === 200 && kept === tx) return null;
+  await store.release(tx);
+  return res?.status === 200 ? 'This league already has a League Pass.' : 'The League Pass was not added. Try again in a minute.';
+}
+
+/** playoff/purchases: GET what you own; POST { transactions, leagueId? } from the phone, or { useCredit, leagueId }. */
+async function purchasesRoute(ctx: Ctx, deps: PlayoffDeps, method: string, body: Body): Promise<Res> {
+  const me = ctx.userId!;
+  if (!deps.purchases) return method === 'GET' ? ok({ packs: [], unusedPasses: 0 }) : { status: 503, body: "Purchases can't be checked right now. Try again later." };
+  const { verify, store } = deps.purchases;
+  if (method === 'GET') return ok(await ownedBy(deps, me));
+  if (method !== 'POST') return { status: 404, body: 'Not found.' };
+  const leagueId = str(body.leagueId, 40);
+  if (body.useCredit === true) {
+    const free = (await store.list(me)).find((r) => r.productId === PASS_PRODUCT && !r.leagueId);
+    if (!free) return bad('You have no unused League Pass.');
+    const why = await usePass(ctx, deps, free.transactionId, leagueId);
+    return why ? bad(why) : ok({ ...(await ownedBy(deps, me)), passAdded: true });
+  }
+  const list = Array.isArray(body.transactions) ? body.transactions.filter((x): x is string => typeof x === 'string').slice(0, 20) : [];
+  if (!list.length) return bad('Nothing to check.');
+  // `done`: transactions the phone may finish (saved here, or nothing we will ever act on).
+  const done: string[] = [];
+  let otherAccount = false;
+  let passAdded = false;
+  let note = '';
+  for (const jws of list) {
+    let t: Record<string, unknown>;
+    try { t = await verify(jws); } catch (error) { ctx.log.warn('playoff: purchase refused', error); continue; }
+    const appleId = String(t.transactionId ?? '');
+    const read = readTransaction(t, me);
+    if ('skip' in read) {
+      if (read.skip === 'account') otherAccount = true; else if (appleId) done.push(appleId);
+      continue;
+    }
+    const saved = await store.add(read.purchase);
+    if (saved === 'taken') { otherAccount = true; continue; }
+    if (appleId) done.push(appleId);
+    if (saved === 'revoked' || read.purchase.productId !== PASS_PRODUCT || !leagueId) continue;
+    // The purchase is safe now. If the pass can't go on this league, it waits as an unused pass.
+    const row = await store.get(read.purchase.transactionId);
+    if (row?.leagueId && row.leagueId !== leagueId) continue;
+    const why = await usePass(ctx, deps, read.purchase.transactionId, leagueId);
+    if (why) note = `${why} You still have the pass and can use it on another league you run.`; else passAdded = true;
+  }
+  return ok({ ...(await ownedBy(deps, me)), done, passAdded, ...(note ? { note } : otherAccount ? { note: 'That purchase belongs to a different account. Sign in with that account to use it.' } : {}) });
+}
+
+/** App Store Server Notifications V2: a refund takes the pass or pack away, a reversed refund gives it back. */
+async function appleNotify(ctx: Ctx, deps: PlayoffDeps, body: Body): Promise<Res> {
+  if (!deps.purchases || typeof body.signedPayload !== 'string') return bad('Nothing to read.');
+  const { verify, store } = deps.purchases;
+  let n: Record<string, unknown>; let t: Record<string, unknown>;
+  try {
+    n = await verify(body.signedPayload);
+    const signed = ((n.data ?? {}) as Record<string, unknown>).signedTransactionInfo;
+    if (typeof signed !== 'string') return ok({ ok: true, skipped: 'no transaction' });
+    t = await verify(signed);
+  } catch { return bad('Not signed by Apple.'); }
+  if (t.bundleId !== PLAYOFF_BUNDLE_ID) return ok({ ok: true, skipped: 'other app' });
+  const back = n.notificationType === 'REFUND_REVERSED';
+  if (!back && !t.revocationDate) return ok({ ok: true, skipped: 'nothing to change' });
+  const isPass = t.productId === PASS_PRODUCT;
+  const row = await store.setRevoked(String((isPass ? t.transactionId : t.originalTransactionId ?? t.transactionId) ?? ''), back ? null : ctx.now().toISOString());
+  if (!row) return ok({ ok: true, skipped: 'not seen' });
+  const as = { ...ctx, userId: row.userId };
+  if (isPass) {
+    if (row.leagueId) {
+      await mutate(as, deps, row.leagueId, (l) => {
+        if (back) l.pass ??= { at: row.boughtAt, tx: row.transactionId };
+        else if (l.pass?.tx === row.transactionId) l.pass = null;
+      });
+    }
+  } else if (!back) {
+    const pack = packsIn([row])[0];
+    for (const { id } of await deps.store.listFor(row.userId)) {
+      await mutate(as, deps, id, (l) => { for (const team of l.teams) if (team.ownerId === row.userId) stripPacks(team, pack); });
+    }
+  }
+  return ok({ ok: true });
+}
+
 function dropOwner(l: PlayoffLeague, team: FantasyTeam) {
   if (team.ownerId && l.liveCards?.[team.ownerId]) { const cards = { ...l.liveCards }; delete cards[team.ownerId]; l.liveCards = cards; }
   if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
   delete team.walkup;
+  stripPacks(team);
   // Their drawing goes too (the file stays until the league is cleaned up; nobody sees it).
   if (team.drawing) { delete team.drawing; if (team.badge === DRAWN_BADGE) delete team.badge; }
   team.ownerId = null; team.ownerName = null;
@@ -1947,6 +2111,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   // Public (no sign-in needed): nothing private in it.
   // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
   // Timed alerts, called every 5 minutes by pg_cron (no sign-in; it only sends alerts that are due, once).
+  if (parts[1] === 'apple-notify' && method === 'POST' && !parts[2]) return appleNotify(ctx, deps, (data && typeof data === 'object' ? data : {}) as Body);
   if (parts[1] === 'tick' && method === 'POST' && !parts[2]) return ok(await playoffTick(ctx, deps));
   if (parts[1] === 'nfl' && method === 'GET') {
     const season = Math.trunc(Number(parts[2])) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
@@ -2003,6 +2168,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     return ok({ sent: typeof sent === 'number' ? sent : 0 });
   }
 
+
+  if (id === 'purchases' && !action) return purchasesRoute(ctx, deps, method, body);
 
   if (!id && method === 'GET') {
     // Your list: leagues you run or have a team in. Leagues you only opened (link, code) stay reachable but aren't listed.
@@ -2066,6 +2233,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (found.league.commissionerId !== userId) return forbidden();
     await deps.store.remove(id);
     await deps.reactions?.clear?.(id).catch(() => {});
+    // A League Pass on a league whose draft never finished goes back to the person who bought it.
+    if (found.league.pass && !found.league.draft.firstDoneAt && !found.league.trophies?.length) await deps.purchases?.store.release(found.league.pass.tx).catch(() => {});
     return ok({ deleted: true });
   }
 
@@ -2236,8 +2405,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (l.teams.some((t) => t.id !== team.id && t.name.toLowerCase() === name.toLowerCase())) return bad(`There's already a team called ${name}.`);
         team.name = name;
       });
-    case 'look':
-      // A team's owner (or the organizer) picks the team's badge color and picture.
+    case 'look': {
+      // A team's owner (or the organizer) picks the team's badge color and picture, and its team pack extras.
+      const wants = [packOfBadge(str(body.badge)), str(body.effect), str(body.cardStyle)].filter((x): x is string => !!x);
+      const packs = new Map<string, PackId[]>();
+      if (wants.length) {
+        const owner = (await deps.store.get(id))?.league.teams.find((t) => t.id === str(body.teamId))?.ownerId;
+        if (owner) packs.set(owner, (await ownedBy(deps, owner)).packs);
+      }
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));
         if (!team) return bad('Pick a team.');
@@ -2249,10 +2424,65 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         }
         if ('badge' in body) {
           const b = str(body.badge);
-          if (b === DRAWN_BADGE ? !team.drawing : b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
+          if (b === DRAWN_BADGE ? !team.drawing : b && !TEAM_BADGES.includes(b) && !packOfBadge(b)) return bad('Pick one of the pictures.');
           if (b) team.badge = b; else delete team.badge;
         }
+        for (const key of ['effect', 'cardStyle'] as const) {
+          if (!(key in body)) continue;
+          const v = str(body[key]);
+          if (v && !isPack(v)) return bad('Pick one of the team packs.');
+          if (v) team[key] = v as PackId; else delete team[key];
+        }
+        const have = (team.ownerId && packs.get(team.ownerId)) || [];
+        if (wants.some((w) => !have.includes(w as PackId))) return { status: 402, body: 'That comes with a team pack.' };
       });
+    }
+    case 'extras':
+      // League Pass, organizer: the draft room's look and the kind of roasts.
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        if (!l.pass) return { status: 402, body: 'That comes with the League Pass.' };
+        if ('theme' in body) {
+          const t = str(body.theme);
+          if (t && !DRAFT_THEMES.includes(t)) return bad('Pick one of the draft room looks.');
+          if (t) l.settings.theme = t; else delete l.settings.theme;
+        }
+        if ('roast' in body) { if (body.roast === 'savage') l.settings.roast = 'savage'; else delete l.settings.roast; }
+      });
+    case 'trophies':
+      // League Pass, organizer: champions from before the league was here (or a fix to an old one).
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        if (!l.pass) return { status: 402, body: 'That comes with the League Pass.' };
+        const season = Math.trunc(Number(body.season));
+        const thisYear = ctx.now().getUTCFullYear();
+        if (!(season >= 1960 && season <= thisYear)) return bad('Type the year the season started, like 2025.');
+        if (season === l.season && l.draft.status !== 'setup') return bad("This season's champion fills in on its own after the Super Bowl.");
+        const rest = (l.trophies ?? []).filter((t) => t.season !== season);
+        if (body.remove === true) { l.trophies = rest; return; }
+        const team = hideEmail(str(body.team, 60));
+        const last = hideEmail(str(body.last, 60));
+        if (!team) return bad('Who won it?');
+        if (checkText(team, ['hate']) || checkText(last, ['hate'])) return bad("That name can't be used here. Keep it friendly.");
+        if (rest.length >= MAX_TROPHIES) return bad(`The trophy case holds ${MAX_TROPHIES} seasons.`);
+        l.trophies = [...rest, { season, team, ...(last ? { last } : {}) }].sort((a, b) => b.season - a.season);
+      });
+    case 'next-season':
+      // Organizer, after the Super Bowl: the champion goes in the trophy case and the same teams start over.
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        const won = seasonTrophy(l);
+        if (!won) return bad('You can start the next season once the Super Bowl is final.');
+        l.trophies = trophyCase(l).slice(0, MAX_TROPHIES);
+        l.season += 1;
+        l.draft = { status: 'setup', order: l.teams.map((t) => t.id), picks: [], startedAt: null, doneAt: null, clockAt: null, pausedLeft: null };
+        l.eliminated = []; l.points = {}; l.manualPoints = {}; l.yards = {}; l.plays = {}; l.pointsUpdatedAt = null;
+        l.challenges = {}; l.finalScore = null; l.bowlOffers = [];
+        for (const k of ['queues', 'liveCards', 'roundsFinal', 'nflGames', 'bowlGames', 'bowlsCheckedAt', 'bowlsTriedAt', 'orderSetBy', 'playoffTeamsManual', 'playoffTeamsAutoAt', 'sbKickoff', 'reminders'] as const) delete l[k];
+        for (const k of ['draftStartAt', 'bowlsManual', 'bowlsRemoved', 'bowlsAdded'] as const) delete l.settings[k];
+        l.settings.draftAt = ''; l.settings.playoffTeams = []; l.settings.bowls = [...DEFAULT_BOWLS];
+        for (const t of l.teams) { t.bowl = ''; t.bowlPoints = null; t.bowlHigh = null; t.bowlYards = null; delete t.bowlDrawn; t.paid = 'no'; t.paidAt = null; t.prediction = null; }
+      }).then(async (res) => { if (res.status === 200) await deps.reactions?.clear?.(id).catch(() => {}); return res; });
     case 'drawing': {
       // drawing: the team's owner (or the organizer) saves a picture drawn in the app as the team picture. It goes through
       // the same free photo filter and limits as chat photos, since nobody else checks it.
@@ -2464,7 +2694,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
         if (backup.league.commissionerId !== l.commissionerId) return forbidden();
-        const keep = { viewers: l.viewers, joinCode: l.joinCode };
+        // A purchase and the trophy case are never rolled back.
+        const keep = { viewers: l.viewers, joinCode: l.joinCode, pass: l.pass, trophies: l.trophies };
         for (const k of Object.keys(l)) delete (l as unknown as Record<string, unknown>)[k];
         Object.assign(l, clone(backup.league), keep);
         // A live draft restarts the clock for the team that's up, so nobody gets auto-picked right away.
