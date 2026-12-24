@@ -1,12 +1,12 @@
-// Real Printful photos for the Showdown champion gear page, plus a check that Printful prints our outline (SVG) files.
-//   node scripts/gear-photos.mjs art     -> merch/gear/art/*.svg|png (sample prints + a corner-marks file); commit these first
+// Real Printful photos for the Showdown champion gear page, plus a check that Printful prints our outline (PDF) files.
+//   node scripts/gear-photos.mjs art     -> merch/gear/art/*.pdf|png (sample prints + a corner-marks file); commit these first
 //   node scripts/gear-photos.mjs photos  -> weltzcraft-site/img/gear/*.jpg: each blank (nothing printed), its corner
 //                                           marks (to find the print area in the photo) and two finished samples
 //   node scripts/gear-photos.mjs probe   -> costs + one DRAFT order that is read back and deleted (nothing is printed or charged)
 // Env: PRINTFUL_API_TOKEN, optional PRINTFUL_STORE_ID, ASSET_BASE (address of merch/gear/art at a pushed commit).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { gearSvg } from '../weltzcraft-site/gear-art.mjs';
+import { gearPdf } from '../weltzcraft-site/gear-art.mjs';
 
 const GOODS = JSON.parse(fs.readFileSync('weltzcraft-site/gear.json', 'utf8')).goods;
 const DIR = 'merch/gear/art', OUT = 'weltzcraft-site/img/gear', MODE = process.argv[2], BASE = process.env.ASSET_BASE;
@@ -28,8 +28,8 @@ if (MODE === 'art') {
     const m = q / 10, W = w / 10, H = h / 10;
     fs.writeFileSync(`${DIR}/${g}-marks.png`, png(W, H, (x, y) => ((x < m || x >= W - m) && (y < m || y >= H - m) ? [255, 0, 255, 255] : null)));
     for (const ink of ['light', 'dark']) {
-      fs.writeFileSync(`${DIR}/${g}-champ-${ink}.svg`, gearSvg({ design: 'champ', name: 'The Waiver Wizards', league: 'Sunday Night League', year: '2027', ink }, d.area));
-      fs.writeFileSync(`${DIR}/${g}-last-${ink}.svg`, gearSvg({ design: 'last', name: 'Fumble Bees', league: 'Sunday Night League', year: '2027', ink }, d.area));
+      fs.writeFileSync(`${DIR}/${g}-champ-${ink}.pdf`, gearPdf({ design: 'champ', name: 'The Waiver Wizards', league: 'Sunday Night League', year: '2027', ink }, d.area));
+      fs.writeFileSync(`${DIR}/${g}-last-${ink}.pdf`, gearPdf({ design: 'last', name: 'Fumble Bees', league: 'Sunday Night League', year: '2027', ink }, d.area));
     }
   }
 }
@@ -49,7 +49,7 @@ if (MODE === 'photos') {
   fs.mkdirSync(OUT, { recursive: true });
   let failed = 0;
   for (const [g, d] of Object.entries(GOODS)) for (const c of d.colors) {
-    const shots = [['blank', `${g}-blank.png`], ['marks', `${g}-marks.png`], ['champ', `${g}-champ-${c.ink}.svg`], ['last', `${g}-last-${c.ink}.svg`]];
+    const shots = [['blank', `${g}-blank.png`], ['marks', `${g}-marks.png`], ['champ', `${g}-champ-${c.ink}.pdf`], ['last', `${g}-last-${c.ink}.pdf`]];
     for (const [kind, file] of shots) {
       const to = `${OUT}/${g}-${c.key}-${kind}.jpg`;
       if (fs.existsSync(to)) continue;
@@ -77,10 +77,14 @@ if (MODE === 'probe') {
     }
     for (const c of d.colors) console.log(`WANT ${g} ${c.key}: ` + JSON.stringify(Object.fromEntries(all.filter((v) => v.color === c.printful && ['S', 'M', 'L', 'XL', '2XL', '3XL'].includes(v.size)).map((v) => [v.size, v.id]))));
   }
-  const g = GOODS.tee, external_id = 'geartest' + Date.now();
+  // A PDF with nothing behind it must stay see-through on a dark shirt.
+  const g = GOODS.tee, a = g.area;
+  const t = await pf(`/mockup-generator/create-task/${g.product}`, { method: 'POST', body: JSON.stringify({ variant_ids: [g.colors[0].variants.M], format: 'jpg',
+    files: [{ placement: 'front', image_url: `${BASE}/tee-champ-light.pdf`, position: { area_width: a.w, area_height: a.h, width: a.w, height: a.h, top: 0, left: 0 } }] }) }).catch((e) => console.log('mockup', e.message));
+  const external_id = 'geartest' + Date.now();
   const o = await pf('/orders', { method: 'POST', body: JSON.stringify({ external_id, shipping: 'STANDARD',
     recipient: { name: 'Test Draft', address1: '1 Main St', city: 'Eau Claire', state_code: 'WI', country_code: 'US', zip: '54701' },
-    items: [{ variant_id: g.colors[0].variants.M, quantity: 1, name: 'Gear test', retail_price: '28.00', files: [{ type: 'default', url: `${BASE}/tee-champ-light.svg` }] }] }) });
+    items: [{ variant_id: g.colors[0].variants.M, quantity: 1, name: 'Gear test', retail_price: '28.00', files: [{ type: 'default', url: `${BASE}/tee-champ-light.pdf` }] }] }) });
   console.log('draft', o.status, JSON.stringify(o.costs));
   for (let i = 0; i < 12; i++) {
     await sleep(10000);
@@ -89,5 +93,6 @@ if (MODE === 'probe') {
     if (f.every((x) => x.status !== 'waiting')) break;
   }
   await pf(`/orders/${o.id}`, { method: 'DELETE' });
+  if (t) for (let i = 0; i < 20; i++) { const r = await pf(`/mockup-generator/task?task_key=${encodeURIComponent(t.task_key)}`); if (r.status !== 'pending') { console.log('mockup', r.status, r.error || '', r.mockups?.[0].mockup_url); break; } await sleep(4000); }
   console.log('draft deleted');
 }

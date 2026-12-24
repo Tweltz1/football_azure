@@ -1,5 +1,5 @@
-// The print on Showdown champion gear, drawn as one SVG made only of outlines (no fonts, no text), so what the
-// buyer sees on the page is exactly the file Printful prints. Used by _worker.js (GET /api/gear/art/<code>.svg).
+// The print on Showdown champion gear, drawn only with outlines (no fonts, no text). The page shows it as an SVG and
+// Printful prints the very same outlines from a PDF (it doesn't take SVG). Used by _worker.js, /api/gear/art/<code>.svg|pdf.
 import FONT from './gear-font.mjs';
 
 export const DESIGNS = {
@@ -73,7 +73,7 @@ const box = (x, y, w, h) => `M${n1(x)} ${n1(y)}L${n1(x + w)} ${n1(y)}L${n1(x + w
  * @param {{design: 'champ'|'last', name: string, league: string, year: string, ink: 'light'|'dark'}} o  already checked text
  * @param {{w: number, h: number, top: number, wide: number}} area  print area in px, gap above the art, art width
  */
-export function gearSvg(o, area) {
+function gearPaths(o, area) {
   const [main, accent] = INK[o.design][o.ink], { slab, cond } = FONT;
   const lines = splitName(o.name.toUpperCase()), cx = W / 2;
   const widest = Math.max(...lines.map((l) => measure(slab, l, 12).w));
@@ -104,5 +104,35 @@ export function gearSvg(o, area) {
   }
   const k = area.wide / W;
   const place = (d) => move(d, (x, py) => [(area.w - area.wide) / 2 + x * k, area.top + py * k]);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w}" height="${area.h}" viewBox="0 0 ${area.w} ${area.h}"><path fill="${main}" d="${place(a)}"/><path fill="${accent}" d="${place(b)}"/></svg>`;
+  return [[main, place(a)], [accent, place(b)]];
+}
+
+export function gearSvg(o, area) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w}" height="${area.h}" viewBox="0 0 ${area.w} ${area.h}">${gearPaths(o, area).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('')}</svg>`;
+}
+
+/** The same picture as a one-page PDF with nothing behind it, at the print area's real size (150 px to the inch). */
+export function gearPdf(o, area) {
+  const n2 = (v) => String(Math.round(v * 100) / 100);
+  const ops = gearPaths(o, area).map(([c, d]) => {
+    let x = 0, y = 0;
+    const fill = [1, 3, 5].map((i) => n2(parseInt(c.slice(i, i + 2), 16) / 255)).join(' ') + ' rg ';
+    return fill + d.replace(/([MLQCZ])([^MLQCZ]*)/g, (_, op, nums) => {
+      if (op === 'Z') return 'h ';
+      let a = nums.trim().split(' ').map(Number);
+      // PDF has no quadratic curves: the same curve written as a cubic.
+      if (op === 'Q') a = [x + (2 * (a[0] - x)) / 3, y + (2 * (a[1] - y)) / 3, a[2] + (2 * (a[0] - a[2])) / 3, a[3] + (2 * (a[1] - a[3])) / 3, a[2], a[3]];
+      [x, y] = a.slice(-2);
+      return a.map(n2).join(' ') + { M: ' m ', L: ' l ', Q: ' c ', C: ' c ' }[op];
+    }) + 'f\n';
+  }).join('');
+  const k = 72 / 150, w = area.w * k, h = area.h * k;
+  const page = `${k} 0 0 ${-k} 0 ${n2(h)} cm\n${ops}`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(w)} ${n2(h)}] /Contents 4 0 R /Resources << >> /Group << /Type /Group /S /Transparency /CS /DeviceRGB >> >>`,
+    `<< /Length ${page.length} >>\nstream\n${page}\nendstream`];
+  let out = '%PDF-1.4\n';
+  const at = objs.map((b, i) => { const p = out.length; out += `${i + 1} 0 obj\n${b}\nendobj\n`; return p; });
+  const xref = out.length;
+  return `${out}xref\n0 5\n0000000000 65535 f \n${at.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 }
