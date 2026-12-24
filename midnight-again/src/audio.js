@@ -1,16 +1,16 @@
 // All sound is made on the spot: a soft fairground waltz, the clock, and small noises for what happens.
-const LOUD = 0.5;
+const LOUD = 0.36;
 let ac, out, music, wet, on = localStorage.getItem('ma-sound') !== 'off', step = 0, next = 0, timer = 0;
 const F = (n) => 440 * 2 ** ((n - 69) / 12);
 export const soundOn = () => on;
 // Sound that is switched on in the game plays even when an iPhone is on silent, the way music and videos do.
 const session = () => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'ambient'; } catch { /* older phones */ } };
-export function setSound(v) { on = v; session(); localStorage.setItem('ma-sound', v ? 'on' : 'off'); if (out) out.gain.setTargetAtTime(v ? 0.8 : 0, ac.currentTime, 0.1); }
+export function setSound(v) { on = v; session(); localStorage.setItem('ma-sound', v ? 'on' : 'off'); if (out) out.gain.setTargetAtTime(v ? 0.72 : 0, ac.currentTime, 0.1); }
 export function wake() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; }
-  const A = window.AudioContext || window.webkitAudioContext; if (!A) return; session(); ac = new A(); out = ac.createGain(); out.gain.value = on ? 0.8 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination);
+  const A = window.AudioContext || window.webkitAudioContext; if (!A) return; session(); ac = new A(); out = ac.createGain(); out.gain.value = on ? 0.72 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination);
   const n = ac.sampleRate * 2.6, b = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
-  wet = ac.createConvolver(); wet.buffer = b; const w = ac.createGain(); w.gain.value = 0.5; wet.connect(w); w.connect(out); music = ac.createGain(); music.gain.value = LOUD; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 4200; soft.Q.value = 0.4; music.connect(soft); soft.connect(out); soft.connect(wet); next = ac.currentTime + 0.2; timer = setInterval(waltz, 120);
+  wet = ac.createConvolver(); wet.buffer = b; const w = ac.createGain(); w.gain.value = 0.5; wet.connect(w); w.connect(out); music = ac.createGain(); music.gain.value = LOUD; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 4200; soft.Q.value = 0.4; music.connect(soft); soft.connect(out); soft.connect(wet); next = ac.currentTime + 0.2; air(); timer = setInterval(waltz, 120);
 }
 function tone(f, t, d, { type = 'sine', v = 0.2, to = out, slide = 0, atk = 0.004 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.exponentialRampToValueAtTime(0.0004, t + d); o.connect(g); g.connect(to); o.start(t); o.stop(t + d + 0.05); }
 function bell(f, t, v = 0.16, to = music, d = 2.2) { tone(f, t, d, { v, to }); tone(f * 2.76, t, d * 0.45, { v: v * 0.35, to }); tone(f * 5.4, t, d * 0.18, { v: v * 0.2, to }); }
@@ -42,20 +42,59 @@ const TUNE = {
   // Nobody playing the tune. Music you hear for hours needs somewhere to rest.
   R: [['G', 0, 0, 0, 0, 0, 0], ['C', 0, 0, 0, 0, 0, 0], ['Am', 0, 0, 0, 0, 0, 0], ['D7', 0, 0, 0, 0, 0, 0]],
 };
-// Who plays each part: f flutes, b music box, t both. It takes about four minutes to come round again.
+// ---- Every part of the fair has its own players and its own air ----
+// lead and second share the tune, back plays the off beats, low is the bass, vol is the whole band.
+// air: soft noise [pitch, width, loudness, swell in seconds]. now: small sounds that turn up now and then, [name, about how many seconds apart].
+const VOICE = {
+  flute: (n, t, d, v) => flute(F(n), t, d, v * 0.062),
+  box: (n, t, d, v) => bell(F(n), t, v * 0.085, music, 1.8),
+  // A squeezebox, for the pier and the circus.
+  reed: (n, t, d, v) => { for (const [k, q] of [[1, 1], [1.004, 0.8], [2, 0.3], [3, 0.12]]) tone(F(n - 12) * k, t, d * 1.25, { type: 'triangle', v: v * q * 0.042, to: music, atk: 0.05 }); },
+  // Plucked strings round the camp fire.
+  pluck: (n, t, d, v) => { tone(F(n - 12), t, 0.9, { type: 'triangle', v: v * 0.1, to: music }); tone(F(n), t, 0.35, { v: v * 0.035, to: music }); },
+  // Wet fingers on glasses.
+  glass: (n, t, d, v) => { tone(F(n), t, d + 0.9, { v: v * 0.05, to: wet, atk: 0.12 }); tone(F(n) * 1.003, t, d + 0.9, { v: v * 0.03, to: wet, atk: 0.16 }); },
+};
+const PLACE = {
+  square: { lead: 'flute', second: 'box', back: 'flute', low: 1, vol: 1, now: [] },
+  midway: { lead: 'flute', second: 'flute', back: 'flute', low: 1, vol: 1, now: [['striker', 16]] },
+  court: { lead: 'flute', second: 'box', back: 'flute', low: 1, vol: 1.05, now: [['triangle', 11]] },
+  garden: { lead: 'box', second: 'box', back: 'box', low: 0.5, vol: 0.75, air: [900, 0.6, 0.006, 9], now: [['cricket', 2.2]] },
+  bigtop: { lead: 'reed', second: 'flute', back: 'reed', low: 1.2, vol: 1, now: [] },
+  pier: { lead: 'reed', second: 'box', back: 'pluck', low: 0.8, vol: 0.85, air: [480, 0.5, 0.05, 8], now: [['buoy', 13]] },
+  yard: { lead: 'box', second: 'glass', back: 'box', low: 0.8, vol: 0.7, air: [260, 0.7, 0.05, 13], now: [['train', 32]] },
+  wagons: { lead: 'pluck', second: 'flute', back: 'pluck', low: 0.7, vol: 0.9, air: [700, 0.5, 0.008, 5], now: [['crackle', 0.7], ['cricket', 4]] },
+  mirrors: { lead: 'glass', second: 'box', back: 'box', low: 0.6, vol: 1.1, now: [['glint', 6]] },
+  tower: { lead: 'box', second: 'glass', back: 'box', low: 1, vol: 0.85, air: [300, 0.7, 0.025, 11], now: [['clock', 0]] },
+  ride: { lead: 'box', second: 'flute', back: 'box', low: 0.8, vol: 0.8, now: [] },
+};
+const NOW = {
+  striker: (t) => bell(F(83), t, 0.035, wet, 1.8), triangle: (t) => bell(F(98), t, 0.012, wet, 1.5), buoy: (t) => { bell(F(62), t, 0.03, wet, 2.4); bell(F(62), t + 0.9, 0.018, wet, 2.4); },
+  cricket: (t) => { const f = 3900 + Math.random() * 500; for (let i = 0; i < 3; i++) tone(f, t + i * 0.055, 0.04, { v: 0.005, atk: 0.01 }); }, crackle: (t) => hiss(t, 0.02 + Math.random() * 0.03, 1200 + Math.random() * 2200, 0.05, out, 2),
+  train: (t) => { for (const f of [466, 587]) tone(f, t, 1.6, { type: 'triangle', v: 0.008, to: wet, atk: 0.3, slide: 0.96 }); }, glint: (t) => bell(F([91, 95, 98][Math.floor(Math.random() * 3)]), t, 0.01, wet, 1.6), clock: (t, beat) => { if (beat === 0) hiss(t, 0.025, 2400, 0.03, out, 4); },
+};
+let here = PLACE.square, breeze = null;
+// Walking into another part of the fair. The players change with the next note and the air fades over.
+export function place(id) { const p = PLACE[id]; if (!p || p === here) return; here = p; air(); }
+function air() {
+  if (!ac) return; const t = ac.currentTime, old = breeze; breeze = null; if (old) { old.g.gain.setTargetAtTime(0, t, 0.8); for (const n of old.on) n.stop(t + 5); }
+  if (!here.air) return; const [f, q, v, swell] = here.air, n = ac.sampleRate * 4, b = ac.createBuffer(1, n, ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(), p = ac.createBiquadFilter(), m = ac.createGain(), w = ac.createOscillator(), a = ac.createGain(), g = ac.createGain(); s.buffer = b; s.loop = true; p.type = 'bandpass'; p.frequency.value = f; p.Q.value = q; m.gain.value = 0.55; w.frequency.value = 1 / swell; a.gain.value = 0.4; w.connect(a); a.connect(m.gain); g.gain.value = 0; g.gain.setTargetAtTime(v, t, 1.2); s.connect(p); p.connect(m); m.connect(g); g.connect(out); s.start(); w.start(); breeze = { g, on: [s, w] };
+}
+// Who plays each part: f lead, b second, t both. It takes almost four minutes to come round again.
 const PLAY = 'Af Bf Rf Mb Rb Cf Ab Bt Rf Rb Ab Bb Cb Rb Af Ab Bf Rf Mb Mf Rb Cb Cf Bt Rf Rb'.split(' ').flatMap((p) => TUNE[p[0]].map((bar) => ({ bar, who: p[1] })));
 const BEAT = 0.44;
 function waltz() {
   if (ac.state !== 'running' || document.hidden) { next = Math.max(next, ac.currentTime + 0.1); return; }
   while (next < ac.currentTime + 0.4) {
-    const { bar, who } = PLAY[Math.floor(step / 3) % PLAY.length], k = step % 3, [bass, chord] = CH[bar[0]], t = next + (Math.random() - 0.5) * 0.012, join = near > 0.04 && !hushed;
-    if (k === 0) { tone(F(bass), t, 0.95, { type: 'triangle', v: 0.15, to: music, atk: 0.02 }); if (join) pipe(F(bass + 12), t, 1.1, 0.09 * near); }
-    else for (const n of chord) { if (who === 'b') tone(F(n), t, 0.42, { type: 'triangle', v: 0.026, to: music, atk: 0.015 }); else flute(F(n), t, 0.24, 0.02); }
+    const { bar, who } = PLAY[Math.floor(step / 3) % PLAY.length], k = step % 3, [bass, chord] = CH[bar[0]], t = next + (Math.random() - 0.5) * 0.012, join = near > 0.04 && !hushed, P = here;
+    if (k === 0) { tone(F(bass), t, 0.95, { type: 'triangle', v: 0.15 * P.low * P.vol, to: music, atk: 0.02 }); if (join) pipe(F(bass + 12), t, 1.1, 0.07 * near); }
+    else for (const n of chord) { if (P.back === 'flute') flute(F(n), t, 0.24, 0.02 * P.vol); else tone(F(n), t, 0.42, { type: 'triangle', v: (P.back === 'reed' ? 0.03 : 0.024) * P.vol, to: music, atk: P.back === 'reed' ? 0.03 : 0.012 }); }
     for (const h of [0, 1]) {
-      const n = bar[1 + k * 2 + h]; if (!n) continue; const at = t + h * BEAT * 0.5, long = !bar[2 + k * 2 + h] && !bar[3 + k * 2 + h];
-      if (who !== 'b') flute(F(n), at, long ? 0.8 : h || bar[2 + k * 2] ? 0.2 : 0.4, who === 't' ? 0.045 : 0.062); if (who !== 'f') bell(F(n), at, who === 't' ? 0.05 : 0.085, music, 1.8); if (join) pipe(F(n - 12), at, long ? 0.8 : 0.42, 0.18 * near);
+      const n = bar[1 + k * 2 + h]; if (!n) continue; const at = t + h * BEAT * 0.5, d = !bar[2 + k * 2 + h] && !bar[3 + k * 2 + h] ? 0.8 : h || bar[2 + k * 2] ? 0.2 : 0.4;
+      if (who !== 'b') VOICE[P.lead](n, at, d, P.vol * (who === 't' ? 0.7 : 1)); if (who !== 'f' && !(who === 't' && P.second === P.lead)) VOICE[P.second](n, at, d, P.vol * (who === 't' ? 0.6 : 1)); if (join) pipe(F(n - 12), at, d === 0.8 ? 0.8 : 0.42, 0.14 * near);
     }
-    if (Math.random() < 0.04) bell(F(chord[step % 3] + 24), t + BEAT / 2, 0.022);
+    for (const [name, every] of P.now) if (!every || Math.random() < BEAT / every) NOW[name](t + (every ? Math.random() * BEAT : 0), k);
     step++; next += BEAT;
   }
 }

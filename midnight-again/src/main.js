@@ -10,7 +10,7 @@ import { loadPeople, Person, MASKS, wear } from './people.js';
 import { WORDS, nameOf } from './names.js';
 import { stranger, leaveEcho, usedEcho, news, Room, newCode, cleanCode, MAX_FRIENDS } from './net.js';
 import { Account, canSignIn } from './account.js';
-import { wake, sfx, soundOn, setSound } from './audio.js';
+import { wake, sfx, soundOn, setSound, place } from './audio.js';
 import { UI, ui, h, icon, IC, btn, card, cardTop, closeCard, say } from './ui.js';
 import { Roam } from './world/roam.js';
 import { fresh } from './world/engine.js';
@@ -79,7 +79,7 @@ async function start() {
 
 function build(n, { shared = false } = {}) {
   G.ride?.dispose(); for (const e of G.echoes) e.person.dispose(); for (const p of G.peers.values()) dropPeer(p); G.guest?.person?.dispose(); G.echoes = []; G.guest = null; G.peers.clear();
-  G.n = n; G.lv = LEVELS[n]; G.sim = new Sim(G.lv, { shared }); G.ride = new Ride(G.lv, G.sim); stage.scene.add(G.ride.root); stage.mood(G.ride.look, G.ride); G.night = 0;
+  G.n = n; G.lv = LEVELS[n]; G.sim = new Sim(G.lv, { shared }); G.ride = new Ride(G.lv, G.sim); stage.scene.add(G.ride.root); stage.mood(G.ride.look, G.ride); place('ride'); G.night = 0;
   G.lent = G.lv.masks ? G.lv.masks[0] : null; G.nextMask = null; dress(); G.ride.can = canOf(mask());
   G.pos = { x: G.sim.start.x, z: G.sim.start.z }; G.me.place(G.pos.x, G.pos.z); G.me.yaw = Math.PI;
 }
@@ -91,7 +91,7 @@ const addPerson = (mask, echo) => { const p = new Person(mask, { echo }); stage.
 
 // ---- Title ----
 function title() {
-  leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
+  leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); place('square'); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
   G.news = h('p', {}, save.w.flags.includes('dawn') ? 'It\'s a brand new night at the fair.' : save.w.met.length ? `${save.w.chimes.length} of 12 chimes are home. The fair is waiting.` : 'A fair stuck on its last night. You\'re the only one who remembers.');
   acct.sync(); G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), canSignIn() ? btn('Account', 'link', account) : null, IN_APP ? null : btn('iPhone app', 'link', tellMe), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
   ui.append(G.screen);
