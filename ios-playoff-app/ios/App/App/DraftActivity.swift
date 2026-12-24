@@ -17,6 +17,7 @@ struct DraftActivityAttributes: ActivityAttributes {
         var lastPick: String      // "Josh Allen to Bushwood Ballers"
         var paused: Bool
         var done: Bool
+        var style: String?        // team pack look: fire | ice | party (nil = the regular card)
     }
     var leagueId: String
     var leagueName: String

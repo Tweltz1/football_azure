@@ -9,6 +9,7 @@ import { supabase } from '../supabaseClient';
 import { usePlayoffTheme } from '../components/playoffTheme';
 import { APP_NAME, alertStatus, alertsSaved, cardReasonText, haptic, inPlayoffApp, sendTestAlert, showSampleDraftCard, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
 import { SITE } from './PlayoffWelcome';
+import { canBuy, restore } from '../components/extras/store';
 import { BellIcon, ChevronLeft, ChevronRight } from './icons';
 
 const PROVIDERS = { apple: 'Apple', google: 'Google', email: 'Email' };
@@ -58,6 +59,17 @@ export default function PlayoffAccount() {
     haptic('select');
     const r = await showSampleDraftCard();
     setCardNote(r.started ? 'Sample card is on. Lock your iPhone to see it on the Lock Screen. It goes away in 2 minutes.' : cardReasonText(r.reason));
+  };
+
+  const [buyNote, setBuyNote] = useState('');
+  const bringBack = async () => {
+    haptic('select');
+    setBuyNote('Checking the App Store...');
+    try {
+      const r = await restore();
+      const packs = r?.packs?.length || 0;
+      setBuyNote(!r || (!packs && !r.unusedPasses) ? r?.note || "This Apple ID has nothing to restore. A League Pass is always with its league already." : `Restored. You have ${packs} team pack${packs === 1 ? '' : 's'}${r.unusedPasses ? ` and ${r.unusedPasses} unused League Pass${r.unusedPasses === 1 ? '' : 'es'}` : ''}.`);
+    } catch (e) { setBuyNote(e.message); }
   };
 
   const startName = () => { haptic('select'); setNameDraft(user?.displayName || ''); setNameNote(''); setEditingName(true); };
@@ -147,6 +159,8 @@ export default function PlayoffAccount() {
 
       <h2 className="pa-group-title">Help</h2>
       <section className="pa-group">
+        {canBuy() && <button type="button" className="pa-row pa-row-link" onClick={bringBack}><span className="pa-row-main"><strong>Restore purchases</strong><small>Team packs you already bought</small></span></button>}
+        {buyNote && <p className="pa-row-note">{buyNote}</p>}
         <a className="pa-row pa-row-link" href="https://weltzcraft.com/support/hood-league/"><span className="pa-row-main"><strong>Support</strong></span><ChevronRight size={18} /></a>
         <a className="pa-row pa-row-link" href={`${SITE}/privacy.html`}><span className="pa-row-main"><strong>Privacy</strong></span><ChevronRight size={18} /></a>
         <a className="pa-row pa-row-link" href={`${SITE}/terms.html`}><span className="pa-row-main"><strong>Terms</strong></span><ChevronRight size={18} /></a>

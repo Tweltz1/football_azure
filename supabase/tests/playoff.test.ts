@@ -6,8 +6,10 @@ import type { ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
-import { draftGrades, expectedGames, ROAST_LINES } from '../functions/_shared/playoffGrades.ts';
+import { draftGrades, expectedGames, ROAST_LINES, SAVAGE_LINES } from '../functions/_shared/playoffGrades.ts';
 import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import type { PurchaseStore } from '../functions/_shared/playoffExtras.ts';
+import { view as playoffView, liveCardState } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -2049,4 +2051,159 @@ test('after-game alerts: only teams with players in that game, once, after stats
   await tick(24 * 60);
   await tick(30);
   assert.equal(sent.filter((s) => s.title.startsWith('BUF')).length, 1);
+});
+
+// ---- League Pass and team packs ----
+function purchaseWorld() {
+  type Row = { transactionId: string; userId: string; productId: string; leagueId: string | null; environment: string; boughtAt: string; revoked?: string | null };
+  const rows = new Map<string, Row>();
+  const store: PurchaseStore = {
+    async add(p) { if (!rows.has(p.transactionId)) rows.set(p.transactionId, clone(p)); const r = rows.get(p.transactionId)!; return r.userId !== p.userId ? 'taken' : r.revoked ? 'revoked' : 'ok'; },
+    async get(tx) { const r = rows.get(tx); return r && !r.revoked ? clone(r) : null; },
+    async list(u) { return [...rows.values()].filter((r) => r.userId === u && !r.revoked).map(clone); },
+    async claim(tx, leagueId) { const r = rows.get(tx); if (!r || r.leagueId || r.revoked) return false; r.leagueId = leagueId; return true; },
+    async release(tx) { const r = rows.get(tx); if (r) r.leagueId = null; },
+    async setRevoked(tx, at) { const r = rows.get(tx); if (!r) return null; r.revoked = at; return clone(r); },
+  };
+  let n = 0;
+  const ids = ['league123', 'league456', 'league789'];
+  const w = world({ newShortId: () => ids[n++] ?? `leaguex${n}`, purchases: { store, verify: async (jws: string) => { if (jws.startsWith('bad')) throw new Error('not apple'); return JSON.parse(jws); } } });
+  const tx = (user: string, product: string, id: string, o: Record<string, unknown> = {}) => JSON.stringify({ bundleId: 'com.weltzcraft.playoffs', productId: `com.weltzcraft.playoffs.${product}`, transactionId: id, originalTransactionId: id, appAccountToken: user.toUpperCase(), purchaseDate: Date.parse('2027-01-08T00:00:00Z'), environment: 'Production', ...o });
+  const buy = async (user: string, jws: string[], leagueId?: string) => (await w.call(user, 'POST', 'playoff/purchases', { transactions: jws, leagueId }))!;
+  const league = async (user: string, id: string) => (await w.call(user, 'GET', `playoff/${id}`))!.body as ReturnType<typeof playoffView>;
+  return { ...w, rows2: rows, tx, buy, league };
+}
+
+test('League Pass: organizer buys it for one league, once; extras need it; a refund takes it away', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One' });
+  await w.call('boss', 'POST', 'playoff', { name: 'Two' });
+  await w.call('pat', 'POST', 'playoff/league123/join', { name: 'Pats Team' });
+  assert.equal((await w.call('boss', 'POST', 'playoff/league123/extras', { theme: 'snow' }))!.status, 402);
+  assert.equal((await w.league('boss', 'league123')).pass, null);
+  // Faked, unsigned, another app's or another account's transactions unlock nothing.
+  assert.deepEqual((await w.buy('boss', ['bad'], 'league123')).body, { packs: [], unusedPasses: 0, done: [], passAdded: false });
+  assert.equal(((await w.buy('boss', [w.tx('boss', 'leaguepass', 'x', { bundleId: 'com.other' })], 'league123')).body as { passAdded: boolean }).passAdded, false);
+  const other = (await w.buy('boss', [w.tx('pat', 'leaguepass', 'y')], 'league123')).body as { done: string[]; note: string };
+  assert.deepEqual(other.done, []);
+  assert.match(other.note, /different account/);
+  // The real one.
+  const jws = w.tx('boss', 'leaguepass', 'T1');
+  const got = (await w.buy('boss', [jws], 'league123')).body as { done: string[]; passAdded: boolean; unusedPasses: number };
+  assert.deepEqual([got.done, got.passAdded, got.unusedPasses], [['T1'], true, 0]);
+  // Sent again (a dropped connection), and for a second league: still one pass on one league.
+  await w.buy('boss', [jws], 'league123');
+  await w.buy('boss', [jws], 'league456');
+  assert.ok((await w.league('pat', 'league123')).pass);
+  assert.equal((await w.league('boss', 'league456')).pass, null);
+  assert.equal('tx' in ((await w.league('pat', 'league123')).pass as object), false);
+  // Only the organizer changes the look; bad values are refused.
+  assert.equal((await w.call('pat', 'POST', 'playoff/league123/extras', { theme: 'snow' }))!.status, 403);
+  assert.equal((await w.call('boss', 'POST', 'playoff/league123/extras', { theme: 'nope' }))!.status, 400);
+  const themed = (await w.call('boss', 'POST', 'playoff/league123/extras', { theme: 'snow', roast: 'savage' }))!.body as PlayoffLeague;
+  assert.deepEqual([themed.settings.theme, themed.settings.roast], ['snow', 'savage']);
+  // Saving other settings keeps them.
+  const kept = (await w.call('boss', 'POST', 'playoff/league123/settings', { pickSeconds: 60 }))!.body as PlayoffLeague;
+  assert.deepEqual([kept.settings.theme, kept.settings.roast], ['snow', 'savage']);
+  // Rolling back to a copy from before the pass keeps the pass.
+  const first = ((await w.call('boss', 'GET', 'playoff/league123/backups'))!.body as { id: number }[]).at(-1)!;
+  assert.ok(((await w.call('boss', 'POST', 'playoff/league123/restore', { backupId: first.id }))!.body as PlayoffLeague).pass);
+  // Refund, then the refund taken back.
+  const note = (type: string, o = {}) => JSON.stringify({ notificationType: type, data: { signedTransactionInfo: w.tx('boss', 'leaguepass', 'T1', o) } });
+  assert.equal((await w.call(null, 'POST', 'playoff/apple-notify', { signedPayload: 'bad' }))!.status, 400);
+  await w.call(null, 'POST', 'playoff/apple-notify', { signedPayload: note('REFUND', { revocationDate: 1 }) });
+  assert.equal((await w.league('boss', 'league123')).pass, null);
+  assert.equal(((await w.buy('boss', [jws], 'league123')).body as { passAdded: boolean }).passAdded, false);
+  await w.call(null, 'POST', 'playoff/apple-notify', { signedPayload: note('REFUND_REVERSED') });
+  assert.ok((await w.league('boss', 'league123')).pass);
+});
+
+test('League Pass: a member cannot put one on the league; an unused pass waits and comes back when a league is deleted early', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One' });
+  await w.call('pat', 'POST', 'playoff', { name: 'Two' });
+  const r = (await w.buy('pat', [w.tx('pat', 'leaguepass', 'T2')], 'league123')).body as { unusedPasses: number; passAdded: boolean; note: string; done: string[] };
+  assert.deepEqual([r.unusedPasses, r.passAdded, r.done], [1, false, ['T2']]);
+  assert.match(r.note, /organizer/);
+  assert.equal(((await w.call('pat', 'POST', 'playoff/purchases', { useCredit: true, leagueId: 'league456' }))!.body as { passAdded: boolean }).passAdded, true);
+  assert.equal((await w.call('pat', 'POST', 'playoff/purchases', { useCredit: true, leagueId: 'league456' }))!.status, 400);
+  await w.call('pat', 'DELETE', 'playoff/league456');
+  assert.equal(((await w.call('pat', 'GET', 'playoff/purchases'))!.body as { unusedPasses: number }).unusedPasses, 1);
+});
+
+test('two requests at once put one pass on one league only', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One' });
+  await w.call('boss', 'POST', 'playoff', { name: 'Two' });
+  const jws = w.tx('boss', 'leaguepass', 'T3');
+  await Promise.all([w.buy('boss', [jws], 'league123'), w.buy('boss', [jws], 'league456')]);
+  const on = [await w.league('boss', 'league123'), await w.league('boss', 'league456')].filter((l) => l.pass);
+  assert.equal(on.length, 1);
+});
+
+test('team packs: pictures, walk-up effect and card style need the owner to have the pack, in every league; refunds strip them', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One' });
+  const l = (await w.call('pat', 'POST', 'playoff/league123/join', { name: 'Pats Team' }))!.body as PlayoffLeague;
+  const teamId = l.teams[0].id;
+  const look = (user: string, body: object) => w.call(user, 'POST', 'playoff/league123/look', { teamId, ...body });
+  assert.equal((await look('pat', { badge: 'fire-dragon' }))!.status, 402);
+  await w.buy('pat', [w.tx('pat', 'pack.fire', 'P1')]);
+  assert.deepEqual(((await w.call('pat', 'GET', 'playoff/purchases'))!.body as { packs: string[] }).packs, ['fire']);
+  assert.equal((await look('pat', { badge: 'fire-dragon', effect: 'fire', cardStyle: 'fire' }))!.status, 200);
+  assert.equal((await look('pat', { effect: 'ice' }))!.status, 402);
+  assert.equal((await look('pat', { effect: 'gold' }))!.status, 400);
+  // The organizer can set the owner's pack picture for them, but not one the owner doesn't have. Free pictures always work.
+  assert.equal((await look('boss', { badge: 'fire-ball' }))!.status, 200);
+  assert.equal((await look('boss', { badge: 'ice-yeti' }))!.status, 402);
+  assert.equal((await look('pat', { badge: 'taco' }))!.status, 200);
+  await look('pat', { badge: 'fire-ball' });
+  assert.equal(liveCardState(w.rows.get('league123')!.league, 'pat', Date.now()).style, 'fire');
+  // Someone else restoring the same Apple purchase on another account doesn't get it.
+  assert.match(((await w.buy('sam', [w.tx('pat', 'pack.fire', 'P1')])).body as { note: string }).note, /different account/);
+  await w.call(null, 'POST', 'playoff/apple-notify', { signedPayload: JSON.stringify({ notificationType: 'REFUND', data: { signedTransactionInfo: w.tx('pat', 'pack.fire', 'P1', { revocationDate: 1 }) } }) });
+  const team = (await w.league('pat', 'league123')).teams[0];
+  assert.deepEqual([team.badge, team.effect, team.cardStyle], [undefined, undefined, undefined]);
+});
+
+test('trophy case and next season: the champion is kept, teams stay, everything else starts over', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One', season: 2026 });
+  await w.buy('boss', [w.tx('boss', 'leaguepass', 'T1')], 'league123');
+  assert.equal((await w.call('boss', 'POST', 'playoff/league123/trophies', { season: 2099, team: 'X' }))!.status, 400);
+  await w.call('boss', 'POST', 'playoff/league123/trophies', { season: 2024, team: 'Old Champs', last: 'Old Losers' });
+  await w.call('boss', 'POST', 'playoff/league123/trophies', { season: 2025, team: 'Typo' });
+  await w.call('boss', 'POST', 'playoff/league123/trophies', { season: 2025, team: 'Fixed' });
+  assert.equal((await w.call('boss', 'POST', 'playoff/league123/next-season'))!.status, 400);
+  const row = w.rows.get('league123')!;
+  row.league.teams = ['A', 'B', 'C'].map((name, i) => ({ id: `t${i}`, name, ownerId: ['boss', 'pat', 'sam'][i], ownerName: `Owner ${name}`, bowl: 'Rose Bowl', bowlPoints: 40, bowlHigh: 30, paid: 'yes', paidAt: 'x', prediction: null }));
+  row.league.draft = { status: 'done', order: ['t0', 't1', 't2'], startedAt: null, doneAt: 'x', firstDoneAt: 'x', picks: ['t0', 't1', 't2'].map((teamId, n) => ({ n, round: 1, teamId, player: { id: `p${n}`, name: `P${n}`, position: 'RB', team: 'BUF' }, slot: 'RB', at: 'x', by: 'x' })) };
+  row.league.points = { p0: { WC: 5 }, p1: { WC: 20 }, p2: { WC: 1 } };
+  row.league.pointsUpdatedAt = new Date('2027-01-08T23:00:00Z').toISOString();
+  row.league.roundsFinal = { WC: true, DIV: true, CONF: true, SB: true };
+  const view = await w.league('pat', 'league123');
+  assert.equal(view.seasonOver, true);
+  assert.deepEqual(view.trophies.map((t) => [t.season, t.team, t.last]), [[2026, 'B', 'C'], [2025, 'Fixed', undefined], [2024, 'Old Champs', 'Old Losers']]);
+  assert.equal((await w.call('pat', 'POST', 'playoff/league123/next-season'))!.status, 403);
+  const next = (await w.call('boss', 'POST', 'playoff/league123/next-season'))!.body as ReturnType<typeof playoffView>;
+  assert.deepEqual([next.season, next.draft.status, next.draft.picks.length, next.teams.length, next.teams[1].ownerId, next.teams[1].paid, next.teams[1].bowl], [2027, 'setup', 0, 3, 'pat', 'no', '']);
+  assert.deepEqual(next.trophies.map((t) => t.season), [2026, 2025, 2024]);
+  assert.equal(next.trophies[0].owner, 'Name pat'); // the name on their account today
+  assert.ok(next.pass);
+  assert.equal((await w.call('boss', 'POST', 'playoff/league123/next-season'))!.status, 400);
+});
+
+test('savage roasts: every situation covered, no repeats with the free lines, clean words, off without the switch', () => {
+  assert.deepEqual(Object.keys(SAVAGE_LINES).sort(), Object.keys(ROAST_LINES).sort());
+  const all = Object.values(SAVAGE_LINES).flat();
+  assert.equal(new Set([...all, ...Object.values(ROAST_LINES).flat()]).size, all.length + Object.values(ROAST_LINES).flat().length);
+  for (const line of all) assert.doesNotMatch(line, /\b(beer|drunk|drink|weed|damn|hell|crap|stupid|idiot|sucks?|bet|gambl\w*|kill|die|dead)\b/i, line);
+  const teams = Array.from({ length: 14 }, (_, i) => ({ id: `t${i}` }));
+  const picks = Array.from({ length: 14 * 5 }, (_, n) => ({ n, round: Math.floor(n / 14) + 1, teamId: `t${n % 14}`, player: { id: `p${n}`, name: `P${n}`, position: ['RB', 'WR', 'QB', 'K', 'DEF'][Math.floor(n / 14)], team: n % 2 ? 'BUF' : 'KC' }, rank: ((n * 37) % 90) + 1 }));
+  const input = { id: 'x', teams, slots: ['RB', 'WR', 'QB', 'K', 'DEF'], picks, seeds: [{ team: 'BUF', seed: 1, conf: 'AFC' as const }, { team: 'KC', seed: 2, conf: 'AFC' as const }], games: { BUF: 3, KC: 2 } };
+  const mild = draftGrades(input); const savage = draftGrades({ ...input, savage: true });
+  assert.deepEqual(savage.map((g) => [g.teamId, g.grade]), mild.map((g) => [g.teamId, g.grade]));
+  assert.ok(savage.every((g) => !mild.some((m) => m.line === g.line)));
+  assert.equal(new Set(savage.map((g) => g.line)).size, 14);
+  for (const g of savage) assert.doesNotMatch(g.line, /[{}]|undefined/);
 });

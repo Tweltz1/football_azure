@@ -27,8 +27,15 @@ import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
 import PullRefresh from '../playoffapp/PullRefresh';
 import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, LiveIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
 import '../playoffapp/PlayoffApp.css';
-import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
-import { TEAM_PICS, TeamPic } from './teamPics';
+import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, teamColor, useTeamLook } from './teamLook';
+import { TEAM_PICS, TeamPic, picSvg } from './teamPics';
+import { useDraftLook } from './extras/draftThemes';
+import { watchPurchases } from './extras/store';
+import LeaguePass, { LeaguePassCard } from './extras/LeaguePass';
+import SeasonRecap from './extras/SeasonRecap';
+import TeamPacks from './extras/TeamPacks';
+import TrophyCase from './extras/TrophyCase';
+import WalkupEffect from './extras/WalkupEffect';
 import TeamDrawPad from './TeamDrawPad';
 import ChampionGear from './ChampionGear';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
@@ -59,6 +66,9 @@ function PlayoffPhoneApp() {
   const navigate = useNavigate();
   usePlayoffTheme();
   useEffect(() => { refreshDraftAlerts().catch(() => {}); }, []);
+  const { user } = useAuth() || {};
+  const userId = user?.userId || '';
+  useEffect(() => (userId ? watchPurchases() : undefined), [userId]);
   // Tapping a "you're on the clock" alert opens that league.
   useEffect(() => onDraftAlertOpen((path) => navigate(path)), [navigate]);
   return (
@@ -285,6 +295,7 @@ export function PlayoffLeaguePage() {
     ['scoring', 'Scoring'],
     ...(drafted ? [['bowls', 'Bowl games']] : []),
     ...(showMoney() ? [['pay', 'Buy-in']] : []),
+    ...(league.isCommissioner && !league.guest ? [['pass', 'League Pass']] : []),
     ...(league.isCommissioner ? [['setup', 'Setup']] : []),
   ];
   const all = [...main.map(([k]) => k), ...more.map(([k]) => k), 'bracket', 'mock'];
@@ -359,6 +370,7 @@ export function PlayoffLeaguePage() {
       {current === 'bowls' && <Bowls {...props} />}
       {current === 'scoring' && <Scoring {...props} />}
       {current === 'pay' && <BuyIn {...props} />}
+      {current === 'pass' && <LeaguePass {...props} />}
       {current === 'setup' && <Setup {...props} section={setupSection} setSection={(k) => { setSetupSection(k); window.scrollTo(0, 0); }} />}
 
       {moreOpen && (
@@ -800,6 +812,9 @@ function Overview({ league, act, teamName, go }) {
       {!league.myTeamId && <InviteJoin league={league} act={act} />}
       {needsJoin && !invited(league) && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
+      <TrophyCase league={league} act={act} />
+      {status === 'done' && <SeasonRecap league={league} />}
+      {status === 'done' && league.seasonOver && league.isCommissioner && <NextSeason league={league} act={act} />}
       {status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} mineOnly />}
       {status === 'done' && <ChampionGear league={league} />}
       {status === 'setup' && <DraftClock league={league} go={go} />}
@@ -895,6 +910,7 @@ function Overview({ league, act, teamName, go }) {
         </section>
       )}
 
+      {(status === 'setup' || league.seasonOver) && <LeaguePassCard league={league} go={go} />}
       {s.notes && <section className="playoff-card"><h2>League notes</h2><p className="playoff-notes">{s.notes}</p></section>}
       {status === 'setup' && league.joinCode && (
         <section className="playoff-card playoff-invite">
@@ -1285,15 +1301,6 @@ export function clockSummary(s) {
   return runs.map((r) => `${r.from === r.to ? `Round ${r.from}` : `Rounds ${r.from}-${r.to}`}: ${r.secs ? `${pickTimeText(r.secs)} per pick` : 'no clock'}.`).join(' ');
 }
 
-const AVATAR_COLORS = TEAM_COLORS.slice(0, 12);
-/** A team's own badge color, or one picked from its id. */
-export function teamColor(id, look) {
-  if (look?.color) return look.color;
-  const key = String(id || '?');
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
-}
 /** Round badge for a fantasy team: its picture (or initials) on its color. */
 export function TeamAvatar({ id, name, size = 32, look: given }) {
   const found = useTeamLook(id);
@@ -1304,7 +1311,7 @@ export function TeamAvatar({ id, name, size = 32, look: given }) {
   return (
     <span className="team-avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.38, background: color, '--team-color': color }}>
       {look?.badge === 'drawn' && look.drawing?.url ? <img className="team-avatar-drawing" src={look.drawing.url} alt="" draggable="false" />
-        : look?.badge && TEAM_PICS[look.badge] ? <TeamPic name={look.badge} size={Math.round(size * 0.86)} />
+        : look?.badge && picSvg(look.badge) ? <TeamPic name={look.badge} size={Math.round(size * 0.86)} />
         : look?.badge && TEAM_BADGES[look.badge] ? <BadgeIcon name={look.badge} size={Math.round(size * 0.58)} /> : initials}
     </span>
   );
@@ -1589,6 +1596,7 @@ function WalkupPicker({ league, team, act }) {
 }
 
 function DraftRoom({ league, act, teamName, reload, go }) {
+  const snowing = useDraftLook(league);
   const [players, setPlayers] = useState([]);
   const [pos, setPos] = useState('ALL');
   const [query, setQuery] = useState('');
@@ -1657,12 +1665,14 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const last = draft.picks[draft.picks.length - 1];
   const myTurn = draft.status === 'live' && league.onClock === league.myTeamId;
   const walkup = draft.status === 'live' ? league.teams.find((t) => t.id === league.onClock)?.walkup : null;
+  const effect = draft.status === 'live' ? league.teams.find((t) => t.id === league.onClock)?.effect : '';
   const [reactTo, setReactTo] = useState(null);
   const reactPick = reactTo != null ? draft.picks.find((p) => p.n === reactTo) : null;
 
   if (draft.status === 'setup') {
     return (
       <>
+      {snowing && <div className="sdx-snowfall" aria-hidden="true" />}
       <DraftClock league={league} act={act} room reload={reload} />
       <section className="playoff-card">
         <h2>Draft hasn't started</h2>
@@ -1702,8 +1712,10 @@ function DraftRoom({ league, act, teamName, reload, go }) {
 
   return (
     <>
+      {snowing && <div className="sdx-snowfall" aria-hidden="true" />}
       {draft.status === 'live' && (
         <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}${walkup && !myTurn ? ' has-walkup' : ''}`}>
+          {effect && !league.paused && <WalkupEffect key={`${league.onClock}-${pickCount}`} kind={effect} />}
           {walkup && !myTurn && <div className="walkup-wrap"><img key={`${league.onClock}-${pickCount}`} className="walkup-gif" src={walkup.url} alt={`${teamName(league.onClock)} walk-up GIF`} /></div>}
           <div className="playoff-clock-main">
             <TeamAvatar id={league.onClock} name={teamName(league.onClock)} size={52} />
@@ -2266,6 +2278,7 @@ function MyTeam({ league, act, teamName, go }) {
   return (
     <>
       <EditTeam league={league} team={myTeam} act={act} />
+      <TeamPacks team={myTeam} save={(body) => act('look', { teamId: myTeam.id, ...body })} />
       <section className="playoff-card playoff-myteam">
         <div className="playoff-head">
           <div>
@@ -3116,6 +3129,23 @@ const pickTimeOptions = (current) => {
   return current !== '' && current != null && !PICK_TIMES.some(([v]) => v === n) ? [...PICK_TIMES, [n, pickTimeText(n)]].sort((a, b) => a[0] - b[0]) : PICK_TIMES;
 };
 
+// After the Super Bowl: the same people and teams start over with a new draft. Free; the champion is always kept (the
+// trophy case itself comes with the League Pass).
+function NextSeason({ league, act, done }) {
+  const next = `${league.season + 1}-${String(league.season + 2).slice(2)}`;
+  const start = async () => {
+    if (!window.confirm(`Start the ${next} season? This clears the draft, the points and the bowl games. Teams, people and chat stay. A copy goes to Setup, Backups.`)) return;
+    if (await act('next-season', {}, `Welcome to the ${next} season.`)) done?.();
+  };
+  return (
+    <section className="playoff-card">
+      <h2>Run it back next year</h2>
+      <p className="playoff-muted">Keep this league and everyone in it, and start fresh for {next}.</p>
+      <button type="button" onClick={start}>Start the {next} season</button>
+    </section>
+  );
+}
+
 function Setup({ league, act, teamName, section, setSection }) {
   const navigate = useNavigate();
   const s = league.settings;
@@ -3198,6 +3228,7 @@ function Setup({ league, act, teamName, section, setSection }) {
     ['bowls', 'Bowl games', started ? 'Locked' : `${bowlsOut} of ${league.teams.length} handed out · trades ${s.bowlTradesOpen !== false ? 'open' : 'closed'}`],
     ['results', 'Results', 'Knocked-out teams, challenge winners, Super Bowl final'],
     ['backups', 'Backups', 'Roll back to an earlier moment, save the picks'],
+    ...(league.seasonOver ? [['next', 'Start next season', 'Same league, same teams, new draft']] : []),
     ['danger', started ? 'Clear the draft or delete' : 'Delete league', 'Can\'t be undone'],
   ];
   const open = sections.find(([k]) => k === section);
@@ -3239,6 +3270,7 @@ function Setup({ league, act, teamName, section, setSection }) {
       </section>
 
       )}
+      {section === 'next' && <NextSeason league={league} act={act} done={() => setSection(null)} />}
       {section === 'league' && (
       <form className="playoff-card" onSubmit={saveBasics}>
         <h2>League details</h2>

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "com.weltzcraft.playoffs.leaguepass",
+    "name": "League Pass",
+    "text": "Draft looks, recap video and trophies",
+    "price": "9.99",
+    "type": "CONSUMABLE",
+    "picture": "leaguepass.jpg",
+    "note": "Sign in, create a league (Leagues, Create a league), then More, League Pass. The organizer buys it once for one league, and everyone in that league gets the extras: draft room looks, joke draft grades, a recap video and a trophy case. It is consumable because an organizer can buy one for each league they run; our server keeps it with the league for good. It does not change scoring or results, and the app takes no wagers and pays no prizes."
+  },
+  {
+    "id": "com.weltzcraft.playoffs.pack.fire",
+    "name": "Heat Check",
+    "text": "Flaming pictures and walk-up for your team",
+    "price": "1.99",
+    "picture": "fire.jpg",
+    "note": "Sign in, open a league with a team in it, then My team, Team packs, and tap the pack. One-time purchase kept by the account, looks only: four animated team pictures, an effect on the draft clock and a Lock Screen card color. It does not change scoring or results. Restore is in Account."
+  },
+  {
+    "id": "com.weltzcraft.playoffs.pack.ice",
+    "name": "Frozen Field",
+    "text": "Snowy pictures and walk-up for your team",
+    "price": "1.99",
+    "picture": "ice.jpg",
+    "note": "Sign in, open a league with a team in it, then My team, Team packs, and tap the pack. One-time purchase kept by the account, looks only: four animated team pictures, an effect on the draft clock and a Lock Screen card color. It does not change scoring or results. Restore is in Account."
+  },
+  {
+    "id": "com.weltzcraft.playoffs.pack.party",
+    "name": "Touchdown Party",
+    "text": "Party pictures and confetti for your team",
+    "price": "1.99",
+    "picture": "party.jpg",
+    "note": "Sign in, open a league with a team in it, then My team, Team packs, and tap the pack. One-time purchase kept by the account, looks only: four animated team pictures, an effect on the draft clock and a Lock Screen card color. It does not change scoring or results. Restore is in Account."
+  }
+]

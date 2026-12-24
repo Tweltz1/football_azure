@@ -11,6 +11,7 @@ import type { DndCampaignRow, DndCharacterRow, DndStore } from '../_shared/dnd.t
 import type { AskLogStore } from '../_shared/footballAsk.ts';
 import type { CardGameRow, CardGameStore } from '../_shared/cards.ts';
 import type { PlayoffLeague, PlayoffStore } from '../_shared/playoff.ts';
+import type { PurchaseStore } from '../_shared/playoffExtras.ts';
 import type { HowToLibrary, SavedAnswer } from '../_shared/shopHowTo.ts';
 import { archivedAt, nextFollowup, visitRow, type ArchiveRow, type Job, type JobData, type Shop, type ShopStore } from '../_shared/shop.ts';
 import type { Booking } from '../_shared/shopGrow.ts';
@@ -873,6 +874,50 @@ export function createHowToLibrary(db: SupabaseClient): HowToLibrary {
 }
 
 // Playoff leagues (supabase/functions/_shared/playoff.ts): saves only when the version still matches.
+/** Fantasy Playoff Showdown purchases (table playoff_purchases, rules in playoffExtras.ts). */
+export function createPurchaseStore(db: SupabaseClient): PurchaseStore {
+  type Row = { transaction_id: string; user_id: string; product_id: string; league_id: string | null; environment: string; bought_at: string; revoked_at: string | null };
+  const cols = 'transaction_id, user_id, product_id, league_id, environment, bought_at, revoked_at';
+  const out = (r: Row) => ({ transactionId: r.transaction_id, userId: r.user_id, productId: r.product_id, leagueId: r.league_id, environment: r.environment, boughtAt: r.bought_at });
+  const find = async (tx: string) => {
+    const { data, error } = await db.from('playoff_purchases').select(cols).eq('transaction_id', tx).maybeSingle();
+    if (error) throw error;
+    return data as Row | null;
+  };
+  return {
+    async add(p) {
+      // Insert only: a purchase already saved keeps its owner, its league and any refund.
+      const { error } = await db.from('playoff_purchases').upsert({
+        transaction_id: p.transactionId, user_id: p.userId, product_id: p.productId, league_id: null, environment: p.environment, bought_at: p.boughtAt,
+      }, { onConflict: 'transaction_id', ignoreDuplicates: true });
+      if (error) throw error;
+      const row = await find(p.transactionId);
+      if (!row) throw new Error('purchase not saved');
+      return row.user_id !== p.userId ? 'taken' : row.revoked_at ? 'revoked' : 'ok';
+    },
+    async get(tx) { const row = await find(tx); return row && !row.revoked_at ? out(row) : null; },
+    async list(userId) {
+      const { data, error } = await db.from('playoff_purchases').select(cols).eq('user_id', userId).is('revoked_at', null).order('bought_at').limit(200);
+      if (error) throw error;
+      return ((data ?? []) as Row[]).map(out);
+    },
+    async claim(tx, leagueId) {
+      const { data, error } = await db.from('playoff_purchases').update({ league_id: leagueId }).eq('transaction_id', tx).is('league_id', null).is('revoked_at', null).select('transaction_id');
+      if (error) throw error;
+      return (data ?? []).length > 0;
+    },
+    async release(tx) {
+      const { error } = await db.from('playoff_purchases').update({ league_id: null }).eq('transaction_id', tx);
+      if (error) throw error;
+    },
+    async setRevoked(tx, at) {
+      const { data, error } = await db.from('playoff_purchases').update({ revoked_at: at }).eq('transaction_id', tx).select(cols).maybeSingle();
+      if (error) throw error;
+      return data ? out(data as Row) : null;
+    },
+  };
+}
+
 export function createPlayoffStore(db: SupabaseClient): PlayoffStore {
   return {
     async get(id) {
