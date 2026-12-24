@@ -1,6 +1,6 @@
 // Free chat photo filter for Fantasy Playoff Showdown (replaced Google Cloud Vision SafeSearch on 2026-12-11).
 // Runs two open-source models here on the server, so the phone can't skip them:
-// - NudeNet 3.4 (320n.onnx) on onnxruntime-web: finds exposed body parts.
+// - NudeNet 3.4 (320n.onnx) on onnxruntime-web: finds exposed body parts, in the whole photo and in a close-up of its middle.
 // - NSFWJS MobileNetV2 on TensorFlow.js (WASM): porn / hentai scores.
 // The NudeNet model and onnxruntime's WASM file are too big to bundle. They are assets of this repo's GitHub release
 // photo-check-models-v1 (made by .github/workflows/photo-check-models.yml from PyPI nudenet 3.4.2 and npm
@@ -10,9 +10,9 @@
 // vendor.mjs is built from pinned npm packages by vendor/build.mjs (deploy-supabase.yml runs it before deploying).
 // @ts-types="./vendor.d.ts"
 import { tf, setWasmPaths, loadNsfw, MobileNetV2Model, tfWasmB64 } from './vendor.mjs';
-import { decodeJpeg } from './pixels.ts';
+import { cropPixels, decodeJpeg } from './pixels.ts';
 import { nudenetDetect, nudenetSession } from './nudenet.ts';
-import { photoVerdict, type NsfwScores } from '../_shared/photoVerdict.ts';
+import { closeUpBox, photoVerdict, type NsfwScores } from '../_shared/photoVerdict.ts';
 import { jpegSize } from '../_shared/jpegSize.ts';
 
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -101,15 +101,16 @@ Deno.serve(async (req) => {
     const img = decodeJpeg(bytes);
     const t2 = performance.now();
     const parts = await nudenetDetect(m.nude, img);
+    const closeUp = await nudenetDetect(m.nude, cropPixels(img, closeUpBox(img.width, img.height)));
     const t3 = performance.now();
     const pixels = tf.tensor3d(img.data, [img.height, img.width, 3], 'int32');
     const preds = await m.nsfw.classify(pixels, 5).finally(() => pixels.dispose());
     const nsfw: NsfwScores = {};
     for (const p of preds as { className: keyof NsfwScores; probability: number }[]) nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
-    const keep = Object.fromEntries(Object.entries(parts).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05));
+    const exposed = (p: Record<string, number>) => Object.fromEntries(Object.entries(p).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05));
     const t4 = performance.now();
     const steps = { load: Math.round(t1 - started), decode: Math.round(t2 - t1), nudenet: Math.round(t3 - t2), nsfwjs: Math.round(t4 - t3) };
-    return Response.json({ verdict: photoVerdict(parts, nsfw), parts: keep, nsfw, ms: Math.round(t4 - started), steps });
+    return Response.json({ verdict: photoVerdict(parts, nsfw, closeUp), parts: exposed(parts), closeUp: exposed(closeUp), nsfw, ms: Math.round(t4 - started), steps });
   } catch (e) {
     console.error('photo check failed', e);
     // Only service-key callers get here, so the reason can go back with the error.

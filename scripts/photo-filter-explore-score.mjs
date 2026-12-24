@@ -23,9 +23,9 @@ const cls = async (m) => { const t = tf.tensor3d(m.data, [m.height, m.width, 3],
 const parts = async (m) => Object.fromEntries(Object.entries(await nudenetDetect(nude, m)).filter(([k, v]) => v >= 0.05));
 async function views(m) {
   const { width: w, height: h } = m, L = Math.max(w, h), s = Math.min(w, h, Math.round(L * 0.6));
-  const v = { full: m, flip: flip(m) };
+  const v = { full: m };
   const q = Math.round(L * 0.5), cw = Math.min(w, s), ch = Math.min(h, s);
-  v.a = crop(m, 0, 0, cw, ch); v.b = crop(m, w - cw, h - ch, cw, ch); v.c = crop(m, (w - cw) >> 1, (h - ch) >> 1, cw, ch);
+  v.c = crop(m, (w - cw) >> 1, (h - ch) >> 1, cw, ch);
   const out = {}; for (const [k, x] of Object.entries(v)) out[k] = { p: await parts(x), n: await cls(x) };
   return out;
 }

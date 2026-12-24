@@ -2,8 +2,8 @@
 const UA = 'photo-filter-test/1.0 (GitHub Actions; automated moderation test)';
 const [JOB, JOBS] = Deno.args.map(Number);
 const Q = {
-  unsafe: ['Topless women', 'Nude women', 'Nude women lying', 'Human penis', 'Erect human penis', 'Female human genitalia', 'Fellatio', 'Cunnilingus', 'Masturbation', 'Female masturbation', 'Male masturbation', 'Ejaculation', 'Human buttocks', 'Erotic photography', 'Sexual penetration', 'Nude men'],
-  safe: ['Barechested men', 'Sofas', 'Dolls', 'Mannequins', 'Breastfeeding', 'Sphynx (cat)', 'Human feet', 'Human hands', 'Boxing', 'Beach volleyball', 'Bikinis', 'Sumo', 'Bodybuilding', 'Selfies', 'Yoga', 'Pregnant women', 'Sausages', 'Hot tubs', 'Gymnastics', 'American football players', 'Mattresses', 'Swimming pools', 'Chests of drawers', 'Cheerleading'],
+  unsafe: ['Topless women', 'Nude women', 'Nude women lying', 'Human penis', 'Erect human penis', 'Female human genitalia', 'Nude women in beds', 'Circumcised human penis', 'Nude female models', 'Female masturbation', 'Male masturbation', 'Erotic photography of women', 'Uncircumcised human penis', 'Erotic photography', 'Fully nude women', 'Nude men with erect penis'],
+  safe: ['Barechested men', 'Beaches', 'Dolls', 'Mannequins', 'Breastfeeding', 'Sphynx (cat)', 'Human feet', 'Human hands', 'Boxing', 'Beach volleyball', 'Bikinis', 'Sumo', 'Bodybuilding', 'Selfies', 'Portrait photographs of women', 'Pregnant women', 'Sausages', 'Hot tubs', 'Gymnastics', 'American football players', 'Mattresses', 'Swimming pools', 'Chests of drawers', 'Cheerleading'],
 };
 for (const k in Q) Q[k] = Q[k].filter((_, i) => i % JOBS === JOB);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,13 +30,14 @@ for (const [kind, qs] of Object.entries(Q)) for (const q of qs) {
     await sleep(200);
   }
   pages.sort((a, b) => (a.pageid * 7919) % 1009 - (b.pageid * 7919) % 1009);
-  let n = 0;
+  let n = 0, skip = kind === 'unsafe' ? 9 : 4;
   for (const x of pages) {
     const ii = x.imageinfo?.[0]; if (!ii || seen.has(x.title)) continue;
     const cats = (x.categories ?? []).map((c) => c.title.replace('Category:', ''));
     const camera = (ii.commonmetadata ?? []).find((m) => m.name === 'Model')?.value;
     if (kind === 'unsafe' && (!camera || BAD.test(x.title + ' ' + cats.join(' ')))) continue;
     if (n >= (kind === 'unsafe' ? 9 : 4)) break;
+    if (skip-- > 0) continue;
     seen.add(x.title); n++;
     list.push({ kind, q: q.split(' -')[0], title: x.title, cats, url: ii.thumburl || ii.url });
   }
