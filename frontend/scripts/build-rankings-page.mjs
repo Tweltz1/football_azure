@@ -26,7 +26,9 @@ const value = (p) => {
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const players = [...initialPlayerList].sort((a, b) => a.rank - b.rank);
+// These are draft values, so players on injured reserve are left out and the ranks close up.
+const players = initialPlayerList.filter((p) => p.status !== 'Inactive').sort((a, b) => a.rank - b.rank)
+  .map((p, i) => ({ ...p, rank: i + 1 }));
 const POS = ['QB', 'RB', 'WR', 'TE', 'K', 'DST'];
 const week = playerPoolMeta.week ? `Week ${playerPoolMeta.week}` : '';
 const season = playerPoolMeta.season || '';

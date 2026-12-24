@@ -7,7 +7,7 @@ import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES, SAVAGE_LINES } from '../functions/_shared/playoffGrades.ts';
-import { forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { bestAvailable, forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 import type { PurchaseStore } from '../functions/_shared/playoffExtras.ts';
 import { view as playoffView, liveCardState } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
@@ -2206,4 +2206,20 @@ test('savage roasts: every situation covered, no repeats with the free lines, cl
   assert.ok(savage.every((g) => !mild.some((m) => m.line === g.line)));
   assert.equal(new Set(savage.map((g) => g.line)).size, 14);
   for (const g of savage) assert.doesNotMatch(g.line, /[{}]|undefined/);
+});
+
+test('injured reserve: auto-pick takes one only from the queue, and the list puts them last', async () => {
+  const l = {
+    settings: { playoffTeams: [{ team: 'KC', seed: 1 }, { team: 'BUF', seed: 2 }], slots: ['RB', 'WR'] },
+    draft: { picks: [] }, queues: { a: ['sleeper-4', 'sleeper-6'] },
+  } as unknown as PlayoffLeague;
+  assert.equal(bestAvailable(l, 'a', POOL)!.id, 'sleeper-4');
+  const hurt = POOL.map((p) => (p.id === 'sleeper-4' ? { ...p, ir: true, rank: 99 } : p));
+  assert.equal(bestAvailable(l, 'a', hurt)!.id, 'sleeper-4', 'queued on purpose');
+  assert.equal(bestAvailable({ ...l, queues: {} }, 'a', hurt)!.id, 'sleeper-3', 'on its own it takes the best healthy player');
+
+  const listed = getPlayoffPlayers() as { rank: number; ir?: boolean; position: string }[];
+  const reserve = listed.filter((p) => p.ir);
+  const healthyLast = Math.max(...listed.filter((p) => !p.ir).map((p) => p.rank));
+  assert.ok(reserve.every((p) => p.rank > healthyLast && p.position !== 'K'), 'injured reserve sits below everyone healthy');
 });
