@@ -138,6 +138,7 @@ export function draftCardState(league) {
   let until = -1;
   if (league.myTeamId && t) for (let k = n; k < total; k++) if (teamAt(k) === league.myTeamId) { until = k - n; break; }
   const last = draft.picks[n - 1];
+  const mine = teams.find((x) => x.id === league.myTeamId);
   const name = (id) => teams.find((x) => x.id === id)?.name || '';
   const left = league.clockLeft == null ? null : Math.max(0, league.clockLeft - Math.floor((Date.now() - (league.loadedAt || Date.now())) / 1000));
   return {
@@ -145,6 +146,7 @@ export function draftCardState(league) {
     pick: Math.min(n + 1, total), total, round: t ? Math.floor(Math.min(n, total - 1) / t) + 1 : 1, picksUntilMe: until,
     ...(left != null && !league.paused ? { endsAt: Math.floor(Date.now() / 1000) + left } : {}),
     lastPick: last ? `${last.player.name} to ${name(last.teamId)}` : '', paused: !!league.paused, done: draft.status === 'done',
+    ...(mine?.cardStyle ? { style: mine.cardStyle } : {}),
   };
 }
 
@@ -178,10 +180,10 @@ export function cardReasonText(reason) {
 }
 
 /** Account > "Show a sample draft card": puts a sample card on the Lock Screen for a minute, so people (and App Review) can see it without a live draft. */
-export async function showSampleDraftCard() {
+export async function showSampleDraftCard(style = '') {
   const c = Card();
   if (!c) return { started: false, reason: 'unavailable' };
-  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Mahomes Alone', paused: false, done: false };
+  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Mahomes Alone', paused: false, done: false, ...(style ? { style } : {}) };
   try {
     const r = await c.start({ leagueId: 'sample-card', leagueName: 'Sample draft', myTeam: 'Your team', state });
     if (r?.started) setTimeout(() => { c.end({ leagueId: 'sample-card', state: { ...state, done: true } }).catch(() => {}); }, 2 * 60 * 1000);

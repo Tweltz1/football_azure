@@ -3,6 +3,7 @@ import Capacitor
 import AuthenticationServices
 import UserNotifications
 import ActivityKit
+import StoreKit
 
 // Fantasy Playoff Showdown: registers the app's own native plugins with the web view.
 class PlayoffViewController: CAPBridgeViewController {
@@ -11,6 +12,7 @@ class PlayoffViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PushPlugin())
         bridge?.registerPluginInstance(ShowdownHapticsPlugin())
         bridge?.registerPluginInstance(DraftCardPlugin())
+        bridge?.registerPluginInstance(StorePlugin())
         // Capacitor's bridge makes itself the notification delegate when it starts, which hid alerts while the app was
         // open and ignored alert taps. Take it back so PushRouter shows the banner and opens the right page.
         UNUserNotificationCenter.current().delegate = PushRouter.shared
@@ -279,7 +281,8 @@ public class DraftCardPlugin: CAPPlugin, CAPBridgedPlugin {
             endsAt: s["endsAt"] as? Double,
             lastPick: s["lastPick"] as? String ?? "",
             paused: s["paused"] as? Bool ?? false,
-            done: s["done"] as? Bool ?? false)
+            done: s["done"] as? Bool ?? false,
+            style: s["style"] as? String)
     }
 
     @available(iOS 16.2, *)
@@ -330,5 +333,113 @@ public class DraftCardPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let st = (state(call) as? DraftActivityAttributes.ContentState) ?? a.content.state
         Task { await a.end(ActivityContent(state: st, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))); call.resolve() }
+    }
+}
+
+// MARK: - League Pass and team packs (App Store purchases)
+// A purchase stays open (unfinished) until the page says the server saved it (`finish`), so one made with a bad
+// connection, or while the app was being closed, is sent again the next time the app opens.
+// JS: frontend/src/components/extras/store.js
+@objc(StorePlugin)
+public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "StorePlugin"
+    public let jsName = "Store"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pending", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
+    ]
+    private var updates: Task<Void, Never>?
+
+    override public func load() {
+        // Ask to Buy approvals and purchases made on another device arrive here.
+        updates = Task.detached { [weak self] in
+            for await result in Transaction.updates {
+                guard case .verified = result else { continue }
+                self?.notifyListeners("transaction", data: ["jws": result.jwsRepresentation], retainUntilConsumed: true)
+            }
+        }
+    }
+
+    deinit { updates?.cancel() }
+
+    @objc func products(_ call: CAPPluginCall) {
+        let ids = call.getArray("ids", String.self) ?? []
+        Task {
+            do {
+                let list = try await Product.products(for: ids)
+                call.resolve(["products": list.map { ["id": $0.id, "title": $0.displayName, "description": $0.description, "price": $0.displayPrice] }])
+            } catch {
+                call.reject("The App Store isn't available right now.")
+            }
+        }
+    }
+
+    /// `account` is the signed-in person's id (a UUID). Resolves { status: purchased | cancelled | pending | failed, jws? }.
+    @objc func purchase(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let account = call.getString("account"), let token = UUID(uuidString: account) else {
+            call.reject("Missing product or account.")
+            return
+        }
+        Task {
+            do {
+                guard let product = try await Product.products(for: [id]).first else {
+                    call.reject("That isn't available in the App Store yet.")
+                    return
+                }
+                switch try await product.purchase(options: [.appAccountToken(token)]) {
+                case .success(let result):
+                    if case .verified = result {
+                        call.resolve(["status": "purchased", "jws": result.jwsRepresentation])
+                    } else {
+                        call.resolve(["status": "failed"])
+                    }
+                case .userCancelled: call.resolve(["status": "cancelled"])
+                case .pending: call.resolve(["status": "pending"])
+                @unknown default: call.resolve(["status": "failed"])
+                }
+            } catch {
+                call.reject(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Closes the transactions the server has saved. ids: Apple transaction ids, as text.
+    @objc func finish(_ call: CAPPluginCall) {
+        let ids = Set(call.getArray("ids", String.self) ?? [])
+        Task {
+            for await result in Transaction.unfinished {
+                if case .verified(let t) = result, ids.contains(String(t.id)) { await t.finish() }
+            }
+            call.resolve()
+        }
+    }
+
+    private static func unfinished() async -> [String] {
+        var out: [String] = []
+        for await result in Transaction.unfinished {
+            if case .verified = result { out.append(result.jwsRepresentation) }
+        }
+        return out
+    }
+
+    /// Purchases the server hasn't confirmed yet.
+    @objc func pending(_ call: CAPPluginCall) {
+        Task { call.resolve(["transactions": await StorePlugin.unfinished()]) }
+    }
+
+    /// Team packs this Apple ID owns, plus anything not confirmed yet.
+    @objc func restore(_ call: CAPPluginCall) {
+        Task {
+            do { try await AppStore.sync() } catch { /* cancelled sign-in: still send what's on the phone */ }
+            var out: [String] = []
+            for await result in Transaction.currentEntitlements {
+                if case .verified = result { out.append(result.jwsRepresentation) }
+            }
+            for jws in await StorePlugin.unfinished() where !out.contains(jws) { out.append(jws) }
+            call.resolve(["transactions": out])
+        }
     }
 }
