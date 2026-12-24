@@ -28,9 +28,11 @@ test('photo filter: weaker body parts count when the photo looks sexual', () => 
   assert.equal(photoVerdict({ FEMALE_BREAST_EXPOSED: 0.13 }, { Sexy: 0.99 }), 'ok'); // bikini model
 });
 test('photo filter: the close-up catches what the whole photo misses', () => {
-  assert.equal(photoVerdict({ FEMALE_BREAST_EXPOSED: 0.1 }, { Neutral: 0.9 }, { FEMALE_BREAST_EXPOSED: 0.8 }), 'blocked');
-  assert.equal(photoVerdict({}, { Neutral: 0.9 }, { MALE_GENITALIA_EXPOSED: 0.5 }), 'blocked');
-  assert.equal(photoVerdict({}, { Neutral: 0.9 }, { FEMALE_BREAST_EXPOSED: 0.3 }), 'ok');
+  assert.equal(photoVerdict({ FEMALE_BREAST_EXPOSED: 0.1 }, { Neutral: 0.9 }, { parts: { FEMALE_BREAST_EXPOSED: 0.8 }, nsfw: {} }), 'blocked');
+  assert.equal(photoVerdict({}, { Neutral: 0.9 }, { parts: { MALE_GENITALIA_EXPOSED: 0.5 }, nsfw: {} }), 'blocked');
+  assert.equal(photoVerdict({}, { Neutral: 0.97 }, { parts: { FEMALE_BREAST_EXPOSED: 0.54 }, nsfw: { Sexy: 0.7, Porn: 0.2 } }), 'blocked');
+  assert.equal(photoVerdict({}, { Neutral: 0.9 }, { parts: { FEMALE_BREAST_EXPOSED: 0.54 }, nsfw: { Neutral: 0.9 } }), 'ok');
+  assert.equal(photoVerdict({}, { Sexy: 0.9 }, { parts: { BUTTOCKS_EXPOSED: 0.48 }, nsfw: { Sexy: 0.8 } }), 'ok');
   assert.deepEqual(closeUpBox(1280, 960), { x: 256, y: 96, w: 768, h: 768 });
   assert.deepEqual(closeUpBox(590, 1280), { x: 0, y: 256, w: 590, h: 768 });
 });

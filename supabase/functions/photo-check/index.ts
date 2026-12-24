@@ -1,12 +1,13 @@
 // Free chat photo filter for Fantasy Playoff Showdown (replaced Google Cloud Vision SafeSearch on 2026-12-11).
 // Runs two open-source models here on the server, so the phone can't skip them:
-// - NudeNet 3.4 (320n.onnx) on onnxruntime-web: finds exposed body parts, in the whole photo and in a close-up of its middle.
+// - NudeNet 3.4 (320n.onnx) on onnxruntime-web: finds exposed body parts.
 // - NSFWJS MobileNetV2 on TensorFlow.js (WASM): porn / hentai scores.
+// Both look at the whole photo and at a close-up of its middle.
 // The NudeNet model and onnxruntime's WASM file are too big to bundle. They are assets of this repo's GitHub release
 // photo-check-models-v1 (made by .github/workflows/photo-check-models.yml from PyPI nudenet 3.4.2 and npm
 // onnxruntime-web 1.18.0, the last with a single-thread WASM: Supabase cannot make shared memory), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
 // against the SHA-256 below. Rule: ../_shared/photoVerdict.ts.
-// Only the api function calls this, with a service-role / secret key. POST a JPEG -> { verdict, parts, nsfw, ms }.
+// Only the api function calls this, with a service-role / secret key. POST a JPEG -> { verdict, parts, nsfw, closeUp, ms }.
 // vendor.mjs is built from pinned npm packages by vendor/build.mjs (deploy-supabase.yml runs it before deploying).
 // @ts-types="./vendor.d.ts"
 import { tf, setWasmPaths, loadNsfw, MobileNetV2Model, tfWasmB64 } from './vendor.mjs';
@@ -100,17 +101,21 @@ Deno.serve(async (req) => {
     const t1 = performance.now();
     const img = decodeJpeg(bytes);
     const t2 = performance.now();
-    const parts = await nudenetDetect(m.nude, img);
-    const closeUp = await nudenetDetect(m.nude, cropPixels(img, closeUpBox(img.width, img.height)));
+    // The whole photo, then a close-up of its middle.
+    const looks = [img, cropPixels(img, closeUpBox(img.width, img.height))];
+    const seen: { parts: Record<string, number>; nsfw: NsfwScores }[] = [];
+    for (const look of looks) seen.push({ parts: await nudenetDetect(m.nude, look), nsfw: {} });
     const t3 = performance.now();
-    const pixels = tf.tensor3d(img.data, [img.height, img.width, 3], 'int32');
-    const preds = await m.nsfw.classify(pixels, 5).finally(() => pixels.dispose());
-    const nsfw: NsfwScores = {};
-    for (const p of preds as { className: keyof NsfwScores; probability: number }[]) nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
+    for (const [i, look] of looks.entries()) {
+      const pixels = tf.tensor3d(look.data, [look.height, look.width, 3], 'int32');
+      const preds = await m.nsfw.classify(pixels, 5).finally(() => pixels.dispose());
+      for (const p of preds as { className: keyof NsfwScores; probability: number }[]) seen[i].nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
+    }
     const exposed = (p: Record<string, number>) => Object.fromEntries(Object.entries(p).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05));
+    const [whole, closeUp] = seen;
     const t4 = performance.now();
     const steps = { load: Math.round(t1 - started), decode: Math.round(t2 - t1), nudenet: Math.round(t3 - t2), nsfwjs: Math.round(t4 - t3) };
-    return Response.json({ verdict: photoVerdict(parts, nsfw, closeUp), parts: exposed(parts), closeUp: exposed(closeUp), nsfw, ms: Math.round(t4 - started), steps });
+    return Response.json({ verdict: photoVerdict(whole.parts, whole.nsfw, closeUp), parts: exposed(whole.parts), nsfw: whole.nsfw, closeUp: { parts: exposed(closeUp.parts), nsfw: closeUp.nsfw }, ms: Math.round(t4 - started), steps });
   } catch (e) {
     console.error('photo check failed', e);
     // Only service-key callers get here, so the reason can go back with the error.

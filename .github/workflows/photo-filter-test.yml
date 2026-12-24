@@ -1,6 +1,6 @@
 name: Chat photo filter test
 
-# Runs the free chat photo filter (supabase/functions/photo-check, NSFWJS) on real Wikimedia Commons photos:
+# Runs the free chat photo filter (supabase/functions/photo-check) on a fixed list of real Wikimedia Commons photos:
 # first a local copy of the function, then the live one, then the full chat flow on the live server with a
 # throwaway account and league (deleted at the end). Run it by hand, or it runs when the filter changes.
 on:
@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - "scripts/photo-filter-test.mjs"
+      - "scripts/photo-filter-photos.json"
       - ".github/workflows/photo-filter-test.yml"
       - "supabase/functions/photo-check/**"
       - "supabase/functions/_shared/photoVerdict.ts"
@@ -44,10 +45,11 @@ jobs:
           echo "::add-mask::$SERVICE_KEY"; echo "::add-mask::$ANON_KEY"
           URL="https://$SUPABASE_PROJECT_ID.supabase.co"
           # One photo first, with the time it takes (a cold start downloads the NudeNet model).
-          f=$(ls /tmp/photo-filter-imgs/safe-*.jpg | head -1)
+          f=$(ls /tmp/photo-filter-imgs/safe-*.jpg 2>/dev/null | head -1 || true)
+          [ -n "$f" ] || f=$(find backseat-view -name examplecrib.jpg | head -1)
           curl -sS -m 30 -w " (health: HTTP %{http_code} in %{time_total}s)\n" "$URL/functions/v1/photo-check" || true
           for i in 1 2; do rm -f /tmp/one.json; curl -sS -m 120 -o /tmp/one.json -w "live check $i: HTTP %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 400 /tmp/one.json 2>/dev/null || true; echo; done
-          CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_TERM=2 \
+          CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_KIND=6 \
             SUPABASE_URL="$URL" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/photo-filter-test.mjs
       - name: Photo check function logs (last 30 min)
         if: always()

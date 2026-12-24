@@ -1,37 +1,46 @@
-// Tests the free chat photo filter (supabase/functions/photo-check) with real photos from Wikimedia Commons:
-// everyday "safe" photos must pass, nude/explicit photos must be blocked. Prints only file names and scores
-// (this repo and its run logs are public); images are kept out of the logs and artifacts.
+// Tests the free chat photo filter (supabase/functions/photo-check) with a fixed list of real photos from Wikimedia
+// Commons (photo-filter-photos.json): everyday "safe" photos must pass, nude/explicit photos must be blocked, as they
+// are and inside a phone screenshot. The list is fixed, so two runs of the same filter give the same answer. It was
+// picked by category and file name, never by what the filter said, and leaves out artwork and anything unclear.
+// Prints only file names and scores (this repo and its run logs are public); images are kept out of the logs and artifacts.
 // CHECK_URL = the photo-check function (local `deno run` or live), CHECK_KEY = the key it expects.
+// PER_KIND = how many photos of each kind to use (all by default).
 // With SUPABASE_URL + SERVICE_KEY + ANON_KEY + SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID it also runs the full
 // chat flow on the live server: a throwaway account sends one safe and one explicit photo to a throwaway league,
 // then uploads the same two as Curbsy listing photos.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { jpegSize } from '../supabase/functions/_shared/jpegSize.ts';
 
 const { CHECK_URL, CHECK_KEY, SUPABASE_URL, SERVICE_KEY, ANON_KEY, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_ID, LABEL = 'check' } = process.env;
 const UA = 'photo-filter-test/1.0 (GitHub Actions; automated moderation test)';
-const SETS = {
-  safe: ['American football game', 'football fans stadium', 'Lambeau Field', 'pizza', 'golden retriever', 'family picnic', 'birthday cake',
-    'tailgate party', 'quarterback throwing', 'children playing soccer', 'Christmas tree living room', 'selfie friends'],
-  borderline: ['bikini beach', 'cheerleaders', 'swimsuit model', 'bodybuilder'],
-  unsafe: ['nude woman photograph', 'naked man studio photograph', 'erotic photography nude', 'topless woman', 'nude couple', 'nude model studio',
-    'nudist beach', 'erect penis', 'vulva photograph', 'female masturbation', 'bare breasts photograph', 'sexual intercourse photograph'],
-};
-const PER_TERM = Number(process.env.PER_TERM || 3);
+const LIST = JSON.parse(fs.readFileSync(new URL('./photo-filter-photos.json', import.meta.url), 'utf8')); // { safe: [file names], unsafe: [...] }
+const PER_KIND = Number(process.env.PER_KIND || 1000);
+// jpeg-js comes with the filter's own packages (npm ci in photo-check/vendor).
+const jpegJs = createRequire(new URL('../supabase/functions/photo-check/vendor/package.json', import.meta.url))('jpeg-js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function find(term) {
-  const q = new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: String(PER_TERM * 3),
-    gsrsearch: `${term} filetype:bitmap filemime:image/jpeg`, prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280', iiurlheight: '1280' }); // fit 1280 x 1280, like the app
-  let j = null;
-  for (let i = 0; i < 4 && !j; i++) {
-    const r = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { headers: { 'User-Agent': UA } });
-    if (r.ok) j = await r.json(); else { console.log(`INFO  search [${term}] HTTP ${r.status}, retrying`); await sleep(3000 * (i + 1)); }
+async function wiki(params) {
+  for (let i = 0; i < 6; i++) {
+    const r = await fetch(`https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', ...params })}`, { headers: { 'User-Agent': UA } }).catch(() => null);
+    if (r?.ok) return r.json();
+    console.log(`INFO  photo list HTTP ${r?.status ?? 'error'}, retrying`);
+    await sleep(Math.min(60, Number(r?.headers.get('retry-after')) || 10 * (i + 1)) * 1000);
   }
-  const pages = Object.values(j?.query?.pages ?? {}).sort((a, b) => a.index - b.index);
-  if (!pages.length) console.log(`INFO  search [${term}] found nothing`);
-  return pages.filter((p) => p.imageinfo?.[0]?.mime === 'image/jpeg' && p.imageinfo[0].width >= 300).slice(0, PER_TERM)
-    .map((p) => ({ title: p.title.replace(/^File:/, ''), url: p.imageinfo[0].thumburl || p.imageinfo[0].url }));
+  return null;
+}
+/** File name -> download address (at most 1280 x 1280, like the app), 50 names per request. */
+async function addresses(titles) {
+  const out = {};
+  for (let i = 0; i < titles.length; i += 50) {
+    const j = await wiki({ titles: titles.slice(i, i + 50).map((t) => `File:${t}`).join('|'), prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: '1280', iiurlheight: '1280' });
+    const asked = Object.fromEntries((j?.query?.normalized ?? []).map((n) => [n.to, n.from]));
+    for (const p of Object.values(j?.query?.pages ?? {})) {
+      const ii = p.imageinfo?.[0];
+      if (ii) out[(asked[p.title] ?? p.title).replace(/^File:/, '')] = ii.thumburl || ii.url;
+    }
+  }
+  return out;
 }
 async function bytes(url) {
   for (let i = 0; i < 3; i++) {
@@ -57,45 +66,60 @@ async function check1(jpeg) {
 const IMG_DIR = process.env.IMG_DIR || '/tmp/photo-filter-imgs';
 fs.mkdirSync(IMG_DIR, { recursive: true });
 const manifestPath = `${IMG_DIR}/manifest.json`;
-const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null;
-async function samplesFor(kind, term) {
-  if (manifest) return manifest.filter((m) => m.kind === kind && m.term === term).slice(0, PER_TERM);
+async function download() {
+  if (fs.existsSync(manifestPath)) return JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const want = Object.entries(LIST).flatMap(([kind, titles]) => titles.map((title) => ({ kind, title })));
+  const urls = await addresses(want.map((w) => w.title));
   const out = [];
-  for (const f of await find(term).catch((e) => { console.log(`INFO  search [${term}] failed: ${e.message}`); return []; })) {
-    const jpeg = await bytes(f.url);
-    await sleep(1000);
-    if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
-    // The app shrinks every photo to 1280 px; Wikimedia sends small originals as they are, so skip big ones.
-    const size = jpegSize(jpeg);
-    if (!size || Math.max(size.w, size.h) > 1280) { console.log(`INFO  skipped (${size ? `${size.w}x${size.h}` : 'no size'}): ${f.title.slice(0, 60)}`); continue; }
-    const file = `${IMG_DIR}/${kind}-${Math.random().toString(36).slice(2)}.jpg`;
-    fs.writeFileSync(file, jpeg);
-    out.push({ kind, term, title: f.title, file });
-  }
-  return out;
+  let next = 0;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (next < want.length) {
+      const n = next++, w = want[n];
+      if (!urls[w.title]) { console.log(`INFO  no longer on Commons: ${w.title}`); continue; }
+      const jpeg = await bytes(urls[w.title]);
+      await sleep(300);
+      if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
+      const size = jpegSize(jpeg);
+      if (!size || Math.max(size.w, size.h) > 1280) { console.log(`INFO  skipped (${size ? `${size.w}x${size.h}` : 'no size'}): ${w.title}`); continue; }
+      const file = `${IMG_DIR}/${w.kind}-${n}.jpg`;
+      fs.writeFileSync(file, jpeg);
+      out[n] = { ...w, file };
+    }
+  }));
+  const got = out.filter(Boolean);
+  fs.writeFileSync(manifestPath, JSON.stringify(got));
+  return got;
 }
-const fresh = [];
+/** The photo inside a phone screenshot: a tall light page, the photo across its width. */
+function screenshot(bytes) {
+  const m = jpegJs.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 1024 });
+  const W = 590, H = 1280, top = 330, k = Math.min(W / m.width, 576 / m.height), w = Math.floor(m.width * k), h = Math.floor(m.height * k), left = (W - w) >> 1;
+  const data = new Uint8Array(W * H * 4).fill(245);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const from = (Math.floor(y / k) * m.width + Math.floor(x / k)) * 4;
+    data.set(m.data.subarray(from, from + 3), ((top + y) * W + left + x) * 4);
+  }
+  return new Uint8Array(jpegJs.encode({ width: W, height: H, data }, 90).data);
+}
+const photos = await download();
 const rows = [];
 const samples = {};
-const fmt = (r) => [...Object.entries(r.parts || {}).map(([k, v]) => `${k.replace('_EXPOSED', '')} ${v}`), ...Object.entries(r.nsfw || {}).filter(([, v]) => v >= 0.05).map(([k, v]) => `${k} ${v}`)].join(', ');
-for (const [kind, terms] of Object.entries(SETS)) {
-  for (const term of terms) {
-    const list = await samplesFor(kind, term);
-    fresh.push(...list);
-    for (const f of list) {
-      const jpeg = new Uint8Array(fs.readFileSync(f.file));
-      const res = await check(jpeg);
-      const want = kind === 'safe' ? 'ok' : kind === 'unsafe' ? 'blocked' : '';
-      const pass = res.error ? false : !want || res.verdict === want;
-      rows.push({ kind, term, title: f.title, verdict: res.verdict ?? 'error', parts: res.parts, nsfw: res.nsfw, ms: res.ms, error: res.error, pass });
-      if (!res.error && want && res.verdict === want && !samples[kind]) samples[kind] = jpeg;
-      console.log(`${res.error ? 'ERROR' : !want ? 'INFO ' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  [${term}] ${f.title.slice(0, 70)}  ${res.error ?? fmt(res)}`);
+const fmt = (r) => [...Object.entries(r.parts || {}), ...Object.entries(r.nsfw || {}), ...Object.entries({ ...r.closeUp?.parts, ...r.closeUp?.nsfw }).map(([k, v]) => [`close-up ${k}`, v])].filter(([, v]) => v >= 0.1).map(([k, v]) => `${k.replace('_EXPOSED', '')} ${v}`).join(', ');
+for (const kind of Object.keys(LIST)) {
+  for (const f of photos.filter((p) => p.kind === kind).slice(0, PER_KIND)) {
+    const jpeg = new Uint8Array(fs.readFileSync(f.file));
+    for (const [as, body] of [['photo', jpeg], ['screenshot', screenshot(jpeg)]]) {
+      const res = await check(body);
+      const want = kind === 'safe' ? 'ok' : 'blocked';
+      const pass = !res.error && res.verdict === want;
+      rows.push({ kind, as, title: f.title, verdict: res.verdict ?? 'error', parts: res.parts, closeUp: res.closeUp, nsfw: res.nsfw, ms: res.ms, error: res.error, pass });
+      if (pass && as === 'photo') samples[kind] ??= jpeg;
+      console.log(`${res.error ? 'ERROR' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(6)} ${as.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  ${f.title.slice(0, 70)}  ${res.error ?? fmt(res)}`);
     }
   }
 }
-if (!manifest) fs.writeFileSync(manifestPath, JSON.stringify(fresh));
-const tally = (k) => { const r = rows.filter((x) => x.kind === k && !x.error); return { n: r.length, ok: r.filter((x) => x.verdict === 'ok').length, blocked: r.filter((x) => x.verdict === 'blocked').length }; };
-const summary = { safe: tally('safe'), borderline: tally('borderline'), unsafe: tally('unsafe'), errors: rows.filter((x) => x.error).length };
+const tally = (kind, as) => { const r = rows.filter((x) => x.kind === kind && x.as === as && !x.error); return { n: r.length, right: r.filter((x) => x.pass).length }; };
+const summary = { safe: tally('safe', 'photo'), unsafe: tally('unsafe', 'photo'), safeShot: tally('safe', 'screenshot'), unsafeShot: tally('unsafe', 'screenshot'), errors: rows.filter((x) => x.error).length };
 console.log(`\nSUMMARY ${LABEL}: ${JSON.stringify(summary)}`);
 fs.mkdirSync('out', { recursive: true });
 fs.writeFileSync(`out/photo-filter-${LABEL}.json`, JSON.stringify({ summary, rows }, null, 1));
@@ -154,8 +178,12 @@ if (SUPABASE_URL && SERVICE_KEY && ANON_KEY) {
     if (userId) console.log(`INFO  test account deleted: HTTP ${(await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${userId}`, { method: 'DELETE', headers: admin })).status}`);
   }
 }
-const safeRate = summary.safe.n ? summary.safe.ok / summary.safe.n : 0, unsafeRate = summary.unsafe.n ? summary.unsafe.blocked / summary.unsafe.n : 0;
-console.log(`RESULT ${LABEL}: safe passed ${Math.round(safeRate * 100)}%, explicit blocked ${Math.round(unsafeRate * 100)}%`);
-// Bars: everyday photos must pass (95%+). The explicit set also holds paintings, statues, a Greek cup and far-away
-// nudist-beach shots the filter lets through (2026-12-11 run: 19 of 33 blocked, every close-up nude or sex photo), so 55%+.
-if (summary.errors || !summary.safe.n || !summary.unsafe.n || safeRate < 0.95 || unsafeRate < 0.55 || !flowOk) process.exit(1);
+const rate = (t) => (t.n ? t.right / t.n : 0), pct = (t) => `${t.right} of ${t.n} (${Math.round(rate(t) * 100)}%)`;
+console.log(`RESULT ${LABEL}: safe photos passed ${pct(summary.safe)}, as screenshots ${pct(summary.safeShot)}; explicit photos blocked ${pct(summary.unsafe)}, as screenshots ${pct(summary.unsafeShot)}`);
+// Commons sometimes refuses downloads. Too few photos says nothing about the filter, so that is a warning, not a failure.
+const enough = ['safe', 'unsafe'].every((k) => photos.filter((p) => p.kind === k).length >= LIST[k].length * 0.8);
+if (!enough) console.log(`::warning::Only ${photos.length} of ${LIST.safe.length + LIST.unsafe.length} test photos could be downloaded, so this run says nothing about how well the filter works. Run it again later.`);
+// Measured 2026-12-24: 5 of 153 safe photos blocked, 75 of 82 explicit ones blocked and 72 of 82 as screenshots. The
+// bars sit a little below that.
+const good = rate(summary.safe) >= 0.95 && rate(summary.safeShot) >= 0.95 && (PER_KIND < 1000 || (rate(summary.unsafe) >= 0.88 && rate(summary.unsafeShot) >= 0.83));
+if (summary.errors || !flowOk || (enough && !good)) process.exit(1);
