@@ -111,7 +111,10 @@ export function gearSvg(o, area) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${area.w}" height="${area.h}" viewBox="0 0 ${area.w} ${area.h}">${gearPaths(o, area).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('')}</svg>`;
 }
 
-/** The same picture as a one-page PDF with nothing behind it, at the print area's real size (150 px to the inch). */
+/**
+ * The same picture as a one-page PDF with nothing behind it. The page is made big on purpose (2 points per print-area
+ * pixel): Printful reads a PDF at 72 dots per inch and then fits it to the print area, so this lands at 300 dpi.
+ */
 export function gearPdf(o, area) {
   const n2 = (v) => String(Math.round(v * 100) / 100);
   const ops = gearPaths(o, area).map(([c, d]) => {
@@ -126,7 +129,7 @@ export function gearPdf(o, area) {
       return a.map(n2).join(' ') + { M: ' m ', L: ' l ', Q: ' c ', C: ' c ' }[op];
     }) + 'f\n';
   }).join('');
-  const k = 72 / 150, w = area.w * k, h = area.h * k;
+  const k = 2, w = area.w * k, h = area.h * k;
   const page = `${k} 0 0 ${-k} 0 ${n2(h)} cm\n${ops}`;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(w)} ${n2(h)}] /Contents 4 0 R /Resources << >> /Group << /Type /Group /S /Transparency /CS /DeviceRGB >> >>`,
