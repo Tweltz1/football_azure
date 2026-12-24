@@ -3,7 +3,7 @@
 // are and inside a phone screenshot. The list is fixed, so two runs of the same filter give the same answer. It was
 // picked by category and file name, never by what the filter said, and leaves out artwork and anything unclear.
 // Prints only file names and scores (this repo and its run logs are public); images are kept out of the logs and artifacts.
-// CHECK_URL = the photo-check function (local `deno run` or live), CHECK_KEY = the key it expects.
+// CHECK_URL = the photo-check function (local `deno run` or live; more than one with commas), CHECK_KEY = the key it expects.
 // PER_KIND = how many photos of each kind to use (all by default).
 // With SUPABASE_URL + SERVICE_KEY + ANON_KEY + SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID it also runs the full
 // chat flow on the live server: a throwaway account sends one safe and one explicit photo to a throwaway league,
@@ -29,11 +29,11 @@ async function wiki(params) {
   }
   return null;
 }
-/** File name -> download address (at most 1280 x 1280, like the app), 50 names per request. */
+/** File name -> download address (960 px wide), 50 names per request. */
 async function addresses(titles) {
   const out = {};
   for (let i = 0; i < titles.length; i += 50) {
-    const j = await wiki({ titles: titles.slice(i, i + 50).map((t) => `File:${t}`).join('|'), prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: '1280', iiurlheight: '1280' });
+    const j = await wiki({ titles: titles.slice(i, i + 50).map((t) => `File:${t}`).join('|'), prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: '960' });
     const asked = Object.fromEntries((j?.query?.normalized ?? []).map((n) => [n.to, n.from]));
     for (const p of Object.values(j?.query?.pages ?? {})) {
       const ii = p.imageinfo?.[0];
@@ -51,12 +51,12 @@ async function bytes(url) {
   }
   return null;
 }
-async function check(jpeg) {
-  const first = await check1(jpeg);
-  return first.error?.startsWith('HTTP 5') ? { ...(await check1(jpeg)), retried: true } : first; // the api retries once too
+async function check(url, jpeg) {
+  const first = await check1(url, jpeg);
+  return first.error?.startsWith('HTTP 5') ? { ...(await check1(url, jpeg)), retried: true } : first; // the api retries once too
 }
-async function check1(jpeg) {
-  const r = await fetch(CHECK_URL, { method: 'POST', headers: { Authorization: `Bearer ${CHECK_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(90_000) })
+async function check1(url, jpeg) {
+  const r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${CHECK_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(90_000) })
     .catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
   if (!r.ok) return { error: `HTTP ${r.status} ${(await r.text()).slice(0, 80)}` };
   return r.json();
@@ -71,28 +71,34 @@ async function download() {
   const want = Object.entries(LIST).flatMap(([kind, titles]) => titles.map((title) => ({ kind, title })));
   const urls = await addresses(want.map((w) => w.title));
   const out = [];
-  let next = 0;
-  await Promise.all([0, 1, 2].map(async () => {
-    while (next < want.length) {
-      const n = next++, w = want[n];
-      if (!urls[w.title]) { console.log(`INFO  no longer on Commons: ${w.title}`); continue; }
-      const jpeg = await bytes(urls[w.title]);
-      await sleep(300);
-      if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
-      const size = jpegSize(jpeg);
-      if (!size || Math.max(size.w, size.h) > 1280) { console.log(`INFO  skipped (${size ? `${size.w}x${size.h}` : 'no size'}): ${w.title}`); continue; }
-      const file = `${IMG_DIR}/${w.kind}-${n}.jpg`;
-      fs.writeFileSync(file, jpeg);
-      out[n] = { ...w, file };
-    }
-  }));
-  const got = out.filter(Boolean);
-  fs.writeFileSync(manifestPath, JSON.stringify(got));
-  return got;
+  for (const [n, w] of want.entries()) { // one at a time: Commons answers 429 when asked too fast
+    if (!urls[w.title]) { console.log(`INFO  not found on Commons: ${w.title}`); continue; }
+    const jpeg = await bytes(urls[w.title]);
+    await sleep(300);
+    if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) continue;
+    const file = `${IMG_DIR}/${w.kind}-${n}.jpg`;
+    fs.writeFileSync(file, fit(jpeg));
+    out.push({ ...w, file });
+  }
+  fs.writeFileSync(manifestPath, JSON.stringify(out));
+  return out;
+}
+const decode = (bytes) => jpegJs.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 1024 });
+/** Shrinks tall photos to 1280 px, like the app does before it sends one. */
+function fit(bytes) {
+  const size = jpegSize(bytes);
+  if (size && Math.max(size.w, size.h) <= 1280) return bytes;
+  const m = decode(bytes), k = 1280 / Math.max(m.width, m.height), width = Math.round(m.width * k), height = Math.round(m.height * k);
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const from = (Math.min(m.height - 1, Math.floor(y / k)) * m.width + Math.min(m.width - 1, Math.floor(x / k))) * 4;
+    data.set(m.data.subarray(from, from + 4), (y * width + x) * 4);
+  }
+  return new Uint8Array(jpegJs.encode({ width, height, data }, 88).data);
 }
 /** The photo inside a phone screenshot: a tall light page, the photo across its width. */
 function screenshot(bytes) {
-  const m = jpegJs.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 1024 });
+  const m = decode(bytes);
   const W = 590, H = 1280, top = 330, k = Math.min(W / m.width, 576 / m.height), w = Math.floor(m.width * k), h = Math.floor(m.height * k), left = (W - w) >> 1;
   const data = new Uint8Array(W * H * 4).fill(245);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -105,19 +111,19 @@ const photos = await download();
 const rows = [];
 const samples = {};
 const fmt = (r) => [...Object.entries(r.parts || {}), ...Object.entries(r.nsfw || {}), ...Object.entries({ ...r.closeUp?.parts, ...r.closeUp?.nsfw }).map(([k, v]) => [`close-up ${k}`, v])].filter(([, v]) => v >= 0.1).map(([k, v]) => `${k.replace('_EXPOSED', '')} ${v}`).join(', ');
-for (const kind of Object.keys(LIST)) {
-  for (const f of photos.filter((p) => p.kind === kind).slice(0, PER_KIND)) {
-    const jpeg = new Uint8Array(fs.readFileSync(f.file));
-    for (const [as, body] of [['photo', jpeg], ['screenshot', screenshot(jpeg)]]) {
-      const res = await check(body);
-      const want = kind === 'safe' ? 'ok' : 'blocked';
-      const pass = !res.error && res.verdict === want;
-      rows.push({ kind, as, title: f.title, verdict: res.verdict ?? 'error', parts: res.parts, closeUp: res.closeUp, nsfw: res.nsfw, ms: res.ms, error: res.error, pass });
-      if (pass && as === 'photo') samples[kind] ??= jpeg;
-      console.log(`${res.error ? 'ERROR' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(6)} ${as.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  ${f.title.slice(0, 70)}  ${res.error ?? fmt(res)}`);
-    }
+const jobs = Object.keys(LIST).flatMap((kind) => photos.filter((p) => p.kind === kind).slice(0, PER_KIND).flatMap((f) => [{ ...f, as: 'photo' }, { ...f, as: 'screenshot' }]));
+let nextJob = 0;
+await Promise.all(CHECK_URL.split(',').map(async (url) => { // several local copies share the work
+  while (nextJob < jobs.length) {
+    const n = nextJob++, { kind, as, title, file } = jobs[n];
+    const jpeg = new Uint8Array(fs.readFileSync(file));
+    const res = await check(url, as === 'photo' ? jpeg : screenshot(jpeg));
+    const pass = !res.error && res.verdict === (kind === 'safe' ? 'ok' : 'blocked');
+    rows[n] = { kind, as, title, verdict: res.verdict ?? 'error', parts: res.parts, closeUp: res.closeUp, nsfw: res.nsfw, ms: res.ms, retried: res.retried, error: res.error, pass };
+    if (pass && as === 'photo') samples[kind] ??= jpeg;
+    console.log(`${res.error ? 'ERROR' : pass ? 'PASS ' : 'MISS '} ${kind.padEnd(6)} ${as.padEnd(10)} ${String(res.verdict ?? '').padEnd(7)} ${String(res.ms ?? '').padStart(5)}ms  ${title.slice(0, 70)}  ${res.error ?? fmt(res)}${res.retried ? '  (second try)' : ''}`);
   }
-}
+}));
 const tally = (kind, as) => { const r = rows.filter((x) => x.kind === kind && x.as === as && !x.error); return { n: r.length, right: r.filter((x) => x.pass).length }; };
 const summary = { safe: tally('safe', 'photo'), unsafe: tally('unsafe', 'photo'), safeShot: tally('safe', 'screenshot'), unsafeShot: tally('unsafe', 'screenshot'), errors: rows.filter((x) => x.error).length };
 console.log(`\nSUMMARY ${LABEL}: ${JSON.stringify(summary)}`);
@@ -181,7 +187,7 @@ if (SUPABASE_URL && SERVICE_KEY && ANON_KEY) {
 const rate = (t) => (t.n ? t.right / t.n : 0), pct = (t) => `${t.right} of ${t.n} (${Math.round(rate(t) * 100)}%)`;
 console.log(`RESULT ${LABEL}: safe photos passed ${pct(summary.safe)}, as screenshots ${pct(summary.safeShot)}; explicit photos blocked ${pct(summary.unsafe)}, as screenshots ${pct(summary.unsafeShot)}`);
 // Commons sometimes refuses downloads. Too few photos says nothing about the filter, so that is a warning, not a failure.
-const enough = ['safe', 'unsafe'].every((k) => photos.filter((p) => p.kind === k).length >= LIST[k].length * 0.8);
+const enough = ['safe', 'unsafe'].every((k) => photos.filter((p) => p.kind === k).length >= LIST[k].length * 0.9);
 if (!enough) console.log(`::warning::Only ${photos.length} of ${LIST.safe.length + LIST.unsafe.length} test photos could be downloaded, so this run says nothing about how well the filter works. Run it again later.`);
 // Measured 2026-12-24: 5 of 153 safe photos blocked, 75 of 82 explicit ones blocked and 72 of 82 as screenshots. The
 // bars sit a little below that.

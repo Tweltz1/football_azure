@@ -2,7 +2,7 @@
 // Runs two open-source models here on the server, so the phone can't skip them:
 // - NudeNet 3.4 (320n.onnx) on onnxruntime-web: finds exposed body parts.
 // - NSFWJS MobileNetV2 on TensorFlow.js (WASM): porn / hentai scores.
-// Both look at the whole photo and at a close-up of its middle.
+// Both look at the whole photo and at a close-up of its middle (?look=close-up, see askCloseUp).
 // The NudeNet model and onnxruntime's WASM file are too big to bundle. They are assets of this repo's GitHub release
 // photo-check-models-v1 (made by .github/workflows/photo-check-models.yml from PyPI nudenet 3.4.2 and npm
 // onnxruntime-web 1.18.0, the last with a single-thread WASM: Supabase cannot make shared memory), load once per cold start (free GitHub bandwidth, not Supabase egress) and are checked
@@ -85,6 +85,25 @@ function getModels() {
   return models;
 }
 
+type Look = { parts: Record<string, number>; nsfw: NsfwScores };
+/** The close-up's scores from a second request to this function (one retry). Hands errors back instead of throwing. */
+async function askCloseUp(req: Request, bytes: Uint8Array): Promise<Look | Error> {
+  const url = `${SB_URL}/functions/v1/${new URL(req.url).pathname.split('/').filter(Boolean).pop()}?look=close-up`;
+  let why = '';
+  for (let i = 0; i < 2; i++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST', headers: { Authorization: req.headers.get('Authorization') ?? '', 'Content-Type': 'image/jpeg' },
+        body: bytes as Uint8Array<ArrayBuffer>, signal: AbortSignal.timeout(9_000),
+      });
+      if (res.ok) return await res.json() as Look;
+      await res.body?.cancel();
+      why = `HTTP ${res.status}`;
+    } catch (e) { why = String((e as Error)?.message ?? e); }
+  }
+  return new Error(`close-up: ${why}`);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'GET') return Response.json({ ok: true });
   if (!(await isServiceKey((req.headers.get('Authorization') ?? '').replace(/^Bearer /, '')))) return new Response('Not allowed.', { status: 401 });
@@ -96,26 +115,31 @@ Deno.serve(async (req) => {
   if (!size) return new Response('Could not read the photo size.', { status: 400 });
   if (Math.max(size.w, size.h) > 1300) return new Response(`Too big: ${size.w} x ${size.h} (longest side 1300 px).`, { status: 413 });
   const started = performance.now();
+  // Both looks in one request run past Supabase's CPU limit (HTTP 546, tried 2026-12-24), so the close-up is a second
+  // request to this function, side by side, with a CPU budget of its own. Local runs have no limit and do both here.
+  const onlyCloseUp = new URL(req.url).searchParams.get('look') === 'close-up';
+  const other = onlyCloseUp || !SB_URL ? null : askCloseUp(req, bytes);
   try {
     const m = await getModels();
     const t1 = performance.now();
     const img = decodeJpeg(bytes);
     const t2 = performance.now();
-    // The whole photo, then a close-up of its middle.
-    const looks = [img, cropPixels(img, closeUpBox(img.width, img.height))];
-    const seen: { parts: Record<string, number>; nsfw: NsfwScores }[] = [];
-    for (const look of looks) seen.push({ parts: await nudenetDetect(m.nude, look), nsfw: {} });
-    const t3 = performance.now();
-    for (const [i, look] of looks.entries()) {
-      const pixels = tf.tensor3d(look.data, [look.height, look.width, 3], 'int32');
+    const look = async (view: typeof img): Promise<Look> => {
+      const parts = await nudenetDetect(m.nude, view);
+      const pixels = tf.tensor3d(view.data, [view.height, view.width, 3], 'int32');
       const preds = await m.nsfw.classify(pixels, 5).finally(() => pixels.dispose());
-      for (const p of preds as { className: keyof NsfwScores; probability: number }[]) seen[i].nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
-    }
-    const exposed = (p: Record<string, number>) => Object.fromEntries(Object.entries(p).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05));
-    const [whole, closeUp] = seen;
-    const t4 = performance.now();
-    const steps = { load: Math.round(t1 - started), decode: Math.round(t2 - t1), nudenet: Math.round(t3 - t2), nsfwjs: Math.round(t4 - t3) };
-    return Response.json({ verdict: photoVerdict(whole.parts, whole.nsfw, closeUp), parts: exposed(whole.parts), nsfw: whole.nsfw, closeUp: { parts: exposed(closeUp.parts), nsfw: closeUp.nsfw }, ms: Math.round(t4 - started), steps });
+      const nsfw: NsfwScores = {};
+      for (const p of preds as { className: keyof NsfwScores; probability: number }[]) nsfw[p.className] = Math.round(p.probability * 1000) / 1000;
+      return { parts: Object.fromEntries(Object.entries(parts).filter(([k, v]) => k.endsWith('_EXPOSED') && v >= 0.05)), nsfw };
+    };
+    const closeUpHere = () => look(cropPixels(img, closeUpBox(img.width, img.height)));
+    const seen = onlyCloseUp ? await closeUpHere() : await look(img);
+    const t3 = performance.now();
+    const steps = { load: Math.round(t1 - started), decode: Math.round(t2 - t1), models: Math.round(t3 - t2) };
+    if (onlyCloseUp) return Response.json({ ...seen, ms: Math.round(t3 - started), steps });
+    const closeUp = other ? await other : await closeUpHere();
+    if (closeUp instanceof Error) throw closeUp;
+    return Response.json({ verdict: photoVerdict(seen.parts, seen.nsfw, closeUp), parts: seen.parts, nsfw: seen.nsfw, closeUp: { parts: closeUp.parts, nsfw: closeUp.nsfw }, ms: Math.round(performance.now() - started), steps });
   } catch (e) {
     console.error('photo check failed', e);
     // Only service-key callers get here, so the reason can go back with the error.

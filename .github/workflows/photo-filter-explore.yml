@@ -31,7 +31,7 @@ jobs:
           for n,s in dict(land=(1280,960),square=(1280,1280),tall=(590,1280)).items(): i.resize(s).save(f'/tmp/{n}.jpg',quality=88)
           P
           sleep 5
-          for fn in photo-check photo-check-trial; do for n in land square tall; do for i in 1 2 3 4 5 6 7 8; do
-            curl -s -m 60 -o /tmp/o.json -w "$fn $n HTTP %{http_code} %{time_total}s " -H "Authorization: Bearer $K" -H 'Content-Type: image/jpeg' --data-binary @/tmp/$n.jpg $U/$fn; jq -c '[.verdict,.ms,.steps]' /tmp/o.json 2>/dev/null || head -c 200 /tmp/o.json; echo; done; done; done
+          for fn in photo-check-trial; do for n in land square tall; do for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            curl -s -m 60 -o /tmp/o.json -w "$fn $n HTTP %{http_code} %{time_total}s " -H "Authorization: Bearer $K" -H 'Content-Type: image/jpeg' --data-binary @/tmp/$n.jpg $U/$fn; jq -c '[.verdict,.ms,.steps,.closeUp.nsfw.Neutral]' /tmp/o.json 2>/dev/null || head -c 200 /tmp/o.json; echo; done; done; done
       - if: always()
         run: supabase functions delete photo-check-trial --project-ref "$SUPABASE_PROJECT_ID"
