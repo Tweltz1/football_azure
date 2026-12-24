@@ -1000,13 +1000,18 @@ export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
   if (l.draft.status !== 'done') return [];
   const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
   const ranks = pool ? new Map(playoffRanks(pool.filter((p) => teams.has(p.team))).map((p) => [p.id, p.rank])) : null;
-  return draftGrades({
+  const input = {
     id: l.id, teams: l.teams, slots: l.settings.slots, picks: l.draft.picks, seeds: l.settings.playoffTeams,
     games: l.draft.teamGames ?? expectedGames(l.settings.playoffTeams, null),
-    rankOf: (id) => ranks?.get(id),
-    savage: !!l.pass && l.settings.roast === 'savage',
-  });
+    rankOf: (id: string) => ranks?.get(id),
+  };
+  const grades = draftGrades({ ...input, savage: !!l.pass && l.settings.roast === 'savage' });
+  if (l.pass) return grades;
+  // No League Pass: the first half of each team's savage roast. The rest is never sent.
+  const savage = new Map(draftGrades({ ...input, savage: true }).map((g) => [g.teamId, g.line]));
+  return grades.map((g) => ({ ...g, tease: firstHalf(savage.get(g.teamId) ?? '') }));
 }
+const firstHalf = (line: string) => { const w = line.split(' '); return w.slice(0, Math.max(2, Math.floor(w.length / 2))).join(' '); };
 
 /** Chat photo limits. The check is our own free filter (photo-check function); the monthly cap keeps it inside Supabase's free plan. */
 export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 5000 };
@@ -1837,8 +1842,16 @@ async function appleNotify(ctx: Ctx, deps: PlayoffDeps, body: Body): Promise<Res
   const back = n.notificationType === 'REFUND_REVERSED';
   if (!back && !t.revocationDate) return ok({ ok: true, skipped: 'nothing to change' });
   const isPass = t.productId === PASS_PRODUCT;
-  const row = await store.setRevoked(String((isPass ? t.transactionId : t.originalTransactionId ?? t.transactionId) ?? ''), back ? null : ctx.now().toISOString());
-  if (!row) return ok({ ok: true, skipped: 'not seen' });
+  const id = String((isPass ? t.transactionId : t.originalTransactionId ?? t.transactionId) ?? '');
+  const row = await store.setRevoked(id, back ? null : ctx.now().toISOString());
+  if (!row) {
+    // Refunded before the phone ever sent it here: save it as refunded, so the same purchase can't be turned in later.
+    const { revocationDate: _refunded, ...sale } = t;
+    const buyer = typeof t.appAccountToken === 'string' ? t.appAccountToken.toLowerCase() : 'unknown';
+    const read = back ? null : readTransaction(sale, buyer);
+    if (read && 'purchase' in read) { await store.add(read.purchase); await store.setRevoked(id, ctx.now().toISOString()); }
+    return ok({ ok: true, skipped: 'not seen' });
+  }
   const as = { ...ctx, userId: row.userId };
   if (isPass) {
     if (row.leagueId) {

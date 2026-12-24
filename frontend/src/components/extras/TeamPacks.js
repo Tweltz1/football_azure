@@ -1,6 +1,6 @@
 // My team > Team packs: pick one of the three packs to see it (everything moves). An owned pack has its pictures and
 // switches; the others can be bought in the iPhone app.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../AuthContext';
 import { haptic, inPlayoffApp, showSampleDraftCard, cardReasonText } from '../../playoffapp/native';
 import { PLAYOFF_APP_URL } from '../GetPlayoffApp';
@@ -20,11 +20,14 @@ const PackRow = ({ demo, label, sub, on, onClick }) => (
   </div>
 );
 
-export default function TeamPacks({ team, save }) {
+/** open: a pack's id to start on, opened and scrolled to (tapped from the draft clock). */
+export default function TeamPacks({ team, save, open = '' }) {
   const { user } = useAuth() || {};
   const mine = useOwned();
-  const [all, setAll] = useState(false);
-  const [picked, setPicked] = useState('');
+  const [all, setAll] = useState(!!open);
+  const [picked, setPicked] = useState(open);
+  const top = useRef(null);
+  useEffect(() => { if (open) top.current?.scrollIntoView?.({ block: 'start' }); }, [open]);
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
 
@@ -51,7 +54,7 @@ export default function TeamPacks({ team, save }) {
   const p = PACKS.find((x) => x.id === picked) || PACKS.find((x) => x.pics.includes(team.badge) || x.id === team.effect) || PACKS.find((x) => mine.packs.includes(x.id)) || PACKS[0];
   const has = mine.packs.includes(p.id);
   return (
-    <section className="playoff-card team-look">
+    <section ref={top} className="playoff-card team-look sdx-packsection">
       <button type="button" className="team-look-head" aria-expanded={all} onClick={() => setAll(!all)}>
         {disc('fire-dragon', 48)}
         <span><strong>Team packs</strong><small>Animated pictures, walk-up effects and Lock Screen cards</small></span>

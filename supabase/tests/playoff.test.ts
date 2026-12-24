@@ -7,7 +7,7 @@ import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
 import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES, SAVAGE_LINES } from '../functions/_shared/playoffGrades.ts';
-import { bestAvailable, forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
+import { gradesFor, bestAvailable, forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
 import type { PurchaseStore } from '../functions/_shared/playoffExtras.ts';
 import { view as playoffView, liveCardState } from '../functions/_shared/playoff.ts';
 const fakeJpeg = (tag: number, side = 10) => btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, side >> 8, side & 255, side >> 8, side & 255, ...new Array(19).fill(0), tag, ...new Array(200).fill(0)));
@@ -2123,6 +2123,37 @@ test('League Pass: organizer buys it for one league, once; extras need it; a ref
   assert.equal(((await w.buy('boss', [jws], 'league123')).body as { passAdded: boolean }).passAdded, false);
   await w.call(null, 'POST', 'playoff/apple-notify', { signedPayload: note('REFUND_REVERSED') });
   assert.ok((await w.league('boss', 'league123')).pass);
+});
+
+test('without the League Pass each grade carries only the start of its savage roast', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One' });
+  const l = w.rows.get('league123')!.league;
+  assert.deepEqual(gradesFor(l), []);
+  const p = (n: number, teamId: string, position: string) => ({ n, round: Math.floor(n / 2) + 1, teamId, player: { id: `p${n}`, name: `Player ${n}`, position, team: 'BUF' }, at: '', by: 'x' });
+  const done = { ...l, teams: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], draft: { ...l.draft, status: 'done', picks: [p(0, 'a', 'QB'), p(1, 'b', 'K'), p(2, 'b', 'RB'), p(3, 'a', 'WR')] } } as unknown as typeof l;
+  const free = gradesFor(done);
+  const full = gradesFor({ ...done, pass: { at: '', by: 'boss', txn: 'x' }, settings: { ...done.settings, roast: 'savage' } } as unknown as typeof l);
+  assert.equal(free.length, 2);
+  for (const g of free) {
+    const line = full.find((f) => f.teamId === g.teamId)!.line;
+    assert.ok(g.tease && line.startsWith(g.tease) && g.tease.length < line.length * 0.8, `${g.tease} / ${line}`);
+    assert.notEqual(g.line, line);
+  }
+  assert.ok(full.every((g) => g.tease === undefined));
+});
+
+test('a purchase refunded before the app sent it in unlocks nothing later; a refund taken back does', async () => {
+  const w = purchaseWorld();
+  await w.call('boss', 'POST', 'playoff', { name: 'One' });
+  const note = (type: string, what: string, id: string, o = {}) => w.call(null, 'POST', 'playoff/apple-notify', { signedPayload: JSON.stringify({ notificationType: type, data: { signedTransactionInfo: w.tx('boss', what, id, o) } }) });
+  await note('REFUND', 'leaguepass', 'R1', { revocationDate: 1 });
+  await note('REFUND', 'pack.ice', 'R2', { revocationDate: 1 });
+  const late = (await w.buy('boss', [w.tx('boss', 'leaguepass', 'R1'), w.tx('boss', 'pack.ice', 'R2')], 'league123')).body as { packs: string[]; unusedPasses: number; passAdded: boolean };
+  assert.deepEqual([late.packs, late.unusedPasses, late.passAdded], [[], 0, false]);
+  assert.equal((await w.league('boss', 'league123')).pass, null);
+  await note('REFUND_REVERSED', 'pack.ice', 'R2');
+  assert.deepEqual(((await w.call('boss', 'GET', 'playoff/purchases'))!.body as { packs: string[] }).packs, ['ice']);
 });
 
 test('League Pass: a member cannot put one on the league; an unused pass waits and comes back when a league is deleted early', async () => {

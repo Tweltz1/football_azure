@@ -6,6 +6,8 @@ import { haptic } from '../../playoffapp/native';
 import { PLAYOFF_APP_URL } from '../GetPlayoffApp';
 import { PASS_PRODUCT, buy, canBuy, useOwned, useSparePass as addSparePass } from './store';
 import { DRAFT_LOOKS } from './draftThemes';
+import { CloseX, usePromo } from './promos';
+import { myGear } from '../ChampionGear';
 import PassExamples from './PassExamples';
 import TrophyCase from './TrophyCase';
 import SeasonRecap from './SeasonRecap';
@@ -98,22 +100,36 @@ export default function LeaguePass({ league, act, reload }) {
   );
 }
 
-const HIDE = 'showdown-pass-card';
-/** Home, organizer only, until they close it: one card that says the League Pass exists. */
-export function LeaguePassCard({ league, go }) {
-  const key = `${HIDE}-${league.id}`;
-  const [hidden, setHidden] = useState(() => { try { return !!window.localStorage.getItem(key); } catch (e) { return false; } });
-  if (hidden || league.pass || !league.isCommissioner || league.guest || league.teams.length < 2) return null;
-  const close = () => { try { window.localStorage.setItem(key, '1'); } catch (e) { /* private mode */ } setHidden(true); };
+/** Organizer, once the draft time is set (Setup's draft page and Home): the five draft room looks. */
+function DraftLookRow({ league, go, closed, close }) {
+  if (closed || !league.settings.draftStartAt) return null;
   return (
-    <section className="playoff-card sdx-passcard">
-      <div className="sdx-pass-looks">{DRAFT_LOOKS.slice(0, 3).map((l) => <LookSwatch key={l.id} look={l} />)}</div>
-      <h2>{league.draft.status === 'done' ? 'Give your champion a trophy case' : 'Dress up your draft room'}</h2>
-      <p className="playoff-muted">{league.draft.status === 'done' ? 'League Pass also adds a season recap video and savage roasts.' : 'League Pass adds draft room looks, savage roasts, a recap video and a trophy case.'}</p>
-      <div className="playoff-row">
-        <button type="button" onClick={() => go('pass')}>See League Pass</button>
-        <button type="button" className="playoff-link" onClick={close}>Hide this</button>
+    <section className="playoff-card sdx-lookrow">
+      <h2>Pick a draft room look</h2>
+      <CloseX label="Hide draft room looks for good" onClick={close} />
+      <div className="sdx-lookpics">
+        {DRAFT_LOOKS.map((l) => <img key={l.id} src={`${process.env.PUBLIC_URL || ''}/pass/${l.id}.webp`} alt={l.name} width="516" height="1024" loading="lazy" />)}
       </div>
+      <p className="playoff-muted">Everyone in the league sees it on draft day. Comes with League Pass.</p>
+      <button type="button" onClick={() => go('pass')}>See League Pass</button>
+    </section>
+  );
+}
+
+/** Organizer only, until they close it: the draft room looks before the draft, the trophy case after the Super Bowl. */
+export function LeaguePassCard({ league, go }) {
+  const [closed, close] = usePromo(`pass-${league.id}`);
+  const [old] = useState(() => { try { return !!window.localStorage.getItem(`showdown-pass-card-${league.id}`); } catch (e) { return false; } });
+  if (league.pass || !league.isCommissioner || league.guest) return null;
+  if (league.draft.status === 'setup') return <DraftLookRow league={league} go={go} closed={closed || old} close={close} />;
+  // Their own champion or last place shirt is on Home then, and one is enough.
+  if (closed || old || !league.seasonOver || myGear(league)) return null;
+  return (
+    <section className="playoff-card sdx-lookrow">
+      <h2>Give your champion a trophy case</h2>
+      <CloseX label="Hide this for good" onClick={close} />
+      <p className="playoff-muted">League Pass also adds a season recap video and savage roasts.</p>
+      <button type="button" onClick={() => go('pass')}>See League Pass</button>
     </section>
   );
 }
