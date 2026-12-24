@@ -5551,7 +5551,7 @@ function buildPlayerPool(ctx, rosterSettings) {
   };
   return pool.filter((player) => {
     var _a;
-    if (!isKnownTeam(player.team))
+    if (player.ir || !isKnownTeam(player.team))
       return false;
     const limit = positionAllowed[((_a = player.position) != null ? _a : "").toUpperCase()];
     return limit === void 0 ? true : limit > 0;

@@ -534,7 +534,8 @@ export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]):
   const shared = sharedPositions(l, pool);
   const ok = (p: Player) => teams.has(p.team) && (!taken.has(p.id) || (shared.has(slotPos(p.position)) && !hasPlayer(l, teamId, p.id)))
     && !!openSlotFor(l, teamId, p.position);
-  // The team's queue first, in its order, then the best ranked player left.
+  // The team's queue first, in its order, then the best ranked player left. A queued player on injured
+  // reserve still counts (a bet on his return); the ranking puts everyone else on injured reserve last.
   const byId = new Map(pool.map((p) => [p.id, p]));
   for (const id of l.queues?.[teamId] ?? []) { const p = byId.get(id); if (p && ok(p)) return p; }
   return [...pool].sort((a, b) => a.rank - b.rank).find(ok) ?? null;
@@ -2258,7 +2259,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const field = playoffRanks(poolOf(ctx, deps).filter((p: Player) => searchable.has(p.team)));
     const pool = field
       .filter((p: Player) => !taken.has(p.id) || shared.has(slotPos(p.position)))
-      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(outside(p.team) ? { outside: true } : {}), ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
+      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(outside(p.team) ? { outside: true } : {}), ...(p.injury ? { injury: p.injury } : {}), ...(p.ir ? { ir: true } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok(pool);
   }
 
@@ -2277,7 +2278,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     }
     const teams = new Set(field.map((t) => t.team));
     const players = playoffRanks(poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team)))
-      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
+      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.ir ? { ir: true } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players, ...(set.length && set.length < 14 ? { partial: set.length } : {}) });
   }
 

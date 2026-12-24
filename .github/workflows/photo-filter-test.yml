@@ -1,6 +1,6 @@
 name: Chat photo filter test
 
-# Runs the free chat photo filter (supabase/functions/photo-check, NSFWJS) on real Wikimedia Commons photos:
+# Runs the free chat photo filter (supabase/functions/photo-check) on a fixed list of real Wikimedia Commons photos:
 # first a local copy of the function, then the live one, then the full chat flow on the live server with a
 # throwaway account and league (deleted at the end). Run it by hand, or it runs when the filter changes.
 on:
@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - "scripts/photo-filter-test.mjs"
+      - "scripts/photo-filter-photos.json"
       - ".github/workflows/photo-filter-test.yml"
       - "supabase/functions/photo-check/**"
       - "supabase/functions/_shared/photoVerdict.ts"
@@ -28,9 +29,10 @@ jobs:
         run: |
           mkdir -p /tmp/pcm && (cd /tmp/pcm && pip download -q --no-deps nudenet==3.4.2 -d . && unzip -q -j -o nudenet-3.4.2-py3-none-any.whl nudenet/320n.onnx && npm pack -s onnxruntime-web@1.18.0 > /dev/null && tar xzf onnxruntime-web-1.18.0.tgz package/dist/ort-wasm-simd.wasm && cp package/dist/ort-wasm-simd.wasm .)
           (cd supabase/functions/photo-check/vendor && npm ci --no-audit --no-fund > /dev/null && node build.mjs)
-          (cd supabase/functions/photo-check && PHOTO_MODEL_DIR=/tmp/pcm SUPABASE_SERVICE_ROLE_KEY=local-test deno run -A index.ts > /tmp/fn.log 2>&1 &)
-          for i in $(seq 1 60); do curl -fsS http://localhost:8000/ > /dev/null 2>&1 && break; sleep 2; done
-          CHECK_URL=http://localhost:8000/ CHECK_KEY=local-test LABEL=local node scripts/photo-filter-test.mjs || { tail -20 /tmp/fn.log; exit 1; }
+          ports="8001 8002 8003"
+          for p in $ports; do (cd supabase/functions/photo-check && DENO_SERVE_ADDRESS=tcp:127.0.0.1:$p PHOTO_MODEL_DIR=/tmp/pcm SUPABASE_SERVICE_ROLE_KEY=local-test deno run -A index.ts > /tmp/fn-$p.log 2>&1 &); done
+          for p in $ports; do for i in $(seq 1 60); do curl -fsS http://localhost:$p/ > /dev/null 2>&1 && break; sleep 1; done; done
+          CHECK_URL=http://localhost:8001/,http://localhost:8002/,http://localhost:8003/ CHECK_KEY=local-test LABEL=local node scripts/photo-filter-test.mjs || { tail -n 20 /tmp/fn-*.log; exit 1; }
       - name: Filter on real photos (live function) + full chat flow
         if: github.ref == 'refs/heads/claude/project-thread-6lgsrr' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-sr2l6m' || github.event_name == 'workflow_dispatch'
         env:
@@ -44,10 +46,11 @@ jobs:
           echo "::add-mask::$SERVICE_KEY"; echo "::add-mask::$ANON_KEY"
           URL="https://$SUPABASE_PROJECT_ID.supabase.co"
           # One photo first, with the time it takes (a cold start downloads the NudeNet model).
-          f=$(ls /tmp/photo-filter-imgs/safe-*.jpg | head -1)
+          f=$(ls /tmp/photo-filter-imgs/safe-*.jpg 2>/dev/null | head -1 || true)
+          [ -n "$f" ] || f=$(find backseat-view -name examplecrib.jpg | head -1)
           curl -sS -m 30 -w " (health: HTTP %{http_code} in %{time_total}s)\n" "$URL/functions/v1/photo-check" || true
           for i in 1 2; do rm -f /tmp/one.json; curl -sS -m 120 -o /tmp/one.json -w "live check $i: HTTP %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 400 /tmp/one.json 2>/dev/null || true; echo; done
-          CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_TERM=2 \
+          CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_KIND=6 \
             SUPABASE_URL="$URL" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/photo-filter-test.mjs
       - name: Photo check function logs (last 30 min)
         if: always()
