@@ -1,4 +1,4 @@
-// Updated 2026-12-23: Showdown 1.0.7 (earlier rounds in git history).
+// Updated 2026-12-24: Curbsy 1.0.6 (earlier rounds in git history).
 // Tyler 2026-12-04 "Send all new app updates to Apple": for each hobby app update on TestFlight, make sure the
 // App Store version exists, attach the newest processed build of that version (at least MIN), fill What's New
 // only if it's empty, and send it to App Review. Skips a version already waiting with a new enough build.
@@ -10,12 +10,12 @@ const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'M
 const ONLY = (process.env.ONLY || require('fs').readFileSync(__dirname + '/submit-only.txt', 'utf8')).trim().split(/\s*,\s*|\n/).filter(Boolean);
 
 const PLAN = [
-  // 2026-12-23 (Tyler "Push to real apps once done"): Showdown 1.0.7 = alerts show while the app is open + taps open the page (PR 942).
-  { key: 'showdown', name: 'Fantasy Playoff Showdown', app: 6843855410, version: '1.0.7', min: 98, replaceWhatsNew: true,
+  // 2026-12-24 (Tyler "It worked, send 1.0.6"): Curbsy 1.0.6 = alerts for messages and people on the way (PR 950).
+  { key: 'curbsy', name: 'Curbsy', app: 6832274125, version: '1.0.6', min: 184, replaceWhatsNew: true,
     whatsNew: [
-      'Alerts now show up while you have the app open',
-      'Tap an alert to jump right to it',
-      'Bowl game alerts: game day, final score, trade offers and when the draft order is set',
+      'Get an alert when someone messages you or is on the way to pick up',
+      'Turn on alerts right from your own listing',
+      'Signing out stops alerts on that phone',
       'Small fixes',
     ].join('\n') },
 ];
