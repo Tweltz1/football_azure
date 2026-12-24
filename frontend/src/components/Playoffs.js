@@ -30,6 +30,7 @@ import '../playoffapp/PlayoffApp.css';
 import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
 import { TEAM_PICS, TeamPic } from './teamPics';
 import TeamDrawPad from './TeamDrawPad';
+import ChampionGear from './ChampionGear';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
@@ -800,6 +801,7 @@ function Overview({ league, act, teamName, go }) {
       {needsJoin && !invited(league) && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
       {status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} mineOnly />}
+      {status === 'done' && <ChampionGear league={league} />}
       {status === 'setup' && <DraftClock league={league} go={go} />}
       {status === 'setup' && <BowlDay league={league} />}
       {status === 'setup' && <BowlSwapCard league={league} go={go} />}
