@@ -1893,3 +1893,13 @@ test('draft chat: signed messages, edit within 15 minutes, unsend within 2, orig
   assert.deepEqual(world.sent.at(-1)!.payload, { id: fresh.id, unsent: true, message: 'Message unsent' });
   assert.equal(world.chatKept.at(-1)!.original.text, 'oops');
 });
+
+test('players on injured reserve are left out of a new league draft pool', async () => {
+  const w = memoryWorld();
+  const pool = getInitialPlayerPool().map((p, i) => ({ ...p, ir: i === 0 }));
+  const created = await handle({ ...w.ctxFor('admin'), playerPool: () => pool }, 'POST', 'CreateLeague', new URLSearchParams(), { name: 'Reserve' });
+  assert.equal(created.status, 200);
+  const text = JSON.stringify([...w.leagueRows.values()][0].league);
+  assert.ok(!text.includes(`"${pool[0].id}"`));
+  assert.ok(text.includes(`"${pool[1].id}"`));
+});

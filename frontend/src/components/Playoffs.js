@@ -1395,7 +1395,7 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
           <li key={p.id}>
             <span className="pl-rank">{i + 1}</span>
             <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-            <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}</small></span>
+            <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.injury && <span className="playoff-injury"> · {p.injury}</span>}</small></span>
             <span className="queue-tools">
               <button type="button" className="queue-move" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
               <button type="button" className="queue-move" aria-label={`Move ${p.name} down`} disabled={i === left.length - 1} onClick={() => move(i, 1)}>↓</button>
@@ -1406,6 +1406,7 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
         ))}
         {!left.length && <li className="playoff-muted">Tap the star next to a player to add them.</li>}
       </ul>
+      {left.some((p) => p.ir) && <p className="playoff-muted">Players on injured reserve are skipped if your time runs out. You can still draft them yourself.</p>}
       {gone > 0 && league.draft.status === 'setup' && <p className="playoff-muted">{gone} queued player{gone === 1 ? ' is' : 's are'} on a team out of the playoff race and will be skipped.</p>}
     </section>
   );
@@ -1697,7 +1698,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                     <li key={p.id}>
                       <span className="pl-rank">{p.rank}</span>
                       <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                      <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}</small>{p.outside && <small className="playoff-muted queue-outside">Not in a playoff spot right now</small>}</span>
+                      <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.injury && <span className="playoff-injury"> · {p.injury}</span>}</small>{p.outside && <small className="playoff-muted queue-outside">Not in a playoff spot right now</small>}</span>
                       {star(p)}
                     </li>
                   ))}
