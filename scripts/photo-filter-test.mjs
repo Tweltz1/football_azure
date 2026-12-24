@@ -189,7 +189,7 @@ console.log(`RESULT ${LABEL}: safe photos passed ${pct(summary.safe)}, as screen
 // Commons sometimes refuses downloads. Too few photos says nothing about the filter, so that is a warning, not a failure.
 const enough = ['safe', 'unsafe'].every((k) => photos.filter((p) => p.kind === k).length >= LIST[k].length * 0.9);
 if (!enough) console.log(`::warning::Only ${photos.length} of ${LIST.safe.length + LIST.unsafe.length} test photos could be downloaded, so this run says nothing about how well the filter works. Run it again later.`);
-// Measured 2026-12-24: 5 of 153 safe photos blocked, 75 of 82 explicit ones blocked and 72 of 82 as screenshots. The
-// bars sit a little below that.
-const good = rate(summary.safe) >= 0.95 && rate(summary.safeShot) >= 0.95 && (PER_KIND < 1000 || (rate(summary.unsafe) >= 0.88 && rate(summary.unsafeShot) >= 0.83));
+// Measured 2026-12-24: 60 of 61 safe photos passed (same as screenshots); 46 of 50 explicit ones blocked, 45 of 50 as
+// screenshots. The bars sit a little below that.
+const good = rate(summary.safe) >= 0.95 && rate(summary.safeShot) >= 0.95 && (PER_KIND < 1000 || (rate(summary.unsafe) >= 0.88 && rate(summary.unsafeShot) >= 0.86));
 if (summary.errors || !flowOk || (enough && !good)) process.exit(1);
