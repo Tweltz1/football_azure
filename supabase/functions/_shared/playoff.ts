@@ -491,13 +491,10 @@ export function pickSecondsAt(l: PlayoffLeague, n = l.draft.picks.length): numbe
   return typeof own === 'number' ? own : (l.settings.pickSeconds ?? 0);
 }
 
-/** A pick time in words: "45 sec", "5 min", "2 hours", "1 hour 30 min". */
+/** A pick time in words: "30 seconds", "1 minute 30 seconds", "2 hours". */
 export function timeText(secs: number): string {
-  if (secs < 60) return `${secs} sec`;
-  const h = Math.floor(secs / 3600);
-  const m = Math.round((secs % 3600) / 60);
-  if (!h) return `${m} min`;
-  return `${h} hour${h === 1 ? '' : 's'}${m ? ` ${m} min` : ''}`;
+  return ([[Math.floor(secs / 3600), 'hour'], [Math.floor((secs % 3600) / 60), 'minute'], [secs % 60, 'second']] as [number, string][])
+    .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' ') || '0 seconds';
 }
 
 /** Seconds left for the team on the clock, or null when there's no clock (or it's paused). */
@@ -1959,6 +1956,11 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
   if ('scoring' in body) {
     const sc = str(body.scoring);
     if (!['std', 'half', 'ppr'].includes(sc)) return 'Scoring must be standard, half PPR or PPR.';
+    // Picking another preset sets its points for a catch, over a custom value typed in for the old preset.
+    if (sc !== s.scoring && s.scoringCustom) {
+      const { rec: _rec, ...rest } = s.scoringCustom;
+      s.scoringCustom = rest;
+    }
     s.scoring = sc as Settings['scoring'];
   }
   if ('scoringCustom' in body) {

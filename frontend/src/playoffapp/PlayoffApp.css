@@ -235,7 +235,8 @@ html.pa-html.playoff-light .pa-league, html.pa-html.playoff-light .pa-action, ht
 .pa-me-avatar { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; color: var(--pa-gold-ink); background: linear-gradient(140deg, var(--pa-gold-2), var(--pa-gold)); }
 .pa-switch { flex: none; position: relative; width: 51px; height: 31px; min-height: 0; padding: 0; border-radius: 16px; border: none; background: rgba(120, 120, 128, 0.32); box-shadow: none; transition: background 0.2s ease; }
 .pa-switch span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transition: transform 0.2s ease; }
-.pa-switch.is-on { background: #34c759; }
+.pa-switch:hover:not(:disabled) { background: rgba(120, 120, 128, 0.32); }
+.pa-switch.is-on, .pa-switch.is-on:hover:not(:disabled) { background: #34c759; }
 .pa-switch.is-on span { transform: translateX(20px); }
 .pa-segment { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(120, 120, 128, 0.2); }
 .pa-segment button { min-height: 30px; padding: 0 14px; border: none; border-radius: 7px; background: none; color: var(--pa-text); font-size: 0.86rem; font-weight: 600; box-shadow: none; }
@@ -592,7 +593,6 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .playoff-setup-list .pa-row { cursor: pointer; }
 .playoff-setup-list .pa-row svg { flex: none; color: var(--pa-muted); }
 .playoff-setup-list .pa-row.is-danger strong { color: #e5484d; }
-.playoff-setup-back { display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; margin: 0 0 -4px -4px; font-size: 1rem; font-weight: 600; text-decoration: none; }
 .playoff-name-row { grid-template-columns: 1fr minmax(0, 0.9fr) auto !important; }
 /* Owner, then its links (Share invite link, Remove team) each on their own line so nothing squeezes. */
 .playoff-name-row .playoff-owner { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
