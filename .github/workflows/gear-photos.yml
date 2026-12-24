@@ -1,0 +1,29 @@
+name: Champion gear photos
+# Real Printful photos for weltzcraft.com/showdown/gear, and a check that Printful takes our print files.
+# Prints and charges nothing: the check makes one draft order, reads it back and deletes it.
+on:
+  push:
+    branches: [claude/project-thread-3klmh3]
+    paths: ['scripts/gear-photos.mjs', '.github/workflows/gear-photos.yml', 'merch/gear/art/**']
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: gear-photos, cancel-in-progress: false }
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    env:
+      PRINTFUL_API_TOKEN: ${{ secrets.PRINTFUL_API_TOKEN }}
+      PRINTFUL_STORE_ID: ${{ secrets.PRINTFUL_STORE_ID }}
+      ASSET_BASE: https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ github.sha }}/merch/gear/art
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/gear-photos.mjs probe
+        continue-on-error: true
+      - run: node scripts/gear-photos.mjs photos
+        continue-on-error: true
+      - name: Save the photos to the branch
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add weltzcraft-site/img/gear && git commit -qm "Champion gear: Printful photos" && git pull -q --rebase && git push || echo "nothing new"
