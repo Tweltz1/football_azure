@@ -194,10 +194,16 @@ function painted(h){
   else if(medals(g.theme)>m){g.got+=MPAY[m];g.n+=MPAY[m];hudD();snd.win();say(`${['Bronze','Silver','Gold'][m]} for ${THEMES[g.theme][0]}! +${MPAY[m]} coins`,3)}
 }
 // Now and then the burping stops and something else carries him. Which one depends on the place.
-const MOVES={pads:'Bounce pads! Hold to drop faster.',flip:'Flip! Tap to swap floor and ceiling.',bubble:'Bubble ride! Hold to float up.'},MV={0:'pads',1:'pads',21:'pads',3:'pads',12:'pads',17:'pads',13:'pads',15:'pads',5:'flip',7:'flip',18:'flip',19:'flip',11:'flip',4:'flip',2:'bubble',22:'bubble',14:'bubble',16:'bubble',6:'bubble',10:'bubble',8:'bubble',9:'pads',20:'bubble'};
+const MOVES={pads:'Bounce pads! Tap to jump.',flip:'Flip! Tap to swap floor and ceiling.',bubble:'Bubble ride! Hold to float up.'},MV={0:'pads',1:'pads',21:'pads',3:'pads',12:'pads',17:'pads',13:'pads',15:'pads',5:'flip',7:'flip',18:'flip',19:'flip',11:'flip',4:'flip',2:'bubble',22:'bubble',14:'bubble',16:'bubble',6:'bubble',10:'bubble',8:'bubble',9:'pads',20:'bubble'};
+// On the bounce pads a pad throws you up, and a tap is a plain jump: off the ground, or once in the air.
+const FALL=1350,PADV=760,HOPV=640,AIRV=560,padH=t=>PADV*t-FALL/2*t*t;
 function stretch(x0){
   const g=G,k=MV[g.tour[(g.at0+Math.floor(x0/12000))%g.tour.length][0]],sp=275+Math.min(255,x0/40*.2),hard=Math.min(1,x0/40/900),z={k,x0,pads:[],hit:0},coin=(x,y)=>g.drops.push({x,y});let x=x0+140;
-  if(k==='pads')for(let i=0;i<8;i++){const T=1.13,D=sp*T*(i?rnd(.8,1):1);z.pads.push({x,hit:0});for(let j=1;j<7;j++){const q=j/7*T*D/(sp*T);coin(x+j/7*D,GY()-40-Math.max(0,760*q-675*q*q))}if(i>0&&i<7&&D>330)g.ob.push({x:x+D/2,y:GY()-8,L:Math.max(24,D/2-135),a:0,w:0,low:1});x+=D}
+  if(k==='pads')for(let i=0;i<8;i++){
+    // Most pads are one bounce apart. The third and sixth gaps are wide, and need a jump near the top of the bounce.
+    const v=sp+Math.min(90,Math.max(0,x0/40-1200)*.05),far=i===2||i===5,T=far?1.6:1.126*(i?rnd(.95,1.03):1),D=v*T,n=far?10:7,J=.5;z.pads.push({x,hit:0});
+    for(let j=1;j<n;j++){const q=j/n*T,h=far&&q>J?padH(J)+AIRV*(q-J)-FALL/2*(q-J)**2:padH(q);coin(x+j/n*D,GY()-40-Math.max(0,h))}
+    if(i>0&&i<7&&D>330&&(!far||x0/40>600))g.ob.push({x:x+D/2,y:GY()-8,L:Math.min(64,Math.max(24,D/2-135)),a:0,w:0,low:1});x+=D}
   if(k==='flip')for(let i=0;i<9;i++){const up=i%2^(Math.random()<.25?1:0);g.ob.push({x:x+120,y:up?top0()+34:GY()-40,L:46+hard*18,a:Math.PI/2,w:0});for(let j=0;j<5;j++)coin(x+60+j*30,up?GY()-24:top0()-6);x+=sp*rnd(.8,1.05)+60}
   if(k==='bubble')for(let i=0;i<7;i++){const c=(top0()+GY())/2+Math.sin(i*1.25+x0)*(GY()-top0())*.2,q=165-hard*25;for(const s of[-1,1])g.ob.push({x:x+150,y:c+s*(q+70),L:70,a:Math.PI/2,w:0});for(let j=0;j<6;j++)coin(x+j*42,c+Math.sin(j)*14);x+=390}
   z.x1=x+60;g.zones.push(z);return z.x1;
@@ -206,22 +212,27 @@ const zoneAt=()=>G.zones.find(z=>!z.off&&G.px+PX>z.x0&&G.px+PX<z.x1);
 // A splash of paint on every building close by.
 function splash(r=120){const g=G,wx=g.px+PX;for(const h of g.bh)if(!h.col&&h.x<wx+r&&h.x+h.w>wx-r*.4){h.col=g.pow||HUES[(Math.floor(h.x)>>2)%6];h.rev=.01;h.rx=wx;h.ry=Math.max(GY()-h.h,g.y+20);painted(h)}for(let i=0;i<16;i++)puff(PX,g.y+14,COL[g.pow||any(HUES)],330,9)}
 function ride(z,dt){
-  const g=G,ground=GY()-24*(g.pow===6?1.8:1),roof=top0()-22,tap=hold&&!g.was;g.was=hold;g.low0=g.d;g.held=0;
-  if(!z.on){z.on=1;g.fl=1;snd.pow();const first=!store.mv?.[z.k];bumpMove(z.k);if(first){moveCard(z.k);return}say(MOVES[z.k],3)}
-  if(z.k==='pads'){g.vy=Math.min(980,g.vy+(hold?4200:1350)*dt);g.y+=g.vy*dt;for(const p of z.pads)p.hit=Math.max(0,p.hit-dt*3);
-    if(g.y>=ground-8){const p=z.pads.find(p=>Math.abs(p.x-g.px-PX)<76);if(p){g.y=ground-10;g.vy=-760;p.hit=1;snd.pop();tone(220,620,.18,'sine',.2);splash();words.push({s:any(['Boing!','Bounce!','Wheee!']),x:PX+60,y:g.y-40,k:0,z:24})}else{g.y=Math.min(g.y,ground);if(g.y>=ground)g.vy=Math.min(0,g.vy)}}}
+  const g=G,ground=GY()-24*(g.pow===6?1.8:1),roof=top0()-22,tap=z.on&&hold&&!g.was;g.was=hold;g.low0=g.d;g.held=0;
+  if(!z.on){z.on=1;g.fl=1;snd.pow();const first=!store.mv?.[z.k]||z.k==='pads'&&!store.hop;if(z.k==='pads')store.hop=1;bumpMove(z.k);if(first){moveCard(z.k);return}say(MOVES[z.k],3)}
+  if(z.k==='pads'){
+    const hop=v=>{g.vy=-v;z.buf=0;tone(v===AIRV?420:320,v===AIRV?760:600,.13,'sine',.17);for(let i=0;i<7;i++)puff(PX,g.y+20,'#ffffff',150,6)};
+    if(tap){if(z.gnd){z.gnd=0;z.air=1;hop(HOPV)}else if(z.air??1){z.air=0;hop(AIRV)}else z.buf=.14}
+    z.buf=Math.max(0,(z.buf||0)-dt);g.vy=Math.min(980,g.vy+FALL*dt);g.y+=g.vy*dt;for(const p of z.pads)p.hit=Math.max(0,p.hit-dt*3);
+    if(g.vy>=0&&g.y>=ground-8){const p=z.pads.find(p=>Math.abs(p.x-g.px-PX)<76);
+      if(p){g.y=ground-10;g.vy=-PADV;z.air=1;z.gnd=0;p.hit=1;snd.pop();tone(220,620,.18,'sine',.2);splash();words.push({s:any(['Boing!','Bounce!','Wheee!']),x:PX+60,y:g.y-40,k:0,z:24})}
+      else if(g.y>=ground){g.y=ground;g.vy=0;z.gnd=1;if(z.buf){z.gnd=0;z.air=1;hop(HOPV)}}}}
   if(z.k==='flip'){if(tap){g.fl*=-1;tone(g.fl>0?700:350,g.fl>0?350:700,.14,'sine',.2);splash(60)}g.vy=Math.max(-900,Math.min(900,g.vy+g.fl*3000*dt));g.y+=g.vy*dt}
   if(z.k==='bubble'){g.vy=Math.max(-250,Math.min(230,g.vy+(hold?-760:620)*dt));g.y+=g.vy*dt;if((z.hit+=dt)>.45){z.hit=0;splash(30)}}
   if(g.y<roof){g.y=roof;g.vy=Math.max(0,g.vy)}if(g.y>ground&&z.k!=='pads'){g.y=ground;g.vy=Math.min(0,g.vy)}
 }
 // The first time each way of moving turns up, the run waits behind a small moving picture.
-const HOWTO={pads:['Bounce pads','No burping here! Land on the pads. Hold to drop faster.'],flip:['Flip','No burping here! Tap to swap between the floor and the ceiling.'],bubble:['Bubble ride','No burping here! Hold to float up, let go to sink. A bump pops the bubble.']};
+const HOWTO={pads:['Bounce pads','No burping here, but you can still jump. Tap to jump, even in the air, to reach the far pads.'],flip:['Flip','No burping here! Tap to swap between the floor and the ceiling.'],bubble:['Bubble ride','No burping here! Hold to float up, let go to sink. A bump pops the bubble.']};
 function moveCard(k){
   mode='intro';hold=false;burping(false);$('mh').textContent=HOWTO[k][0];$('mp').textContent=HOWTO[k][1];show('mcard');
   const cv2=$('mcv'),y=cv2.getContext('2d'),me=pics.me??=A.dressed({},{size:260,w:3.4,y:.05}),pad=pics.pad??=A.portrait(A.pad(),{size:220,w:2.6,y:.3}),coinP=pics.coin??=A.portrait(A.coin(),{size:120,w:2.2}),thorn=pics.thorn??=A.portrait(A.bramble(1),{size:260,w:3.6});
   const im=(c,a,b,s,r=0)=>{y.save();y.translate(a,b);y.rotate(r);y.drawImage(c,-s/2,-s/2,s,s);y.restore()},finger=(on,a=530,b=275)=>{y.fillStyle='rgba(255,255,255,.5)';if(on){y.beginPath();y.arc(a,b,40,0,TAU);y.fill()}y.fillStyle='#fff';y.beginPath();y.arc(a,b,on?22:27,0,TAU);y.fill()};
   const draw=(n,q)=>{if(mode!=='intro')return;const k0=q??(n%3000)/3000,s=y.createLinearGradient(0,0,0,340);s.addColorStop(0,'#5cb4ff');s.addColorStop(1,'#c9ecff');y.fillStyle=s;y.fillRect(0,0,600,340);y.fillStyle='#6ccf5c';y.fillRect(0,300,600,40);
-    if(k==='pads'){const o=(k0*2%1);for(let i=-1;i<4;i++){im(pad,150+(i-o)*240,282,150);if(i>-1)for(let j=1;j<4;j++)im(coinP,150+(i-o)*240+j*60,150-Math.sin(j/4*Math.PI)*80,34)}const f=o>.62;im(me,150,235-Math.sin(Math.min(1,f?.62+(o-.62)*1:o)*Math.PI)*150,120);finger(f)}
+    if(k==='pads'){const o=k0*2%1,hh=q=>{const t=q*1.6;return(t<.5?padH(t):padH(.5)+AIRV*(t-.5)-FALL/2*(t-.5)**2)*.52};for(let i=-1;i<3;i++){im(pad,150+(i-o)*380,282,150);if(i>-1)for(let j=1;j<7;j++)im(coinP,150+(i-o+j/7)*380,235-hh(j/7),34)}im(me,150,235-Math.max(0,hh(o)),115);finger(o>.29&&o<.42)}
     if(k==='flip'){const u=k0<.5?0:1,e=Math.min(1,(k0%.5)*7),v=u?e:1-e,a=k0*600;im(thorn,((640-a)%640+640)%640,248,120);im(thorn,((960-a)%640+640)%640,62,120);im(me,150,240-v*180,120,v*Math.PI);finger(k0%.5<.09)}
     if(k==='bubble'){const w=Math.sin(k0*TAU);for(let i=0;i<4;i++)im(coinP,260+i*75,170-Math.sin(k0*TAU+i*.5)*62,40);im(me,150,170-w*62,105);y.strokeStyle='#fff';y.lineWidth=5;y.beginPath();y.arc(150,170-w*62,66,0,TAU);y.stroke();y.fillStyle='rgba(255,255,255,.22)';y.fill();finger(Math.cos(k0*TAU)>0)}
     if(q===undefined)requestAnimationFrame(draw)};
