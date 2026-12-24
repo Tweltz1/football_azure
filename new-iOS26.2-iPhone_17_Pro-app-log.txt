@@ -1,0 +1,761 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-24 15:50:41.923 Df App[6400:5662] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-24 15:50:41.923 Df App[6400:5694] [com.apple.xpc:connection] [0x105106650] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-24 15:50:41.927 Df App[6400:5697] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-24 15:50:41.928 Df App[6400:5697] [com.apple.xpc:connection] [0x105107900] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:41.928 Df App[6400:5694] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-24 15:50:41.928 Df App[6400:5694] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-24 15:50:41.928 Df App[6400:5694] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x600002108500>
+2026-12-24 15:50:41.929 Df App[6400:5694] [com.apple.runningboard:connection] Initializing connection
+2026-12-24 15:50:41.929 Df App[6400:5694] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-24 15:50:41.929 Df App[6400:5694] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-24 15:50:41.929 Df App[6400:5694] [com.apple.xpc:connection] [0x107005040] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-24 15:50:41.929 Df App[6400:5699] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-24 15:50:41.930 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-24 15:50:41.930 Df App[6400:5662] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-24 15:50:41.930 Df App[6400:5662] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-24 15:50:41.932 A  App[6400:5696] (RunningBoardServices) didChangeInheritances
+2026-12-24 15:50:41.932 Df App[6400:5699] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-24 15:50:41.932 Df App[6400:5699] [com.apple.runningboard:connection] Identity resolved as app<com.hoodleague.games((null))>
+2026-12-24 15:50:41.932 Df App[6400:5662] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-24 15:50:41.933 Df App[6400:5694] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600002108500>
+2026-12-24 15:50:41.933 Df App[6400:5694] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001705640>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 293 (elapsed = 0).
+2026-12-24 15:50:41.933 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-24 15:50:41.933 Df App[6400:5662] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x600000202c00; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-24 15:50:41.933 Df App[6400:5662] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x600003004360 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-24 15:50:41.933 Df App[6400:5662] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x600003004360 com.apple.frontboard.systemappservices> sent handshake
+2026-12-24 15:50:41.934 Df App[6400:5662] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x60000020d8a0>
+2026-12-24 15:50:41.934 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-24 15:50:41.934 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-24 15:50:41.935 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-24 15:50:41.935 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-24 15:50:41.936 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-24 15:50:41.936 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-24 15:50:41.936 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-24 15:50:41.937 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-24 15:50:41.937 Df App[6400:5662] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x105108360> for initial
+2026-12-24 15:50:41.937 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-24 15:50:41.937 Df App[6400:5662] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x105108360> for CADisplay KVO
+2026-12-24 15:50:41.937 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-24 15:50:41.937 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-24 15:50:41.938 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-24 15:50:41.938 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-24 15:50:41.938 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-24 15:50:41.938 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-24 15:50:41.938 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-24 15:50:41.938 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-24 15:50:41.938 Df App[6400:5662] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-24 15:50:41.939 Df App[6400:5662] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-24 15:50:41.939 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-24 15:50:41.939 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-24 15:50:41.939 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-24 15:50:41.939 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-24 15:50:41.939 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-24 15:50:41.939 Df App[6400:5694] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-24 15:50:41.940 Df App[6400:569a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-24 15:50:41.941 Df App[6400:569a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-24 15:50:41.945 Df App[6400:5662] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-24 15:50:41.947 Df App[6400:5662] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-24 15:50:41.947 Df App[6400:5662] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-24 15:50:41.948 Df App[6400:5662] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-24 15:50:41.948 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-24 15:50:41.949 Df App[6400:569a] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-24 15:50:41.949 Df App[6400:569a] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-24 15:50:41.949 Df App[6400:569a] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-24 15:50:41.951 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-24 15:50:41.952 Df App[6400:5662] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-24 15:50:41.952 Df App[6400:5662] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-24 15:50:41.953 Df App[6400:5662] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-24 15:50:41.956 Df App[6400:5662] [com.apple.xpc:connection] [0x105608210] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-24 15:50:41.974 A  App[6400:5695] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-24 15:50:41.995 Df App[6400:5662] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-24 15:50:41.995 Df App[6400:5662] [com.apple.xpc:connection] [0x105609960] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:42.001 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x1e61729e0>
+2026-12-24 15:50:42.001 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x600002108500>
+2026-12-24 15:50:42.001 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600002108500>
+2026-12-24 15:50:42.001 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001703f40>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 293 (elapsed = 0).
+2026-12-24 15:50:42.002 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-24 15:50:42.002 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.003 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.003 Df App[6400:5662] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x6000029155e0>; with scene: <UIWindowScene: 0x10560c010>
+2026-12-24 15:50:42.004 Df App[6400:5662] [com.apple.BacklightServices:scenes] 0x600000c1a6a0 setDelegate:<0x600000c172d0 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.hoodleague.games-default
+2026-12-24 15:50:42.005 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.005 Df App[6400:5662] [com.apple.UIKit:EventDeferring] [0x600002915650] Initialized with scene: <UIWindowScene: 0x10560c010>; behavior: <_UIEventDeferringBehavior_iOS: 0x600000216580>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-24 15:50:42.006 Df App[6400:5695] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x60000260aa60; process scope; status: target> was:none
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x10560c010; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.hoodleague.games-default
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.UIKit:EventDeferring] [0x600002915650] Scene target of event deferring environments did update: scene: 0x10560c010; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10560c010; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.hoodleague.games-default
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x600000c17900: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-24 15:50:42.013 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-24 15:50:42.015 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x10560c010; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x10560c010: Window scene became target of keyboard environment
+2026-12-24 15:50:42.015 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.015 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.016 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.018 Df App[6400:5699] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-24 15:50:42.335 Df App[6400:5662] [com.apple.CFNetwork:Default] Initializing NSHTTPCookieStorage singleton
+2026-12-24 15:50:42.336 Df App[6400:5662] [com.apple.CFNetwork:Default] Initializing CFHTTPCookieStorage singleton
+2026-12-24 15:50:42.337 Df App[6400:5662] [com.apple.CFNetwork:Default] Creating default cookie storage with process/bundle identifier
+2026-12-24 15:50:42.338 Df App[6400:5662] (CFNetwork) DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Cookies/com.hoodleague.games.binarycookies
+2026-12-24 15:50:42.384 Df App[6400:5662] (WebKit) 0x105611b28 - WebsiteDataStore::WebsiteDataStore sessionID=1 identifier=null
+2026-12-24 15:50:42.408 Df App[6400:5662] (WebKit) 0x113098100 - NetworkProcessProxy::NetworkProcessProxy
+2026-12-24 15:50:42.415 A  App[6400:5697] (libsystem_containermanager.dylib) container_system_group_path_for_identifier
+2026-12-24 15:50:42.415 Df App[6400:5697] [com.apple.containermanager:xpc] Requesting container lookup; class = 13, identifier = (null), group_identifier = systemgroup.com.apple.configurationprofiles, create = 1, temp = 0, euid = 501, uid = 501
+2026-12-24 15:50:42.415 A  App[6400:5697] (libsystem_containermanager.dylib) container_query_t
+2026-12-24 15:50:42.415 Df App[6400:5697] [com.apple.containermanager:xpc] Query; euid = 501, uid = 501, class = 13, identifier = [(null)](0), flags = 900000003
+2026-12-24 15:50:42.419 Df App[6400:5696] [com.apple.extensionkit:launch] Launching process with config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: 6A24CBB5-CE96-4C60-9D48-236A6C56B7C4])
+2026-12-24 15:50:42.423 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/ResourceLoadStatistics'
+2026-12-24 15:50:42.425 E  App[6400:5696] [com.apple.extensionkit:default] Failed to resolve host network app id to config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: 6A24CBB5-CE96-4C60-9D48-236A6C56B7C4])
+2026-12-24 15:50:42.425 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.hoodleague.games/WebKit/NetworkCache'
+2026-12-24 15:50:42.426 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.hoodleague.games/WebKit/HSTS'
+2026-12-24 15:50:42.426 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/ResourceMonitorThrottler'
+2026-12-24 15:50:42.427 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/LocalStorage'
+2026-12-24 15:50:42.427 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/IndexedDB'
+2026-12-24 15:50:42.427 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/Default'
+2026-12-24 15:50:42.427 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.hoodleague.games/WebKit/CacheStorage'
+2026-12-24 15:50:42.427 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.hoodleague.games/WebKit/ServiceWorkers'
+2026-12-24 15:50:42.428 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.hoodleague.games/WebKit/AlternativeServices'
+2026-12-24 15:50:42.430 Df App[6400:5662] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-24 15:50:42.431 Df App[6400:5662] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-24 15:50:42.431 Df App[6400:5697] [com.apple.containermanager:unspecified] _container_query_get_result_at_index: success
+2026-12-24 15:50:42.432 A  App[6400:5697] (libsystem_containermanager.dylib) container_copy_object
+2026-12-24 15:50:42.432 Df App[6400:5697] [com.apple.containermanager:unspecified] container_system_group_path_for_identifier: success
+2026-12-24 15:50:42.432 Df App[6400:5697] [com.apple.ManagedConfiguration:MC] Got system group container path from MCM for systemgroup.com.apple.configurationprofiles: /Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles
+2026-12-24 15:50:42.432 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Cookies'
+2026-12-24 15:50:42.432 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.apple.WebKit.Networking'
+2026-12-24 15:50:42.432 Df App[6400:5662] (WebKit) Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Bundle/Application/7ED25553-B744-46A6-B020-177C6392E8E3/App.app'
+2026-12-24 15:50:42.439 Df App[6400:5662] (WebKit) 0x1130c00c0 - [PID=0, throttler=0x113098190] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Process initialization'
+2026-12-24 15:50:42.479 A  App[6400:5662] (TCC) TCCAccessRequest() IPC
+2026-12-24 15:50:42.479 Df App[6400:5662] [com.apple.xpc:connection] [0x1056089f0] activating connection: mach=true listener=false peer=false name=com.apple.tccd
+2026-12-24 15:50:42.503 Df App[6400:5662] [com.apple.xpc:connection] [0x1056089f0] invalidated after the last release of the connection object
+2026-12-24 15:50:42.543 Df App[6400:5662] (WebKit) 0x1130d00e0 - [PID=0] WebProcessCache::updateCapacity: Cache is disabled because process swap on navigation is disabled
+2026-12-24 15:50:42.561 Df App[6400:5662] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-24 15:50:42.569 Df App[6400:5697] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-24 15:50:42.571 Df App[6400:5697] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x600001703f40>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 293 (elapsed = 0), _expireHandler: <__NSGlobalBlock__: 0x1e61729e0>
+2026-12-24 15:50:42.572 Df App[6400:5697] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600002108500> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x600001703f40>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 293 (elapsed = 0))
+2026-12-24 15:50:42.577 Df App[6400:5697] [com.apple.xpc:connection] [0x10510a5b0] activating connection: mach=true listener=false peer=false name=com.apple.webprivacyd
+2026-12-24 15:50:42.580 Df App[6400:5662] [com.apple.WebKit:Process] 0x105612888 - PageConfiguration::delaysWebProcessLaunchUntilFirstLoad() -> false because of associated processPool value
+2026-12-24 15:50:42.580 Df App[6400:5662] [com.apple.WebKit:Process] 0x106847e08 - WebProcessPool::createWebPage: Not delaying WebProcess launch
+2026-12-24 15:50:42.580 Df App[6400:5662] [com.apple.WebKit:Process] 0x1130e40c0 - [PID=0] WebProcessProxy::constructor:
+2026-12-24 15:50:42.586 Df App[6400:5662] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Bundle/Application/7ED25553-B744-46A6-B020-177C6392E8E3/App.app'
+2026-12-24 15:50:42.589 Df App[6400:5697] [com.apple.extensionkit:launch] Launching process with config: bundleID: com.apple.WebKit.WebContent instance ID: Optional([_EXExtensionInstanceIdentifier: 8FF18ADA-BA12-411D-B257-8038D9E93093])
+2026-12-24 15:50:42.600 Df App[6400:5662] [com.apple.avkit:AVKit] +[AVPictureInPicturePlatformAdapter isPictureInPictureSupported]_block_invoke isPictureInPictureSupported NO
+2026-12-24 15:50:42.611 Df App[6400:5662] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-24 15:50:42.612 Df App[6400:5662] [com.apple.xpc:connection] [0x107016c40] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-24 15:50:42.616 Df App[6400:5662] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/MediaKeys/v1'
+2026-12-24 15:50:42.618 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0120 - [PID=0, throttler=0x1130e4150] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Process initialization'
+2026-12-24 15:50:42.630 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::constructor, site isolation enabled 0
+2026-12-24 15:50:42.631 Df App[6400:5662] [com.apple.WebKit:Media] PlaybackSessionManagerProxy::PlaybackSessionManagerProxy(2906663760)
+2026-12-24 15:50:42.632 Df App[6400:5662] [com.apple.WebKit:Fullscreen] PlaybackSessionManagerProxy::VideoPresentationManagerProxy(2906663760)
+2026-12-24 15:50:42.633 Df App[6400:5699] [com.apple.xpc:connection] [0x10510fa50] activating connection: mach=true listener=false peer=false name=com.apple.accessibility.mediaaccessibilityd
+2026-12-24 15:50:42.639 Df App[6400:5662] [com.apple.WebKit:Process] 0x1130e40c0 - [PID=0] WebProcessProxy::addExistingWebPage: webPage=0x105837a18, pageProxyID=7, webPageID=8
+2026-12-24 15:50:42.641 Df App[6400:5662] [com.apple.WebKit:Storage] WebsiteDataStore::propagateSettingUpdates (0x105611b28) sessionID=1, OptInCookiePartitioning enabled, setting ThirdPartyCookieBlockingMode::AllExceptPartitioned
+2026-12-24 15:50:42.641 Df App[6400:5662] [com.apple.WebKit:ProcessSwapping] 0x1130d00e0 - [PID=0] WebProcessCache::updateCapacity: Cache is disabled by client
+2026-12-24 15:50:42.642 Df App[6400:5662] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/Caches/com.apple.WebKit.GPU'
+2026-12-24 15:50:42.643 Df App[6400:5662] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/tmp/com.apple.WebKit.GPU'
+2026-12-24 15:50:42.643 Df App[6400:5662] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-24 15:50:42.643 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0240 - [PID=0, throttler=0x113110270] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Process initialization'
+2026-12-24 15:50:42.653 Df App[6400:5662] [com.apple.WebKit:TextInteraction] Conforming to BrowserEngineKit text input protocol
+2026-12-24 15:50:42.659 Df App[6400:569c] [com.apple.extensionkit:launch] Launching process with config: bundleID: com.apple.WebKit.GPU instance ID: Optional([_EXExtensionInstanceIdentifier: E569EE9F-BC16-46AE-96A9-BA4965C84754])
+2026-12-24 15:50:42.673 Df App[6400:5662] [com.apple.UserNotifications:Connections] [com.hoodleague.games] Creating a user notification center
+2026-12-24 15:50:42.707 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::loadRequest:
+2026-12-24 15:50:42.710 Df App[6400:5662] [com.apple.runningboard:connection] Creating side-channel connection to com.apple.runningboard
+2026-12-24 15:50:42.710 Df App[6400:5662] [com.apple.xpc:connection] [0x107018e00] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-24 15:50:42.711 Df App[6400:5662] [com.apple.runningboard:process] Hit the server for a process handle c8790f100001900 that resolved to: [app<com.hoodleague.games((null))>:6400]
+2026-12-24 15:50:42.711 Df App[6400:5662] [com.apple.WebKit:Process] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::WebPageProxy::shouldForceForegroundPriorityForClientNavigation() returns 1 based on PageClient::canTakeForegroundAssertions()
+2026-12-24 15:50:42.712 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c02d0 - [PID=0, throttler=0x1130e4150] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Client navigation'
+2026-12-24 15:50:42.712 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::loadRequestWithNavigationShared:
+2026-12-24 15:50:42.714 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x11312c100 - NavigationState is taking a process network assertion because a page load started
+2026-12-24 15:50:42.714 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0300 - [PID=0, throttler=0x1130e4150] ProcessThrottler::Activity::Activity: Starting background activity / 'Page Load'
+2026-12-24 15:50:42.727 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x1130dc100 - ApplicationStateTracker: add observers for scene
+2026-12-24 15:50:42.728 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130f0130 - ProcessStateMonitor::ProcessStateMonitor
+2026-12-24 15:50:42.728 Df App[6400:5662] [com.apple.runningboard:monitor] Updating configuration of monitor M6400-1
+2026-12-24 15:50:42.729 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x105838200 - WKApplicationStateTrackingView: View with page [0x105837a18, pageProxyID=7] was added to a window, _lastObservedStateWasBackground=0, isNowBackground=1
+2026-12-24 15:50:42.729 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::applicationDidEnterBackground: isSuspendedUnderLock? 0
+2026-12-24 15:50:42.730 A  App[6400:569d] (RunningBoardServices) observedProcessStatesDidChange
+2026-12-24 15:50:42.746 Df App[6400:569d] [com.apple.runningboard:monitor] Received state update for 6400 (app<com.hoodleague.games((null))>, unknown-NotVisible
+2026-12-24 15:50:42.764 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::viewIsBecomingInvisible:
+2026-12-24 15:50:42.767 Df App[6400:5696] [com.apple.runningboard:process] Starting death monitoring for handle [xpcservice<com.apple.WebKit.Networking([app<com.hoodleague.games((null))>:6400])>{vt hash: 114736818}[uuid:6A24CBB5-CE96-4C60-9D48-236A6C56B7C4]{definition:com.apple.WebKit.Networking[extension][client]}:6420]
+2026-12-24 15:50:42.779 Df App[6400:5662] [com.apple.WebKit:ScreenTime] Screen Time has updated to use the system shield for any blocked URL.
+2026-12-24 15:50:42.780 Df App[6400:5662] [com.apple.WebKit:RemoteLayerTree] RemoteLayerTreeDrawingAreaProxy(10)::hideContentUntilAnyUpdate
+2026-12-24 15:50:42.780 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x106023800 (pageProxyID=7) -[WKWebView _endLiveResize]
+2026-12-24 15:50:42.782 Df App[6400:5662] [com.apple.UIKit:Orientation] <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8) Scene updated orientation preferences: none -> ( Pu Ll Lr )
+2026-12-24 15:50:42.785 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-24 15:50:42.786 Df App[6400:5662] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x10560c010: Window became key in scene: UIWindow: 0x1070112c0; contextId: 0x3C12501A: reason: UIWindowScene: 0x10560c010: Window requested to become key in scene: 0x1070112c0
+2026-12-24 15:50:42.786 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x10560c010; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x1070112c0; reason: UIWindowScene: 0x10560c010: Window requested to become key in scene: 0x1070112c0
+2026-12-24 15:50:42.786 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x1070112c0; contextId: 0x3C12501A; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.hoodleague.games-default
+2026-12-24 15:50:42.786 Df App[6400:5662] [com.apple.UIKit:EventDeferring] [0x600002915650] Begin local event deferring requested for token: 0x600002600360; environments: 1; reason: UIWindowScene: 0x10560c010: Begin event deferring in keyboardFocus for window: 0x1070112c0
+2026-12-24 15:50:42.789 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.789 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x1130dc100 - ApplicationStateTracker: UISceneWillEnterForeground
+2026-12-24 15:50:42.789 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x1130dc100 - ApplicationStateTracker::setIsInBackground: 0
+2026-12-24 15:50:42.789 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130f0130 - ProcessStateMonitor::~ProcessStateMonitor
+2026-12-24 15:50:42.790 Df App[6400:5662] [com.apple.runningboard:monitor] unsubscribing configuration of monitor M6400-1
+2026-12-24 15:50:42.790 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::applicationWillEnterForeground: isSuspendedUnderLock? 0
+2026-12-24 15:50:42.793 Df App[6400:5662] [com.apple.BackBoard:Keyboard] Activating connection to server: (null)
+2026-12-24 15:50:42.793 Df App[6400:5662] [com.apple.BackBoard:Keyboard] server remote target <BSXPCServiceConnectionProxy<BKSKeyboardServiceClientToServerIPC>: 0x60000291a0d0>
+2026-12-24 15:50:42.794 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.794 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x600000231e60> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.794 Df App[6400:569a] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x60000260aa60; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.hoodleague.games-default; status: ancestor> was:target
+2026-12-24 15:50:42.794 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.794 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x600000231e60> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.795 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.795 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x600000213d00> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.795 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.795 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x600000213d00> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.797 Df App[6400:5696] [com.apple.extensionkit:launch] Created new process ExtensionProcess: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: 6A24CBB5-CE96-4C60-9D48-236A6C56B7C4]) pid: 6420.
+2026-12-24 15:50:42.799 Df App[6400:5662] [com.apple.UIKit:HardwareKeyboard] -[UIApplication GSKeyboardForHWLayout:senderID:forceRebuild:createIfNeeded:], New hardware layout is created with US layout and 0 standardType.
+2026-12-24 15:50:42.800 Df App[6400:5696] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-24 15:50:42.800 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.800 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x6000002320c0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.800 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.801 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x6000002320c0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.801 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::updateActivityState: view visibility state changed 0 -> 1
+2026-12-24 15:50:42.801 Df App[6400:5662] [com.apple.WebKit:ViewState] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::viewIsBecomingVisible:
+2026-12-24 15:50:42.801 Df App[6400:5662] [com.apple.WebKit:ScreenTime] Screen Time has updated to use the system shield for any blocked URL.
+2026-12-24 15:50:42.801 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=0] WebPageProxy::updateThrottleState: UIProcess is taking a foreground assertion because the view is visible
+2026-12-24 15:50:42.801 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c03c0 - [PID=0, throttler=0x1130e4150] ProcessThrottler::Activity::Activity: Starting foreground activity / 'View is visible'
+2026-12-24 15:50:42.803 Df App[6400:5662] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.hoodleague.games-default  persistentID: D56584A7-402A-41BE-A339-5454B8F5BAB8
+2026-12-24 15:50:42.803 Df App[6400:5662] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-24 15:50:42.803 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-24 15:50:42.805 Df App[6400:5696] [com.apple.xpc:connection] [0x105123550] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-24 15:50:42.806 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-24 15:50:42.806 Df App[6400:5662] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-24 15:50:42.809 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.809 Df App[6400:5696] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-24 15:50:42.838 Df App[6400:5662] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [FAEB244A-02CF-4628-8BB2-4C886EBE1E49] (reporting strategy default)>
+2026-12-24 15:50:42.838 Df App[6400:5662] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [13DFE336-DCF0-4FF8-B96A-BA4B81531308] (reporting strategy default)>
+2026-12-24 15:50:42.838 Df App[6400:5662] [com.apple.network:activity] Set activity <nw_activity 50:1 [FAEB244A-02CF-4628-8BB2-4C886EBE1E49] (reporting strategy default)> as the global parent
+2026-12-24 15:50:42.839 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-24 15:50:42.839 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x600001705640>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 293 (elapsed = 1), _expireHandler: (null)
+2026-12-24 15:50:42.839 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600002108500> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x600001705640>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 293 (elapsed = 1))
+2026-12-24 15:50:42.839 Df App[6400:5662] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x600002108500> for task identifier: 1
+2026-12-24 15:50:42.839 Df App[6400:5662] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-24 15:50:42.840 Df App[6400:5662] [com.apple.xpc:connection] [0x10510f810] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:42.841 Df App[6400:5662] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.hoodleague.games-default  persistentID: D56584A7-402A-41BE-A339-5454B8F5BAB8
+2026-12-24 15:50:42.841 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.842 Df App[6400:5662] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-24 15:50:42.847 Df App[6400:5662] [com.apple.gamecontroller:Session] Creating the shared game controller session...
+2026-12-24 15:50:42.855 Df App[6400:5662] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600002610660; process scope; status: target> was:none
+2026-12-24 15:50:42.855 A  App[6400:5662] (GameController) [GCDeviceSession] Activate
+2026-12-24 15:50:42.856 Df App[6400:5662] [com.apple.UIKit:EventDeferring] [0x600002915650] Scene target of event deferring environments did update: scene: 0x10560c010; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-24 15:50:42.856 Df App[6400:5662] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10560c010; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.hoodleague.games-default
+2026-12-24 15:50:42.857 Df App[6400:5696] [com.apple.xpc:session] [0x600002120b90] Session created.
+2026-12-24 15:50:42.857 Df App[6400:5662] [com.apple.FrontBoard:SceneExtension] Realizing settings extension SBUISecureRenderingSettingsExtension on FBSSceneSettings
+2026-12-24 15:50:42.860 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.860 Df App[6400:5662] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10560c010> (D56584A7-402A-41BE-A339-5454B8F5BAB8)
+2026-12-24 15:50:42.860 Df App[6400:5662] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.hoodleague.games-default  persistentID: D56584A7-402A-41BE-A339-5454B8F5BAB8
+2026-12-24 15:50:42.860 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-24 15:50:42.861 Df App[6400:5662] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-24 15:50:42.861 Df App[6400:5662] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-24 15:50:42.862 Df App[6400:5662] [com.apple.WebKit:Fullscreen] PlaybackSessionManagerProxy::applicationDidBecomeActive(2906663760)
+2026-12-24 15:50:42.862 A  App[6400:5662] (GameController) Notify ApplicationDidBecomeActive
+2026-12-24 15:50:42.863 Df App[6400:5662] [com.apple.WebKit:TextInput] Started deferring input view updates (01)
+2026-12-24 15:50:42.864 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for key-window scene responder: <WKContentView: 0x105838200; frame = (0 0; 0 0); opaque = NO; > force:N
+2026-12-24 15:50:42.865 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] _reloadInputViewsForKeyWindowSceneResponder: 1 force: 0, fromBecomeFirstResponder: 1 (automaticKeyboard: 1, reloadIdentifier: 5E98EB48-BFAF-4912-9506-AFC5DA6958D2)
+2026-12-24 15:50:42.866 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder: <WKContentView: 0x105838200; frame = (0 0; 0 0); opaque = NO; >, automaticKeyboard: 1, force: 0
+2026-12-24 15:50:42.866 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder, disableAutomaticKeyboardUI return empty
+2026-12-24 15:50:42.866 Df App[6400:5696] [com.apple.xpc:session] [0x600002120b90] Session created from connection [0x1051201b0]
+2026-12-24 15:50:42.872 Df App[6400:569a] [com.apple.CoreAnalytics:client] No XPC connection in Simulator
+2026-12-24 15:50:42.872 Df App[6400:5662] [com.apple.UIKit:TrackingElementWindowController] Change from input view set: (null)
+2026-12-24 15:50:42.872 Df App[6400:5662] [com.apple.UIKit:TrackingElementWindowController] Change to input view set: (null)
+2026-12-24 15:50:42.874 Df App[6400:5662] [com.apple.UIKit:KeyboardLayoutGuide] _moveGuideOffscreenAtEdge: 4
+2026-12-24 15:50:42.874 Df App[6400:5662] [com.apple.UIKit:KeyboardLayoutGuide] changeOffsetConstants: offset is changing to {0, 0} [previous offset: {-1, -1}]
+2026-12-24 15:50:42.874 Df App[6400:5662] [com.apple.UIKit:KeyboardLayoutGuide] changeSizingConstants: size is changing [not transitioning] to {402, 0} [previous size: {1, 0}]
+2026-12-24 15:50:42.877 E  App[6400:569a] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-24 15:50:42.877 Df App[6400:5696] [com.apple.xpc:connection] [0x1051201b0] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-24 15:50:42.879 Df App[6400:5662] [com.apple.UIKit:KeyboardUI] -[_UIKeyboardStateManager initWithPresentationDelegateView:forCustomInputView:] UIDevice.currentDevice._hardwareKeyboardAvailable = YES
+2026-12-24 15:50:42.879 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.880 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x6000002643e0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.880 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.881 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x6000002643e0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.906 Df App[6400:5662] [com.apple.xpc:connection] [0x1051247f0] activating connection: mach=true listener=false peer=false name=com.apple.TextInput
+2026-12-24 15:50:42.906 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.907 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x6000002682a0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.907 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.907 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x6000002682a0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.908 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:42.924 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.924 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x600000264840> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.924 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.924 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x600000264840> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.928 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.929 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x6000002648c0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.929 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.929 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x6000002648c0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.934 A  App[6400:5662] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:42.935 Df App[6400:5662] [com.apple.UIKit:UIKBFeedbackGenerator] <_UIKBFeedbackGenerator: 0x60000350f2e0>: Updating mode. Haptics: unsupported. Haptics: disabled. Ringer: on. Sound: enabled. Mode: audio only
+2026-12-24 15:50:42.935 A  App[6400:569d] (RunningBoardServices) didChangeInheritances
+2026-12-24 15:50:42.936 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:42.936 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x600000265040> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.936 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:42.936 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x600000265040> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:42.936 Df App[6400:5662] [com.apple.UIKit:InputSessionChange] -_teardownExistingDelegate:(nil) forSetDelegate:<WKContentView: 0x105838200> force:NO delayEndInputSession:YES
+2026-12-24 15:50:42.936 Df App[6400:5662] [com.apple.UIKit:InputSessionChange] endInputSession completion is disabled
+2026-12-24 15:50:42.937 Df App[6400:5696] [com.apple.xpc:session] [0x600002120b90] Session activated
+2026-12-24 15:50:42.939 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] [Interface Orientation] was:Interface Unknown now:UIInterfaceOrientationPortrait reason:Using key window scene
+2026-12-24 15:50:42.941 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:42.944 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:42.946 Df App[6400:5662] [com.apple.UIKit:SmartReply] Handling responseContextDidChange - existing: (null), new: (null)
+2026-12-24 15:50:42.949 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:42.981 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:42.993 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:43.002 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:43.005 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:43.007 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:43.008 A  App[6400:569a] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-24 15:50:43.042 Df App[6400:5697] [com.apple.runningboard:process] Starting death monitoring for handle [xpcservice<com.apple.WebKit.WebContent([app<com.hoodleague.games((null))>:6400])>{vt hash: 71395982}[uuid:8FF18ADA-BA12-411D-B257-8038D9E93093]{definition:com.apple.WebKit.WebContent[extension][client]}:6423]
+2026-12-24 15:50:43.055 Df App[6400:5697] [com.apple.extensionkit:launch] Created new process ExtensionProcess: bundleID: com.apple.WebKit.WebContent instance ID: Optional([_EXExtensionInstanceIdentifier: 8FF18ADA-BA12-411D-B257-8038D9E93093]) pid: 6423.
+2026-12-24 15:50:43.055 Df App[6400:5697] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-24 15:50:43.109 Df App[6400:5662] [com.apple.TextInputUI:DynamicKeyplaneView] <TUIKeyplaneView: 0x10703cef0> changed keyplane size to {402, 216}; docked
+2026-12-24 15:50:43.109 Df App[6400:5662] [com.apple.TextInputUI:DynamicKeyplaneView] Setting dynamic keyplane: Dynamic-QWERTY-British-Small_Capital-Letters
+2026-12-24 15:50:43.124 Df App[6400:5695] [com.apple.TextInputUI:CandidateGeneration] -[TUIKeyboardCandidateMultiplexer installGeneratorForSource:]_block_invoke: Multiplexer is installing generator for source: 1
+2026-12-24 15:50:43.124 Df App[6400:5662] [com.apple.UIKit:KeyboardUI] Creating a new RTI client
+2026-12-24 15:50:43.124 Df App[6400:5695] [com.apple.TextInputUI:CandidateGeneration] -[TUIKeyboardCandidateMultiplexer installGeneratorForSource:]_block_invoke: Multiplexer is installing generator for source: 3
+2026-12-24 15:50:43.335 Df App[6400:5662] [com.apple.BoardServices:XPCErrors] [C:3] Alloc com.apple.inputservice.input-ui-host
+2026-12-24 15:50:43.335 Df App[6400:5662] [com.apple.xpc:connection] [0x105652e40] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:43.336 Df App[6400:5662] [com.apple.UIKit:KeyboardUI] creating new AutofillUI connection
+2026-12-24 15:50:43.337 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient beginAllowingRemoteTextInput:]  Begin allowing remote text input: 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A
+2026-12-24 15:50:43.337 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _modifyTextEditingAllowedForReason:notify:animated:modifyAllowancesBlock:completion:]  Text editing allowed did change (editingAllowedAfter = YES)
+2026-12-24 15:50:43.374 Df App[6400:5662] [com.apple.UIKit:UIPeripheralHost] endPlacementForInputViewSet: <<UIInputViewSet: 0x6000037049c0>; (empty)> windowScene: <UIWindowScene: 0x10560c010; role: UIWindowSceneSessionRoleApplication; persistentIdentifier: D56584A7-402A-41BE-A339-5454B8F5BAB8; activationState: UISceneActivationStateForegroundActive>
+2026-12-24 15:50:43.392 Df App[6400:5662] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-24 15:50:43.392 Df App[6400:5662] [com.apple.UIKit:KeyboardArbiterClientLog] -[_UIRemoteKeyboards prepareToMoveKeyboard:withIAV:isIAVRelevant:showing:notifyRemote:forScene:] position: {{0, 0}, {0, 0}} visible: 0; notifyRemote: 1; isMinimized: NO
+2026-12-24 15:50:43.392 Df App[6400:5662] [com.apple.UIKit:KeyboardVisualMode] Show keyboard with visual mode windowed (0)
+2026-12-24 15:50:43.395 Df App[6400:569c] [com.apple.runningboard:process] Starting death monitoring for handle [xpcservice<com.apple.WebKit.GPU([app<com.hoodleague.games((null))>:6400])>{vt hash: 223737757}[uuid:E569EE9F-BC16-46AE-96A9-BA4965C84754]{definition:com.apple.WebKit.GPU[extension][client]}:6424]
+2026-12-24 15:50:43.415 Df App[6400:5662] [com.apple.gamecontroller:Session] Connected devices changed (2 added, 0 removed) -> [2] {(
+    <GCController 0x600003d08780 'MFi'/'Gamepad'>,
+    <GCKeyboard 0x600000289500 'Generic Keyboard'>
+)}
+2026-12-24 15:50:43.416 Df App[6400:5662] [com.apple.gamecontroller:Session] Connected devices changed (0 added, 0 removed) -> [2] {(
+    <GCController 0x600003d08780 'MFi'/'Gamepad'>,
+    <GCKeyboard 0x600000289500 'Generic Keyboard'>
+)}
+2026-12-24 15:50:43.416 Df App[6400:5662] [com.apple.gamecontroller:Session] Connected devices changed (0 added, 0 removed) -> [2] {(
+    <GCController 0x600003d08780 'MFi'/'Gamepad'>,
+    <GCKeyboard 0x600000289500 'Generic Keyboard'>
+)}
+2026-12-24 15:50:43.416 A  App[6400:5662] (GameControllerFoundation) [HID Event System Client] Activate
+2026-12-24 15:50:43.418 Df App[6400:5662] [com.apple.WebKit:Process] 0x113098100 - NetworkProcessProxy::didFinishLaunching
+2026-12-24 15:50:43.418 F  App[6400:5662] [com.apple.WebKit:Process] Networking process (0x113098100) took 1.009197 seconds to launch
+2026-12-24 15:50:43.418 A  App[6400:5662] (libsystem_trace.dylib) Activity for state dumps
+2026-12-24 15:50:43.418 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x113098190 - [PID=6420] ProcessThrottler::didConnectToProcess
+2026-12-24 15:50:43.418 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x113098190 - [PID=6420] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=1, backgroundActivities=3)
+2026-12-24 15:50:43.418 Df App[6400:5662] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-24 15:50:43.420 Df App[6400:5662] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-24 15:50:43.422 Df App[6400:5662] [com.apple.purplebuddy:launch] BYSetupAssistantHasCompletedInitialRun is YES in the simulator.
+2026-12-24 15:50:43.425 Df App[6400:5662] [com.apple.xpc:connection] [0x10701aaf0] activating connection: mach=true listener=false peer=false name=com.apple.TextInput.preferences
+2026-12-24 15:50:43.427 Df App[6400:5697] [com.apple.xpc:connection] [0x10511dce0] activating connection: mach=true listener=false peer=false name=com.apple.SystemConfiguration.NetworkInformation_sim
+2026-12-24 15:50:43.428 Df App[6400:5662] [com.apple.WebKit:Process] 0x113098100 - NetworkProcessProxy::sendXPCEndpointToProcess(0x1130e40c0) state = 0 has connection = 0 XPC endpoint message = 0x600003e06c00
+2026-12-24 15:50:43.428 Df App[6400:5662] [com.apple.WebKit:Process] 0x113098100 - NetworkProcessProxy::sendXPCEndpointToProcess(0x1131101e0) state = 0 has connection = 0 XPC endpoint message = 0x600003e06c00
+2026-12-24 15:50:43.428 Df App[6400:5662] [com.apple.xpc:connection] [0x1051292a0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:43.429 Df App[6400:5662] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-24 15:50:43.430 Df App[6400:5662] [com.apple.xpc:connection] [0x10561c9c0] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-24 15:50:43.433 Df App[6400:5662] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-24 15:50:43.448 Df App[6400:5662] [com.apple.WebKit:Process] 0x1130e40c0 - [PID=6423] WebProcessProxy::didFinishLaunching:
+2026-12-24 15:50:43.448 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130e4150 - [PID=6423] ProcessThrottler::didConnectToProcess
+2026-12-24 15:50:43.448 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130e4150 - [PID=6423] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=3, backgroundActivities=9)
+2026-12-24 15:50:43.448 Sd App[6400:0] (79E72B83-2384-3A91-8EE7-4315E85E9A91) IOHIDManager State
+{
+    DispatchQueue = 0;
+    RunLoop = 1;
+    createOptions = 0;
+    isOpen = 0;
+    openOptions = 0;
+}
+2026-12-24 15:50:43.449 Df App[6400:5662] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x60000172c600 - WKProcessAssertionBackgroundTaskManager: beginBackgroundTaskWithName
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] WKProcessAssertionBackgroundTaskManager: Took a FinishTaskInterruptable assertion for own process
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130e40c0 - [PID=6423] WebProcessProxy::didChangeThrottleState: type=2
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130e40c0 - [PID=6423] WebProcessProxy::didChangeThrottleState(Foreground) Taking foreground assertion for network process
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0450 - [PID=6420, throttler=0x113098190] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Networking for foreground view(s)'
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0480 - [PID=0, throttler=0x113110270] ProcessThrottler::Activity::Activity: Starting foreground activity / 'GPU for foreground view(s)'
+2026-12-24 15:50:43.450 Df App[6400:5662] [com.apple.WebKit:Process] 0x113098100 - NetworkProcessProxy::sendXPCEndpointToProcess(0x1130e40c0) state = 1 has connection = 1 XPC endpoint message = 0x600003e06c00
+2026-12-24 15:50:43.458 Df App[6400:56b5] [com.apple.WebKit:ProcessSuspension] 0x1131500b0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'NetworkProcess Foreground Assertion' for process with PID=6420
+2026-12-24 15:50:43.460 Df App[6400:5662] (WebKit) WebContent[6423] Installed launch log hook
+2026-12-24 15:50:43.460 Df App[6400:569c] [com.apple.extensionkit:launch] Created new process ExtensionProcess: bundleID: com.apple.WebKit.GPU instance ID: Optional([_EXExtensionInstanceIdentifier: E569EE9F-BC16-46AE-96A9-BA4965C84754]) pid: 6424.
+2026-12-24 15:50:43.463 Df App[6400:5662] [com.apple.xpc:connection] WebContent[6423] [0x103204dc0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:43.463 Df App[6400:5695] [com.apple.calls.callkit:Default] Call host has no calls
+2026-12-24 15:50:43.463 Df App[6400:569c] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-24 15:50:43.465 Df App[6400:56b5] [com.apple.WebKit:ProcessSuspension] 0x1131500b0 - ProcessAssertion() Successfully granted capability
+2026-12-24 15:50:43.473 Df App[6400:5662] [com.apple.network:activity] <nw_activity 50:1 [FAEB244A-02CF-4628-8BB2-4C886EBE1E49] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2339ms
+2026-12-24 15:50:43.473 Df App[6400:5662] [com.apple.network:activity] <nw_activity 50:2 [13DFE336-DCF0-4FF8-B96A-BA4B81531308] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2339ms
+2026-12-24 15:50:43.473 Df App[6400:5662] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [FAEB244A-02CF-4628-8BB2-4C886EBE1E49] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-24 15:50:43.473 Df App[6400:5662] [com.apple.network:activity] Unset the global parent activity
+2026-12-24 15:50:43.474 Df App[6400:56b5] [com.apple.WebKit:ProcessSuspension] 0x11315c0c0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'WebProcess Foreground Assertion' for process with PID=6423
+2026-12-24 15:50:43.474 E  App[6400:5697] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+2026-12-24 15:50:43.476 Df App[6400:5662] [com.apple.xpc:connection] [0x1070180f0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:43.478 Df App[6400:56b5] [com.apple.WebKit:ProcessSuspension] 0x11315c0c0 - ProcessAssertion() Successfully granted capability
+2026-12-24 15:50:43.497 Df App[6400:5662] [com.apple.WebKit:Loading] WebContent[6423] Received Launch Services database
+2026-12-24 15:50:43.523 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0120 - [PID=6423, throttler=0x1130e4150] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Process initialization'
+2026-12-24 15:50:43.523 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x113098100 - NetworkProcessProxy::getNetworkProcessConnection: Taking a background assertion because web process pid 6423 (core identifier 3) is requesting a connection
+2026-12-24 15:50:43.524 Df App[6400:5662] [com.apple.WebKit:Process] WebContent[6423] getNetworkProcessConnection: Request connection for core identifier 3
+2026-12-24 15:50:43.531 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c00c0 - [PID=6420, throttler=0x113098190] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Process initialization'
+2026-12-24 15:50:43.538 Df App[6400:5662] [com.apple.WebKit:Process] WebContent[6423] 0x10e060150 - [sessionID=1] WebProcess::initializeLogForwarding: Debug logging enabled: 0
+2026-12-24 15:50:43.539 Df App[6400:5662] [com.apple.WebKit:Process] WebContent[6423] WebProcess::platformInitializeWebProcess
+2026-12-24 15:50:43.542 Df App[6400:5662] [com.apple.WebKit:Process] 0x1131101e0 - GPUProcessProxy::didFinishLaunching:
+2026-12-24 15:50:43.542 Df App[6400:5662] [com.apple.WebKit:Process] 0x1131101e0 - GPUProcessProxy::connectionWillOpen:
+2026-12-24 15:50:43.542 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x113110270 - [PID=6424] ProcessThrottler::didConnectToProcess
+2026-12-24 15:50:43.542 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x113110270 - [PID=6424] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=1)
+2026-12-24 15:50:43.542 Df App[6400:5662] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-24 15:50:43.542 Df App[6400:5662] [com.apple.WebKit:Process] 0x113098100 - NetworkProcessProxy::sendXPCEndpointToProcess(0x1131101e0) state = 1 has connection = 1 XPC endpoint message = 0x600003e06c00
+2026-12-24 15:50:43.544 Df App[6400:56b5] [com.apple.WebKit:ProcessSuspension] 0x11315c180 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Foreground Assertion' for process with PID=6424
+2026-12-24 15:50:43.545 Df App[6400:5662] [com.apple.xpc:connection] WebContent[6423] [0x1032054b0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-24 15:50:43.545 Df App[6400:5662] [com.apple.xpc:connection] WebContent[6423] [0x1032054b0] Connection returned listener port: 0x3003
+2026-12-24 15:50:43.545 Df App[6400:5662] [com.apple.xpc:connection] WebContent[6423] [0x1032055f0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 15:50:43.545 Df App[6400:5662] [com.apple.xpc:connection] WebContent[6423] [0x103205730] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x1032054b0.peer[6423].0x103205730
+2026-12-24 15:50:43.545 A  App[6400:569a] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-24 15:50:43.546 Df App[6400:56b5] [com.apple.WebKit:ProcessSuspension] 0x11315c180 - ProcessAssertion() Successfully granted capability
+2026-12-24 15:50:43.580 Df App[6400:5662] [com.apple.Accessibility:AXSupportCommon] WebContent[6423] Application accessibility enabled: 0, (
+	0   libAccessibility.dylib              0x000000019215585c _AXSApplicationAccessibilitySetEnabled + 76
+	1   WebKit                              0x000000018e01aa24 _ZN6WebKit10WebProcess28platformInitializeWebProcessERNS_28WebProcessCreationParametersE + 2096
+	2   WebKit                              0x000000018e1fcc94 _ZN6WebKit10WebProcess20initializeWebProcessEONS_28WebProcessCreationParametersEON3WTF17CompletionHandlerIFvN7WebCore15ProcessIdentityEEEE + 188
+	3   WebKit                              0x000000018db9b684 _ZN3IPC18handleMessageAsyncIN8Messages10WebProcess20InitializeWebProcessENS_10ConnectionEN6WebKit10WebProcessES6_FvONS5_28WebProcessCreationParametersEON3WTF17CompletionHandlerIFvN7WebCore15ProcessIdentityEEEEEEEvRT0_RNS_7DecoderEPT1_MT2_T3_ + 224
+	4   WebKit                              0x000000018e5c03cc _ZN3IPC10Connection15dispatchMessageEN3WTF9UniqueRefINS_7DecoderEEE + 556
+	5   WebKit                              0x000000018e5db49c _Z<…>
+2026-12-24 15:50:43.581 Df App[6400:5662] [com.apple.Accessibility:AXSupportCommon] WebContent[6423] Stored App AX setting: 0
+2026-12-24 15:50:43.582 Df App[6400:5662] [com.apple.Accessibility:AXSupportCommon] WebContent[6423] AXS AccessibilityEnabled: (app ax: 0), ax settings: 0, cached: 0
+2026-12-24 15:50:43.589 Df App[6400:569c] [com.apple.xpc:connection] [0x1051292a0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-24 15:50:43.594 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0240 - [PID=6424, throttler=0x113110270] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Process initialization'
+2026-12-24 15:50:43.798 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::decidePolicyForNavigationAction: frameID=8589934593, isMainFrame=1, navigationID=22
+2026-12-24 15:50:43.802 A  App[6400:569c] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-24 15:50:43.803 Df App[6400:569c] [com.apple.xpc:connection] [0x10700eb10] activating connection: mach=true listener=false peer=false name=com.apple.Safari.SafeBrowsing.Service
+2026-12-24 15:50:43.803 Df App[6400:5662] [com.apple.WebKit:AppSSO] 0x1130480e0 - SOAuthorizationCoordinator::tryAuthorize
+2026-12-24 15:50:43.813 A  App[6400:5662] (AppSSO) canPerformAuthorizationWithURL
+2026-12-24 15:50:43.814 A  App[6400:5662] (AppSSOCore) canPerformAuthorizationWithURL
+2026-12-24 15:50:43.820 Df App[6400:5662] [com.apple.authkit:nto] Fetching native takeover URLs
+2026-12-24 15:50:43.821 Df App[6400:56d4] [com.apple.WebKit:RemoteLayerBuffers] WebContent[6423]: [renderingBackend=11] Created rendering backend for pageProxyID=7, webPageID=8
+2026-12-24 15:50:43.822 Df App[6400:56d4] [com.apple.WebKit:Process] WebContent[6423] GPUProcessConnection::create - 0x10e29f3a0
+2026-12-24 15:50:43.822 Df App[6400:5662] [com.apple.xpc:connection] [0x10702a5d0] activating connection: mach=true listener=false peer=false name=com.apple.ak.authorizationservices.xpc
+2026-12-24 15:50:43.833 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _beginSessionWithID:forServices:force:]  Begin text input session. sessionID = 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A, options = <RTISessionOptions: 0x600000287aa0; shouldResign = NO; animated = YES; offscreenDirection = 0; enhancedWindowingModeEnabled = NO
+2026-12-24 15:50:43.835 Df App[6400:5662] [com.apple.WebKit:TextInput] Stopped deferring input view updates (01)
+2026-12-24 15:50:43.836 Df App[6400:5662] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/tmp/com.hoodleague.games/WebKit/MediaCache'
+2026-12-24 15:50:43.836 Df App[6400:5662] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/48F7FEE0-A893-476C-B2A0-4A7121236A0E/Library/WebKit/com.hoodleague.games/WebsiteData/MediaKeys/v1'
+2026-12-24 15:50:43.836 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1131101e0 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-24 15:50:43.868 Df App[6400:5694] [com.apple.authkit:nto] URL shouldn't be processed
+2026-12-24 15:50:43.868 Df App[6400:5694] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient init]  on <SOConfigurationClient: 0x600000287f20>
+2026-12-24 15:50:43.868 Df App[6400:5694] [com.apple.xpc:connection] [0x107046c90] activating connection: mach=true listener=false peer=false name=com.apple.AppSSO.service-xpc
+2026-12-24 15:50:43.869 Df App[6400:5694] [com.apple.AppSSO:SOServiceConnection] <SOServiceConnection: 0x6000002197c0>: new XPC connection
+2026-12-24 15:50:43.870 Df App[6400:5694] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient _reloadConfig]  on <SOConfigurationClient: 0x600000287f20>
+2026-12-24 15:50:43.870 Df App[6400:5694] [com.apple.AppSSO:SOClient] -[SOClient configurationWithCompletion:]  on <SOClient: 0x60000000f0b0>
+2026-12-24 15:50:44.013 Df App[6400:569c] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-24 15:50:44.020 Df App[6400:569c] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-24 15:50:44.022 Df App[6400:5662] [com.apple.WebKit:Process] 0x1131101e0 - GPUProcessProxy::didCreateContextForVisibilityPropagation: webPageProxyID: 7, pagePID: 8, contextID: 3
+2026-12-24 15:50:44.022 Df App[6400:5662] [com.apple.WebKit:Process] Created visibility propagation interaction <_UIVisibilityPropagationInteraction: 0x600002619bc0> for process with PID=6424
+2026-12-24 15:50:44.028 Df App[6400:56d4] [com.apple.WebKit:Process] WebContent[6423] 0x10e29f3a0 - GPUProcessConnection::didInitialize
+2026-12-24 15:50:44.095 Df App[6400:56d4] [com.apple.Accessibility:AXCommon] WebContent[6423] Read Per-App on Init: Smart invert = (null)
+2026-12-24 15:50:44.269 E  App[6400:5699] [com.apple.TextInputUI:CandidateGeneration] Result accumulator timeout: 0.250000, exceeded.
+2026-12-24 15:50:44.269 Df App[6400:569c] [com.apple.TextInputUI:CandidateGeneration] Assigning candidates of source type kbd to `containerToPush, for autocorrection flow only` - 4B64D438
+2026-12-24 15:50:44.269 Df App[6400:569c] [com.apple.TextInputUI:CandidateGeneration] Preparing to push <_TUIKeyboardCandidateContainer: 0x60000027cb20> to candidate receiver, for request token: 4B64D438
+2026-12-24 15:50:44.269 Df App[6400:569c] [com.apple.TextInputUI:CandidateGeneration] Performing delayed generation for token=4B64D438
+2026-12-24 15:50:44.269 Df App[6400:56b5] [com.apple.TextInputUI:CandidateGeneration] containerToPush has an autocorrection list.  pushing to candidate receiver with request token. 4B64D438.
+2026-12-24 15:50:44.380 Df App[6400:5662] [com.apple.WebKit:RemoteLayerTree] RemoteLayerTreeDrawingAreaProxy(10) Unhiding layer tree
+2026-12-24 15:50:44.495 Df App[6400:5694] [com.apple.AppSSO:SOClient] configurationWithCompletion: success = YES, error = (null)
+2026-12-24 15:50:44.496 Df App[6400:5662] [com.apple.WebKit:AppSSO] SOAuthorizationCoordinator::tryAuthorize: The requested URL is not registered for AppSSO handling. No further action needed.
+2026-12-24 15:50:44.739 E  App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-24 15:50:44.739 E  App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-24 15:50:44.740 E  App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-24 15:50:44.740 E  App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-24 15:50:44.740 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::decidePolicyForNavigationAction: listener called: frameID=8589934593, isMainFrame=1, navigationID=22, policyAction=Use, isAppBoundDomain=0, wasNavigationIntercepted=0
+2026-12-24 15:50:44.740 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::receivedNavigationActionPolicyDecision: frameID=8589934593, isMainFrame=1, navigationID=22, policyAction=Use
+2026-12-24 15:50:44.740 Df App[6400:5662] [com.apple.WebKit:ProcessSwapping] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::decidePolicyForNavigationAction: keep using process 6423 for navigation, reason=Process has not yet committed any provisional loads
+2026-12-24 15:50:44.740 Df App[6400:5662] [com.apple.WebKit:Process] 0x1130e40c0 - [PID=6423] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webFrameID=8589934593, webPageID=8] WebFrameLoaderClient::dispatchDecidePolicyForNavigationAction: Got policyAction Use from async IPC
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:Loading] WebContent[6423] 0x10e080700 - [pageID=8, frameID=8589934593] PolicyChecker::checkNavigationPolicy: continuing because this policyAction from dispatchDecidePolicyForNavigationAction is Use
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::stopAllLoaders: m_provisionalDocumentLoader=0, m_documentLoader=4547710976
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::stopLoading
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setProvisionalDocumentLoader: Setting provisional document loader to 4547702784 (was 0)
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::continueLoadAfterNavigationPolicy: Setting provisional document loader (m_provisionalDocumentLoader=4547702784)
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::freezeLayerTree: Adding a reason to freeze layer tree (reason=1, new=1, old=0)
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setPolicyDocumentLoader: Setting policy document loader to 0 (was 4547702784)
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::prepareForLoadStart: Starting frame load
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: ProgressTracker::progressStarted: frameID 8589934593, value 0.100000, tracked frames 1, originating frameID 8589934593, isMainLoad 1
+2026-12-24 15:50:44.741 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::startLoadingMainResource: Starting load
+2026-12-24 15:50:44.742 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::didStartProvisionalLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-24 15:50:44.742 Df App[6400:5662] [com.apple.WebKit:Loading] 0x1130e40c0 - [PID=6423] WebProcessProxy::didStartProvisionalLoadForMainFrame:
+2026-12-24 15:50:44.743 E  App[6400:56d4] [com.apple.WebKit:ResourceLoadStatistics] WebContent[6423] Unable to filter tracking query parameters (missing data)
+2026-12-24 15:50:44.746 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=18] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:44.746 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=18 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:44.746 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f001000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:44.746 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:44.749 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::didReceiveData: Received data during response processing, queuing it.
+2026-12-24 15:50:44.749 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:45.855 Df App[6400:569c] [com.apple.Safari.SafeBrowsing:Database] Service did finish database update with protection type 1 and provider 1
+2026-12-24 15:50:45.855 Df App[6400:569c] [com.apple.Safari.SafeBrowsing:Database] Service did finish database update with protection type 1 and provider 1
+2026-12-24 15:50:46.247 Df App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] StorageAccessPromptQuirkController::didUpdateCachedListData: Loaded 1 storage access prompt(s) quirks from WebPrivacy.
+2026-12-24 15:50:46.438 A  App[6400:5662] (libsystem_containermanager.dylib) container_system_group_path_for_identifier
+2026-12-24 15:50:46.438 Df App[6400:5662] [com.apple.containermanager:xpc] Requesting container lookup; class = 13, identifier = com.apple.nsurlsessiond, group_identifier = systemgroup.com.apple.nsurlstoragedresources, create = 1, temp = 0, euid = 501, uid = 501
+2026-12-24 15:50:46.438 A  App[6400:5662] (libsystem_containermanager.dylib) container_query_t
+2026-12-24 15:50:46.438 Df App[6400:5662] [com.apple.containermanager:xpc] Query; euid = 501, uid = 501, class = 13, identifier = [com.apple.nsurlsessiond](1), flags = 900000003
+2026-12-24 15:50:46.439 Df App[6400:5662] [com.apple.containermanager:unspecified] _container_query_get_result_at_index: success
+2026-12-24 15:50:46.439 A  App[6400:5662] (libsystem_containermanager.dylib) container_copy_object
+2026-12-24 15:50:46.439 Df App[6400:5662] [com.apple.containermanager:unspecified] container_system_group_path_for_identifier: success
+2026-12-24 15:50:48.066 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setDocumentLoader: Setting document loader to 4547702784 (was 4547710976)
+2026-12-24 15:50:48.066 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::detachFromFrame
+2026-12-24 15:50:48.066 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::stopLoading
+2026-12-24 15:50:48.066 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::transitionToCommitted: Clearing provisional document loader (m_provisionalDocumentLoader=4547702784)
+2026-12-24 15:50:48.066 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setProvisionalDocumentLoader: Setting provisional document loader to 0 (was 4547702784)
+2026-12-24 15:50:48.068 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::didNavigateWithNavigationDataShared:
+2026-12-24 15:50:48.069 E  App[6400:56d4] [com.apple.WebKit:ResourceLoadStatistics] WebContent[6423] Unable to hide query parameters from script (missing data)
+2026-12-24 15:50:48.069 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=1)
+2026-12-24 15:50:48.069 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=1)
+2026-12-24 15:50:48.072 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::didCommitLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-24 15:50:48.072 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=32, new=1, old=1)
+2026-12-24 15:50:48.074 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for key-window scene responder: <WKContentView: 0x105838200; frame = (0 0; 980 2131); opaque = NO; > force:N
+2026-12-24 15:50:48.075 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:48.075 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x600000294f80> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:48.075 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:48.076 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x600000294f80> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:48.076 Df App[6400:5662] [com.apple.UIKit:InputSessionChange] -_teardownExistingDelegate:<WKContentView: 0x105838200> forSetDelegate:(nil) force:NO delayEndInputSession:NO
+2026-12-24 15:50:48.078 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient endRemoteTextInputSessionWithID:options:completion:]  Ending text input session. sessionID = 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A, options = <RTISessionOptions: 0x600000298680; shouldResign = YES; animated = YES; offscreenDirection = 0; enhancedWindowingModeEnabled = NO
+2026-12-24 15:50:48.078 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _endSessionWithID:forServices:options:completion:]  End input session: 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A
+2026-12-24 15:50:48.080 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient endAllowingRemoteTextInput:completion:]  End allowing remote text input: 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A
+2026-12-24 15:50:48.080 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _modifyTextEditingAllowedForReason:notify:animated:modifyAllowancesBlock:completion:]  Text editing allowed did change (editingAllowedAfter = NO)
+2026-12-24 15:50:48.080 Df App[6400:5662] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Text input session suggestions changed. sessionID = (null)
+2026-12-24 15:50:48.081 Df App[6400:5662] [com.apple.UIKit:SmartReply] Handling responseContextDidChange - existing: (null), new: (null)
+2026-12-24 15:50:48.082 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] _reloadInputViewsForKeyWindowSceneResponder: 1 force: 0, fromBecomeFirstResponder: 0 (automaticKeyboard: 1, reloadIdentifier: 37D856D2-6B0D-495F-B986-D8FC3375555F)
+2026-12-24 15:50:48.082 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder: <WKContentView: 0x105838200; frame = (0 0; 980 2131); opaque = NO; >, automaticKeyboard: 1, force: 0
+2026-12-24 15:50:48.082 Df App[6400:5662] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder, disableAutomaticKeyboardUI return empty
+2026-12-24 15:50:48.082 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-24 15:50:48.083 Df App[6400:5662] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x600000294ce0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:48.083 Df App[6400:5662] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-24 15:50:48.083 Df App[6400:5662] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x600000294ce0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-24 15:50:48.083 Df App[6400:5662] [com.apple.UIKit:InputSessionChange] -_teardownExistingDelegate:(nil) forSetDelegate:<WKContentView: 0x105838200> force:NO delayEndInputSession:NO
+2026-12-24 15:50:48.084 Df App[6400:5662] [com.apple.UIKit:SmartReply] Handling responseContextDidChange - existing: (null), new: (null)
+2026-12-24 15:50:48.104 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient beginAllowingRemoteTextInput:]  Begin allowing remote text input: 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A
+2026-12-24 15:50:48.104 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _modifyTextEditingAllowedForReason:notify:animated:modifyAllowancesBlock:completion:]  Text editing allowed did change (editingAllowedAfter = YES)
+2026-12-24 15:50:48.106 Df App[6400:5662] [com.apple.UIKit:UIPeripheralHost] endPlacementForInputViewSet: <<UIInputViewSet: 0x6000037049c0>; (empty)> windowScene: <UIWindowScene: 0x10560c010; role: UIWindowSceneSessionRoleApplication; persistentIdentifier: D56584A7-402A-41BE-A339-5454B8F5BAB8; activationState: UISceneActivationStateForegroundActive>
+2026-12-24 15:50:48.106 Df App[6400:5662] [com.apple.UIKit:KeyboardArbiterClientLog] -[_UIRemoteKeyboards prepareToMoveKeyboard:withIAV:isIAVRelevant:showing:notifyRemote:forScene:] position: {{0, 0}, {0, 0}} visible: 0; notifyRemote: 1; isMinimized: NO
+2026-12-24 15:50:48.106 Df App[6400:5662] [com.apple.UIKit:KeyboardVisualMode] Show keyboard with visual mode windowed (0)
+2026-12-24 15:50:48.106 Df App[6400:5662] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Text input session suggestions changed. sessionID = 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A
+2026-12-24 15:50:48.107 E  App[6400:5662] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Can only set suggestions for an active session. sessionID = 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A
+2026-12-24 15:50:48.110 Df App[6400:569c] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-24 15:50:48.110 E  App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-24 15:50:48.110 Df App[6400:5697] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-24 15:50:48.133 Df App[6400:5662] [com.apple.WebKit:Fullscreen] PlaybackSessionManagerProxy::requestHideAndExitFullscreen(2906663760)
+2026-12-24 15:50:48.134 Df App[6400:5662] [com.apple.WebKit:Process] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::makeViewBlankIfUnpaintedSinceLastLoadCommit: Making the view blank because of a JS prompt before the first paint for its page
+2026-12-24 15:50:48.138 Df App[6400:5662] [com.apple.WebKit:Fullscreen] PlaybackSessionManagerProxy::requestHideAndExitFullscreen(2906663760)
+2026-12-24 15:50:48.138 Df App[6400:5662] [com.apple.WebKit:Process] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::makeViewBlankIfUnpaintedSinceLastLoadCommit: Making the view blank because of a JS prompt before the first paint for its page
+2026-12-24 15:50:48.155 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=25] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.155 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=25 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.155 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f015000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.155 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=25] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.156 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::freezeLayerTree: Adding a reason to freeze layer tree (reason=128, new=129, old=1)
+2026-12-24 15:50:48.156 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=26] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.156 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=26 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.156 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f015800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.157 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=26] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.160 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=27] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.160 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=27 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.160 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f017800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.160 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=27] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=28] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=28 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f018000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=28] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=29] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=29 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f018800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.161 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=29] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.162 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.162 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=18 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.166 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=25] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.166 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=25 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.167 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=26] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.167 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=26 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.167 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=129)
+2026-12-24 15:50:48.174 Df App[6400:5662] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _beginSessionWithID:forServices:force:]  Begin text input session. sessionID = 907EC0CA-F7C2-4B48-8C10-8AD4A4C22E3A, options = <RTISessionOptions: 0x600000293340; shouldResign = NO; animated = YES; offscreenDirection = 0; enhancedWindowingModeEnabled = NO
+2026-12-24 15:50:48.177 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::freezeLayerTree: Adding a reason to freeze layer tree (reason=128, new=129, old=1)
+2026-12-24 15:50:48.178 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=27] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.178 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=27 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.178 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=129)
+2026-12-24 15:50:48.191 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=28] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.191 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=28 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.191 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=29] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.191 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=29 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.363 E  App[6400:5697] [com.apple.TextInputUI:CandidateGeneration] Result accumulator timeout: 0.250000, exceeded.
+2026-12-24 15:50:48.363 Df App[6400:5697] [com.apple.TextInputUI:CandidateGeneration] Assigning candidates of source type kbd to `containerToPush, for autocorrection flow only` - FC4431D4
+2026-12-24 15:50:48.363 Df App[6400:5697] [com.apple.TextInputUI:CandidateGeneration] Preparing to push <_TUIKeyboardCandidateContainer: 0x6000002913c0> to candidate receiver, for request token: FC4431D4
+2026-12-24 15:50:48.364 Df App[6400:5697] [com.apple.TextInputUI:CandidateGeneration] Performing delayed generation for token=FC4431D4
+2026-12-24 15:50:48.364 Df App[6400:5699] [com.apple.TextInputUI:CandidateGeneration] containerToPush has an autocorrection list.  pushing to candidate receiver with request token. FC4431D4.
+2026-12-24 15:50:48.385 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=35] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.385 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=35 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.385 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::scheduleLoad: URL will be scheduled with the NetworkProcess
+2026-12-24 15:50:48.385 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::scheduleLoad: Resource is being scheduled with the NetworkProcess (priority=2, existingNetworkResourceLoadIdentifierToResume=0)
+2026-12-24 15:50:48.386 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=35] WebResourceLoader::WebResourceLoader
+2026-12-24 15:50:48.423 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=44] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.423 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=44 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.423 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x11016e800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.423 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=44] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=45] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=45 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110170000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=45] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=46] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=46 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110170800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.425 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=46] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=47] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=47 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110171800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=47] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=48] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=48 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110172000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=48] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=49] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=49 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110173000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=49] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=50] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=50 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110173800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.426 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=50] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.432 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=44] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.432 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=44 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.432 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=45] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.432 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=45 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.435 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=46] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.435 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=46 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.435 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::didFinishDocumentLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=47] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=47 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=48] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=48 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=49] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=49 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=50] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.437 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=50 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.471 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=57] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.471 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=57 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.471 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110169000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.471 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=57] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.521 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=57] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:48.521 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=57 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:48.546 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=59] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:48.546 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=59 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:48.546 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x11017d000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:48.546 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=59] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:48.864 Df App[6400:56d4] [com.apple.WebKit:ProcessSuspension] WebContent[6423]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=1, new=0, old=1)
+2026-12-24 15:50:48.865 Df App[6400:56d4] [com.apple.WebKit:Layout] WebContent[6423]: [pageID=8, frameID=8589934593, isMainFrame=1] LocalFrameView::fireLayoutRelatedMilestonesIfNeeded: Firing first visually non-empty layout milestone on the main frame
+2026-12-24 15:50:48.865 Df App[6400:56d4] [com.apple.WebKit:Layout] WebContent[6423]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidFirstLayoutForFrame
+2026-12-24 15:50:48.865 Df App[6400:56d4] [com.apple.WebKit:Layout] WebContent[6423]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidReachLayoutMilestone (milestones=DidFirstLayout, DidFirstVisuallyNonEmptyLayout)
+2026-12-24 15:50:48.865 Df App[6400:56d4] [com.apple.WebKit:Layout] WebContent[6423]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidFirstVisuallyNonEmptyLayoutForFrame
+2026-12-24 15:50:48.865 Df App[6400:56d4] [com.apple.WebKit:Layout] WebContent[6423]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::completePageTransitionIfNeeded: dispatching didCompletePageTransition
+2026-12-24 15:50:48.991 Df App[6400:56d4] [com.apple.WebKit:Layout] WebContent[6423]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidReachLayoutMilestone (milestones=DidFirstMeaningfulPaint)
+2026-12-24 15:50:49.002 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=59] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:49.002 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=59 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setState: main frame load completed
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]: Memory usage info dump at MainFrameLoadCompleted:
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   page_count: 1
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   backforward_cache_page_count: 0
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   document_count: 1
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   javascript_gc_heap_capacity_mb: 10
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   javascript_gc_heap_extra_memory_size_mb: 3
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   internal_mb: 50
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   compressed_mb: 1
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   phys_footprint_mb: 54
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   resident_size_mb: 230
+2026-12-24 15:50:49.003 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]:   virtual_size_mb: 419559
+2026-12-24 15:50:49.003 Df App[6400:5662] [com.apple.WebKit:Loading] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::didFinishLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-24 15:50:49.003 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x11312c100 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: ProgressTracker::progressCompleted: frameID 8589934593, value 0.667511, tracked frames 1, originating frameID 8589934593, isMainLoad 1
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: ProgressTracker::finalProgressComplete: value 0.667511, tracked frames 0, originating frameID 8589934593, isMainLoad 1, isMainLoadProgressing 0
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::checkLoadCompleteForThisFrame: Finished frame load
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=35] WebResourceLoader::didReceiveResponse: (httpStatusCode=200)
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=35] WebResourceLoader::didReceiveData: Started receiving data
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=35] WebResourceLoader::didFinishResourceLoad: (length=193072)
+2026-12-24 15:50:49.004 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=35 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:49.005 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=250] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:49.005 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=250 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:49.005 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x110173000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:49.005 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=250] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:49.023 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c02d0 - [PID=6423, throttler=0x1130e4150] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Client navigation'
+2026-12-24 15:50:49.023 E  App[6400:5662] [com.apple.WebKit:ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy
+2026-12-24 15:50:49.031 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=250] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:49.031 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=250 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:49.035 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=253] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:49.035 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=253 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:49.035 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f00a000, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:49.035 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=253] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:49.046 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=254] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:49.046 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=254 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:49.046 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x11016e800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:49.046 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=254] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:49.048 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=253] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:49.048 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=253 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:49.049 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=254] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:49.049 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=254 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:49.952 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=258] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:49.952 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=258 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:49.952 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] 0x10e0680e0 - [resourceLoader=0x10f00f800, frameLoader=0x10e1d0100, frame=0x10e029ba0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-24 15:50:49.952 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=258] WebURLSchemeTaskProxy::startLoading
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=258] WebURLSchemeTaskProxy::didComplete
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=258 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=259] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=259 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::scheduleLoad: URL will be scheduled with the NetworkProcess
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::scheduleLoad: Resource is being scheduled with the NetworkProcess (priority=2, existingNetworkResourceLoadIdentifierToResume=0)
+2026-12-24 15:50:49.953 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=259] WebResourceLoader::WebResourceLoader
+2026-12-24 15:50:50.084 Df App[6400:5662] [com.apple.WebKit:Process] 0x105837a18 - [pageProxyID=7, webPageID=8, PID=6423] WebPageProxy::stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary:
+2026-12-24 15:50:50.258 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=259] WebResourceLoader::didReceiveResponse: (httpStatusCode=200)
+2026-12-24 15:50:50.259 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=259] WebResourceLoader::didReceiveData: Started receiving data
+2026-12-24 15:50:50.259 Df App[6400:56d4] [com.apple.WebKit:Network] WebContent[6423]: [webPageID=8, frameID=8589934593, resourceID=259] WebResourceLoader::didFinishResourceLoad: (length=1684)
+2026-12-24 15:50:50.259 Df App[6400:56d4] [com.apple.WebKit:ResourceLoading] WebContent[6423]: [pageID=8, frameID=8589934593, resourceID=259 SubResourceLoader::didFinishLoading
+2026-12-24 15:50:51.131 Df App[6400:56b5] [com.apple.FrontBoard:Common] [FBSSystemService][0x2651] Sending request to open "com.apple.iMessageAppsViewService"
+2026-12-24 15:50:51.275 Df App[6400:569d] [com.apple.FrontBoard:Common] [FBSSystemService][0x2651] Request successful: <BSProcessHandle: 0x600000c70360; iMessageAppsVie:6587; valid: YES>
+2026-12-24 15:50:52.005 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x11312c100 NavigationState is releasing background process assertion because a page load completed
+2026-12-24 15:50:52.005 Df App[6400:5662] [com.apple.WebKit:ProcessSuspension] 0x1130c0300 - [PID=6423, throttler=0x1130e4150] ProcessThrottler::Activity::invalidate: Ending background activity / 'Page Load'
+2026-12-24 15:50:52.896 Df App[6400:56b5] [com.apple.FrontBoard:Common] [FBSSystemService][0x15f3] Sending request to open "com.apple.iMessageAppsViewService"
+2026-12-24 15:50:52.902 Df App[6400:569d] [com.apple.FrontBoard:Common] [FBSSystemService][0x15f3] Request successful: <BSProcessHandle: 0x600000c74e10; iMessageAppsVie:6587; valid: YES>
+2026-12-24 15:50:53.100 Df App[6400:56b5] [com.apple.FrontBoard:Common] [FBSSystemService][0xbea7] Sending request to open "com.apple.iMessageAppsViewService"
+2026-12-24 15:50:53.102 Df App[6400:569d] [com.apple.FrontBoard:Common] [FBSSystemService][0xbea7] Request successful: <BSProcessHandle: 0x600000c6e610; iMessageAppsVie:6587; valid: YES>
+2026-12-24 15:50:53.220 Df App[6400:56b5] [com.apple.FrontBoard:Common] [FBSSystemService][0x2b68] Sending request to open "com.apple.iMessageAppsViewService"
+2026-12-24 15:50:53.401 Df App[6400:5697] [com.apple.FrontBoard:Common] [FBSSystemService][0x2b68] Request successful: <BSProcessHandle: 0x600000c6e670; iMessageAppsVie:6587; valid: YES>
+2026-12-24 15:50:53.401 Df App[6400:56b5] [com.apple.xpc:connection] [0x10702afb0] activating connection: mach=true listener=false peer=false name=com.apple.iMessageAppsViewService.warmup-connection
+2026-12-24 15:50:53.420 E  App[6400:569d] [com.apple.TextInputUI:CandidateGeneration] Attempted to update accumulator from source type: 0, after completion has already been called for token:[FC4431D4]. This is an error and will be ignored.
+2026-12-24 15:50:53.481 Df App[6400:56b5] [com.apple.xpc:connection] [0x105138700] activating connection: mach=true listener=false peer=false name=com.apple.iMessageAppsViewService.warmup-connection
+2026-12-24 15:50:53.501 Df App[6400:56b5] [com.apple.xpc:connection] [0x1070137f0] activating connection: mach=true listener=false peer=false name=com.apple.iMessageAppsViewService.warmup-connection
+2026-12-24 15:50:53.669 Df App[6400:56b5] [com.apple.xpc:connection] [0x105627bf0] activating connection: mach=true listener=false peer=false name=com.apple.iMessageAppsViewService.warmup-connection
+2026-12-24 15:50:59.005 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]: PerformanceMonitor::measurePostLoadMemoryUsage: Process was using 60203392 bytes of memory after the page load.
+2026-12-24 15:51:04.004 Df App[6400:56d4] [com.apple.WebKit:PerformanceLogging] WebContent[6423]: PerformanceMonitor::measurePostLoadCPUUsage: Process was using 7.5% CPU after the page load.
