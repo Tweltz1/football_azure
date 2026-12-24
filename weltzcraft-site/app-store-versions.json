@@ -2,9 +2,9 @@
   "about": "Written by .github/workflows/app-store-versions.yml; do not edit by hand.",
   "apps": {
     "curbsy": {
-      "store": "1.0.5",
+      "store": "1.0.6",
       "storeMinOs": "15.0",
-      "released": "2026-12-23T17:08:03Z"
+      "released": "2026-12-24T11:20:22Z"
     },
     "totetrack": {
       "store": "1.0.3",
