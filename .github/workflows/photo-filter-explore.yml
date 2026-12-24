@@ -1,0 +1,23 @@
+name: Photo filter explore (temporary)
+on:
+  push:
+    paths: ["scripts/photo-filter-explore*", ".github/workflows/photo-filter-explore.yml"]
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: |
+          (mkdir -p /tmp/pcm && cd /tmp/pcm && pip download -q --no-deps nudenet==3.4.2 -d . && unzip -q -j -o nudenet-3.4.2-py3-none-any.whl nudenet/320n.onnx && npm pack -s onnxruntime-web@1.18.0 > /dev/null && tar xzf onnxruntime-web-1.18.0.tgz package/dist/ort-wasm-simd.wasm && cp package/dist/ort-wasm-simd.wasm .) &
+          (cd supabase/functions/photo-check/vendor && npm ci --no-audit --no-fund > /dev/null && node build.mjs) &
+          time deno run -A --no-check scripts/photo-filter-explore.mjs
+          wait
+          time (for s in 0 1 2 3; do deno run -A --no-check scripts/photo-filter-explore-score.mjs $s 4 & done; wait)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: scores, path: out/, retention-days: 1 }
