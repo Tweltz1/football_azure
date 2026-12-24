@@ -1,8 +1,8 @@
 {
-  "_about": "Showdown champion gear (weltzcraft.com/showdown/gear). Printful blanks, sizes and prices; the print itself is drawn by gear-art.mjs for each order. 2XL adds $2, 3XL adds $3 like the rest of the shop.",
+  "_about": "Showdown champion gear (weltzcraft.com/showdown/gear). Printful blanks, sizes and prices; 'spot' is where the print area sits in our photos (percent); the print itself is drawn by gear-art.mjs for each order. 2XL adds $2, 3XL adds $3 like the rest of the shop.",
   "goods": {
     "tee": {
-      "name": "Tee", "price": 28, "product": 71, "area": { "w": 1800, "h": 2400, "top": 40, "wide": 1650 }, "spot": { "x": 32, "y": 22, "w": 36 },
+      "name": "Tee", "price": 28, "product": 71, "area": { "w": 1800, "h": 2400, "top": 40, "wide": 1650 }, "spot": { "x": 33.8, "y": 17, "w": 33.6 },
       "colors": [
         { "key": "black", "name": "Black", "printful": "Black", "ink": "light", "variants": { "S": 4016, "M": 4017, "L": 4018, "XL": 4019, "2XL": 4020, "3XL": 5295 } },
         { "key": "navy", "name": "Navy", "printful": "Navy", "ink": "light", "variants": { "S": 4111, "M": 4112, "L": 4113, "XL": 4114, "2XL": 4115, "3XL": 12874 } },
@@ -10,7 +10,7 @@
       ]
     },
     "hoodie": {
-      "name": "Hoodie", "price": 50, "product": 146, "area": { "w": 2100, "h": 2100, "top": 40, "wide": 1750 }, "spot": { "x": 31, "y": 26, "w": 38 },
+      "name": "Hoodie", "price": 50, "product": 146, "area": { "w": 2100, "h": 2100, "top": 40, "wide": 1750 }, "spot": { "x": 30.9, "y": 21.8, "w": 37.8 },
       "colors": [
         { "key": "black", "name": "Black", "printful": "Black", "ink": "light", "variants": { "S": 5530, "M": 5531, "L": 5532, "XL": 5533, "2XL": 5534, "3XL": 5535 } },
         { "key": "navy", "name": "Navy", "printful": "Navy", "ink": "light", "variants": { "S": 5594, "M": 5595, "L": 5596, "XL": 5597, "2XL": 5598, "3XL": 5599 } },

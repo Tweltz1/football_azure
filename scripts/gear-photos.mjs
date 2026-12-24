@@ -1,12 +1,14 @@
 // Real Printful photos for the Showdown champion gear page, plus a check that Printful prints our outline (PDF) files.
-//   node scripts/gear-photos.mjs art     -> merch/gear/art/*.pdf|png (sample prints + a corner-marks file); commit these first
-//   node scripts/gear-photos.mjs photos  -> weltzcraft-site/img/gear/*.jpg: each blank (nothing printed), its corner
-//                                           marks (to find the print area in the photo) and two finished samples
+//   node scripts/gear-photos.mjs art     -> merch/gear/art/*.png (sample prints + a corner-marks file); commit these first
+//   node scripts/gear-photos.mjs photos  -> weltzcraft-site/img/gear/*-blank.jpg (nothing printed), and in merch/gear/check/
+//                                           corner marks (to find the print area in the photo) and finished samples to compare
+//   node scripts/gear-photos.mjs samples -> <good>-<color>-<design>.jpg for every color: our art laid on the blank photo at
+//                                           gear.json's 'spot' (shown at checkout; same picture the shop page shows; run locally)
 //   node scripts/gear-photos.mjs probe   -> costs + one DRAFT order that is read back and deleted (nothing is printed or charged)
 // Env: PRINTFUL_API_TOKEN, optional PRINTFUL_STORE_ID, ASSET_BASE (address of merch/gear/art at a pushed commit).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { gearPdf, gearSvg } from '../weltzcraft-site/gear-art.mjs';
+import { gearSvg } from '../weltzcraft-site/gear-art.mjs';
 
 const GOODS = JSON.parse(fs.readFileSync('weltzcraft-site/gear.json', 'utf8')).goods;
 const DIR = 'merch/gear/art', OUT = 'weltzcraft-site/img/gear', MODE = process.argv[2], BASE = process.env.ASSET_BASE;
@@ -41,7 +43,6 @@ if (MODE === 'art') {
     }
   }
   await browser.close();
-  fs.writeFileSync(`${DIR}/order-test.pdf`, gearPdf({ design: 'champ', name: 'The Waiver Wizards', league: 'Sunday Night League', year: '2027', ink: 'light' }, GOODS.tee.area));
 }
 
 const pf = async (p, opts = {}) => {
@@ -56,15 +57,15 @@ const pf = async (p, opts = {}) => {
 };
 
 if (MODE === 'photos') {
-  fs.mkdirSync(OUT, { recursive: true });
+  fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync('merch/gear/check', { recursive: true });
   let failed = 0;
   // One request can photograph several colors, and Printful only allows a few requests a minute.
   for (const [g, d] of Object.entries(GOODS)) {
     const by = (f) => d.colors.filter(f);
     const shots = [['blank', `${g}-blank.png`, d.colors], ['marks', `${g}-marks.png`, d.colors.slice(0, 1)],
-      ['champ', `${g}-champ-light.png`, by((c) => c.ink === 'light')], ['last', `${g}-last-dark.png`, by((c) => c.ink === 'dark')]];
+      ['realchamp', `${g}-champ-light.png`, by((c) => c.ink === 'light')], ['reallast', `${g}-last-dark.png`, by((c) => c.ink === 'dark')]];
     for (const [kind, file, colors] of shots) {
-      const to = (c) => `${OUT}/${g}-${c.key}-${kind}.jpg`;
+      const to = (c) => (kind === 'blank' ? `${OUT}/${g}-${c.key}-blank.jpg` : `merch/gear/check/${g}-${c.key}-${kind}.jpg`);
       if (colors.every((c) => fs.existsSync(to(c)))) continue;
       try {
         const t = await pf(`/mockup-generator/create-task/${d.product}`, { method: 'POST', body: JSON.stringify({ variant_ids: colors.map((c) => c.variants.M), format: 'jpg',
@@ -93,10 +94,12 @@ if (MODE === 'probe') {
     }
     for (const c of d.colors) console.log(`WANT ${g} ${c.key}: ` + JSON.stringify(Object.fromEntries(all.filter((v) => v.color === c.printful && ['S', 'M', 'L', 'XL', '2XL', '3XL'].includes(v.size)).map((v) => [v.size, v.id]))));
   }
+  // The same address a paid order sends to Printful, on the live site.
+  const live = 'https://weltzcraft.com/api/gear/art/' + Buffer.from(JSON.stringify(['champ', 'tee', 'black', '2027', 'The Waiver Wizards', 'Sunday Night League'])).toString('base64url') + '.pdf';
   const external_id = 'geartest' + Date.now();
   const o = await pf('/orders', { method: 'POST', body: JSON.stringify({ external_id, shipping: 'STANDARD',
     recipient: { name: 'Test Draft', address1: '1 Main St', city: 'Eau Claire', state_code: 'WI', country_code: 'US', zip: '54701' },
-    items: [{ variant_id: GOODS.tee.colors[0].variants.M, quantity: 1, name: 'Gear test', retail_price: '28.00', files: [{ type: 'default', url: `${BASE}/order-test.pdf` }] }] }) });
+    items: [{ variant_id: GOODS.tee.colors[0].variants.M, quantity: 1, name: 'Gear test', retail_price: '28.00', files: [{ type: 'default', url: live }] }] }) });
   console.log('draft', o.status, JSON.stringify(o.costs));
   for (let i = 0; i < 12; i++) {
     await sleep(10000);
@@ -108,4 +111,17 @@ if (MODE === 'probe') {
   if (seen) fs.writeFileSync('/tmp/preview.png', Buffer.from(await (await fetch(seen.preview_url)).arrayBuffer()));
   await pf(`/orders/${o.id}`, { method: 'DELETE' });
   console.log('draft deleted');
+}
+
+if (MODE === 'samples') {
+  const { createRequire } = await import('node:module');
+  const browser = await createRequire('/')('playwright').chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 1000 } });
+  for (const [g, d] of Object.entries(GOODS)) for (const c of d.colors) for (const [design, name] of [['champ', 'The Waiver Wizards'], ['last', 'Fumble Bees']]) {
+    const blank = fs.readFileSync(`${OUT}/${g}-${c.key}-blank.jpg`).toString('base64');
+    const svg = Buffer.from(gearSvg({ design, name, league: 'Sunday Night League', year: '2027', ink: c.ink }, d.area)).toString('base64');
+    await page.setContent(`<style>body{margin:0}img{position:absolute}</style><img width="1000" height="1000" src="data:image/jpeg;base64,${blank}"><img src="data:image/svg+xml;base64,${svg}" style="left:${d.spot.x}%;top:${d.spot.y}%;width:${d.spot.w}%">`);
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+    await page.screenshot({ path: `${OUT}/${g}-${c.key}-${design}.jpg`, type: 'jpeg', quality: 86 });
+  }
+  await browser.close();
 }
