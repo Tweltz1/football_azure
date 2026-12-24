@@ -37,6 +37,7 @@ import TeamPacks from './extras/TeamPacks';
 import TrophyCase from './extras/TrophyCase';
 import WalkupEffect from './extras/WalkupEffect';
 import TeamDrawPad from './TeamDrawPad';
+import ChampionGear from './ChampionGear';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
@@ -815,6 +816,7 @@ function Overview({ league, act, teamName, go }) {
       {status === 'done' && <SeasonRecap league={league} />}
       {status === 'done' && league.seasonOver && league.isCommissioner && <NextSeason league={league} act={act} />}
       {status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} mineOnly />}
+      {status === 'done' && <ChampionGear league={league} />}
       {status === 'setup' && <DraftClock league={league} go={go} />}
       {status === 'setup' && <BowlDay league={league} />}
       {status === 'setup' && <BowlSwapCard league={league} go={go} />}
