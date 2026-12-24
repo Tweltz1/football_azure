@@ -16,6 +16,7 @@
     var h = el.getAttribute('href') || '';
     if (/#contact$/.test(h)) return 'start';
     if (/^\/build\b/.test(h)) return 'build_open';
+    if (/^\/showdown\/gear\b/.test(h)) return 'gear_open';
     if (/^\/merch\b/.test(h) && location.pathname.indexOf('/merch') !== 0) return 'merch_open';
     if (/apps\.apple\.com/.test(h)) return 'appstore';
     if (/^\/apps\/[a-z-]+$/.test(h)) return 'app_page';

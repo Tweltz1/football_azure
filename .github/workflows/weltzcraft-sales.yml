@@ -56,6 +56,9 @@ jobs:
                 const items = {}, logos = {};
                 let pieces = 0;
                 for (const s of rows) {
+                  // Showdown champion gear carries its own quantity (its label holds a team name, which stays out of these logs).
+                  const gear = Number((s.metadata || {}).gear_qty);
+                  if (gear) { items.showdown_gear = (items.showdown_gear || 0) + gear; pieces += gear; continue; }
                   // metadata.slug is "tee-black-58 2XL x1, mug-black-55 x2": product-color-logo, size, quantity.
                   for (const label of String(s.metadata.slug || '').split(', ').filter(Boolean)) {
                     const m = label.match(/^(\S+)(?: \S+)? x(\d+)$/);

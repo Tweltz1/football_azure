@@ -1,0 +1,78 @@
+// Runs the champion gear shop with Stripe and Printful faked: npx esbuild bundles the site worker the way the deploy does.
+//   node scripts/gear-test.mjs
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gear-')), 'worker.mjs');
+execFileSync('npx', ['--yes', 'esbuild@0.24.0', 'weltzcraft-site/_worker.js', '--bundle', '--format=esm', '--outfile=' + out, '--log-level=warning'], { stdio: 'inherit' });
+const worker = (await import(out)).default;
+
+const calls = [];
+let risk = 'normal', orderExists = false;
+globalThis.fetch = async (u, o = {}) => {
+  const url = String(u.url || u); calls.push({ url, method: o.method || 'GET', body: o.body });
+  const ok = (b, status = 200) => new Response(JSON.stringify(b), { status });
+  if (url.endsWith('/checkout/sessions')) return ok({ url: 'https://checkout.stripe.com/x' });
+  if (url.includes('/payment_intents/')) return ok({ latest_charge: { outcome: { risk_level: risk } } });
+  if (url.includes('api.printful.com/orders/@')) return orderExists ? ok({ result: {} }) : ok({}, 404);
+  return ok({ result: {} });
+};
+const env = { STRIPE_SECRET_KEY: 'x', STRIPE_MERCH_WEBHOOK_SECRET: 'sec', PRINTFUL_API_TOKEN: 'p', RESEND_API_KEY: 'r', ASSETS: { fetch: async (r) => { const f = 'weltzcraft-site' + new URL(r.url).pathname; return fs.existsSync(f) ? new Response(fs.readFileSync(f)) : new Response('', { status: 404 }); } } };
+let ip = 0;
+const req = (p, o = {}) => worker.fetch(new Request('https://weltzcraft.com' + p, { ...o, headers: { 'CF-Connecting-IP': '10.0.0.' + ip++, ...o.headers } }), env, { waitUntil() {} });
+const post = (p, body) => req(p, { method: 'POST', body: JSON.stringify(body) });
+const base = { design: 'champ', good: 'tee', color: 'black', size: '2XL', qty: 2, year: String(new Date().getUTCFullYear()), name: "Ávila's Army, #1", league: 'Dads & Sons' };
+
+// Refused before anything reaches Stripe
+for (const bad of [{ name: '' }, { name: 'Da Bears' }, { name: 'Patrick Mahomes' }, { name: 'fuuuck' }, { league: 'NFL' }, { name: 'x'.repeat(29) }, { size: '9XL' }, { size: 'constructor' }, { color: 'pink' }, { good: '__proto__' }, { design: 'toString' }, { year: '1999' }, { name: '🏆🏆' }]) {
+  const r = await post('/api/gear/checkout', { ...base, ...bad });
+  assert.equal(r.status, 400, JSON.stringify(bad)); assert.ok((await r.json()).error);
+}
+assert.equal(calls.length, 0);
+assert.equal((await req('/api/gear/art/zzz.svg')).status, 400);
+assert.equal((await req('/api/gear/checkout', { method: 'POST', body: JSON.stringify(base), headers: { Origin: 'https://evil.example' } })).status, 403);
+
+// A good order: price from our file, not the browser
+let r = await post('/api/gear/checkout', { ...base, price: 1 });
+assert.equal(r.status, 200);
+const form = Object.fromEntries(new URLSearchParams(calls[0].body));
+assert.equal(form['line_items[0][price_data][unit_amount]'], '3000');
+assert.equal(form['line_items[0][quantity]'], '2');
+assert.equal(form['shipping_options[0][shipping_rate_data][fixed_amount][amount]'], '749');
+const meta = Object.fromEntries(Object.entries(form).filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v]));
+assert.ok(Object.values(meta).every((v) => v.length <= 500));
+assert.ok(!meta.slug.includes(','));
+
+// Stripe says it's paid
+const paid = async (m, id = 'cs_1') => {
+  const raw = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id, mode: 'payment', payment_status: 'paid', payment_intent: 'pi_1', metadata: m, amount_total: 6749, customer_details: { email: 'a@b.co', name: 'Pat Doe' }, shipping_details: { name: 'Pat Doe', address: { line1: '1 Main', city: 'Eau Claire', state: 'WI', postal_code: '54701', country: 'US' } } } } });
+  const t = Math.floor(Date.now() / 1000), v1 = crypto.createHmac('sha256', 'sec').update(t + '.' + raw).digest('hex');
+  calls.length = 0;
+  return req('/api/merch/stripe-webhook', { method: 'POST', body: raw, headers: { 'Stripe-Signature': `t=${t},v1=${v1}` } });
+};
+const orders = () => calls.filter((c) => c.method === 'POST' && c.url.startsWith('https://api.printful.com/orders'));
+assert.equal((await paid(meta)).status, 200);
+assert.equal(orders().length, 1); assert.ok(orders()[0].url.endsWith('confirm=true'));
+const item = JSON.parse(orders()[0].body).items[0];
+assert.equal(item.variant_id, 4020); assert.equal(item.quantity, 2); assert.equal(item.retail_price, '30.00');
+const art = await req(new URL(item.files[0].url).pathname);
+assert.equal(art.status, 200); assert.equal(art.headers.get('Content-Type'), 'image/svg+xml');
+const svg = await art.text(); assert.match(svg, /^<svg .*width="1800" height="2400"/); assert.ok(!/NaN|undefined|<text/.test(svg));
+const mails = calls.filter((c) => c.url.includes('resend')).map((c) => JSON.parse(c.body));
+assert.equal(mails.length, 2); console.log(mails.map((m) => m.subject + '\n' + m.text).join('\n-----\n'));
+// Stripe retries never order twice; a risky card is only a draft
+orderExists = true; await paid(meta); assert.equal(orders().length, 0); orderExists = false;
+risk = 'highest'; await paid(meta, 'cs_2'); assert.equal(orders().length, 1); assert.ok(!orders()[0].url.includes('confirm')); risk = 'normal';
+// A damaged code never reaches Printful, and sales@ hears about it
+await paid({ ...meta, gear: 'broken' }, 'cs_3'); assert.equal(orders().length, 0); assert.match(calls.find((c) => c.url.includes('resend')).body, /needs a hand/);
+
+// The ordinary merch shop still works the same
+const cat = JSON.parse(fs.readFileSync('weltzcraft-site/merch-catalog.json')); const slug = Object.keys(cat.items).find((k) => k.startsWith('mug'));
+calls.length = 0; r = await post('/api/merch/checkout', { items: [{ slug, qty: 1 }] }); assert.equal(r.status, 200);
+const mf = Object.fromEntries(new URLSearchParams(calls[0].body)); assert.equal(mf['metadata[slug]'], slug + ' x1'); assert.equal(mf['metadata[shop]'], 'weltzcraft-merch'); assert.match(mf['metadata[items]'], /^\d+x1$/);
+await paid({ shop: 'weltzcraft-merch', slug: slug + ' x1', items: mf['metadata[items]'] }, 'cs_4'); assert.ok(JSON.parse(orders()[0].body).items[0].sync_variant_id > 0);
+console.log('\nall good');
