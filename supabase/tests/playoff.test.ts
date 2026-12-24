@@ -564,6 +564,13 @@ test('custom scoring saved by the organizer and used on refresh', async () => {
   // rec 1 is the PPR default, so only the TD change is kept.
   assert.deepEqual(l.settings.scoringCustom, { pass_td: 6 });
   assert.equal(l.scoringTable.flatMap((g) => g.rules).find((x) => x.key === 'pass_td')!.value, 6);
+  // A custom catch value belongs to the preset it was typed over: another preset sets its own. Other values stay.
+  await w.call('boss', 'POST', 'playoff/league123/settings', { scoring: 'half', scoringCustom: { pass_td: 6, rec: 0.75 } });
+  let q = (await w.call('boss', 'POST', 'playoff/league123/settings', { scoring: 'half', name: 'Same preset' }))!.body as any;
+  assert.deepEqual(q.settings.scoringCustom, { pass_td: 6, rec: 0.75 });
+  q = (await w.call('boss', 'POST', 'playoff/league123/settings', { scoring: 'ppr' }))!.body as any;
+  assert.deepEqual(q.settings.scoringCustom, { pass_td: 6 });
+  assert.equal(q.scoringTable.flatMap((g: any) => g.rules).find((x: any) => x.key === 'rec').value, 1);
   assert.equal((await w.call('pat', 'POST', 'playoff/league123/settings', { scoringCustom: {} }))!.status, 403);
 });
 

@@ -17,6 +17,23 @@ export function Cup({ size = 54 }) {
 
 const seasonName = (y) => `${y}-${String(y + 1).slice(2)}`;
 
+/** The cups themselves. extra: anything to add under one, such as a Remove button. */
+export function TrophyShelf({ trophies, extra }) {
+  return (
+    <ul>
+      {trophies.map((t) => (
+        <li key={t.season}>
+          <Cup />
+          <strong>{t.team}</strong>
+          <span>{seasonName(t.season)}{t.points ? `, ${t.points} points` : ''}</span>
+          {t.last && <span>Last place: {t.last}</span>}
+          {extra?.(t)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function TrophyCase({ league, act, edit = false }) {
   const trophies = league.trophies || [];
   const [adding, setAdding] = useState(false);
@@ -31,18 +48,8 @@ export default function TrophyCase({ league, act, edit = false }) {
     <section className="playoff-card sdx-trophies">
       <h2>Trophy case</h2>
       {trophies.length > 0 ? (
-        <ul>
-          {trophies.map((t) => (
-            <li key={t.season}>
-              <Cup />
-              <strong>{t.team}</strong>
-              <span>{seasonName(t.season)}{t.points ? `, ${t.points} points` : ''}</span>
-              {t.last && <span>Last place: {t.last}</span>}
-              {/* This season's champion comes from the standings, so there is nothing to take out. */}
-              {edit && !(league.seasonOver && t.season === league.season) && <button type="button" className="playoff-link" onClick={() => remove(t)}>Remove</button>}
-            </li>
-          ))}
-        </ul>
+        // This season's champion comes from the standings, so there is nothing to take out.
+        <TrophyShelf trophies={trophies} extra={(t) => edit && !(league.seasonOver && t.season === league.season) && <button type="button" className="playoff-link" onClick={() => remove(t)}>Remove</button>} />
       ) : <p className="playoff-muted">This season's champion goes here after the Super Bowl. Add past champions now if your league goes back further.</p>}
       {edit && (adding ? (
         <form className="sdx-trophy-form" onSubmit={save}>

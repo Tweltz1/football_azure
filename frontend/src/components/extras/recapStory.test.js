@@ -1,4 +1,6 @@
 import { playerTotal, recapScenes, sceneSeconds } from './recapStory';
+import { DRAFT_LOOKS } from './draftThemes';
+import { SAMPLE_ROASTS, sampleRecap } from './PassExamples';
 import { PACKS, PACK_PICS } from './packPics';
 
 const pick = (n, teamId, name, position = 'RB') => ({ n, teamId, player: { id: `p${n}`, name, position } });
@@ -42,4 +44,17 @@ test('packs: the pictures match the ones the server accepts', () => {
   const server = fs.readFileSync(path.join(__dirname, '../../../../supabase/functions/_shared/playoffExtras.ts'), 'utf8');
   Object.keys(PACK_PICS).forEach((k) => expect(server).toContain(`'${k}'`));
   PACKS.forEach((p) => expect(p.pics).toHaveLength(4));
+});
+
+test('League Pass page: the sample roasts are lines the app really writes', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, '../../../../supabase/functions/_shared/playoffGrades.ts'), 'utf8');
+  const cut = src.indexOf('const SAVAGE:');
+  SAMPLE_ROASTS.forEach((r) => {
+    expect(src.slice(0, cut)).toContain(`'${r.regular}'`);
+    expect(src.slice(cut)).toContain(`'${r.savage}'`);
+  });
+  expect(sampleRecap(2026).map((s) => s.kind)).toEqual(['title', 'grades', 'table', 'last', 'champ']);
+  DRAFT_LOOKS.forEach((l) => expect(fs.existsSync(path.join(__dirname, `../../../public/pass/${l.id}.webp`))).toBe(true));
 });

@@ -25,7 +25,7 @@ const loadImage = (src, cors) => new Promise((ok) => {
 const svgUrl = (inner, box) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}" width="240" height="240">${inner}</svg>`)}`;
 
 /** Each team's color and picture, ready to draw. A picture that can't be used in a video falls back to initials. */
-async function loadLooks(teams) {
+export async function loadLooks(teams) {
   const out = {};
   await Promise.all(teams.map(async (t) => {
     const look = { color: teamColor(t.id, t), name: t.name, scale: 0.8 };

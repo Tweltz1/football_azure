@@ -128,9 +128,12 @@ button {
   transition: background-color 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease), color 160ms var(--ease), opacity 160ms var(--ease), transform 160ms var(--ease);
 }
 
-button:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: rgba(255, 255, 255, 0.2);
+/* Only with a real pointer: a phone keeps :hover on the last thing tapped, which left a gray box behind it. */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
 }
 
 button:active:not(:disabled) {

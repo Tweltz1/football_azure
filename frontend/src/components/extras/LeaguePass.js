@@ -1,4 +1,4 @@
-// The League Pass page (More > League Pass, organizer only): what it adds, buying it in the iPhone app, and once the
+// The League Pass page (More > League Pass, organizer only): a real example of each extra, buying it in the iPhone app, and once the
 // league has it, the draft room look, the roast setting, the trophy case and the season recap.
 import React, { useState } from 'react';
 import { useAuth } from '../../AuthContext';
@@ -6,6 +6,7 @@ import { haptic } from '../../playoffapp/native';
 import { PLAYOFF_APP_URL } from '../GetPlayoffApp';
 import { PASS_PRODUCT, buy, canBuy, useOwned, useSparePass as addSparePass } from './store';
 import { DRAFT_LOOKS } from './draftThemes';
+import PassExamples from './PassExamples';
 import TrophyCase from './TrophyCase';
 import SeasonRecap from './SeasonRecap';
 import './extras.css';
@@ -23,13 +24,6 @@ export function LookSwatch({ look }) {
     </svg>
   );
 }
-
-const WHAT = [
-  ['Draft room looks', 'Five of them, from a snow game to a chalkboard. Everyone in the league sees the one you pick.'],
-  ['Savage roasts', 'Draft grades with the gloves off.'],
-  ['Season recap video', 'Picks, steals and the final standings in one clip to send the group chat.'],
-  ['Trophy case', 'Every champion on the shelf, and it carries over each year.'],
-];
 
 export default function LeaguePass({ league, act, reload }) {
   const { user } = useAuth() || {};
@@ -53,23 +47,25 @@ export default function LeaguePass({ league, act, reload }) {
   });
 
   if (!league.pass) {
+    const get = mine.unusedPasses > 0 ? (
+      <button type="button" className="playoff-primary" disabled={busy} onClick={() => run(async () => { await addSparePass(league.id); haptic('success'); return ''; })}>{busy ? 'Adding' : 'Use the League Pass you have'}</button>
+    ) : canBuy() ? (
+      <button type="button" className="playoff-primary" disabled={busy} onClick={purchase}>{busy ? 'One moment' : `Get League Pass for ${mine.price(PASS_PRODUCT)}`}</button>
+    ) : (
+      <p>League Pass is sold in the <a href={PLAYOFF_APP_URL}>iPhone app</a>. Once you have it, it works here too.</p>
+    );
+    const status = note && <p role="status">{note}</p>;
     return (
       <>
         <header className="pa-largetitle"><h1>League Pass</h1></header>
         <section className="playoff-card sdx-pass">
-          <div className="sdx-pass-looks">{DRAFT_LOOKS.map((l) => <LookSwatch key={l.id} look={l} />)}</div>
-          <p className="sdx-pass-lead">Extras for everyone in {league.name}. You buy it once, and it stays with this league every season.</p>
-          <dl>{WHAT.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-          {mine.unusedPasses > 0 ? (
-            <button type="button" className="playoff-primary" disabled={busy} onClick={() => run(async () => { await addSparePass(league.id); haptic('success'); return ''; })}>{busy ? 'Adding' : 'Use the League Pass you have'}</button>
-          ) : canBuy() ? (
-            <button type="button" className="playoff-primary" disabled={busy} onClick={purchase}>{busy ? 'One moment' : `Get League Pass for ${mine.price(PASS_PRODUCT)}`}</button>
-          ) : (
-            <p>League Pass is sold in the <a href={PLAYOFF_APP_URL}>iPhone app</a>. Once you have it, it works here too.</p>
-          )}
-          {note && <p role="status">{note}</p>}
-          <p className="playoff-muted">One payment, no subscription. Playing stays free for everyone.</p>
+          <p className="sdx-pass-lead">Draft room looks, savage roasts, a season recap video and a trophy case, for everyone in {league.name}.</p>
+          {get}
+          {status}
+          <p className="playoff-muted">One payment, and it stays with this league every season. Playing stays free for everyone. The examples below come from a made-up league.</p>
         </section>
+        <PassExamples league={league} />
+        <section className="playoff-card sdx-pass">{get}{status}</section>
       </>
     );
   }

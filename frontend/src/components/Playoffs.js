@@ -317,7 +317,7 @@ export function PlayoffLeaguePage() {
   return (
     <TeamLooks.Provider value={looks}>
     <div className="playoff-page playoff-league">
-      <AppNavBar title={current === 'home' ? '' : league.name} onHome={current === 'home' ? null : () => go('home')} />
+      <AppNavBar title={current === 'home' ? '' : league.name} onBack={current === 'home' ? null : () => go(current === 'setup' && setupSection ? 'setup' : 'home')} back={current === 'setup' && setupSection ? 'Setup' : 'Home'} />
       <PullRefresh onRefresh={load} />
       <OnClockBuzz league={league} />
       {/* The full league card is on Home; other tabs show the name in the bar at the top so the page starts right away. */}
@@ -432,12 +432,12 @@ function AlertsAsk({ league }) {
 }
 
 // iPhone-style bar. On Home (or with no league yet) the back link goes to Leagues; on any other tab it says
-// Home and goes to the league's Home tab (onHome).
-function AppNavBar({ title = '', onHome = null }) {
+// Home and goes to the league's Home tab. A page inside Setup says Setup and goes up to Setup's list.
+function AppNavBar({ title = '', back = 'Home', onBack = null }) {
   return (
     <nav className="pa-navbar is-sticky">
-      {onHome
-        ? <button type="button" className="pa-back" onClick={() => { haptic('select'); onHome(); }}><ChevronLeft size={22} />Home</button>
+      {onBack
+        ? <button type="button" className="pa-back" onClick={() => { haptic('select'); onBack(); }}><ChevronLeft size={22} />{back}</button>
         : <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>}
       {title && <span className="pa-navbar-title">{title}</span>}
     </nav>
@@ -800,7 +800,7 @@ function Overview({ league, act, teamName, go }) {
     { done: s.playoffTeams.length >= 12, label: 'Pick the NFL playoff teams', tab: 'setup/nfl' },
     { done: bowlsDrawn, label: 'Hand out bowl games', tab: 'setup/bowls' },
     { done: bowlsScored, label: 'Bowl games played (scores fill in on their own)', tab: 'bowls' },
-    { done: status !== 'setup', label: 'Start the draft', tab: 'setup/teams' },
+    { done: status !== 'setup', label: 'Start the draft', tab: 'setup/draft' },
   ];
   const row = league.standings.find((r) => r.teamId === league.myTeamId);
   const leader = league.standings[0];
@@ -1272,26 +1272,21 @@ const mmss = (secs) => (secs >= 3600
   : `${Math.floor(secs / 60)}:${pad2(secs % 60)}`);
 
 // Pick clock choices, from a fast live draft to a slow one that runs over a day.
-export const PICK_TIMES = [[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'],
-  [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes'], [3600, '1 hour'], [7200, '2 hours'],
-  [14400, '4 hours'], [28800, '8 hours'], [43200, '12 hours'], [86400, '24 hours']];
-
-/** "45 sec", "5 min", "2 hours", "1 hour 30 min". */
+/** "30 seconds", "1 minute 30 seconds", "2 hours". The same words everywhere, in the list and in sentences. */
 export function pickTimeText(secs) {
   if (!secs) return 'no clock';
-  if (secs < 60) return `${secs} sec`;
-  const h = Math.floor(secs / 3600);
-  const m = Math.round((secs % 3600) / 60);
-  if (!h) return `${m} min`;
-  return `${h} hour${h === 1 ? '' : 's'}${m ? ` ${m} min` : ''}`;
+  return [[Math.floor(secs / 3600), 'hour'], [Math.floor((secs % 3600) / 60), 'minute'], [secs % 60, 'second']]
+    .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' ');
 }
+export const PICK_TIMES = [0, 30, 60, 90, 120, 180, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, 43200, 86400]
+  .map((n) => [n, n ? pickTimeText(n) : 'No clock']);
 
 /** Seconds per pick for each round: the round's own time, or the league's. */
 export function roundTimes(s) {
   return s.slots.map((_, i) => (typeof s.roundSeconds?.[i] === 'number' ? s.roundSeconds[i] : (s.pickSeconds || 0)));
 }
 
-/** The pick clock in a sentence: "2 hours per pick." or "Round 1: 2 hours per pick. Rounds 2-8: 5 min per pick." */
+/** The pick clock in a sentence: "2 hours per pick." or "Round 1: 2 hours per pick. Rounds 2-8: 5 minutes per pick." */
 export function clockSummary(s) {
   const t = roundTimes(s);
   if (!t.some(Boolean)) return '';
@@ -3123,6 +3118,13 @@ function draftTimeFields(basics) {
   return { draftAt: text, draftStartAt: d.toISOString(), draftTz: tz };
 }
 
+const SwitchRow = ({ label, sub, on, onChange }) => (
+  <div className="playoff-switchrow">
+    <span>{label}{sub && <small>{sub}</small>}</span>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} className={`pa-switch${on ? ' is-on' : ''}`} onClick={() => onChange(!on)}><span /></button>
+  </div>
+);
+
 /** The pick time choices, plus a league's saved time if it isn't one of them. */
 const pickTimeOptions = (current) => {
   const n = Number(current);
@@ -3177,14 +3179,29 @@ function Setup({ league, act, teamName, section, setSection }) {
   const saveBasics = (e) => {
     e.preventDefault();
     const body = {
-      name: basics.name, season: Number(basics.season), ...draftTimeFields(basics), autoStart: basics.autoStart, scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
-      roundSeconds: basics.byRound ? basics.roundSeconds.map((v) => (v === '' ? null : Number(v))) : null,
+      name: basics.name, season: Number(basics.season), scoring: basics.scoring, notes: basics.notes,
       ...(showMoney() ? {
         venmo: basics.venmo, buyIn: Number(basics.buyIn) || 0, challengePrize: Number(basics.challengePrize) || 0,
         payouts: basics.payouts.split(/[,\s]+/).filter(Boolean).map((x) => Number(x.replace(/\$/g, ''))),
       } : {}),
     };
     act('settings', body, 'League saved.');
+  };
+  // Draft time and pick timer (Setup > Draft). Start saves them first, so a time changed but not saved still counts.
+  const draftBody = () => ({
+    ...draftTimeFields(basics), autoStart: basics.autoStart, pickSeconds: Number(basics.pickSeconds) || 0,
+    roundSeconds: basics.byRound ? basics.roundSeconds.map((v) => (v === '' ? null : Number(v))) : null,
+  });
+  const [savedDraft, setSavedDraft] = useState(() => JSON.stringify(draftBody()));
+  const saveDraft = async (done) => {
+    const body = draftBody();
+    const ok = await act('settings', body, done);
+    if (ok) { setSavedDraft(JSON.stringify(body)); setBasics((b) => ({ ...b, hadStart: !!body.draftStartAt })); }
+    return ok;
+  };
+  const startDraft = async () => {
+    if (JSON.stringify(draftBody()) !== savedDraft && !(await saveDraft())) return;
+    act('start', {}, 'The draft is on.');
   };
   const saveNfl = () => {
     const list = [
@@ -3222,9 +3239,10 @@ function Setup({ league, act, teamName, section, setSection }) {
   const bowlsOut = league.teams.filter((t) => t.bowl).length;
   const sections = [
     ['invite', 'Invite people', league.joinCode ? `Code ${league.joinCode} · ${league.teams.length} teams` : `${league.teams.length} teams`],
-    ['league', 'League details', `${s.draftAt ? `Draft ${s.draftAt}` : 'Draft time not set'} · ${({ half: 'Half PPR', ppr: 'PPR', std: 'Standard' })[s.scoring] || s.scoring}`],
+    ['league', 'League details', `Name, notes and ${({ half: 'half PPR', ppr: 'PPR', std: 'standard' })[s.scoring] || s.scoring} scoring`],
     ['nfl', 'NFL playoff teams', s.playoffTeams.length ? `${s.playoffTeams.length} teams${league.playoffTeamsManual ? ', set by hand' : ''}` : 'Fill in once the field is set'],
-    ['teams', 'Teams and draft order', started ? `Draft ${league.draft.status === 'live' ? 'running' : 'done'}` : `${league.teams.length} teams · ${league.orderSetBy === 'manual' ? 'order set by hand' : league.orderSetBy === 'random' ? 'random order' : 'order from bowl scores'}`],
+    ['teams', 'Teams', `${league.teams.length} ${league.teams.length === 1 ? 'team' : 'teams'}`],
+    ['draft', 'Draft time, timer and order', started ? `Draft ${league.draft.status === 'live' ? 'running' : 'done'}` : `${s.draftAt || 'Time not set'} · ${s.pickSeconds ? `${pickTimeText(s.pickSeconds)} per pick` : 'no pick timer'}`],
     ['bowls', 'Bowl games', started ? 'Locked' : `${bowlsOut} of ${league.teams.length} handed out · trades ${s.bowlTradesOpen !== false ? 'open' : 'closed'}`],
     ['results', 'Results', 'Knocked-out teams, challenge winners, Super Bowl final'],
     ['backups', 'Backups', 'Roll back to an earlier moment, save the picks'],
@@ -3249,7 +3267,6 @@ function Setup({ league, act, teamName, section, setSection }) {
   }
   return (
     <>
-      <button type="button" className="playoff-link playoff-setup-back" onClick={() => setSection(null)}><ChevronLeft size={18} />Setup</button>
       {section === 'invite' && (
       <section className="playoff-card">
         <h2>Invite people</h2>
@@ -3259,14 +3276,10 @@ function Setup({ league, act, teamName, section, setSection }) {
           <input readOnly value={link} aria-label="League link" onFocus={(e) => e.target.select()} />
           <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
         </div>
-        <label className="playoff-check">
-          <input type="checkbox" checked={!!league.publicView} onChange={(e) => act('settings', { publicView: e.target.checked }, e.target.checked ? 'Anyone with the link can look now.' : 'Only league members can look now.')} />
-          <span><strong>Let anyone look</strong> (view only, no sign-in): {siteOrigin()}/playoffs/{league.id}. Turn it off any time.</span>
-        </label>
-        {(league.featured || league.canFeature) && <label className="playoff-check">
-          <input type="checkbox" checked={!!league.featured} onChange={(e) => act('settings', { featured: e.target.checked }, e.target.checked ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')} />
-          <span><strong>Show in everyone's Playoffs list</strong> (signed-in people see it under Your playoff leagues, view only).</span>
-        </label>}
+        <SwitchRow label="Let anyone look" on={!!league.publicView} onChange={(on) => act('settings', { publicView: on }, on ? 'Anyone with the link can look now.' : 'Only league members can look now.')}
+          sub={`View only, no sign-in: ${siteOrigin()}/playoffs/${league.id}`} />
+        {(league.featured || league.canFeature) && <SwitchRow label="Show in everyone's Playoffs list" on={!!league.featured} onChange={(on) => act('settings', { featured: on }, on ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')}
+          sub="Signed-in people see it under Your playoff leagues, view only." />}
       </section>
 
       )}
@@ -3277,26 +3290,10 @@ function Setup({ league, act, teamName, section, setSection }) {
         <div className="playoff-grid">
           <label>League name<input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={80} /></label>
           <label>NFL season<input type="number" value={basics.season} onChange={(e) => setBasics({ ...basics, season: e.target.value })} /></label>
-          <label>Draft date and time<input type="datetime-local" value={basics.draftStart} onChange={(e) => setBasics({ ...basics, draftStart: e.target.value })} /></label>
-          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts. The draft room opens 30 minutes early so people can check in.</p>
-          <label className="playoff-check"><input type="checkbox" checked={basics.autoStart} onChange={(e) => setBasics({ ...basics, autoStart: e.target.checked })} /> Start the draft on its own at this time</label>
-          <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
-            {pickTimeOptions(basics.pickSeconds).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select></label>
-          <label className="playoff-check"><input type="checkbox" checked={basics.byRound} onChange={(e) => setBasics({ ...basics, byRound: e.target.checked })} /> Different time for some rounds</label>
-          {basics.byRound && (
-            <div className="round-times">
-              {s.slots.map((_, i) => (
-                <label key={i}>Round {i + 1}<select value={basics.roundSeconds[i] ?? ''} onChange={(e) => { const next = [...basics.roundSeconds]; next[i] = e.target.value; setBasics({ ...basics, roundSeconds: next }); }}>
-                  <option value="">Same ({pickTimeText(Number(basics.pickSeconds) || 0)})</option>
-                  {pickTimeOptions(basics.roundSeconds[i]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select></label>
-              ))}
-            </div>
-          )}
           <label>Scoring<select value={basics.scoring} onChange={(e) => setBasics({ ...basics, scoring: e.target.value })}>
             <option value="half">Half PPR</option><option value="ppr">PPR</option><option value="std">Standard (no PPR)</option>
           </select></label>
+          <p className="playoff-muted">This sets the points for a catch. Every other scoring value is under More, Scoring.</p>
           {showMoney() && <>
             <label>Your Venmo username<input value={basics.venmo} onChange={(e) => setBasics({ ...basics, venmo: e.target.value })} placeholder="@your-venmo" /></label>
             <label>Buy-in ($)<input type="number" min="0" value={basics.buyIn} onChange={(e) => setBasics({ ...basics, buyIn: e.target.value })} /></label>
@@ -3361,6 +3358,38 @@ function Setup({ league, act, teamName, section, setSection }) {
           <button type="button" className="playoff-primary" onClick={() => saveTeams()}>Save teams</button>
         </div>
       </section>
+        </>
+      )}
+      {section === 'draft' && (
+        <>
+      <form className="playoff-card" onSubmit={(e) => { e.preventDefault(); saveDraft('Draft time saved.'); }}>
+        <h2>Draft time and pick timer</h2>
+        <div className="playoff-grid">
+          <label>Draft date and time
+            <span className="playoff-when">
+              <input type="datetime-local" value={basics.draftStart} onChange={(e) => setBasics({ ...basics, draftStart: e.target.value })} />
+              {!basics.draftStart && <span aria-hidden="true">Tap to pick a date and time</span>}
+            </span>
+          </label>
+          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts. The draft room opens 30 minutes early so people can check in.</p>
+          {basics.draftStart && <SwitchRow label="Start the draft on its own at this time" on={basics.autoStart} onChange={(autoStart) => setBasics({ ...basics, autoStart })} />}
+          <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
+            {pickTimeOptions(basics.pickSeconds).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select></label>
+          <SwitchRow label="Different time for some rounds" on={basics.byRound} onChange={(byRound) => setBasics({ ...basics, byRound })} />
+          {basics.byRound && (
+            <div className="round-times">
+              {s.slots.map((_, i) => (
+                <label key={i}>Round {i + 1}<select value={basics.roundSeconds[i] ?? ''} onChange={(e) => { const next = [...basics.roundSeconds]; next[i] = e.target.value; setBasics({ ...basics, roundSeconds: next }); }}>
+                  <option value="">Same</option>
+                  {pickTimeOptions(basics.roundSeconds[i]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select></label>
+              ))}
+            </div>
+          )}
+        </div>
+        <button type="submit" className="playoff-primary">Save draft time</button>
+      </form>
 
       <section className="playoff-card">
         <h2>Draft order</h2>
@@ -3381,7 +3410,7 @@ function Setup({ league, act, teamName, section, setSection }) {
             );
           })}
         </ol>
-        {!started && <button type="button" className="playoff-primary" onClick={() => act('start', {}, 'The draft is on.')}>Start the draft</button>}
+        {!started && <button type="button" className="playoff-primary" onClick={startDraft}>Start the draft</button>}
         {started && <p className="playoff-muted">The draft {league.draft.status === 'live' ? 'is running' : 'is done'}. Run it from the Draft tab: you can pick for any team, and members can pick for their own team when it's up.</p>}
       </section>
 
