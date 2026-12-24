@@ -537,10 +537,10 @@ export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]):
   const shared = sharedPositions(l, pool);
   const ok = (p: Player) => teams.has(p.team) && (!taken.has(p.id) || (shared.has(slotPos(p.position)) && !hasPlayer(l, teamId, p.id)))
     && !!openSlotFor(l, teamId, p.position);
-  // The team's queue first, in its order, then the best ranked player left. Someone queued who has since gone on
-  // injured reserve is skipped: they can still be drafted by hand, but the clock never spends a pick on them.
+  // The team's queue first, in its order, then the best ranked player left. A queued player on injured
+  // reserve still counts (a bet on his return); the ranking puts everyone else on injured reserve last.
   const byId = new Map(pool.map((p) => [p.id, p]));
-  for (const id of l.queues?.[teamId] ?? []) { const p = byId.get(id); if (p && !p.ir && ok(p)) return p; }
+  for (const id of l.queues?.[teamId] ?? []) { const p = byId.get(id); if (p && ok(p)) return p; }
   return [...pool].sort((a, b) => a.rank - b.rank).find(ok) ?? null;
 }
 

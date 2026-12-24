@@ -2208,14 +2208,15 @@ test('savage roasts: every situation covered, no repeats with the free lines, cl
   for (const g of savage) assert.doesNotMatch(g.line, /[{}]|undefined/);
 });
 
-test('injured reserve: auto-pick skips a queued player on IR and the list puts them last', async () => {
+test('injured reserve: auto-pick takes one only from the queue, and the list puts them last', async () => {
   const l = {
     settings: { playoffTeams: [{ team: 'KC', seed: 1 }, { team: 'BUF', seed: 2 }], slots: ['RB', 'WR'] },
     draft: { picks: [] }, queues: { a: ['sleeper-4', 'sleeper-6'] },
   } as unknown as PlayoffLeague;
   assert.equal(bestAvailable(l, 'a', POOL)!.id, 'sleeper-4');
   const hurt = POOL.map((p) => (p.id === 'sleeper-4' ? { ...p, ir: true, rank: 99 } : p));
-  assert.equal(bestAvailable(l, 'a', hurt)!.id, 'sleeper-6');
+  assert.equal(bestAvailable(l, 'a', hurt)!.id, 'sleeper-4', 'queued on purpose');
+  assert.equal(bestAvailable({ ...l, queues: {} }, 'a', hurt)!.id, 'sleeper-3', 'on its own it takes the best healthy player');
 
   const listed = getPlayoffPlayers() as { rank: number; ir?: boolean; position: string }[];
   const reserve = listed.filter((p) => p.ir);

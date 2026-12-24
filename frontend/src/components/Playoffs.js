@@ -1406,7 +1406,7 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
         ))}
         {!left.length && <li className="playoff-muted">Tap the star next to a player to add them.</li>}
       </ul>
-      {left.some((p) => p.ir) && <p className="playoff-muted">Players on injured reserve are skipped if your time runs out. You can still draft them yourself.</p>}
+      {left.some((p) => p.ir) && <p className="playoff-muted">Players on injured reserve are still picked from your queue if your time runs out. Take them off if you don't want that.</p>}
       {gone > 0 && league.draft.status === 'setup' && <p className="playoff-muted">{gone} queued player{gone === 1 ? ' is' : 's are'} on a team out of the playoff race and will be skipped.</p>}
     </section>
   );
