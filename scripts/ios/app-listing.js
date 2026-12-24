@@ -129,6 +129,8 @@ async function check(bundle) {
   console.log(`CHECK pictures: ${JSON.stringify(pics)}`);
   console.log(`CHECK unanswered age questions: ${Object.entries(age).filter(([, x]) => x === null).map(([k]) => k).join(', ') || 'none'}`);
   console.log(`CHECK missing: ${missing.join(', ') || 'nothing'}`);
+  for (const p of await all(`/v1/apps/${app.id}/inAppPurchasesV2?limit=200`)) console.log(`CHECK pack ${p.attributes.productId}: ${p.attributes.state}`);
+  for (const r of (await api(`/v1/reviewSubmissions?filter[app]=${app.id}&limit=5`)).data) console.log(`CHECK submission: ${r.attributes.state}, sent ${r.attributes.submittedDate || 'no'}`);
 }
 
 (async () => {
