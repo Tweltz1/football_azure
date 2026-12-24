@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fantasy league champion shirt with your team name | Fantasy Playoff Showdown</title>
+<meta name="description" content="A fantasy football champion shirt or hoodie with your team name on it, and one for whoever finished last. Type the name, see it on the shirt, and it ships to your door.">
+<link rel="canonical" href="https://weltzcraft.com/showdown/gear">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://weltzcraft.com/showdown/gear">
+<meta property="og:title" content="Put the champion's team name on a shirt">
+<meta property="og:description" content="Champion and last place shirts for any fantasy football league, with your own team name.">
+<meta property="og:image" content="https://weltzcraft.com/img/gear/tee-black-champ.jpg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="/fonts/site.css" rel="stylesheet">
+<script>(function(){var t;try{t=localStorage.getItem("wc-theme")}catch(e){}if(!t){var m=/(?:^|; )wc-theme=(dark|light)/.exec(document.cookie);t=m&&m[1]}if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)})()</script>
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--fg:#1d1b16;--muted:#625d52;--line:#d9d0bd;--accent:#b4441c;--on:#fff;--err:#a52a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151410;--card:#1e1c17;--fg:#f1ece1;--muted:#a8a193;--line:#3d392f;--accent:#f08a5d;--on:#1d1207;--err:#ff9c85}}
+:root[data-theme="dark"]{--bg:#151410;--card:#1e1c17;--fg:#f1ece1;--muted:#a8a193;--line:#3d392f;--accent:#f08a5d;--on:#1d1207;--err:#ff9c85}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:22px 16px 56px}
+a{color:var(--accent)}
+.back{color:var(--muted);font-size:14px;text-decoration:none}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:14px 0 8px;max-width:17em;text-wrap:balance}
+.lede{margin:0 0 24px;max-width:38em;color:var(--muted);text-wrap:pretty}
+.shop{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px;align-items:start}
+.view{position:sticky;top:16px}
+.photo{position:relative;aspect-ratio:1;background:#fff;border-radius:10px;overflow:hidden}
+.photo img{position:absolute;display:block}
+#blank{inset:0;width:100%;height:100%;object-fit:cover}
+#print{opacity:1;transition:opacity .15s}
+.photo.busy #print{opacity:.45}
+.cap{font-size:14px;color:var(--muted);margin:8px 2px 0}
+form{display:grid;gap:18px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend,.lab{display:block;padding:0;font-weight:600;font-size:15px;margin:0 0 7px}
+.lab span{font-weight:400;color:var(--muted)}
+input[type=text],select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+.set{display:flex;gap:8px;flex-wrap:wrap}
+.set label{position:relative;flex:1 1 auto;text-align:center;cursor:pointer}
+.set input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.set span{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);white-space:nowrap}
+.set input:checked+span{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:600}
+.set input:focus-visible+span,button:focus-visible,input[type=text]:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.err{color:var(--err);margin:6px 0 0;font-size:15px}
+.err:empty{display:none}
+button{font:600 17px/1 Inter,system-ui,sans-serif;padding:16px 18px;border:0;border-radius:8px;background:var(--accent);color:var(--on);cursor:pointer;width:100%}
+button:disabled{opacity:.55;cursor:default}
+.fine{font-size:14px;color:var(--muted);margin:10px 0 0}
+.banner{padding:12px 14px;border-radius:8px;background:var(--card);border:1px solid var(--line);margin:0 0 20px}
+.notes{margin-top:44px;max-width:44em}
+.notes h2{font-size:20px;margin:24px 0 4px}
+.notes p{margin:0;text-wrap:pretty}.notes .fine{margin-top:28px}
+@media (max-width:760px){.shop{grid-template-columns:minmax(0,1fr);gap:20px}.view{position:static}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/showdown/">&larr; Fantasy Playoff Showdown</a>
+<h1>Put your league champion’s name on a shirt</h1>
+<p class="lede">And make one for whoever finished last. Any fantasy football league, from any app.</p>
+<p class="banner" id="banner" role="status" hidden></p>
+<div class="shop">
+  <div class="view">
+    <div class="photo" id="photo"><img id="blank" alt="" width="1000" height="1000"><img id="print" alt="Your shirt with your team name on it"></div>
+    <p class="cap" id="cap">This is your print on a real product photo.</p>
+  </div>
+  <form id="f" novalidate>
+    <fieldset><legend>Who is it for?</legend><div class="set">
+      <label><input type="radio" name="design" value="champ" checked><span>The champion</span></label>
+      <label><input type="radio" name="design" value="last"><span>Last place</span></label>
+    </div></fieldset>
+    <div>
+      <label class="lab" for="name">Team name</label>
+      <input type="text" id="name" maxlength="28" autocomplete="off" spellcheck="false" aria-describedby="name-err">
+      <p class="err" id="name-err" role="alert"></p>
+    </div>
+    <div class="two">
+      <div>
+        <label class="lab" for="league">League name <span>(optional)</span></label>
+        <input type="text" id="league" maxlength="32" autocomplete="off" spellcheck="false" aria-describedby="league-err">
+      </div>
+      <div><label class="lab" for="year">Year</label><select id="year"></select></div>
+    </div>
+    <p class="err" id="league-err" role="alert" style="margin-top:-10px"></p>
+    <fieldset><legend>Style</legend><div class="set" id="goods"></div></fieldset>
+    <fieldset><legend>Color</legend><div class="set" id="colors"></div></fieldset>
+    <fieldset><legend>Size</legend><div class="set" id="sizes"></div></fieldset>
+    <div>
+      <label class="lab" for="qty">How many</label>
+      <select id="qty"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+    </div>
+    <div>
+      <button type="submit" id="buy" data-track="gear_checkout" disabled>Order</button>
+      <p class="err" id="buy-err" role="alert"></p>
+      <p class="fine">Shipping is $5.99 in the US, plus $1.50 for each extra piece. Tax, if any, is added at checkout. Payment is handled by Stripe.</p>
+    </div>
+  </form>
+</div>
+<section class="notes">
+  <h2>Check the spelling</h2>
+  <p>We print exactly what you see in the picture. Because each one is made for you, we can’t take it back for a typo or a wrong size. If it arrives damaged or misprinted, we’ll replace it or refund it. <a href="/returns">Returns and shipping</a></p>
+  <h2>Names we can’t print</h2>
+  <p>Pro team names, player names and brand names belong to other people, so we leave those off. Slurs and strong swearing too. If yours gets turned down by mistake, email <a href="mailto:hello@weltzcraft.com">hello@weltzcraft.com</a>.</p>
+  <h2>When it arrives</h2>
+  <p>Most orders are printed in 2 to 5 business days and then shipped. You’ll get a tracking link by email.</p>
+  <p class="fine">Not affiliated with or endorsed by the NFL or any team. <a href="/merch">More Weltzcraft merch</a> · <a href="/privacy">Privacy</a></p>
+</section>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, q = new URLSearchParams(location.search);
+  var UP = { '2XL': 2, '3XL': 3 }, goods, st = { good: 'tee', color: 'black', size: 'L' }, timer, seq = 0, shown = '', okFor = '';
+  var order = q.get('order'), banner = $('banner');
+  if (order === 'thanks') { banner.hidden = false; banner.textContent = 'Thanks for your order! A receipt is on its way to your email, and tracking follows once it ships.'; }
+  if (order === 'cancelled') { banner.hidden = false; banner.textContent = 'Checkout was cancelled and nothing was charged.'; }
+
+  var y = new Date().getUTCFullYear();
+  [y, y + 1].forEach(function (v) { var o = document.createElement('option'); o.textContent = v; $('year').appendChild(o); });
+  if (q.get('year') === String(y + 1)) $('year').value = q.get('year');
+  if (q.get('design') === 'last') document.querySelector('[name=design][value=last]').checked = true;
+  // Team names from a league can hold emoji, which don't print.
+  var tidy = function (t, max) { return Array.from(String(t || '').replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim(); };
+  $('name').value = tidy(q.get('team'), 28); $('league').value = tidy(q.get('league'), 32);
+
+  var design = function () { return document.querySelector('[name=design]:checked').value; };
+  var color = function () { return goods[st.good].colors.filter(function (c) { return c.key === st.color; })[0]; };
+  var picked = function () { return { design: design(), good: st.good, color: st.color, year: $('year').value, name: $('name').value.trim(), league: $('league').value.trim() }; };
+  var code = function (p) {
+    var bytes = new TextEncoder().encode(JSON.stringify([p.design, p.good, p.color, p.year, p.name, p.league])), s = '';
+    bytes.forEach(function (b) { s += String.fromCharCode(b); });
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+
+  function radios(box, name, list, now, pick) {
+    box.textContent = '';
+    list.forEach(function (o) {
+      var l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span');
+      i.type = 'radio'; i.name = name; i.value = o[0]; i.checked = o[0] === now; s.textContent = o[1];
+      i.addEventListener('change', function () { pick(o[0]); });
+      l.append(i, s); box.appendChild(l);
+    });
+  }
+  function options() {
+    var g = goods[st.good];
+    if (!color()) st.color = g.colors[0].key;
+    radios($('goods'), 'good', Object.keys(goods).map(function (k) { return [k, goods[k].name + ', $' + goods[k].price]; }), st.good, function (v) { st.good = v; options(); draw(0); $('goods').querySelector(':checked').focus(); });
+    radios($('colors'), 'color', g.colors.map(function (c) { return [c.key, c.name]; }), st.color, function (v) { st.color = v; photo(); draw(0); });
+    radios($('sizes'), 'size', Object.keys(color().variants).map(function (z) { return [z, z]; }), st.size, function (v) { st.size = v; price(); });
+    photo(); price();
+  }
+  function photo() {
+    var s = goods[st.good].spot, p = $('print');
+    $('blank').src = '/img/gear/' + st.good + '-' + st.color + '-blank.jpg';
+    p.style.left = s.x + '%'; p.style.top = s.y + '%'; p.style.width = s.w + '%';
+  }
+  function price() {
+    var each = goods[st.good].price + (UP[st.size] || 0);
+    $('buy').textContent = 'Order for $' + each * Number($('qty').value);
+  }
+  function errs(field, text) {
+    $('name-err').textContent = field === 'name' ? text : ''; $('league-err').textContent = field === 'league' ? text : '';
+    $('name').setAttribute('aria-invalid', String(field === 'name')); $('league').setAttribute('aria-invalid', String(field === 'league'));
+  }
+  function draw(wait) {
+    clearTimeout(timer); $('buy-err').textContent = '';
+    var typed = picked(), p = Object.assign({}, typed, { name: typed.name || 'Your Team Name' }), c = code(p);
+    if (!typed.name) errs('', '');
+    $('buy').disabled = okFor !== c || !typed.name;
+    if (c === shown) { $('photo').classList.remove('busy'); if (okFor === c) errs('', ''); return; }
+    $('photo').classList.add('busy');
+    var mine = ++seq;
+    timer = setTimeout(function () {
+      fetch('/api/gear/art/' + c + '.svg').then(function (r) {
+        if (mine !== seq) return null;
+        if (r.ok) return r.blob().then(function (b) {
+          if (mine !== seq) return;
+          var old = $('print').src; $('print').src = URL.createObjectURL(b); if (/^blob:/.test(old)) URL.revokeObjectURL(old);
+          $('print').alt = (p.design === 'champ' ? 'League champion' : 'Last place') + ' print for ' + p.name;
+          shown = okFor = c; errs('', ''); $('photo').classList.remove('busy'); $('buy').disabled = !typed.name;
+        });
+        return r.json().then(function (e) { if (mine !== seq) return; if (e.field) errs(e.field, e.error); else $('buy-err').textContent = e.error; });
+      }).catch(function () { if (mine === seq) $('buy-err').textContent = 'The preview didn’t load. Check your connection and change a letter to try again.'; });
+    }, wait);
+  }
+
+  fetch('/gear.json').then(function (r) { return r.json(); }).then(function (g) {
+    goods = g.goods; options(); draw(0);
+    document.querySelectorAll('[name=design]').forEach(function (i) { i.addEventListener('change', function () { draw(0); }); });
+    ['name', 'league'].forEach(function (id) { $(id).addEventListener('input', function () { draw(350); }); });
+    $('year').addEventListener('change', function () { draw(0); });
+    $('qty').addEventListener('change', price);
+  }).catch(function () { $('buy-err').textContent = 'The shop didn’t load. Refresh the page to try again.'; });
+
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var b = $('buy'); if (b.disabled) return;
+    var body = Object.assign(picked(), { size: st.size, qty: $('qty').value });
+    b.disabled = true; b.textContent = 'Opening checkout'; $('buy-err').textContent = '';
+    fetch('/api/gear/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r.url) { location.href = r.url; return; } throw r; })
+      .catch(function (r) { b.disabled = false; price(); if (r && r.field) errs(r.field, r.error); else $('buy-err').textContent = (r && r.error) || 'Checkout didn’t open. Try again in a minute.'; });
+  });
+  // Coming back from Stripe with the browser's Back button restores the page mid-click.
+  window.addEventListener('pageshow', function (e) { if (e.persisted && goods) { price(); draw(0); $('buy').disabled = !$('name').value.trim(); } });
+})();
+</script>
+<script src="/hit.js?v=2" defer></script>
+</body>
+</html>

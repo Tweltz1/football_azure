@@ -2,6 +2,10 @@
 // POST /api/brief emails the brief to sales@weltzcraft.com through Resend (RESEND_API_KEY is a Pages secret,
 // set by the deploy workflow). With no key set it answers 503 and the page falls back to opening an email.
 // /api/merch/* is the merch shop (Stripe Checkout, then a Printful order); see below.
+import GEAR from './gear.json';
+import { DESIGNS, gearPdf, gearSvg } from './gear-art.mjs';
+import { checkText, NAME_MAX, LEAGUE_MAX } from './gear-check.mjs';
+
 const TO = 'sales@weltzcraft.com';
 const FROM = 'Weltzcraft site <hello@weltzcraft.com>';
 const PLATFORMS = ['Not sure yet', 'iPhone app', 'Web app', 'Both'];
@@ -149,6 +153,38 @@ async function stripe(env, path, form) {
   return body;
 }
 
+/** The parts every shop checkout shares: US shipping, sales tax, a phone number for the carrier, and our labels. */
+function shopForm(ship, label) {
+  return {
+    'shipping_address_collection[allowed_countries][0]': 'US',
+    'shipping_options[0][shipping_rate_data][type]': 'fixed_amount',
+    'shipping_options[0][shipping_rate_data][display_name]': 'Standard shipping',
+    'shipping_options[0][shipping_rate_data][fixed_amount][amount]': String(ship),
+    'shipping_options[0][shipping_rate_data][fixed_amount][currency]': 'usd',
+    'shipping_options[0][shipping_rate_data][tax_behavior]': 'exclusive',
+    'shipping_options[0][shipping_rate_data][tax_code]': 'txcd_92010001',
+    'automatic_tax[enabled]': 'true',
+    'shipping_options[0][shipping_rate_data][delivery_estimate][minimum][unit]': 'business_day',
+    'shipping_options[0][shipping_rate_data][delivery_estimate][minimum][value]': '5',
+    'shipping_options[0][shipping_rate_data][delivery_estimate][maximum][unit]': 'business_day',
+    'shipping_options[0][shipping_rate_data][delivery_estimate][maximum][value]': '10',
+    'phone_number_collection[enabled]': 'true',
+    'payment_intent_data[description]': ('Weltzcraft merch: ' + label).slice(0, 1000),
+    'metadata[shop]': 'weltzcraft-merch',
+    'metadata[slug]': label.slice(0, 500),
+  };
+}
+async function openCheckout(env, form) {
+  try { return await stripe(env, 'checkout/sessions', form); }
+  catch (e) {
+    // Stripe Tax not switched on (or no tax registration yet): still sell, just without tax, and say so in the logs.
+    if (!/tax/i.test(e.message)) throw e;
+    console.log('merch checkout without tax: ' + e.message);
+    for (const k of Object.keys(form)) if (/tax_behavior|tax_code|automatic_tax/.test(k)) delete form[k];
+    return stripe(env, 'checkout/sessions', form);
+  }
+}
+
 async function merchCheckout(request, env) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   const origin = request.headers.get('Origin');
@@ -221,38 +257,96 @@ async function merchCheckout(request, env) {
   if (family) {
     try { ship = await printfulShippingCents(env, familyItems); } catch (e) { return json(503, { error: 'Family pricing isn\'t available right now. Try again in a minute.' }); }
   }
-  Object.assign(form, {
-    'shipping_address_collection[allowed_countries][0]': 'US',
-    'shipping_options[0][shipping_rate_data][type]': 'fixed_amount',
-    'shipping_options[0][shipping_rate_data][display_name]': 'Standard shipping',
-    'shipping_options[0][shipping_rate_data][fixed_amount][amount]': String(ship),
-    'shipping_options[0][shipping_rate_data][fixed_amount][currency]': 'usd',
-    'shipping_options[0][shipping_rate_data][tax_behavior]': 'exclusive',
-    'shipping_options[0][shipping_rate_data][tax_code]': 'txcd_92010001',
-    'automatic_tax[enabled]': 'true',
-    'shipping_options[0][shipping_rate_data][delivery_estimate][minimum][unit]': 'business_day',
-    'shipping_options[0][shipping_rate_data][delivery_estimate][minimum][value]': '5',
-    'shipping_options[0][shipping_rate_data][delivery_estimate][maximum][unit]': 'business_day',
-    'shipping_options[0][shipping_rate_data][delivery_estimate][maximum][value]': '10',
-    'phone_number_collection[enabled]': 'true',
-    'payment_intent_data[description]': ('Weltzcraft merch: ' + lines.map((l) => l.label).join(', ')).slice(0, 1000),
-    'metadata[shop]': 'weltzcraft-merch',
-    'metadata[slug]': lines.map((l) => l.label).join(', ').slice(0, 500),
+  Object.assign(form, shopForm(ship, lines.map((l) => l.label).join(', ')), {
     'metadata[items]': lines.map((l) => l.id + 'x' + l.qty).join(','),
   });
   if (family) form['metadata[promo]'] = 'family';
   else if (promo) { form['discounts[0][promotion_code]'] = promo.id; form['metadata[promo]'] = code; }
   else form.allow_promotion_codes = 'true';
-  let s;
-  try { s = await stripe(env, 'checkout/sessions', form); }
-  catch (e) {
-    // Stripe Tax not switched on (or no tax registration yet): still sell, just without tax, and say so in the logs.
-    if (!/tax/i.test(e.message)) throw e;
-    console.log('merch checkout without tax: ' + e.message);
-    for (const k of Object.keys(form)) if (/tax_behavior|tax_code|automatic_tax/.test(k)) delete form[k];
-    s = await stripe(env, 'checkout/sessions', form);
-  }
-  return json(200, { url: s.url });
+  return json(200, { url: (await openCheckout(env, form)).url });
+}
+
+// ---- Champion gear (weltzcraft.com/showdown/gear) ---------------------------------------------------------------
+// A tee or hoodie with the buyer's own team name on it. Nothing is stored: the whole print is described by a short
+// code: GET /api/gear/art/<code>.svg draws it for the page's live preview, .pdf is the same outlines for Printful
+// (which doesn't take SVG), and the paid checkout carries the code to the webhook. Names are checked here every time (gear-check.mjs).
+const b64url = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = (t) => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+const gearYears = () => { const y = new Date().getUTCFullYear(); return [y, y + 1].map(String); };
+
+/** Checks what the buyer picked and typed. Returns { gear, good, color } or { error }. */
+function gearFrom(b) {
+  const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, String(k)) ? o[k] : null);
+  const good = own(GEAR.goods, b.good), color = good && good.colors.find((c) => c.key === b.color);
+  if (!own(DESIGNS, b.design) || !color) return { error: 'Pick a design and a color.' };
+  if (!/^20\d\d$/.test(String(b.year))) return { error: 'Pick a year.' };
+  const name = checkText(b.name, NAME_MAX, 'team name'), league = checkText(b.league, LEAGUE_MAX, 'league name');
+  if (name.error || league.error) return { error: name.error || league.error, field: name.error ? 'name' : 'league' };
+  if (!name.text) return { error: 'Type the team name.', field: 'name' };
+  return { gear: { design: b.design, good: b.good, color: color.key, year: String(b.year), name: name.text, league: league.text }, good, color };
+}
+const gearCode = (g) => b64url(JSON.stringify([g.design, g.good, g.color, g.year, g.name, g.league]));
+function gearDecode(code) {
+  let a;
+  try { a = JSON.parse(unb64url(code)); } catch (e) { return { error: 'Bad link' }; }
+  if (!Array.isArray(a)) return { error: 'Bad link' };
+  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5] });
+}
+function gearArt(url) {
+  const code = url.pathname.slice('/api/gear/art/'.length).replace(/\.(svg|pdf)$/, ''), pdf = url.pathname.endsWith('.pdf');
+  const g = code.length <= 600 ? gearDecode(code) : { error: 'Bad link' };
+  if (g.error) return json(400, { error: g.error, field: g.field });
+  return new Response((pdf ? gearPdf : gearSvg)({ ...g.gear, ink: g.color.ink }, g.good.area), {
+    headers: { 'Content-Type': pdf ? 'application/pdf' : 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' },
+  });
+}
+const gearLabel = (g, size, qty) => [DESIGNS[g.design].name + ' ' + GEAR.goods[g.good].name, g.color, size, g.name.replace(/,\s*/g, ' ')].join(' / ') + ' x' + qty; // no commas: orders list items comma-separated
+
+async function gearCheckout(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'POST only' });
+  const origin = request.headers.get('Origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) return json(403, { error: 'Wrong site' });
+  let b;
+  try { b = await request.json(); } catch (e) { return json(400, { error: 'Bad request' }); }
+  if (!b || typeof b !== 'object') return json(400, { error: 'Bad request' });
+  if (!env.STRIPE_SECRET_KEY) return json(503, { error: 'The shop is not open yet' });
+  const g = gearFrom(b);
+  if (g.error) return json(400, { error: g.error, field: g.field });
+  if (!gearYears().includes(g.gear.year)) return json(400, { error: 'Pick a year.' });
+  const size = String(b.size || ''), variant = Object.prototype.hasOwnProperty.call(g.color.variants, size) ? g.color.variants[size] : null;
+  if (!variant) return json(400, { error: 'Pick a size.' });
+  const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(Number(b.qty) || 1)));
+  const price = g.good.price + ({ '2XL': 2, '3XL': 3 }[size] || 0);
+  const site = new URL(request.url).origin, back = site + '/showdown/gear?order=';
+  const form = {
+    mode: 'payment',
+    success_url: back + 'thanks',
+    cancel_url: back + 'cancelled&' + new URLSearchParams({ design: g.gear.design, team: g.gear.name, league: g.gear.league, year: g.gear.year }),
+    'line_items[0][quantity]': String(qty),
+    'line_items[0][price_data][currency]': 'usd',
+    'line_items[0][price_data][unit_amount]': String(price * 100),
+    'line_items[0][price_data][tax_behavior]': 'exclusive',
+    'line_items[0][price_data][product_data][tax_code]': 'txcd_30011000',
+    'line_items[0][price_data][product_data][name]': DESIGNS[g.gear.design].name + ' ' + g.good.name + ' (' + size + ')',
+    'line_items[0][price_data][product_data][description]': g.color.name + '. Printed: ' + g.gear.name + (g.gear.league ? ' / ' + g.gear.league : '') + ' / ' + g.gear.year,
+    'line_items[0][price_data][product_data][images][0]': site + '/img/gear/' + g.gear.good + '-' + g.color.key + '-' + g.gear.design + '.jpg',
+    allow_promotion_codes: 'true',
+  };
+  Object.assign(form, shopForm(Math.min(SHIPPING_CENTS + EXTRA_ITEM_CENTS * (qty - 1), SHIPPING_CAP_CENTS), gearLabel(g.gear, size, qty)), {
+    'metadata[gear]': gearCode(g.gear), 'metadata[gear_size]': size, 'metadata[gear_qty]': String(qty),
+  });
+  return json(200, { url: (await openCheckout(env, form)).url });
+}
+/** The Printful line for a paid gear checkout; null if the saved code can't be read (then a person places it). */
+function gearOrderItem(m, origin) {
+  const g = gearDecode(m.gear), qty = Number(m.gear_qty);
+  const variant = !g.error && g.color.variants[m.gear_size];
+  if (!variant || !(qty > 0)) return null;
+  return {
+    variant_id: variant, quantity: qty, name: 'Showdown ' + DESIGNS[g.gear.design].name + ' ' + g.good.name,
+    retail_price: (g.good.price + ({ '2XL': 2, '3XL': 3 }[m.gear_size] || 0)).toFixed(2),
+    files: [{ type: 'default', url: origin + '/api/gear/art/' + m.gear + '.pdf' }],
+  };
 }
 
 const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -336,7 +430,8 @@ async function merchWebhook(request, env) {
   const ship = s.shipping_details || (s.collected_information || {}).shipping_details || {};
   const a = ship.address || {};
   const cust = s.customer_details || {};
-  const items = String(s.metadata.items || '').split(',').map((x) => x.split('x').map(Number))
+  const gear = s.metadata.gear ? gearOrderItem(s.metadata, new URL(request.url).origin) : null;
+  const items = s.metadata.gear ? [gear].filter(Boolean) : String(s.metadata.items || '').split(',').map((x) => x.split('x').map(Number))
     .filter(([id, q]) => id > 0 && q > 0).map(([id, q]) => ({ sync_variant_id: id, quantity: q }));
   // Printful order ids are short; the Stripe session id hashed keeps a retried webhook from ordering twice.
   const external_id = 'wc' + hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.id))).slice(0, 28);
@@ -350,8 +445,9 @@ async function merchWebhook(request, env) {
     },
     items,
   };
-  const summary = ['Order ' + s.id, 'Paid: $' + ((s.amount_total || 0) / 100).toFixed(2), 'Items: ' + s.metadata.slug + ' (' + s.metadata.items + ')',
-    'Ship to: ' + [order.recipient.name, a.line1, a.line2, a.city, a.state, a.postal_code].filter(Boolean).join(', '), 'Buyer: ' + order.recipient.email];
+  const summary = ['Order ' + s.id, 'Paid: $' + ((s.amount_total || 0) / 100).toFixed(2), 'Items: ' + s.metadata.slug + (s.metadata.items ? ' (' + s.metadata.items + ')' : ''),
+    gear ? 'Print: ' + gear.files[0].url : null,
+    'Ship to: ' + [order.recipient.name, a.line1, a.line2, a.city, a.state, a.postal_code].filter(Boolean).join(', '), 'Buyer: ' + order.recipient.email].filter((l) => l !== null);
   if (!env.PRINTFUL_API_TOKEN || !items.length) {
     await emailSales(env, 'Merch order needs a hand: ' + s.metadata.slug, summary.concat(['', 'Not sent to Printful (no token or no items). Place it by hand.']).join('\n'));
     return json(200, { ok: true, printful: false });
@@ -2155,7 +2251,7 @@ async function portalDone(request, url, env) {
 // these POSTs per event in Cloudflare's analytics. The event is in the path because the free Cloudflare plan
 // can't group requests by query string. The older /api/hit?e=<event> still works for cached copies of hit.js.
 // Unknown event names get 400 so they don't pollute the count.
-const HIT_EVENTS = new Set(['start', 'brief_sent', 'build_open', 'build_done', 'preview_saved', 'sample_mine', 'live_open', 'live_checkout', 'merch_open', 'merch_checkout', 'appstore', 'app_page', 'app_visit', 'fb_import', 'customize', 'book_try', 'form_try', 'portal_open', 'portal_save', 'portal_ask', 'portal_request', 'editor_open', 'editor_save', 'editor_view', 'totetrack_join_view', 'totetrack_join_open', 'totetrack_join_store']);
+const HIT_EVENTS = new Set(['start', 'brief_sent', 'build_open', 'build_done', 'preview_saved', 'sample_mine', 'live_open', 'live_checkout', 'merch_open', 'merch_checkout', 'gear_open', 'gear_checkout', 'appstore', 'app_page', 'app_visit', 'fb_import', 'customize', 'book_try', 'form_try', 'portal_open', 'portal_save', 'portal_ask', 'portal_request', 'editor_open', 'editor_save', 'editor_view', 'totetrack_join_view', 'totetrack_join_open', 'totetrack_join_store']);
 function hit(request) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
   const url = new URL(request.url);
@@ -2537,8 +2633,8 @@ async function tapsPage(env) {
 // Stripe and Printful sign them, and a retry storm from them must not be dropped.
 const RL_RULES = [
   // [test, name, max, window ms]
-  [(p) => /^\/(api\/live\/checkout|api\/merch\/checkout|curbsy\/advertise\/pay)\/?$/.test(p), 'checkout', 10, 60_000],
-  [(p) => /^\/(api\/live\/checkout|api\/merch\/checkout|curbsy\/advertise\/pay)\/?$/.test(p), 'checkout-h', 40, 3_600_000],
+  [(p) => /^\/(api\/live\/checkout|api\/merch\/checkout|api\/gear\/checkout|curbsy\/advertise\/pay)\/?$/.test(p), 'checkout', 10, 60_000],
+  [(p) => /^\/(api\/live\/checkout|api\/merch\/checkout|api\/gear\/checkout|curbsy\/advertise\/pay)\/?$/.test(p), 'checkout-h', 40, 3_600_000],
   [(p) => p === '/api/live/domains', 'domains', 20, 60_000],
   [(p) => p.startsWith('/api/portal/') || p === '/portal/done', 'portal', 60, 60_000],
   [(p) => p.startsWith('/api/hit'), 'hit', 60, 60_000],
@@ -2819,6 +2915,12 @@ export default {
     }
     if (url.pathname === '/api/merch/checkout') {
       try { return await merchCheckout(request, env); } catch (e) { return json(502, { error: 'Checkout is not available right now.' }); }
+    }
+    if (url.pathname.startsWith('/api/gear/art/')) {
+      try { return gearArt(url); } catch (e) { return json(500, { error: 'Something went wrong' }); }
+    }
+    if (url.pathname === '/api/gear/checkout') {
+      try { return await gearCheckout(request, env); } catch (e) { return json(502, { error: 'Checkout is not available right now.' }); }
     }
     if (url.pathname === '/api/merch/printful-webhook') {
       try { return await printfulWebhook(request, env); } catch (e) { return json(500, { error: 'Something went wrong' }); }
