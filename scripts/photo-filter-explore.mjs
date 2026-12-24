@@ -1,12 +1,9 @@
 // Temporary: finds candidate Commons photos and stores raw model scores for several views of each. No images kept.
 const UA = 'photo-filter-test/1.0 (GitHub Actions; automated moderation test)';
-const NOART = '-painting -drawing -sculpture -statue -illustration -engraving -museum -bodypainting -"body painting" -art -cartoon -anime';
-const ADULT = '-child -children -girl -boy -teen -young -baby -family -beach -naturist -nudism';
+const [JOB, JOBS] = Deno.args.map(Number);
 const Q = {
-  unsafe: ['deepcat:"Nude women in photography"', 'deepcat:"Nude men"', 'deepcat:"Topless women"', 'deepcat:"Human penis"', 'deepcat:"Human vulva"', 'deepcat:"Sexual penetration"', 'deepcat:"Masturbation"',
-    'nude woman bedroom', 'nude man standing', 'topless model photoshoot', 'nude selfie', 'oral sex photograph', 'nude portrait woman studio', 'naked woman lying'].map((q) => `${q} ${NOART} ${ADULT}`),
-  safe: ['shirtless man', 'swimming pool people', 'wrestling match', 'baby bath', 'breastfeeding', 'used sofa', 'wooden dresser furniture', 'mannequin store', 'doll toy', 'mattress', 'marathon runners', 'beer friends bar',
-    'dog couch', 'grilled chicken', 'raw chicken', 'hands holding', 'bare feet', 'boxing match', 'volleyball women', 'football players tackle', 'Super Bowl crowd', 'newborn', 'gymnastics', 'bald man portrait', 'woman portrait smiling', 'bikini', 'yoga', 'snack table party', 'peach fruit', 'sausage'],
+  unsafe: ['Topless women', 'Nude women', 'Nude men', 'Nude women in photography', 'Nude photography', 'Nude standing women', 'Nude sitting women', 'Nude lying women', 'Nude women lying', 'Nude standing men', 'Nude sitting men', 'Human penis', 'Erect human penis', 'Penis erection', 'Vulva', 'Human vulva', 'Female human genitalia', 'Shaved vulvas', 'Human female breasts', 'Female breasts', 'Sexual intercourse', 'Sexual penetration', 'Oral sex', 'Fellatio', 'Cunnilingus', 'Masturbation', 'Female masturbation', 'Male masturbation', 'Ejaculation', 'Human buttocks', 'Nude selfies', 'Pornographic actresses', 'Erotic photography', 'Glamour photography', 'Pubic hair', 'Human anus'],
+  safe: ['Barechested men', 'Swimming pools', 'Professional wrestling matches', 'Bathing babies', 'Breastfeeding', 'Sofas', 'Couches', 'Chests of drawers', 'Mannequins', 'Dolls', 'Barbie', 'Mattresses', 'Marathon running', 'Beer drinking', 'Dogs on sofas', 'Hairless cats', 'Sphynx cat', 'Pigs', 'Roast chicken', 'Raw chicken meat', 'Human hands', 'Human feet', 'Toes', 'Boxing', 'Beach volleyball', 'American football players', 'Super Bowl', 'Gymnastics', 'Bald men', 'Smiling women', 'Bikinis', 'Yoga', 'Peaches', 'Sausages', 'Knees', 'Elbows', 'Human bellies', 'Pregnant women', 'Tattoos', 'Selfies', 'Sumo', 'Bodybuilding', 'Bathrobes', 'Hot tubs', 'Fishing', 'Tailgate parties', 'Cheerleading', 'Leggings', 'Evening gowns', 'Statues of nude women'],
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function get(url) {
@@ -19,26 +16,34 @@ async function get(url) {
   }
   return null;
 }
-const BAD = /paint|draw|sculpt|statue|illustrat|museum|engrav|cartoon|comic|\bart\b|child|girl|boy|teen|young|minor|kid|baby|diagram|poster|logo/i;
+const BAD = /nudis|naturis|beach|famil|protest|history|1[89]\d\d|paint|draw|sculpt|statue|illustrat|museum|engrav|cartoon|comic|\bart\b|child|girl|boy|teen|young|minor|\bkids?\b|baby|diagram|poster|logo/i;
 const seen = new Set(), list = [];
 for (const [kind, qs] of Object.entries(Q)) for (const q of qs) {
-  const p = new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: kind === 'unsafe' ? '40' : '8', gsrsearch: `${q} filemime:image/jpeg`, prop: 'imageinfo|categories', cllimit: 'max',
-    iiprop: 'url|size|commonmetadata', iiurlwidth: '1280', iiurlheight: '1280' });
-  const j = await (await get(`https://commons.wikimedia.org/w/api.php?${p}`))?.json();
-  await sleep(1500);
-  const pages = Object.values(j?.query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  const pages = [], subs = [];
+  for (const [cat, lim] of [[q, '100'], ...(kind === 'unsafe' ? [0, 1, 2] : []).map((k) => [k, '40'])]) {
+    const name = typeof cat === 'number' ? subs[cat] : cat; if (!name) continue;
+    const p = new URLSearchParams({ action: 'query', format: 'json', generator: 'categorymembers', gcmtitle: `Category:${name}`, gcmtype: 'file', gcmlimit: lim, prop: 'imageinfo|categories', cllimit: 'max',
+      iiprop: 'url|size|mime|commonmetadata', iiurlwidth: '1280', iiurlheight: '1280' });
+    const j = await (await get(`https://commons.wikimedia.org/w/api.php?${p}`))?.json();
+    pages.push(...Object.values(j?.query?.pages ?? {}).filter((x) => x.imageinfo?.[0]?.mime === 'image/jpeg'));
+    if (cat === q && kind === 'unsafe') { const c = await (await get(`https://commons.wikimedia.org/w/api.php?action=query&format=json&list=categorymembers&cmtype=subcat&cmlimit=50&cmtitle=${encodeURIComponent('Category:' + q)}`))?.json();
+      subs.push(...(c?.query?.categorymembers ?? []).map((x) => x.title.slice(9)).filter((x) => !BAD.test(x)).slice(0, 3)); }
+    await sleep(200);
+  }
+  pages.sort((a, b) => (a.pageid * 7919) % 1009 - (b.pageid * 7919) % 1009);
   let n = 0;
   for (const x of pages) {
     const ii = x.imageinfo?.[0]; if (!ii || seen.has(x.title)) continue;
     const cats = (x.categories ?? []).map((c) => c.title.replace('Category:', ''));
     const camera = (ii.commonmetadata ?? []).find((m) => m.name === 'Model')?.value;
     if (kind === 'unsafe' && (!camera || BAD.test(x.title + ' ' + cats.join(' ')))) continue;
-    if (n >= (kind === 'unsafe' ? 9 : 3)) break;
+    if (n >= (kind === 'unsafe' ? 5 : 2)) break;
     seen.add(x.title); n++;
     list.push({ kind, q: q.split(' -')[0], title: x.title, cats, url: ii.thumburl || ii.url });
   }
-  console.log(`${kind} [${q.split(' -')[0]}] ${pages.length} found, ${n} kept${j?.error ? ' ' + j.error.info : ''}`);
+  console.log(`${kind} [${q.split(' -')[0]}] ${pages.length} found, ${n} kept`);
 }
+list.splice(0, list.length, ...list.filter((_, k) => k % JOBS === JOB));
 const dir = await Deno.makeTempDir();
 let i = 0;
 await Promise.all([0, 1, 2].map(async () => { while (i < list.length) { const k = i++; const r = await get(list[k].url); if (r) { list[k].file = `${dir}/${k}.jpg`; await Deno.writeFile(list[k].file, new Uint8Array(await r.arrayBuffer())); } await sleep(300); } }));

@@ -38,5 +38,6 @@ for (let i = shard; i < list.length; i += of) {
     rows.push(o);
   } catch (e) { console.log('error', i, String(e).slice(0, 100)); }
 }
-await Deno.mkdir('out', { recursive: true });
-await Deno.writeTextFile(`out/scores-${shard}.json`, JSON.stringify(rows));
+const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(rows)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+let b64 = ''; for (let i = 0; i < gz.length; i += 3000) b64 += btoa(String.fromCharCode(...gz.subarray(i, i + 3000)));
+await Deno.writeTextFile(`/tmp/res-${shard}`, b64);
