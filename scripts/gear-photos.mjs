@@ -95,7 +95,7 @@ if (MODE === 'probe') {
     for (const c of d.colors) console.log(`WANT ${g} ${c.key}: ` + JSON.stringify(Object.fromEntries(all.filter((v) => v.color === c.printful && ['S', 'M', 'L', 'XL', '2XL', '3XL'].includes(v.size)).map((v) => [v.size, v.id]))));
   }
   // The same address a paid order sends to Printful, on the live site.
-  const live = 'https://weltzcraft.com/api/gear/art/' + Buffer.from(JSON.stringify(['champ', 'tee', 'black', '2027', 'The Waiver Wizards', 'Sunday Night League'])).toString('base64url') + '.pdf';
+  const live = 'https://weltzcraft.com/api/gear/art/' + Buffer.from(JSON.stringify(['champ', 'tee', 'black', '2027', 'The Waiver Wizards', 'Sunday Night League', 'playoff'])).toString('base64url') + '.pdf';
   const external_id = 'geartest' + Date.now();
   const o = await pf('/orders', { method: 'POST', body: JSON.stringify({ external_id, shipping: 'STANDARD',
     recipient: { name: 'Test Draft', address1: '1 Main St', city: 'Eau Claire', state_code: 'WI', country_code: 'US', zip: '54701' },
@@ -118,7 +118,7 @@ if (MODE === 'samples') {
   const browser = await createRequire('/')('playwright').chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 1000 } });
   for (const [g, d] of Object.entries(GOODS)) for (const c of d.colors) for (const [design, name] of [['champ', 'The Waiver Wizards'], ['last', 'Fumble Bees']]) {
     const blank = fs.readFileSync(`${OUT}/${g}-${c.key}-blank.jpg`).toString('base64');
-    const svg = Buffer.from(gearSvg({ design, name, league: 'Sunday Night League', year: '2027', ink: c.ink }, d.area)).toString('base64');
+    const svg = Buffer.from(gearSvg({ design, name, league: 'Sunday Night League', year: '2027', kind: 'playoff', ink: c.ink }, d.area)).toString('base64');
     await page.setContent(`<style>body{margin:0}img{position:absolute}</style><img width="1000" height="1000" src="data:image/jpeg;base64,${blank}"><img src="data:image/svg+xml;base64,${svg}" style="left:${d.spot.x}%;top:${d.spot.y}%;width:${d.spot.w}%">`);
     await page.waitForFunction(() => [...document.images].every((i) => i.complete));
     await page.screenshot({ path: `${OUT}/${g}-${c.key}-${design}.jpg`, type: 'jpeg', quality: 86 });

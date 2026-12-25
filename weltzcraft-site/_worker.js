@@ -283,14 +283,14 @@ function gearFrom(b) {
   const name = checkText(b.name, NAME_MAX, 'team name'), league = checkText(b.league, LEAGUE_MAX, 'league name');
   if (name.error || league.error) return { error: name.error || league.error, field: name.error ? 'name' : 'league' };
   if (!name.text) return { error: 'Type the team name.', field: 'name' };
-  return { gear: { design: b.design, good: b.good, color: color.key, year: String(b.year), name: name.text, league: league.text }, good, color };
+  return { gear: { design: b.design, good: b.good, color: color.key, year: String(b.year), name: name.text, league: league.text, kind: b.kind === 'regular' ? 'regular' : 'playoff' }, good, color };
 }
-const gearCode = (g) => b64url(JSON.stringify([g.design, g.good, g.color, g.year, g.name, g.league]));
+const gearCode = (g) => b64url(JSON.stringify([g.design, g.good, g.color, g.year, g.name, g.league, g.kind]));
 function gearDecode(code) {
   let a;
   try { a = JSON.parse(unb64url(code)); } catch (e) { return { error: 'Bad link' }; }
   if (!Array.isArray(a)) return { error: 'Bad link' };
-  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5] });
+  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5], kind: a[6] || 'regular' }); // orders from before the choice said League Champion
 }
 function gearArt(url) {
   const code = url.pathname.slice('/api/gear/art/'.length).replace(/\.(svg|pdf)$/, ''), pdf = url.pathname.endsWith('.pdf');
@@ -300,7 +300,7 @@ function gearArt(url) {
     headers: { 'Content-Type': pdf ? 'application/pdf' : 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' },
   });
 }
-const gearLabel = (g, size, qty) => [DESIGNS[g.design].name + ' ' + GEAR.goods[g.good].name, g.color, size, g.name.replace(/,\s*/g, ' ')].join(' / ') + ' x' + qty; // no commas: orders list items comma-separated
+const gearLabel = (g, size, qty) => [(g.design === 'champ' && g.kind === 'playoff' ? 'Playoff league ' : '') + DESIGNS[g.design].name + ' ' + GEAR.goods[g.good].name, g.color, size, g.name.replace(/,\s*/g, ' ')].join(' / ') + ' x' + qty; // no commas: orders list items comma-separated
 
 async function gearCheckout(request, env) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
@@ -321,7 +321,7 @@ async function gearCheckout(request, env) {
   const form = {
     mode: 'payment',
     success_url: back + 'thanks',
-    cancel_url: back + 'cancelled&' + new URLSearchParams({ design: g.gear.design, team: g.gear.name, league: g.gear.league, year: g.gear.year }),
+    cancel_url: back + 'cancelled&' + new URLSearchParams({ design: g.gear.design, team: g.gear.name, league: g.gear.league, year: g.gear.year, kind: g.gear.kind }),
     'line_items[0][quantity]': String(qty),
     'line_items[0][price_data][currency]': 'usd',
     'line_items[0][price_data][unit_amount]': String(price * 100),

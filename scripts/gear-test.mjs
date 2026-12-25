@@ -73,6 +73,13 @@ risk = 'highest'; await paid(meta, 'cs_2'); assert.equal(orders().length, 1); as
 // A damaged code never reaches Printful, and sales@ hears about it
 await paid({ ...meta, gear: 'broken' }, 'cs_3'); assert.equal(orders().length, 0); assert.match(calls.find((c) => c.url.includes('resend')).body, /needs a hand/);
 
+// Playoff wording is the default, League Champion is the choice, and codes from before the choice keep theirs
+const artOf = async (a) => (await req('/api/gear/art/' + Buffer.from(JSON.stringify(a)).toString('base64url') + '.svg')).text();
+const code = ['champ', 'tee', 'black', '2027', 'Tyler', 'Dads'];
+const [po, re, old] = await Promise.all([artOf([...code, 'playoff']), artOf([...code, 'regular']), artOf(code)]);
+assert.equal(re, old); assert.notEqual(po, old);
+assert.equal(JSON.parse(Buffer.from(meta.gear, 'base64url'))[6], 'playoff'); assert.match(meta.slug, /^Playoff league Champion Tee/);
+
 // The ordinary merch shop still works the same
 const cat = JSON.parse(fs.readFileSync('weltzcraft-site/merch-catalog.json')); const slug = Object.keys(cat.items).find((k) => k.startsWith('mug'));
 calls.length = 0; r = await post('/api/merch/checkout', { items: [{ slug, qty: 1 }] }); assert.equal(r.status, 200);

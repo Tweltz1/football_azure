@@ -70,7 +70,7 @@ function cup(cx, cy, k, deg) {
 const box = (x, y, w, h) => `M${n1(x)} ${n1(y)}L${n1(x + w)} ${n1(y)}L${n1(x + w)} ${n1(y + h)}L${n1(x)} ${n1(y + h)}Z`;
 
 /**
- * @param {{design: 'champ'|'last', name: string, league: string, year: string, ink: 'light'|'dark'}} o  already checked text
+ * @param {{design: 'champ'|'last', name: string, league: string, year: string, kind?: 'playoff'|'regular', ink: 'light'|'dark'}} o  already checked text
  * @param {{w: number, h: number, top: number, wide: number}} area  print area in px, gap above the art, art width
  */
 function gearPaths(o, area) {
@@ -93,10 +93,14 @@ function gearPaths(o, area) {
   const [y1, y2] = [o.year.slice(0, 2), o.year.slice(2)];
   a += straight(slab, y1, yearSize, cx - gap - half(y1), yy) + straight(slab, y2, yearSize, cx + gap + half(y2), yy);
   // What they are, in the condensed face, across the width.
-  const words = DESIGNS[o.design].line.toUpperCase(), track = 40;
-  const lw = measure(cond, words, track).w, ls = Math.min(300, (1330 * 1000) / lw);
-  let y = mid + 230 + 80 + (cond.cap * ls) / 1000;
-  a += straight(cond, words, ls, cx, y, track);
+  // A playoff league's champion gets it on two lines, both the full width.
+  const words = o.design === 'champ' && o.kind === 'playoff' ? ['PLAYOFF LEAGUE', 'CHAMPION'] : [DESIGNS[o.design].line.toUpperCase()], track = 40;
+  let y = mid + 230 + 24;
+  for (const t of words) {
+    const ls = Math.min(words.length > 1 ? 420 : 300, (1330 * 1000) / measure(cond, t, track).w);
+    y += 56 + (cond.cap * ls) / 1000;
+    a += straight(cond, t, ls, cx, y, track);
+  }
   if (o.league) {
     const t = o.league.toUpperCase(), m = measure(cond, t, 60).w, s = Math.min(118, (1250 * 1000) / m);
     y += 78; b += box(cx - 665, y, 1330, 14); y += 14 + 62 + (cond.cap * s) / 1000;
