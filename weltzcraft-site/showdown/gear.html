@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fantasy league champion shirt with your team name | Fantasy Playoff Showdown</title>
-<meta name="description" content="A fantasy football champion shirt or hoodie with your team name on it, and one for whoever finished last. Type the name, see it on the shirt, and it ships to your door.">
+<meta name="description" content="A fantasy football champion shirt or hoodie with your team name on it, and one for whoever finished last. Six designs. Type the name, see it on the shirt, and it ships to your door.">
 <link rel="canonical" href="https://weltzcraft.com/showdown/gear">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://weltzcraft.com/showdown/gear">
@@ -38,13 +38,26 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 legend,.lab{display:block;padding:0;font-weight:600;font-size:15px;margin:0 0 7px}
 .lab span{font-weight:400;color:var(--muted)}
 input[type=text],select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
-fieldset[hidden]{display:none}
+[hidden]{display:none!important}
 .set{display:flex;gap:8px;flex-wrap:wrap}
 .set label{position:relative;flex:1 1 auto;text-align:center;cursor:pointer}
 .set input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 .set span{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);white-space:nowrap}
 .set input:checked+span{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:600}
 .set input:focus-visible+span,button:focus-visible,input[type=text]:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.looks label{position:relative;cursor:pointer;display:block}
+.looks input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.looks img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:8px;outline:2px solid transparent;outline-offset:2px}
+.looks span{display:block;margin-top:6px;font-size:15px;line-height:1.3}
+.looks input:checked~img{outline-color:var(--accent)}
+.looks input:checked~span{font-weight:600}
+.looks input:focus-visible~img{outline:3px solid var(--fg)}
+.sides{margin-top:12px}
+.rounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.rounds label{font-size:14px;color:var(--muted)}
+.rounds input{margin-top:4px}
+@media (max-width:420px){.rounds{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .err{color:var(--err);margin:6px 0 0;font-size:15px}
 .err:empty{display:none}
@@ -67,6 +80,10 @@ button:disabled{opacity:.55;cursor:default}
 <div class="shop">
   <div class="view">
     <div class="photo" id="photo"><img id="blank" alt="" width="1000" height="1000"><img id="print" alt="Your shirt with your team name on it"></div>
+    <div class="set sides" id="sides" role="group" aria-label="Which side to look at" hidden>
+      <label><input type="radio" name="side" value="front"><span>Front</span></label>
+      <label><input type="radio" name="side" value="back" checked><span>Back</span></label>
+    </div>
     <p class="cap" id="cap">This is your print on a real product photo.</p>
   </div>
   <form id="f" novalidate>
@@ -74,6 +91,7 @@ button:disabled{opacity:.55;cursor:default}
       <label><input type="radio" name="design" value="champ" checked><span>The champion</span></label>
       <label><input type="radio" name="design" value="last"><span>Last place</span></label>
     </div></fieldset>
+    <fieldset><legend>Design</legend><div class="looks" id="looks"></div></fieldset>
     <fieldset id="kinds"><legend>What should it say?</legend><div class="set">
       <label><input type="radio" name="kind" value="playoff" checked><span>Playoff League Champion</span></label>
       <label><input type="radio" name="kind" value="regular"><span>League Champion</span></label>
@@ -91,7 +109,17 @@ button:disabled{opacity:.55;cursor:default}
       <div><label class="lab" for="year">Year</label><select id="year"></select></div>
     </div>
     <p class="err" id="league-err" role="alert" style="margin-top:-10px"></p>
-    <fieldset><legend>Style</legend><div class="set" id="goods"></div></fieldset>
+    <fieldset id="tour" hidden><legend>Points each round <span style="font-weight:400;color:var(--muted)">(optional)</span></legend>
+      <div class="rounds" id="rounds"></div>
+      <p class="err" id="scores-err" role="alert"></p>
+      <p class="fine">They go down the back like tour dates, with the total.</p>
+    </fieldset>
+    <div id="jersey" hidden>
+      <label class="lab" for="number">Number on the back</label>
+      <input type="text" id="number" maxlength="2" inputmode="numeric" autocomplete="off" aria-describedby="number-err">
+      <p class="err" id="number-err" role="alert"></p>
+    </div>
+    <fieldset><legend>Tee or hoodie</legend><div class="set" id="goods"></div></fieldset>
     <fieldset><legend>Color</legend><div class="set" id="colors"></div></fieldset>
     <fieldset><legend>Size</legend><div class="set" id="sizes"></div></fieldset>
     <div>
@@ -118,7 +146,7 @@ button:disabled{opacity:.55;cursor:default}
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); }, q = new URLSearchParams(location.search);
-  var UP = { '2XL': 2, '3XL': 3 }, goods, st = { good: 'tee', color: 'black', size: 'L' }, timer, seq = 0, shown = '', okFor = '';
+  var UP = { '2XL': 2, '3XL': 3 }, goods, both = [], extra = 0, shots = {}, st = { good: 'tee', color: 'black', size: 'L' }, timer, seq = 0, shown = '', okFor = '';
   var order = q.get('order'), banner = $('banner');
   if (order === 'thanks') { banner.hidden = false; banner.textContent = 'Thanks for your order! A receipt is on its way to your email, and tracking follows once it ships.'; }
   if (order === 'cancelled') { banner.hidden = false; banner.textContent = 'Checkout was cancelled and nothing was charged.'; }
@@ -127,16 +155,25 @@ button:disabled{opacity:.55;cursor:default}
   [y, y + 1].forEach(function (v) { var o = document.createElement('option'); o.textContent = v; $('year').appendChild(o); });
   if (q.get('year') === String(y + 1)) $('year').value = q.get('year');
   if (q.get('design') === 'last') document.querySelector('[name=design][value=last]').checked = true;
+  var LOOKS = [['classic', 'Classic'], ['tour', 'Tour tee'], ['big', 'Big back'], ['jersey', 'Jersey'], ['word', 'One word'], ['line', 'Funny line']];
+  var ROUNDS = { playoff: ['Wild Card', 'Divisional', 'Conference', 'Final'], regular: ['Week 14', 'Week 15', 'Week 16', 'Week 17'] };
+  st.look = LOOKS.some(function (l) { return l[0] === q.get('look'); }) ? q.get('look') : 'classic';
+  var scores = String(q.get('scores') || '').split('_').concat('', '', '', '').slice(0, 4), ownNumber = q.get('number') || null, leagueSize = q.get('teams');
   if (q.get('kind') === 'regular') document.querySelector('[name=kind][value=regular]').checked = true;
   // Team names from a league can hold emoji, which don't print.
   var tidy = function (t, max) { return Array.from(String(t || '').replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim(); };
   $('name').value = tidy(q.get('team'), 28); $('league').value = tidy(q.get('league'), 32);
 
   var design = function () { return document.querySelector('[name=design]:checked').value; };
+  var kind = function () { return document.querySelector('[name=kind]:checked').value; };
+  var twoSided = function (l) { return both.indexOf(l || st.look) >= 0; };
+  var side = function () { return twoSided() ? document.querySelector('[name=side]:checked').value : 'front'; };
+  // The champion is number 1; last place wears the size of the league.
+  var number = function () { return ownNumber != null ? ownNumber : (design() === 'champ' ? '1' : /^\d{1,2}$/.test(leagueSize || '') ? leagueSize : '12'); };
   var color = function () { return goods[st.good].colors.filter(function (c) { return c.key === st.color; })[0]; };
-  var picked = function () { return { design: design(), good: st.good, color: st.color, year: $('year').value, name: $('name').value.trim(), league: $('league').value.trim(), kind: document.querySelector('[name=kind]:checked').value }; };
+  var picked = function () { return { design: design(), good: st.good, color: st.color, year: $('year').value, name: $('name').value.trim(), league: $('league').value.trim(), kind: kind(), look: st.look, scores: scores.map(function (v) { return v.trim(); }), number: number() }; };
   var code = function (p) {
-    var bytes = new TextEncoder().encode(JSON.stringify([p.design, p.good, p.color, p.year, p.name, p.league, p.kind])), s = '';
+    var bytes = new TextEncoder().encode(JSON.stringify([p.design, p.good, p.color, p.year, p.name, p.league, p.kind].concat(p.look === 'classic' ? [] : [p.look, p.look === 'tour' ? p.scores : p.number]))), s = '';
     bytes.forEach(function (b) { s += String.fromCharCode(b); });
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
@@ -150,25 +187,48 @@ button:disabled{opacity:.55;cursor:default}
       l.append(i, s); box.appendChild(l);
     });
   }
+  function looks() {
+    $('looks').textContent = '';
+    LOOKS.forEach(function (o) {
+      var l = document.createElement('label'), i = document.createElement('input'), m = document.createElement('img'), s = document.createElement('span');
+      i.type = 'radio'; i.name = 'look'; i.value = o[0]; i.checked = o[0] === st.look;
+      m.src = '/img/gear/look-' + o[0] + '-' + design() + '.jpg'; m.alt = ''; m.width = m.height = 300; s.textContent = o[1];
+      i.addEventListener('change', function () { st.look = o[0]; options(); draw(0); });
+      l.append(i, m, s); $('looks').appendChild(l);
+    });
+  }
+  function details() {
+    $('tour').hidden = st.look !== 'tour'; $('jersey').hidden = st.look !== 'jersey'; $('sides').hidden = !twoSided();
+    if (document.activeElement !== $('number')) $('number').value = number();
+    $('rounds').textContent = '';
+    ROUNDS[kind()].forEach(function (r, n) {
+      var l = document.createElement('label'), i = document.createElement('input');
+      i.type = 'text'; i.inputMode = 'decimal'; i.maxLength = 6; i.autocomplete = 'off'; i.value = scores[n]; l.textContent = r;
+      i.addEventListener('input', function () { scores[n] = i.value; draw(350); });
+      l.appendChild(i); $('rounds').appendChild(l);
+    });
+  }
   function options() {
     var g = goods[st.good];
     if (!color()) st.color = g.colors[0].key;
-    radios($('goods'), 'good', Object.keys(goods).map(function (k) { return [k, goods[k].name + ', $' + goods[k].price]; }), st.good, function (v) { st.good = v; options(); draw(0); $('goods').querySelector(':checked').focus(); });
+    radios($('goods'), 'good', Object.keys(goods).map(function (k) { return [k, goods[k].name + ', $' + (goods[k].price + (twoSided() ? extra : 0))]; }), st.good, function (v) { st.good = v; options(); draw(0); $('goods').querySelector(':checked').focus(); });
     radios($('colors'), 'color', g.colors.map(function (c) { return [c.key, c.name]; }), st.color, function (v) { st.color = v; photo(); draw(0); });
     radios($('sizes'), 'size', Object.keys(color().variants).map(function (z) { return [z, z]; }), st.size, function (v) { st.size = v; price(); });
-    photo(); price();
+    details(); photo(); price();
   }
   function photo() {
-    var s = goods[st.good].spot, p = $('print');
-    $('blank').src = '/img/gear/' + st.good + '-' + st.color + '-blank.jpg';
+    var back = side() === 'back', s = goods[st.good][back ? 'backSpot' : 'spot'], p = $('print');
+    $('blank').src = '/img/gear/' + st.good + '-' + st.color + '-blank' + (back ? '-back' : '') + '.jpg';
+    if (shots[side()]) p.src = shots[side()];
     p.style.left = s.x + '%'; p.style.top = s.y + '%'; p.style.width = s.w + '%';
   }
   function price() {
-    var each = goods[st.good].price + (UP[st.size] || 0);
+    var each = goods[st.good].price + (twoSided() ? extra : 0) + (UP[st.size] || 0);
     $('buy').textContent = 'Order for $' + each * Number($('qty').value);
   }
   function errs(field, text) {
     $('name-err').textContent = field === 'name' ? text : ''; $('league-err').textContent = field === 'league' ? text : '';
+    $('scores-err').textContent = field === 'scores' ? text : ''; $('number-err').textContent = field === 'number' ? text : '';
     $('name').setAttribute('aria-invalid', String(field === 'name')); $('league').setAttribute('aria-invalid', String(field === 'league'));
   }
   function draw(wait) {
@@ -180,11 +240,14 @@ button:disabled{opacity:.55;cursor:default}
     $('photo').classList.add('busy');
     var mine = ++seq;
     timer = setTimeout(function () {
-      fetch('/api/gear/art/' + c + '.svg').then(function (r) {
+      Promise.all(['.svg'].concat(twoSided() ? ['.back.svg'] : []).map(function (x) { return fetch('/api/gear/art/' + c + x); })).then(function (rs) {
+        var r = rs.filter(function (x) { return !x.ok; })[0] || rs[0];
         if (mine !== seq) return null;
-        if (r.ok) return r.blob().then(function (b) {
+        if (r.ok) return Promise.all(rs.map(function (x) { return x.blob(); })).then(function (b) {
           if (mine !== seq) return;
-          var old = $('print').src; $('print').src = URL.createObjectURL(b); if (/^blob:/.test(old)) URL.revokeObjectURL(old);
+          Object.keys(shots).forEach(function (k) { URL.revokeObjectURL(shots[k]); });
+          shots = { front: URL.createObjectURL(b[0]) }; if (b[1]) shots.back = URL.createObjectURL(b[1]);
+          photo();
           $('print').alt = (p.design === 'champ' ? (p.kind === 'playoff' ? 'Playoff league champion' : 'League champion') : 'Last place') + ' print for ' + p.name;
           shown = okFor = c; errs('', ''); $('photo').classList.remove('busy'); $('buy').disabled = !typed.name;
         });
@@ -194,8 +257,14 @@ button:disabled{opacity:.55;cursor:default}
   }
 
   fetch('/gear.json').then(function (r) { return r.json(); }).then(function (g) {
-    goods = g.goods; options(); draw(0);
-    document.querySelectorAll('[name=design],[name=kind]').forEach(function (i) { i.addEventListener('change', function () { draw(0); }); });
+    goods = g.goods; both = g.twoSided; extra = g.backPrice;
+    if (goods[q.get('good')]) st.good = q.get('good');
+    if (goods[st.good].colors.some(function (c) { return c.key === q.get('color'); })) st.color = q.get('color');
+    looks(); options(); draw(0);
+    document.querySelectorAll('[name=side]').forEach(function (i) { i.addEventListener('change', photo); });
+    document.querySelectorAll('[name=design]').forEach(function (i) { i.addEventListener('change', looks); });
+    $('number').addEventListener('input', function () { ownNumber = $('number').value.trim(); draw(350); });
+    document.querySelectorAll('[name=design],[name=kind]').forEach(function (i) { i.addEventListener('change', function () { details(); draw(0); }); });
     ['name', 'league'].forEach(function (id) { $(id).addEventListener('input', function () { draw(350); }); });
     $('year').addEventListener('change', function () { draw(0); });
     $('qty').addEventListener('change', price);

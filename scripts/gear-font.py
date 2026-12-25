@@ -1,6 +1,9 @@
-"""Turns the two fonts on the Showdown champion gear into plain outlines the site worker can draw with.
-    python3 scripts/gear-font.py AlfaSlabOne-Regular.ttf BarlowCondensed-ExtraBold.ttf
-Both fonts are from github.com/google/fonts (SIL Open Font License). Writes weltzcraft-site/gear-font.mjs."""
+"""Turns the fonts on the Showdown champion gear into plain outlines the site worker can draw with.
+    python3 scripts/gear-font.py slab=AlfaSlabOne-Regular.ttf cond=BarlowCondensed-ExtraBold.ttf \\
+        wide=Archivo-ExpandedBlack.ttf black=PirataOne-Regular.ttf tall=Anton-Regular.ttf jersey=Graduate-Regular.ttf
+All from github.com/google/fonts (SIL Open Font License); the wide one is Archivo set to width 125, weight 900 with
+fontTools.varLib.instancer. Writes weltzcraft-site/gear-font.mjs. slab and cond keep every European letter; the others
+keep Western European ones, and gear-art.mjs borrows a missing letter from cond."""
 import json, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.basePen import BasePen
@@ -46,10 +49,11 @@ def pairs(font, names):
     return out
 
 
-def load(path):
+def load(path, full):
     f = TTFont(path); gs = f.getGlyphSet(); cmap = f.getBestCmap(); k = 1000 / f['head'].unitsPerEm
     glyphs, name = {}, {}
     for c in CHARS:
+        if not full and 0x100 <= ord(c) < 0x180: continue
         g = cmap.get(ord(c))
         if not g: continue
         p = Pen(gs, k); gs[g].draw(p)
@@ -60,8 +64,8 @@ def load(path):
     return {'cap': round(f['OS/2'].sCapHeight * k) if getattr(f['OS/2'], 'sCapHeight', 0) else 700, 'g': glyphs, 'k': kern}
 
 
-out = {'slab': load(sys.argv[1]), 'cond': load(sys.argv[2])}
+out = {k: load(path, k in ('slab', 'cond')) for k, path in (a.split('=', 1) for a in sys.argv[1:])}
 with open('weltzcraft-site/gear-font.mjs', 'w') as fh:
-    fh.write('// Made by scripts/gear-font.py from Alfa Slab One and Barlow Condensed ExtraBold (SIL Open Font License).\nexport default ')
+    fh.write('// Made by scripts/gear-font.py from Alfa Slab One, Barlow Condensed, Archivo, Pirata One, Anton and Graduate (SIL Open Font License).\nexport default ')
     json.dump(out, fh, ensure_ascii=False, separators=(',', ':')); fh.write(';\n')
 print({k: (v['cap'], len(v['g']), len(v['k'])) for k, v in out.items()})

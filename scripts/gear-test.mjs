@@ -73,12 +73,39 @@ risk = 'highest'; await paid(meta, 'cs_2'); assert.equal(orders().length, 1); as
 // A damaged code never reaches Printful, and sales@ hears about it
 await paid({ ...meta, gear: 'broken' }, 'cs_3'); assert.equal(orders().length, 0); assert.match(calls.find((c) => c.url.includes('resend')).body, /needs a hand/);
 
-// Playoff wording is the default, League Champion is the choice, and codes from before the choice keep theirs
+// Playoff wording is the default, League Champion is the choice, and a code that doesn't say gets the default
 const artOf = async (a) => (await req('/api/gear/art/' + Buffer.from(JSON.stringify(a)).toString('base64url') + '.svg')).text();
 const code = ['champ', 'tee', 'black', '2027', 'Tyler', 'Dads'];
 const [po, re, old] = await Promise.all([artOf([...code, 'playoff']), artOf([...code, 'regular']), artOf(code)]);
-assert.equal(re, old); assert.notEqual(po, old);
+assert.equal(po, old); assert.notEqual(re, old);
 assert.equal(JSON.parse(Buffer.from(meta.gear, 'base64url'))[6], 'playoff'); assert.match(meta.slug, /^Playoff league Champion Tee/);
+
+// The other looks: drawn front and back, sent to Printful as two files, and priced for both sides
+const { LOOKS } = await import('../weltzcraft-site/gear-looks.mjs');
+const shop = JSON.parse(fs.readFileSync('weltzcraft-site/gear.json'));
+assert.deepEqual([...shop.twoSided].sort(), Object.keys(LOOKS).filter((l) => LOOKS[l].back).sort());
+const long = { name: 'ŁÁŻŻŻŻŻŻŻŻŻŻŻŻ ŻŻŻŻŻŻŻŻŻŻŻŻŻ', league: 'Ż'.repeat(32), scores: ['142.6', '118.35', '', '156'], number: '07' };
+for (const look of Object.keys(LOOKS)) for (const design of ['champ', 'last']) for (const [good, color] of [['tee', 'natural'], ['hoodie', 'navy']]) for (const words of [{}, long]) {
+  calls.length = 0; const two = Boolean(LOOKS[look].back);
+  const c = await post('/api/gear/checkout', { ...base, size: 'M', qty: 1, scores: ['1'], number: '12', design, good, color, look, ...words });
+  assert.equal(c.status, 200, look + JSON.stringify(words));
+  const f = Object.fromEntries(new URLSearchParams(calls[0].body)), code = f['metadata[gear]'];
+  assert.equal(f['line_items[0][price_data][unit_amount]'], String((shop.goods[good].price + (two ? 6 : 0)) * 100));
+  assert.ok(Object.entries(f).every(([k, v]) => !k.startsWith('metadata') || v.length <= 500)); assert.ok(!f['metadata[slug]'].includes(','));
+  assert.ok(fs.existsSync('weltzcraft-site' + new URL(f['line_items[0][price_data][product_data][images][0]']).pathname), 'checkout photo for ' + look);
+  await paid({ shop: f['metadata[shop]'], slug: f['metadata[slug]'], gear: code, gear_size: 'M', gear_qty: '1' }, 'cs_' + look);
+  const it = JSON.parse(orders()[0].body).items[0];
+  assert.deepEqual(it.files.map((x) => x.type), two ? ['default', 'back'] : ['default']);
+  for (const x of it.files) {
+    const p = new URL(x.url).pathname, side = x.type === 'back' ? shop.goods[good].back : shop.goods[good].area;
+    const [a, b] = await Promise.all([req(p), req(p.replace('.pdf', '.svg'))]);
+    assert.equal(a.status, 200); assert.ok(!/NaN|undefined/.test(await a.text()));
+    const nums = [...(await b.text()).matchAll(/ d="([^"]+)"/g)].flatMap((d) => d[1].match(/-?[\d.]+/g).map(Number));
+    assert.ok(nums.every((n, i) => n >= 0 && n <= (i % 2 ? side.h : side.w)), `${look} ${design} ${x.type} stays in the print area`);
+  }
+}
+for (const bad of [{ look: 'toString' }, { look: 'tour', scores: ['nfl'] }, { look: 'tour', scores: ['1e9'] }, { look: 'jersey' }, { look: 'jersey', number: '123' }]) assert.equal((await post('/api/gear/checkout', { ...base, ...bad })).status, 400, JSON.stringify(bad));
+assert.equal((await req('/api/gear/art/' + meta.gear + '.back.svg')).status, 404);
 
 // The ordinary merch shop still works the same
 const cat = JSON.parse(fs.readFileSync('weltzcraft-site/merch-catalog.json')); const slug = Object.keys(cat.items).find((k) => k.startsWith('mug'));
