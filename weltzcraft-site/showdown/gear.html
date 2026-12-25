@@ -38,6 +38,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 legend,.lab{display:block;padding:0;font-weight:600;font-size:15px;margin:0 0 7px}
 .lab span{font-weight:400;color:var(--muted)}
 input[type=text],select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+fieldset[hidden]{display:none}
 .set{display:flex;gap:8px;flex-wrap:wrap}
 .set label{position:relative;flex:1 1 auto;text-align:center;cursor:pointer}
 .set input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
@@ -72,6 +73,10 @@ button:disabled{opacity:.55;cursor:default}
     <fieldset><legend>Who is it for?</legend><div class="set">
       <label><input type="radio" name="design" value="champ" checked><span>The champion</span></label>
       <label><input type="radio" name="design" value="last"><span>Last place</span></label>
+    </div></fieldset>
+    <fieldset id="kinds"><legend>What should it say?</legend><div class="set">
+      <label><input type="radio" name="kind" value="playoff" checked><span>Playoff League Champion</span></label>
+      <label><input type="radio" name="kind" value="regular"><span>League Champion</span></label>
     </div></fieldset>
     <div>
       <label class="lab" for="name">Team name</label>
@@ -122,15 +127,16 @@ button:disabled{opacity:.55;cursor:default}
   [y, y + 1].forEach(function (v) { var o = document.createElement('option'); o.textContent = v; $('year').appendChild(o); });
   if (q.get('year') === String(y + 1)) $('year').value = q.get('year');
   if (q.get('design') === 'last') document.querySelector('[name=design][value=last]').checked = true;
+  if (q.get('kind') === 'regular') document.querySelector('[name=kind][value=regular]').checked = true;
   // Team names from a league can hold emoji, which don't print.
   var tidy = function (t, max) { return Array.from(String(t || '').replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim(); };
   $('name').value = tidy(q.get('team'), 28); $('league').value = tidy(q.get('league'), 32);
 
   var design = function () { return document.querySelector('[name=design]:checked').value; };
   var color = function () { return goods[st.good].colors.filter(function (c) { return c.key === st.color; })[0]; };
-  var picked = function () { return { design: design(), good: st.good, color: st.color, year: $('year').value, name: $('name').value.trim(), league: $('league').value.trim() }; };
+  var picked = function () { return { design: design(), good: st.good, color: st.color, year: $('year').value, name: $('name').value.trim(), league: $('league').value.trim(), kind: document.querySelector('[name=kind]:checked').value }; };
   var code = function (p) {
-    var bytes = new TextEncoder().encode(JSON.stringify([p.design, p.good, p.color, p.year, p.name, p.league])), s = '';
+    var bytes = new TextEncoder().encode(JSON.stringify([p.design, p.good, p.color, p.year, p.name, p.league, p.kind])), s = '';
     bytes.forEach(function (b) { s += String.fromCharCode(b); });
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
@@ -166,7 +172,7 @@ button:disabled{opacity:.55;cursor:default}
     $('name').setAttribute('aria-invalid', String(field === 'name')); $('league').setAttribute('aria-invalid', String(field === 'league'));
   }
   function draw(wait) {
-    clearTimeout(timer); $('buy-err').textContent = '';
+    clearTimeout(timer); $('kinds').hidden = design() !== 'champ'; $('buy-err').textContent = '';
     var typed = picked(), p = Object.assign({}, typed, { name: typed.name || 'Your Team Name' }), c = code(p);
     if (!typed.name) errs('', '');
     $('buy').disabled = okFor !== c || !typed.name;
@@ -179,7 +185,7 @@ button:disabled{opacity:.55;cursor:default}
         if (r.ok) return r.blob().then(function (b) {
           if (mine !== seq) return;
           var old = $('print').src; $('print').src = URL.createObjectURL(b); if (/^blob:/.test(old)) URL.revokeObjectURL(old);
-          $('print').alt = (p.design === 'champ' ? 'League champion' : 'Last place') + ' print for ' + p.name;
+          $('print').alt = (p.design === 'champ' ? (p.kind === 'playoff' ? 'Playoff league champion' : 'League champion') : 'Last place') + ' print for ' + p.name;
           shown = okFor = c; errs('', ''); $('photo').classList.remove('busy'); $('buy').disabled = !typed.name;
         });
         return r.json().then(function (e) { if (mine !== seq) return; if (e.field) errs(e.field, e.error); else $('buy-err').textContent = e.error; });
@@ -189,7 +195,7 @@ button:disabled{opacity:.55;cursor:default}
 
   fetch('/gear.json').then(function (r) { return r.json(); }).then(function (g) {
     goods = g.goods; options(); draw(0);
-    document.querySelectorAll('[name=design]').forEach(function (i) { i.addEventListener('change', function () { draw(0); }); });
+    document.querySelectorAll('[name=design],[name=kind]').forEach(function (i) { i.addEventListener('change', function () { draw(0); }); });
     ['name', 'league'].forEach(function (id) { $(id).addEventListener('input', function () { draw(350); }); });
     $('year').addEventListener('change', function () { draw(0); });
     $('qty').addEventListener('change', price);
