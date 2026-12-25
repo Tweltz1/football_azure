@@ -22,10 +22,10 @@ test('ties share the place, and an all-tied league shows nothing', () => {
   expect(finalPlaces(league({ standings: tie.standings.map((r) => ({ ...r, total: 0 })) }))).toBeNull();
 });
 
-test('the link carries the team, league and the year the season ended', () => {
-  const u = new URL(gearLink(league(), 'champ', 'B & Co'));
+test('the link carries the team, league, year, league size and points each round', () => {
+  const u = new URL(gearLink(league(), 'champ', { name: 'B & Co', byRound: { WC: 62.4, DIV: 0, CONF: -1, SB: 71 } }));
   expect(u.origin + u.pathname).toBe('https://weltzcraft.com/showdown/gear');
-  expect(Object.fromEntries(u.searchParams)).toEqual({ design: 'champ', team: 'B & Co', league: 'Eau Claire Dads', year: '2027' });
+  expect(Object.fromEntries(u.searchParams)).toEqual({ design: 'champ', team: 'B & Co', league: 'Eau Claire Dads', year: '2027', look: 'tour', scores: '62.4_0__71', teams: '3' });
 });
 
 test('only the champion and last place get a shirt on Home; everyone else has the shop under More', () => {
@@ -38,6 +38,6 @@ test('only the champion and last place get a shirt on Home; everyone else has th
 });
 
 test('the shirt picture asks the shop for this print, without emoji', () => {
-  const code = printUrl(league(), { design: 'champ', name: '🏆 Mañana  Men' }).match(/art\/([\w-]+)\.svg$/)[1];
-  expect(JSON.parse(Buffer.from(code, 'base64').toString('utf8'))).toEqual(['champ', 'tee', 'black', '2027', 'Mañana Men', 'Eau Claire Dads']);
+  const code = printUrl(league(), { design: 'champ', name: '🏆 Mañana  Men', byRound: { WC: 62.4, DIV: 0, CONF: 80, SB: 71 } }).match(/art\/([\w-]+)\.back\.svg$/)[1];
+  expect(JSON.parse(Buffer.from(code, 'base64').toString('utf8'))).toEqual(['champ', 'tee', 'black', '2027', 'Mañana Men', 'Eau Claire Dads', 'playoff', 'tour', ['62.4', '0', '80', '71']]);
 });
