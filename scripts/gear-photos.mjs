@@ -9,9 +9,14 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { gearSvg } from '../weltzcraft-site/gear-art.mjs';
+import { LOOKS } from '../weltzcraft-site/gear-looks.mjs';
 
 const GOODS = JSON.parse(fs.readFileSync('weltzcraft-site/gear.json', 'utf8')).goods;
 const DIR = 'merch/gear/art', OUT = 'weltzcraft-site/img/gear', MODE = process.argv[2], BASE = process.env.ASSET_BASE;
+// The made-up teams in our photos.
+const SAMPLE = { champ: { name: 'The Waiver Wizards', scores: ['142.6', '118.3', '131.9', '156.4'], number: '1' }, last: { name: 'Fumble Bees', scores: ['61.2', '48.7', '55.1', '39.8'], number: '12' } };
+const sample = (look, design, ink) => ({ look, design, ink, league: 'Sunday Night League', year: '2027', kind: 'playoff', ...SAMPLE[design] });
+const NEW = Object.keys(LOOKS).filter((l) => LOOKS[l].front);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function png(w, h, px) { // px(x, y) -> [r, g, b, a]
@@ -26,9 +31,9 @@ if (MODE === 'art') {
   // The mockup maker only takes PNG and JPG, so the sample photos use PNGs of the same art (needs Playwright, run locally).
   const { createRequire } = await import('node:module');
   const browser = await createRequire('/')('playwright').chromium.launch(), page = await browser.newPage();
-  const shot = async (o, area, file) => {
+  const shot = async (o, area, file, side) => {
     await page.setViewportSize({ width: area.w, height: area.h });
-    await page.setContent(`<style>body{margin:0}svg{display:block}</style>${gearSvg(o, area)}`);
+    await page.setContent(`<style>body{margin:0}svg{display:block}</style>${gearSvg(o, area, side)}`);
     await page.screenshot({ path: file, omitBackground: true });
   };
   fs.mkdirSync(DIR, { recursive: true });
@@ -38,8 +43,13 @@ if (MODE === 'art') {
     const m = q / 10, W = w / 10, H = h / 10;
     fs.writeFileSync(`${DIR}/${g}-marks.png`, png(W, H, (x, y) => ((x < m || x >= W - m) && (y < m || y >= H - m) ? [255, 0, 255, 255] : null)));
     for (const ink of ['light', 'dark']) {
-      await shot({ design: 'champ', name: 'The Waiver Wizards', league: 'Sunday Night League', year: '2027', ink }, d.area, `${DIR}/${g}-champ-${ink}.png`);
-      await shot({ design: 'last', name: 'Fumble Bees', league: 'Sunday Night League', year: '2027', ink }, d.area, `${DIR}/${g}-last-${ink}.png`);
+      for (const design of ['champ', 'last']) await shot(sample('classic', design, ink), d.area, `${DIR}/${g}-${design}-${ink}.png`);
+    }
+    const back = d.back;
+    fs.writeFileSync(`${DIR}/${g}-backmarks.png`, png(back.w / 10, back.h / 10, (x, y) => ((x < m || x >= back.w / 10 - m) && (y < m || y >= back.h / 10 - m) ? [255, 0, 255, 255] : null)));
+    // The new looks: the champion's in light ink, last place's in dark.
+    for (const look of NEW) for (const [design, ink] of [['champ', 'light'], ['last', 'dark']]) for (const side of ['front', 'back']) {
+      if (LOOKS[look][side]) await shot(sample(look, design, ink), side === 'back' ? back : d.area, `${DIR}/${g}-${look}-${design}-${side}.png`, side);
     }
   }
   await browser.close();
@@ -59,27 +69,31 @@ const pf = async (p, opts = {}) => {
 if (MODE === 'photos') {
   fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync('merch/gear/check', { recursive: true });
   let failed = 0;
-  // One request can photograph several colors, and Printful only allows a few requests a minute.
+  const spot = (d, side, file) => { const a = side === 'back' ? d.back : d.area; return { placement: side, image_url: `${BASE}/${file}`, position: { area_width: a.w, area_height: a.h, width: a.w, height: a.h, top: 0, left: 0 } }; };
+  // One request can photograph several colors and both sides, and Printful only allows a few requests a minute.
   for (const [g, d] of Object.entries(GOODS)) {
-    const by = (f) => d.colors.filter(f);
-    const shots = [['blank', `${g}-blank.png`, d.colors], ['marks', `${g}-marks.png`, d.colors.slice(0, 1)],
-      ['realchamp', `${g}-champ-light.png`, by((c) => c.ink === 'light')], ['reallast', `${g}-last-dark.png`, by((c) => c.ink === 'dark')]];
-    for (const [kind, file, colors] of shots) {
-      const to = (c) => (kind === 'blank' ? `${OUT}/${g}-${c.key}-blank.jpg` : `merch/gear/check/${g}-${c.key}-${kind}.jpg`);
-      if (colors.every((c) => fs.existsSync(to(c)))) continue;
+    const by = (f) => d.colors.filter(f), check = (n) => (c, side) => `merch/gear/check/${g}-${c.key}-${n}${side === 'back' ? '-back' : ''}.jpg`;
+    const shots = [
+      [d.colors, ['front'], () => `${g}-blank.png`, (c) => `${OUT}/${g}-${c.key}-blank.jpg`],
+      [d.colors, ['back'], () => `${g}-blank.png`, (c) => `${OUT}/${g}-${c.key}-blank-back.jpg`],
+      [d.colors.slice(0, 1), ['front'], () => `${g}-marks.png`, check('marks')],
+      [d.colors.slice(0, 1), ['back'], () => `${g}-backmarks.png`, check('marks')],
+      ...NEW.flatMap((look) => ['champ', 'last'].map((design) => [by((c) => (c.ink === 'light') === (design === 'champ')).slice(0, 1), LOOKS[look].back ? ['front', 'back'] : ['front'], (side) => `${g}-${look}-${design}-${side}.png`, check(`${look}-${design}`)])),
+    ];
+    for (const [colors, sides, file, to] of shots) {
+      if (colors.every((c) => sides.every((side) => fs.existsSync(to(c, side))))) continue;
       try {
-        const t = await pf(`/mockup-generator/create-task/${d.product}`, { method: 'POST', body: JSON.stringify({ variant_ids: colors.map((c) => c.variants.M), format: 'jpg',
-          files: [{ placement: 'front', image_url: `${BASE}/${file}`, position: { area_width: d.area.w, area_height: d.area.h, width: d.area.w, height: d.area.h, top: 0, left: 0 } }] }) });
+        const t = await pf(`/mockup-generator/create-task/${d.product}`, { method: 'POST', body: JSON.stringify({ variant_ids: colors.map((c) => c.variants.M), format: 'jpg', files: sides.map((side) => spot(d, side, file(side))) }) });
         let r;
         for (let i = 0; i < 45; i++) { await sleep(4000); r = await pf(`/mockup-generator/task?task_key=${encodeURIComponent(t.task_key)}`); if (r.status !== 'pending') break; }
         if (r.status !== 'completed') throw new Error(`${r.status} ${r.error || ''}`);
-        for (const c of colors) {
-          const m = r.mockups.find((x) => x.variant_ids.includes(c.variants.M));
-          if (!m) { failed++; console.log(`::warning::no photo for ${to(c)}`); continue; }
-          fs.writeFileSync(to(c), Buffer.from(await (await fetch(m.mockup_url)).arrayBuffer()));
-          console.log('ok', to(c));
+        for (const c of colors) for (const side of sides) {
+          const m = r.mockups.find((x) => x.placement === side && x.variant_ids.includes(c.variants.M));
+          if (!m) { failed++; console.log(`::warning::no photo for ${to(c, side)}, got ${r.mockups.map((x) => x.placement)}`); continue; }
+          fs.writeFileSync(to(c, side), Buffer.from(await (await fetch(m.mockup_url)).arrayBuffer()));
+          console.log('ok', to(c, side));
         }
-      } catch (e) { failed++; console.log(`::warning::${g}-${kind}: ${e.message}`); }
+      } catch (e) { failed++; console.log(`::warning::${g} ${file(sides[0])}: ${e.message}`); }
     }
   }
   if (failed) process.exitCode = 1;

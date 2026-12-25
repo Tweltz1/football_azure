@@ -4,6 +4,7 @@
 // /api/merch/* is the merch shop (Stripe Checkout, then a Printful order); see below.
 import GEAR from './gear.json';
 import { DESIGNS, gearPdf, gearSvg } from './gear-art.mjs';
+import { LOOKS, ROUNDS } from './gear-looks.mjs';
 import { checkText, NAME_MAX, LEAGUE_MAX } from './gear-check.mjs';
 
 const TO = 'sales@weltzcraft.com';
@@ -283,24 +284,32 @@ function gearFrom(b) {
   const name = checkText(b.name, NAME_MAX, 'team name'), league = checkText(b.league, LEAGUE_MAX, 'league name');
   if (name.error || league.error) return { error: name.error || league.error, field: name.error ? 'name' : 'league' };
   if (!name.text) return { error: 'Type the team name.', field: 'name' };
-  return { gear: { design: b.design, good: b.good, color: color.key, year: String(b.year), name: name.text, league: league.text, kind: b.kind === 'regular' ? 'regular' : 'playoff' }, good, color };
+  const look = b.look == null ? 'classic' : own(LOOKS, b.look) && String(b.look), kind = b.kind === 'regular' ? 'regular' : 'playoff';
+  if (!look) return { error: 'Pick a look.' };
+  const scores = look === 'tour' ? ROUNDS[kind].map((_, i) => String((Array.isArray(b.scores) && b.scores[i]) ?? '').trim()) : [];
+  if (scores.some((s) => s && !/^\d{1,3}(\.\d{1,2})?$/.test(s))) return { error: 'Scores look like 142.6. Leave a round empty to skip it.', field: 'scores' };
+  const number = look === 'jersey' ? String(b.number ?? '').trim() : '';
+  if (look === 'jersey' && !/^\d{1,2}$/.test(number)) return { error: 'Pick a number from 0 to 99.', field: 'number' };
+  return { gear: { design: b.design, good: b.good, color: color.key, year: String(b.year), name: name.text, league: league.text, kind, look, scores, number }, good, color };
 }
-const gearCode = (g) => b64url(JSON.stringify([g.design, g.good, g.color, g.year, g.name, g.league, g.kind]));
+const gearCode = (g) => b64url(JSON.stringify([g.design, g.good, g.color, g.year, g.name, g.league, g.kind, ...(g.look === 'classic' ? [] : [g.look, g.look === 'tour' ? g.scores : g.number])]));
 function gearDecode(code) {
   let a;
   try { a = JSON.parse(unb64url(code)); } catch (e) { return { error: 'Bad link' }; }
   if (!Array.isArray(a)) return { error: 'Bad link' };
-  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5], kind: a[6] || 'regular' }); // orders from before the choice said League Champion
+  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5], kind: a[6] || 'regular', look: a[7], scores: a[8], number: a[8] }); // orders from before the choice said League Champion
 }
 function gearArt(url) {
-  const code = url.pathname.slice('/api/gear/art/'.length).replace(/\.(svg|pdf)$/, ''), pdf = url.pathname.endsWith('.pdf');
+  const code = url.pathname.slice('/api/gear/art/'.length).replace(/(\.back)?\.(svg|pdf)$/, ''), back = /\.back\.\w+$/.test(url.pathname), pdf = url.pathname.endsWith('.pdf');
   const g = code.length <= 600 ? gearDecode(code) : { error: 'Bad link' };
   if (g.error) return json(400, { error: g.error, field: g.field });
-  return new Response((pdf ? gearPdf : gearSvg)({ ...g.gear, ink: g.color.ink }, g.good.area), {
+  if (back && !LOOKS[g.gear.look].back) return json(404, { error: 'Nothing is printed on the back.' });
+  return new Response((pdf ? gearPdf : gearSvg)({ ...g.gear, ink: g.color.ink }, back ? g.good.back : g.good.area, back ? 'back' : 'front'), {
     headers: { 'Content-Type': pdf ? 'application/pdf' : 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' },
   });
 }
-const gearLabel = (g, size, qty) => [(g.design === 'champ' && g.kind === 'playoff' ? 'Playoff league ' : '') + DESIGNS[g.design].name + ' ' + GEAR.goods[g.good].name, g.color, size, g.name.replace(/,\s*/g, ' ')].join(' / ') + ' x' + qty; // no commas: orders list items comma-separated
+const gearPrice = (g, size) => g.good.price + (LOOKS[g.gear.look].back ? GEAR.backPrice : 0) + ({ '2XL': 2, '3XL': 3 }[size] || 0);
+const gearLabel = (g, size, qty) => [(g.design === 'champ' && g.kind === 'playoff' ? 'Playoff league ' : '') + DESIGNS[g.design].name + ' ' + GEAR.goods[g.good].name, LOOKS[g.look].name, g.color, size, g.name.replace(/,\s*/g, ' ')].join(' / ') + ' x' + qty; // no commas: orders list items comma-separated
 
 async function gearCheckout(request, env) {
   if (request.method !== 'POST') return json(405, { error: 'POST only' });
@@ -316,20 +325,20 @@ async function gearCheckout(request, env) {
   const size = String(b.size || ''), variant = Object.prototype.hasOwnProperty.call(g.color.variants, size) ? g.color.variants[size] : null;
   if (!variant) return json(400, { error: 'Pick a size.' });
   const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(Number(b.qty) || 1)));
-  const price = g.good.price + ({ '2XL': 2, '3XL': 3 }[size] || 0);
+  const price = gearPrice(g, size);
   const site = new URL(request.url).origin, back = site + '/showdown/gear?order=';
   const form = {
     mode: 'payment',
     success_url: back + 'thanks',
-    cancel_url: back + 'cancelled&' + new URLSearchParams({ design: g.gear.design, team: g.gear.name, league: g.gear.league, year: g.gear.year, kind: g.gear.kind }),
+    cancel_url: back + 'cancelled&' + new URLSearchParams({ design: g.gear.design, team: g.gear.name, league: g.gear.league, year: g.gear.year, kind: g.gear.kind, look: g.gear.look, good: g.gear.good, color: g.gear.color, scores: g.gear.scores.join('_'), number: g.gear.number }),
     'line_items[0][quantity]': String(qty),
     'line_items[0][price_data][currency]': 'usd',
     'line_items[0][price_data][unit_amount]': String(price * 100),
     'line_items[0][price_data][tax_behavior]': 'exclusive',
     'line_items[0][price_data][product_data][tax_code]': 'txcd_30011000',
-    'line_items[0][price_data][product_data][name]': DESIGNS[g.gear.design].name + ' ' + g.good.name + ' (' + size + ')',
+    'line_items[0][price_data][product_data][name]': DESIGNS[g.gear.design].name + ' ' + g.good.name + ', ' + LOOKS[g.gear.look].name + ' (' + size + ')',
     'line_items[0][price_data][product_data][description]': g.color.name + '. Printed: ' + g.gear.name + (g.gear.league ? ' / ' + g.gear.league : '') + ' / ' + g.gear.year,
-    'line_items[0][price_data][product_data][images][0]': site + '/img/gear/' + g.gear.good + '-' + g.color.key + '-' + g.gear.design + '.jpg',
+    'line_items[0][price_data][product_data][images][0]': site + '/img/gear/' + g.gear.good + '-' + g.color.key + '-' + (g.gear.look === 'classic' ? '' : g.gear.look + '-') + g.gear.design + '.jpg',
     allow_promotion_codes: 'true',
   };
   Object.assign(form, shopForm(Math.min(SHIPPING_CENTS + EXTRA_ITEM_CENTS * (qty - 1), SHIPPING_CAP_CENTS), gearLabel(g.gear, size, qty)), {
@@ -344,8 +353,8 @@ function gearOrderItem(m, origin) {
   if (!variant || !(qty > 0)) return null;
   return {
     variant_id: variant, quantity: qty, name: 'Showdown ' + DESIGNS[g.gear.design].name + ' ' + g.good.name,
-    retail_price: (g.good.price + ({ '2XL': 2, '3XL': 3 }[m.gear_size] || 0)).toFixed(2),
-    files: [{ type: 'default', url: origin + '/api/gear/art/' + m.gear + '.pdf' }],
+    retail_price: gearPrice(g, m.gear_size).toFixed(2),
+    files: [{ type: 'default', url: origin + '/api/gear/art/' + m.gear + '.pdf' }, ...(LOOKS[g.gear.look].back ? [{ type: 'back', url: origin + '/api/gear/art/' + m.gear + '.back.pdf' }] : [])],
   };
 }
 
@@ -446,7 +455,7 @@ async function merchWebhook(request, env) {
     items,
   };
   const summary = ['Order ' + s.id, 'Paid: $' + ((s.amount_total || 0) / 100).toFixed(2), 'Items: ' + s.metadata.slug + (s.metadata.items ? ' (' + s.metadata.items + ')' : ''),
-    gear ? 'Print: ' + gear.files[0].url : null,
+    gear ? 'Print: ' + gear.files.map((f) => f.url).join(' ') : null,
     'Ship to: ' + [order.recipient.name, a.line1, a.line2, a.city, a.state, a.postal_code].filter(Boolean).join(', '), 'Buyer: ' + order.recipient.email].filter((l) => l !== null);
   if (!env.PRINTFUL_API_TOKEN || !items.length) {
     await emailSales(env, 'Merch order needs a hand: ' + s.metadata.slug, summary.concat(['', 'Not sent to Printful (no token or no items). Place it by hand.']).join('\n'));
