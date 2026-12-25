@@ -114,6 +114,7 @@ const word = {
 };
 
 // ---- Jersey: a name and a big two-color number on the back.
+const digits = (t) => t.replace(/0/g, 'O'); // this font's zero has a dot in it, which no jersey does
 const jersey = {
   front(o, a) {
     const { jersey: f } = FONT, cx = a.w / 2;
@@ -122,15 +123,15 @@ const jersey = {
     let y = 170, d = '';
     for (const l of lines) { y += capOf(f, size); d += straight(f, l, size, cx, y, 30); y += 75; }
     const s = 170; y += 20 + capOf(f, s);
-    return [[o.main, d, 12], [o.accent, straight(f, o.year, s, cx, y, 40), 8]];
+    return [[o.main, d, 12], [o.accent, straight(f, digits(o.year), s, cx, y, 40), 8]];
   },
   back(o, a) {
     const { jersey: f } = FONT, cx = a.w / 2, lines = splitName(o.name.toUpperCase());
     const size = Math.min(...lines.map((l) => fit(f, l, 1640, 300, 30)));
     let y = 80, d = '';
     for (const l of lines) { y += capOf(f, size); d += straight(f, l, size, cx, y, 30); y += 70; }
-    const ns = fit(f, o.number, 1600, 1400, 40); y += 70 + capOf(f, ns);
-    const n = straight(f, o.number, ns, cx, y, 40);
+    const ns = fit(f, digits(o.number), 1600, 1400, 40); y += 70 + capOf(f, ns);
+    const n = straight(f, digits(o.number), ns, cx, y, 40);
     return [[o.main, d, 14], [o.accent, n, 96], [o.main, n, 26]];
   },
 };

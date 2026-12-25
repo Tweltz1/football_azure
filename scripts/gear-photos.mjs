@@ -2,7 +2,7 @@
 //   node scripts/gear-photos.mjs art     -> merch/gear/art/*.png (sample prints + a corner-marks file); commit these first
 //   node scripts/gear-photos.mjs photos  -> weltzcraft-site/img/gear/*-blank.jpg (nothing printed), and in merch/gear/check/
 //                                           corner marks (to find the print area in the photo) and finished samples to compare
-//   node scripts/gear-photos.mjs samples -> <good>-<color>-<design>.jpg for every color: our art laid on the blank photo at
+//   node scripts/gear-photos.mjs samples -> <good>-<color>[-<look>]-<design>.jpg for every color, and the design picker's look-*.jpg: our art laid on the blank photo at
 //                                           gear.json's 'spot' (shown at checkout; same picture the shop page shows; run locally)
 //   node scripts/gear-photos.mjs probe   -> costs + one DRAFT order that is read back and deleted (nothing is printed or charged)
 // Env: PRINTFUL_API_TOKEN, optional PRINTFUL_STORE_ID, ASSET_BASE (address of merch/gear/art at a pushed commit).
@@ -109,11 +109,11 @@ if (MODE === 'probe') {
     for (const c of d.colors) console.log(`WANT ${g} ${c.key}: ` + JSON.stringify(Object.fromEntries(all.filter((v) => v.color === c.printful && ['S', 'M', 'L', 'XL', '2XL', '3XL'].includes(v.size)).map((v) => [v.size, v.id]))));
   }
   // The same address a paid order sends to Printful, on the live site.
-  const live = 'https://weltzcraft.com/api/gear/art/' + Buffer.from(JSON.stringify(['champ', 'tee', 'black', '2027', 'The Waiver Wizards', 'Sunday Night League', 'playoff'])).toString('base64url') + '.pdf';
+  const live = 'https://weltzcraft.com/api/gear/art/' + Buffer.from(JSON.stringify(['champ', 'tee', 'black', '2027', 'The Waiver Wizards', 'Sunday Night League', 'playoff', 'tour', SAMPLE.champ.scores])).toString('base64url');
   const external_id = 'geartest' + Date.now();
   const o = await pf('/orders', { method: 'POST', body: JSON.stringify({ external_id, shipping: 'STANDARD',
     recipient: { name: 'Test Draft', address1: '1 Main St', city: 'Eau Claire', state_code: 'WI', country_code: 'US', zip: '54701' },
-    items: [{ variant_id: GOODS.tee.colors[0].variants.M, quantity: 1, name: 'Gear test', retail_price: '28.00', files: [{ type: 'default', url: live }] }] }) });
+    items: [{ variant_id: GOODS.tee.colors[0].variants.M, quantity: 1, name: 'Gear test', retail_price: '28.00', files: [{ type: 'default', url: live + '.pdf' }, { type: 'back', url: live + '.back.pdf' }] }] }) });
   console.log('draft', o.status, JSON.stringify(o.costs));
   for (let i = 0; i < 12; i++) {
     await sleep(10000);
@@ -121,7 +121,7 @@ if (MODE === 'probe') {
     console.log(JSON.stringify(f));
     if (f.every((x) => x.status !== 'waiting')) break;
   }
-  const seen = (await pf(`/orders/${o.id}`)).items[0].files.find((x) => x.preview_url);
+  const seen = (await pf(`/orders/${o.id}`)).items[0].files.find((x) => x.type === 'back' && x.preview_url);
   if (seen) fs.writeFileSync('/tmp/preview.png', Buffer.from(await (await fetch(seen.preview_url)).arrayBuffer()));
   await pf(`/orders/${o.id}`, { method: 'DELETE' });
   console.log('draft deleted');
@@ -129,13 +129,28 @@ if (MODE === 'probe') {
 
 if (MODE === 'samples') {
   const { createRequire } = await import('node:module');
-  const browser = await createRequire('/')('playwright').chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 1000 } });
-  for (const [g, d] of Object.entries(GOODS)) for (const c of d.colors) for (const [design, name] of [['champ', 'The Waiver Wizards'], ['last', 'Fumble Bees']]) {
-    const blank = fs.readFileSync(`${OUT}/${g}-${c.key}-blank.jpg`).toString('base64');
-    const svg = Buffer.from(gearSvg({ design, name, league: 'Sunday Night League', year: '2027', kind: 'playoff', ink: c.ink }, d.area)).toString('base64');
-    await page.setContent(`<style>body{margin:0}img{position:absolute}</style><img width="1000" height="1000" src="data:image/jpeg;base64,${blank}"><img src="data:image/svg+xml;base64,${svg}" style="left:${d.spot.x}%;top:${d.spot.y}%;width:${d.spot.w}%">`);
-    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
-    await page.screenshot({ path: `${OUT}/${g}-${c.key}-${design}.jpg`, type: 'jpeg', quality: 86 });
+  const browser = await createRequire('/')('playwright').chromium.launch();
+  const jpg = (f) => 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64');
+  const jobs = [];
+  for (const [g, d] of Object.entries(GOODS)) for (const c of d.colors) for (const design of ['champ', 'last']) for (const look of Object.keys(LOOKS)) {
+    // Looks printed on both sides are shown from the back, where the big print is.
+    const side = LOOKS[look].back ? 'back' : 'front', spot = side === 'back' ? d.backSpot : d.spot;
+    const svg = Buffer.from(gearSvg(sample(look, design, c.ink), side === 'back' ? d.back : d.area, side)).toString('base64');
+    const to = `${OUT}/${g}-${c.key}-${look === 'classic' ? '' : look + '-'}${design}.jpg`;
+    const html = `<style>body{margin:0;width:1000px;height:1000px;overflow:hidden}img{position:absolute}</style><div id="z" style="position:absolute;width:1000px;height:1000px"><img width="1000" height="1000" src="${jpg(`${OUT}/${g}-${c.key}-blank${side === 'back' ? '-back' : ''}.jpg`)}"><img src="data:image/svg+xml;base64,${svg}" style="left:${spot.x}%;top:${spot.y}%;width:${spot.w}%"></div>`;
+    // The design picker shows the black tee, closer up.
+    jobs.push({ html, to, up: side === 'back' ? 25 : 110, thumb: g === 'tee' && c.key === 'black' ? `${OUT}/look-${look}-${design}.jpg` : null });
   }
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 1000 } });
+    for (let j; (j = jobs.pop());) {
+      await page.setContent(j.html);
+      await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+      await page.screenshot({ path: j.to, type: 'jpeg', quality: 82 });
+      if (!j.thumb) continue;
+      await page.evaluate((up) => { document.getElementById('z').style.cssText += `transform-origin:0 0;transform:scale(.6) translate(-250px,-${up}px)`; }, j.up);
+      await page.screenshot({ path: j.thumb, type: 'jpeg', quality: 82, clip: { x: 0, y: 0, width: 300, height: 300 } });
+    }
+  }));
   await browser.close();
 }

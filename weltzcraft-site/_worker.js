@@ -297,7 +297,7 @@ function gearDecode(code) {
   let a;
   try { a = JSON.parse(unb64url(code)); } catch (e) { return { error: 'Bad link' }; }
   if (!Array.isArray(a)) return { error: 'Bad link' };
-  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5], kind: a[6] || 'regular', look: a[7], scores: a[8], number: a[8] }); // orders from before the choice said League Champion
+  return gearFrom({ design: a[0], good: a[1], color: a[2], year: a[3], name: a[4], league: a[5], kind: a[6] || 'playoff', look: a[7], scores: a[8], number: a[8] }); // Showdown's own picture leaves the later parts out
 }
 function gearArt(url) {
   const code = url.pathname.slice('/api/gear/art/'.length).replace(/(\.back)?\.(svg|pdf)$/, ''), back = /\.back\.\w+$/.test(url.pathname), pdf = url.pathname.endsWith('.pdf');

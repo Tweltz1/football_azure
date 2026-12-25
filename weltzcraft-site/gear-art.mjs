@@ -66,7 +66,7 @@ function gearPaths(o, area, side) {
   // Accents on the top line reach higher, and a long name can have a lot under it: move down and shrink the whole side
   // rather than run off the print area.
   const ys = layers.flatMap(([, d]) => d.match(/-?[\d.]+/g).filter((_, i) => i % 2).map(Number));
-  const down = Math.max(0, 30 - Math.min(...ys)), k = Math.min(1, (area.h - 40) / (Math.max(...ys) + down));
+  const down = Math.max(area.drop || 0, 30 - Math.min(...ys)), k = Math.min(1, (area.h - 40) / (Math.max(...ys) + down));
   return k === 1 && !down ? layers : layers.map(([c, d, sw]) => [c, move(d, (x, y) => [area.w / 2 + (x - area.w / 2) * k, (y + down) * k]), sw && n1(sw * k)]);
 }
 
