@@ -1,0 +1,1 @@
+2026-12-26 23:48:26.939 App[5641:22200] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/FD1BEAC8-C833-458A-8767-C34B4C2B8B19/Library/Cookies/com.weltzcraft.midnightagain.binarycookies

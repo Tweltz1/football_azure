@@ -1,0 +1,400 @@
+2026-12-26 23:48:29.298 A  App[5641:56b8] (AppSSOCore) canPerformAuthorizationWithURL
+2026-12-26 23:48:29.303 Df App[5641:56b8] [com.apple.authkit:nto] Fetching native takeover URLs
+2026-12-26 23:48:29.307 Df App[5641:56b8] [com.apple.xpc:connection] [0x105414f90] activating connection: mach=true listener=false peer=false name=com.apple.ak.authorizationservices.xpc
+2026-12-26 23:48:29.350 Df App[5641:56e1] [com.apple.authkit:nto] URL shouldn't be processed
+2026-12-26 23:48:29.350 Df App[5641:56e1] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient init]  on <SOConfigurationClient: 0x600000291fe0>
+2026-12-26 23:48:29.351 Df App[5641:56e1] [com.apple.xpc:connection] [0x10563e420] activating connection: mach=true listener=false peer=false name=com.apple.AppSSO.service-xpc
+2026-12-26 23:48:29.351 Df App[5641:56e1] [com.apple.AppSSO:SOServiceConnection] <SOServiceConnection: 0x6000002920e0>: new XPC connection
+2026-12-26 23:48:29.351 Df App[5641:56e1] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient _reloadConfig]  on <SOConfigurationClient: 0x600000291fe0>
+2026-12-26 23:48:29.351 Df App[5641:56e1] [com.apple.AppSSO:SOClient] -[SOClient configurationWithCompletion:]  on <SOClient: 0x600000006d30>
+2026-12-26 23:48:29.373 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _beginSessionWithID:forServices:force:]  Begin text input session. sessionID = 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6, options = <RTISessionOptions: 0x6000002934a0; shouldResign = NO; animated = YES; offscreenDirection = 0; enhancedWindowingModeEnabled = NO
+2026-12-26 23:48:29.377 Df App[5641:56b8] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/FD1BEAC8-C833-458A-8767-C34B4C2B8B19/tmp/com.weltzcraft.midnightagain/WebKit/MediaCache'
+2026-12-26 23:48:29.377 Df App[5641:56b8] [com.apple.WebKit:Sandbox] Successfully created a sandbox extension for '/Users/runner/Library/Developer/CoreSimulator/Devices/364BE462-64FB-4DF8-8207-68405537E436/data/Containers/Data/Application/FD1BEAC8-C833-458A-8767-C34B4C2B8B19/Library/WebKit/com.weltzcraft.midnightagain/WebsiteData/MediaKeys/v1'
+2026-12-26 23:48:29.378 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x11310c1e0 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-26 23:48:29.379 Df App[5641:56df] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-26 23:48:29.398 Df App[5641:56c6] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-26 23:48:29.640 E  App[5641:56c2] [com.apple.TextInputUI:CandidateGeneration] Result accumulator timeout: 0.250000, exceeded.
+2026-12-26 23:48:29.641 Df App[5641:56c6] [com.apple.TextInputUI:CandidateGeneration] Assigning candidates of source type kbd to `containerToPush, for autocorrection flow only` - 38DE18D1
+2026-12-26 23:48:29.641 Df App[5641:56c6] [com.apple.TextInputUI:CandidateGeneration] Preparing to push <_TUIKeyboardCandidateContainer: 0x600000294080> to candidate receiver, for request token: 38DE18D1
+2026-12-26 23:48:29.641 Df App[5641:56c6] [com.apple.TextInputUI:CandidateGeneration] Performing delayed generation for token=38DE18D1
+2026-12-26 23:48:29.642 Df App[5641:56df] [com.apple.TextInputUI:CandidateGeneration] containerToPush has an autocorrection list.  pushing to candidate receiver with request token. 38DE18D1.
+2026-12-26 23:48:29.735 Df App[5641:56c9] [com.apple.runningboard:process] Starting death monitoring for handle [xpcservice<com.apple.WebKit.GPU([app<com.weltzcraft.midnightagain((null))>:5641])>{vt hash: 223737757}[uuid:F4B39FD4-9540-45A8-A365-649F7A7634BA]{definition:com.apple.WebKit.GPU[extension][client]}:5658]
+2026-12-26 23:48:29.757 Df App[5641:56c9] [com.apple.extensionkit:launch] Created new process ExtensionProcess: bundleID: com.apple.WebKit.GPU instance ID: Optional([_EXExtensionInstanceIdentifier: F4B39FD4-9540-45A8-A365-649F7A7634BA]) pid: 5658.
+2026-12-26 23:48:29.757 Df App[5641:56df] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-26 23:48:29.758 Df App[5641:56b8] [com.apple.xpc:connection] [0x105418be0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 23:48:30.011 Df App[5641:56b8] [com.apple.WebKit:Process] 0x11310c1e0 - GPUProcessProxy::didFinishLaunching:
+2026-12-26 23:48:30.011 F  App[5641:56b8] [com.apple.WebKit:Process] GPU process (0x11310c1e0) took 2.613412 seconds to launch
+2026-12-26 23:48:30.011 A  App[5641:56b8] (libsystem_trace.dylib) Activity for state dumps
+2026-12-26 23:48:30.011 Df App[5641:56b8] [com.apple.WebKit:Process] 0x11310c1e0 - GPUProcessProxy::connectionWillOpen:
+2026-12-26 23:48:30.011 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x11310c270 - [PID=5658] ProcessThrottler::didConnectToProcess
+2026-12-26 23:48:30.011 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x11310c270 - [PID=5658] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=2)
+2026-12-26 23:48:30.011 Df App[5641:56b8] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-26 23:48:30.011 Df App[5641:56b8] [com.apple.WebKit:Process] 0x11307c100 - NetworkProcessProxy::sendXPCEndpointToProcess(0x11310c1e0) state = 1 has connection = 1 XPC endpoint message = 0x600003e03800
+2026-12-26 23:48:30.011 Df App[5641:56c8] [com.apple.WebKit:ProcessSuspension] 0x113170180 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Foreground Assertion' for process with PID=5658
+2026-12-26 23:48:30.011 Sd App[5641:0] (79E72B83-2384-3A91-8EE7-4315E85E9A91) IOHIDManager State
+{
+    DispatchQueue = 0;
+    RunLoop = 1;
+    createOptions = 0;
+    isOpen = 0;
+    openOptions = 0;
+}
+2026-12-26 23:48:30.012 A  App[5641:56c4] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-26 23:48:30.014 Df App[5641:56c8] [com.apple.WebKit:ProcessSuspension] 0x113170180 - ProcessAssertion() Successfully granted capability
+2026-12-26 23:48:30.243 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x11305c240 - [PID=5658, throttler=0x11310c270] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Process initialization'
+2026-12-26 23:48:31.171 Df App[5641:56b8] [com.apple.WebKit:Process] 0x11310c1e0 - GPUProcessProxy::didCreateContextForVisibilityPropagation: webPageProxyID: 7, pagePID: 8, contextID: 3
+2026-12-26 23:48:31.171 Df App[5641:56b8] [com.apple.WebKit:Process] Created visibility propagation interaction <_UIVisibilityPropagationInteraction: 0x60000260ef40> for process with PID=5658
+2026-12-26 23:48:31.215 Df App[5641:5701] [com.apple.WebKit:Process] WebContent[5649] 0x110155ea0 - GPUProcessConnection::didInitialize
+2026-12-26 23:48:31.218 Df App[5641:5701] [com.apple.Accessibility:AXCommon] WebContent[5649] Read Per-App on Init: Smart invert = (null)
+2026-12-26 23:48:31.240 Df App[5641:56e1] [com.apple.AppSSO:SOClient] configurationWithCompletion: success = YES, error = (null)
+2026-12-26 23:48:31.241 Df App[5641:56b8] [com.apple.WebKit:AppSSO] SOAuthorizationCoordinator::tryAuthorize: The requested URL is not registered for AppSSO handling. No further action needed.
+2026-12-26 23:48:31.795 Df App[5641:56b8] [com.apple.WebKit:RemoteLayerTree] RemoteLayerTreeDrawingAreaProxy(10) Unhiding layer tree
+2026-12-26 23:48:32.515 Df App[5641:56e9] [com.apple.FrontBoard:Common] [FBSSystemService][0x64bb] Sending request to open "com.apple.iMessageAppsViewService"
+2026-12-26 23:48:32.570 E  App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-26 23:48:32.570 E  App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-26 23:48:32.570 E  App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-26 23:48:32.570 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::decidePolicyForNavigationAction: listener called: frameID=8589934593, isMainFrame=1, navigationID=21, policyAction=Use, isAppBoundDomain=0, wasNavigationIntercepted=0
+2026-12-26 23:48:32.571 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::receivedNavigationActionPolicyDecision: frameID=8589934593, isMainFrame=1, navigationID=21, policyAction=Use
+2026-12-26 23:48:32.572 E  App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-26 23:48:32.573 Df App[5641:56b8] [com.apple.WebKit:ProcessSwapping] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::decidePolicyForNavigationAction: keep using process 5649 for navigation, reason=Process has not yet committed any provisional loads
+2026-12-26 23:48:32.573 Df App[5641:56b8] [com.apple.WebKit:Process] 0x1130dc0c0 - [PID=5649] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-26 23:48:32.573 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebFrameLoaderClient::dispatchDecidePolicyForNavigationAction: Got policyAction Use from async IPC
+2026-12-26 23:48:32.575 Df App[5641:5701] [com.apple.WebKit:Loading] WebContent[5649] 0x110080460 - [pageID=8, frameID=8589934593] PolicyChecker::checkNavigationPolicy: continuing because this policyAction from dispatchDecidePolicyForNavigationAction is Use
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::stopAllLoaders: m_provisionalDocumentLoader=0, m_documentLoader=4581265408
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::stopLoading
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setProvisionalDocumentLoader: Setting provisional document loader to 4581257216 (was 0)
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::continueLoadAfterNavigationPolicy: Setting provisional document loader (m_provisionalDocumentLoader=4581257216)
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::freezeLayerTree: Adding a reason to freeze layer tree (reason=1, new=1, old=0)
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setPolicyDocumentLoader: Setting policy document loader to 0 (was 4581257216)
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::prepareForLoadStart: Starting frame load
+2026-12-26 23:48:32.576 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: ProgressTracker::progressStarted: frameID 8589934593, value 0.100000, tracked frames 1, originating frameID 8589934593, isMainLoad 1
+2026-12-26 23:48:32.577 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::startLoadingMainResource: Starting load
+2026-12-26 23:48:32.578 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::didStartProvisionalLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-26 23:48:32.578 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x1130dc0c0 - [PID=5649] WebProcessProxy::didStartProvisionalLoadForMainFrame:
+2026-12-26 23:48:32.580 E  App[5641:5701] [com.apple.WebKit:ResourceLoadStatistics] WebContent[5649] Unable to filter tracking query parameters (missing data)
+2026-12-26 23:48:32.584 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=18] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:32.585 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=18 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:32.585 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111001000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:32.585 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:32.592 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::didReceiveData: Received data during response processing, queuing it.
+2026-12-26 23:48:32.592 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:32.753 Df App[5641:56df] [com.apple.FrontBoard:Common] [FBSSystemService][0x64bb] Request successful: <BSProcessHandle: 0x600000c23960; iMessageAppsVie:5674; valid: YES>
+2026-12-26 23:48:33.657 Df App[5641:56df] [com.apple.Safari.SafeBrowsing:Database] Service did finish database update with protection type 1 and provider 1
+2026-12-26 23:48:33.657 Df App[5641:56df] [com.apple.Safari.SafeBrowsing:Database] Service did finish database update with protection type 1 and provider 1
+2026-12-26 23:48:33.722 Df App[5641:56e9] [com.apple.FrontBoard:Common] [FBSSystemService][0x2c77] Sending request to open "com.apple.iMessageAppsViewService"
+2026-12-26 23:48:33.738 Df App[5641:56df] [com.apple.FrontBoard:Common] [FBSSystemService][0x2c77] Request successful: <BSProcessHandle: 0x600000c29680; iMessageAppsVie:5674; valid: YES>
+2026-12-26 23:48:33.742 Df App[5641:56e9] [com.apple.xpc:connection] [0x105439f20] activating connection: mach=true listener=false peer=false name=com.apple.iMessageAppsViewService.warmup-connection
+2026-12-26 23:48:33.817 Df App[5641:56e9] [com.apple.xpc:connection] [0x10543a070] activating connection: mach=true listener=false peer=false name=com.apple.iMessageAppsViewService.warmup-connection
+2026-12-26 23:48:34.082 Df App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] StorageAccessPromptQuirkController::didUpdateCachedListData: Loaded 1 storage access prompt(s) quirks from WebPrivacy.
+2026-12-26 23:48:34.279 A  App[5641:56b8] (libsystem_containermanager.dylib) container_system_group_path_for_identifier
+2026-12-26 23:48:34.279 Df App[5641:56b8] [com.apple.containermanager:xpc] Requesting container lookup; class = 13, identifier = com.apple.nsurlsessiond, group_identifier = systemgroup.com.apple.nsurlstoragedresources, create = 1, temp = 0, euid = 501, uid = 501
+2026-12-26 23:48:34.279 A  App[5641:56b8] (libsystem_containermanager.dylib) container_query_t
+2026-12-26 23:48:34.279 Df App[5641:56b8] [com.apple.containermanager:xpc] Query; euid = 501, uid = 501, class = 13, identifier = [com.apple.nsurlsessiond](1), flags = 900000003
+2026-12-26 23:48:34.283 Df App[5641:56b8] [com.apple.containermanager:unspecified] _container_query_get_result_at_index: success
+2026-12-26 23:48:34.283 A  App[5641:56b8] (libsystem_containermanager.dylib) container_copy_object
+2026-12-26 23:48:34.283 Df App[5641:56b8] [com.apple.containermanager:unspecified] container_system_group_path_for_identifier: success
+2026-12-26 23:48:34.535 E  App[5641:56e9] [com.apple.TextInputUI:CandidateGeneration] Attempted to update accumulator from source type: 0, after completion has already been called for token:[38DE18D1]. This is an error and will be ignored.
+2026-12-26 23:48:40.534 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setDocumentLoader: Setting document loader to 4581257216 (was 4581265408)
+2026-12-26 23:48:40.534 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::detachFromFrame
+2026-12-26 23:48:40.534 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, isMainFrame=1] DocumentLoader::stopLoading
+2026-12-26 23:48:40.534 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::transitionToCommitted: Clearing provisional document loader (m_provisionalDocumentLoader=4581257216)
+2026-12-26 23:48:40.535 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setProvisionalDocumentLoader: Setting provisional document loader to 0 (was 4581257216)
+2026-12-26 23:48:40.536 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::didNavigateWithNavigationDataShared:
+2026-12-26 23:48:40.543 E  App[5641:5701] [com.apple.WebKit:ResourceLoadStatistics] WebContent[5649] Unable to hide query parameters from script (missing data)
+2026-12-26 23:48:40.543 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=1)
+2026-12-26 23:48:40.543 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=1)
+2026-12-26 23:48:40.559 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::didCommitLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-26 23:48:40.560 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=32, new=1, old=1)
+2026-12-26 23:48:40.568 Df App[5641:56b8] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for key-window scene responder: <WKContentView: 0x107040400; frame = (0 0; 980 2131); opaque = NO; > force:N
+2026-12-26 23:48:40.569 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-26 23:48:40.569 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x6000002999e0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-26 23:48:40.570 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-26 23:48:40.570 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x6000002999e0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-26 23:48:40.570 Df App[5641:56b8] [com.apple.UIKit:InputSessionChange] -_teardownExistingDelegate:<WKContentView: 0x107040400> forSetDelegate:(nil) force:NO delayEndInputSession:NO
+2026-12-26 23:48:40.822 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient endRemoteTextInputSessionWithID:options:completion:]  Ending text input session. sessionID = 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6, options = <RTISessionOptions: 0x600000294e80; shouldResign = YES; animated = YES; offscreenDirection = 0; enhancedWindowingModeEnabled = NO
+2026-12-26 23:48:40.822 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _endSessionWithID:forServices:options:completion:]  End input session: 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6
+2026-12-26 23:48:40.824 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient endAllowingRemoteTextInput:completion:]  End allowing remote text input: 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6
+2026-12-26 23:48:40.824 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _modifyTextEditingAllowedForReason:notify:animated:modifyAllowancesBlock:completion:]  Text editing allowed did change (editingAllowedAfter = NO)
+2026-12-26 23:48:40.825 Df App[5641:56b8] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Text input session suggestions changed. sessionID = (null)
+2026-12-26 23:48:40.826 Df App[5641:56b8] [com.apple.UIKit:SmartReply] Handling responseContextDidChange - existing: (null), new: (null)
+2026-12-26 23:48:40.833 Df App[5641:56b8] [com.apple.UIKit:KeyboardSceneDelegate] _reloadInputViewsForKeyWindowSceneResponder: 1 force: 0, fromBecomeFirstResponder: 0 (automaticKeyboard: 1, reloadIdentifier: 45D62530-05FD-4562-9A8F-3E6FC8511CE3)
+2026-12-26 23:48:40.834 Df App[5641:56b8] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder: <WKContentView: 0x107040400; frame = (0 0; 980 2131); opaque = NO; >, automaticKeyboard: 1, force: 0
+2026-12-26 23:48:40.835 Df App[5641:56b8] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder, disableAutomaticKeyboardUI return empty
+2026-12-26 23:48:40.836 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] currently observing: YES
+2026-12-26 23:48:40.837 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] connected: (
+    "<BKSHIDKeyboardDevice: 0x60000028f2a0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-26 23:48:40.837 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] currently observing: NO
+2026-12-26 23:48:40.838 Df App[5641:56b8] [com.apple.BackBoard:Keyboard] disconnected: (
+    "<BKSHIDKeyboardDevice: 0x60000028f2a0> {\134n    senderID: 0xACEFADE00000003;\134n    transport: <nil>;\134n    language: <nil>;\134n    layout: US;\134n    countryCode: 0;\134n    standardType: 4294967295;\134n    subinterfaceID: 0;\134n    capsLockKeyHasLanguageSwitchLabel: NO;\134n    globeKeyLabelHasGlobeSymbol: NO;\134n}"
+)
+2026-12-26 23:48:40.838 Df App[5641:56b8] [com.apple.UIKit:InputSessionChange] -_teardownExistingDelegate:(nil) forSetDelegate:<WKContentView: 0x107040400> force:NO delayEndInputSession:NO
+2026-12-26 23:48:40.842 Df App[5641:56b8] [com.apple.UIKit:SmartReply] Handling responseContextDidChange - existing: (null), new: (null)
+2026-12-26 23:48:40.898 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient beginAllowingRemoteTextInput:]  Begin allowing remote text input: 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6
+2026-12-26 23:48:40.898 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _modifyTextEditingAllowedForReason:notify:animated:modifyAllowancesBlock:completion:]  Text editing allowed did change (editingAllowedAfter = YES)
+2026-12-26 23:48:40.901 Df App[5641:56b8] [com.apple.UIKit:UIPeripheralHost] endPlacementForInputViewSet: <<UIInputViewSet: 0x600003700780>; (empty)> windowScene: <UIWindowScene: 0x10560a600; role: UIWindowSceneSessionRoleApplication; persistentIdentifier: 648915DB-D5E1-463E-9924-33417D0BC8D6; activationState: UISceneActivationStateForegroundActive>
+2026-12-26 23:48:40.902 Df App[5641:56b8] [com.apple.UIKit:KeyboardArbiterClientLog] -[_UIRemoteKeyboards prepareToMoveKeyboard:withIAV:isIAVRelevant:showing:notifyRemote:forScene:] position: {{0, 0}, {0, 0}} visible: 0; notifyRemote: 1; isMinimized: NO
+2026-12-26 23:48:40.902 Df App[5641:56b8] [com.apple.UIKit:KeyboardVisualMode] Show keyboard with visual mode windowed (0)
+2026-12-26 23:48:40.902 Df App[5641:56b8] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Text input session suggestions changed. sessionID = 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6
+2026-12-26 23:48:40.902 E  App[5641:56b8] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Can only set suggestions for an active session. sessionID = 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6
+2026-12-26 23:48:40.910 E  App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-26 23:48:40.910 Df App[5641:56e1] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-26 23:48:40.911 Df App[5641:56b8] [com.apple.WebKit:Fullscreen] PlaybackSessionManagerProxy::requestHideAndExitFullscreen(2906663760)
+2026-12-26 23:48:40.912 Df App[5641:56e1] [com.apple.TextInputUI:CandidateGeneration] All generators are not complete.
+2026-12-26 23:48:40.912 Df App[5641:56b8] [com.apple.WebKit:Process] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::makeViewBlankIfUnpaintedSinceLastLoadCommit: Making the view blank because of a JS prompt before the first paint for its page
+2026-12-26 23:48:40.917 Df App[5641:56c9] [com.apple.TextInputUI:CandidateGeneration] All generators are complete, dispatching to `completionBlockJustOnce`
+2026-12-26 23:48:40.918 Df App[5641:56c9] [com.apple.TextInputUI:CandidateGeneration] Assigning candidates of source type kbd to `containerToPush, for autocorrection flow only` - C23ACE42
+2026-12-26 23:48:40.921 Df App[5641:56c9] [com.apple.TextInputUI:CandidateGeneration] Preparing to push <_TUIKeyboardCandidateContainer: 0x60000028ec60> to candidate receiver, for request token: C23ACE42
+2026-12-26 23:48:40.923 Df App[5641:56c9] [com.apple.TextInputUI:CandidateGeneration] Performing delayed generation for token=C23ACE42
+2026-12-26 23:48:40.923 Df App[5641:56c6] [com.apple.TextInputUI:CandidateGeneration] containerToPush has an autocorrection list.  pushing to candidate receiver with request token. C23ACE42.
+2026-12-26 23:48:40.966 Df App[5641:56b8] [com.apple.WebKit:Fullscreen] PlaybackSessionManagerProxy::requestHideAndExitFullscreen(2906663760)
+2026-12-26 23:48:40.966 Df App[5641:56b8] [com.apple.WebKit:Process] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::makeViewBlankIfUnpaintedSinceLastLoadCommit: Making the view blank because of a JS prompt before the first paint for its page
+2026-12-26 23:48:41.085 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=25] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.085 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=25 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.086 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111014800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.086 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=25] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.086 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=18] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.086 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=18 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.093 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::freezeLayerTree: Adding a reason to freeze layer tree (reason=128, new=129, old=1)
+2026-12-26 23:48:41.093 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=26] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.093 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=26 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.093 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111015000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.093 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=26] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.110 Df App[5641:56b8] [com.apple.RemoteTextInput:InputSessionChange] -[RTIInputSystemClient _beginSessionWithID:forServices:force:]  Begin text input session. sessionID = 2F070C3C-EEF7-4DE5-B3E3-6F7DDC0A40C6, options = <RTISessionOptions: 0x600000299ca0; shouldResign = NO; animated = YES; offscreenDirection = 0; enhancedWindowingModeEnabled = NO
+2026-12-26 23:48:41.117 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=25] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.117 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=25 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.121 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=26] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.121 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=26 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.121 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=128, new=1, old=129)
+2026-12-26 23:48:41.125 Df App[5641:5701] [com.apple.WebKit:ProcessSuspension] WebContent[5649]: [webPageID=8] WebPage::unfreezeLayerTree: Removing a reason to freeze layer tree (reason=1, new=0, old=1)
+2026-12-26 23:48:41.125 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidFirstLayoutForFrame
+2026-12-26 23:48:41.125 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidReachLayoutMilestone (milestones=DidFirstLayout)
+2026-12-26 23:48:41.125 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::completePageTransitionIfNeeded: dispatching didCompletePageTransition
+2026-12-26 23:48:41.125 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::setState: main frame load completed
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]: Memory usage info dump at MainFrameLoadCompleted:
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   page_count: 1
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   backforward_cache_page_count: 0
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   document_count: 1
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   javascript_gc_heap_capacity_mb: 0
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   javascript_gc_heap_extra_memory_size_mb: 0
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   internal_mb: 16
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   compressed_mb: 5
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   phys_footprint_mb: 23
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   resident_size_mb: 131
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]:   virtual_size_mb: 419167
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: ProgressTracker::progressCompleted: frameID 8589934593, value 0.376134, tracked frames 1, originating frameID 8589934593, isMainLoad 1
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: ProgressTracker::finalProgressComplete: value 0.376134, tracked frames 0, originating frameID 8589934593, isMainLoad 1, isMainLoadProgressing 0
+2026-12-26 23:48:41.126 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8 frameID=8589934593 isMainFrame=1] FrameLoader::checkLoadCompleteForThisFrame: Finished frame load
+2026-12-26 23:48:41.126 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::didFinishLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-26 23:48:41.127 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x113128100 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-26 23:48:41.129 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x11305c300 - [PID=5649, throttler=0x1130dc150] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Client navigation'
+2026-12-26 23:48:41.130 E  App[5641:56b8] [com.apple.WebKit:ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy
+2026-12-26 23:48:41.219 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [pageID=8, frameID=8589934593, isMainFrame=1] LocalFrameView::fireLayoutRelatedMilestonesIfNeeded: Firing first visually non-empty layout milestone on the main frame
+2026-12-26 23:48:41.219 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidReachLayoutMilestone (milestones=DidFirstVisuallyNonEmptyLayout)
+2026-12-26 23:48:41.219 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidFirstVisuallyNonEmptyLayoutForFrame
+2026-12-26 23:48:41.225 Df App[5641:5701] [com.apple.WebKit:Layout] WebContent[5649]: [webFrameID=8589934593, webPageID=8] WebLocalFrameLoaderClient::dispatchDidReachLayoutMilestone: dispatching DidReachLayoutMilestone (milestones=DidFirstMeaningfulPaint)
+2026-12-26 23:48:41.299 Df App[5641:56b8] [com.apple.WebKit:Process] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary:
+2026-12-26 23:48:41.301 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=32] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.301 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=32 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.301 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111004000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.301 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=32] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.302 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=33] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=33 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111004800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=33] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=34] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=34 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111006800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=34] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.303 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=35] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=35 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111008000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=35] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=36] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=36 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11100c800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=36] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=37] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=37 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.304 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11100d000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=37] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=38] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=38 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11100d800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=38] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=39] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.305 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=39 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11100e000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=39] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=40] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=40 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11100f000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=40] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.306 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=41] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.307 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=41 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.307 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11100f800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.307 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=41] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.307 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=42] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.307 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=42 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.307 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111010800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=42] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=43] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=43 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111011000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=43] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=44] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=44 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.308 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111012000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=44] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=45] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=45 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111012800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=45] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=46] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=46 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111013000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.309 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=46] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.310 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=47] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.310 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=47 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.310 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111013800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.310 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=47] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.310 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=48] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.310 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=48 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.311 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111014000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.311 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=48] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.311 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=49] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.311 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=49 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.312 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111014800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.312 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=49] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.312 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=50] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.312 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=50 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.312 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111015000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.312 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=50] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=51] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=51 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111015800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=51] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=52] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=52 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.313 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111016800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=52] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=53] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=53 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111017000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=53] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=54] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.314 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=54 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.315 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111017800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.315 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=54] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.315 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=55] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.315 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=55 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.315 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111018800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.316 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=55] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.316 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=56] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.316 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=56 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.316 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x11101d800, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.316 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=56] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.318 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=57] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.318 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=57 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.318 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111001000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.318 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=57] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.340 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=58] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:41.340 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=58 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:41.340 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] 0x1100680e0 - [resourceLoader=0x111003000, frameLoader=0x1101bc100, frame=0x1100975a0, webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::tryLoadingUsingURLSchemeHandler: URL will be handled by a UIProcess URL scheme handler
+2026-12-26 23:48:41.340 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=58] WebURLSchemeTaskProxy::startLoading
+2026-12-26 23:48:41.366 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.366 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=32] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.366 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=32 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.375 Df App[5641:56b8] [com.apple.WebKit:Loading] 0x106048618 - [pageProxyID=7, webPageID=8, PID=5649] WebPageProxy::didFinishDocumentLoadForFrame: frameID=8589934593, isMainFrame=1
+2026-12-26 23:48:41.387 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.387 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=33] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.387 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=33 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.387 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.388 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=34] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.388 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=34 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.388 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.388 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=35] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.388 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=35 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.388 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.388 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=36] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.388 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=36 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.411 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.411 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=37] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.412 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=37 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.412 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.412 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=38] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.412 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=38 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.412 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.413 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=39] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.414 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=39 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.414 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.414 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=40] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.414 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=40 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.414 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.414 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=41] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.414 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=41 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.415 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.415 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=42] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.415 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=42 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.415 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.415 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=43] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.415 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=43 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.416 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.416 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=44] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.416 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=44 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.416 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.416 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=45] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.416 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=45 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.416 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.416 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=46] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.416 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=46 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.417 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.417 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=47] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.417 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=47 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.418 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.418 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=48] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.418 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=48 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.418 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.418 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=49] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.418 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=49 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.418 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.418 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=50] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.418 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=50 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.418 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.419 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=51] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.419 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=51 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.419 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.419 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=52] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.419 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=52 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.419 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=53] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=53 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.420 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=54] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=54 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.420 E  App[5641:5701] [com.apple.imageio:com.apple.WebKit.WebContent] WebContent[5649] makeImagePlus:3798: *** ERROR: 'WEBP'-_reader->initImage[0] failed err=-50
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=55] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=55 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=56] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=56 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.420 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=57] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.421 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=57 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:41.421 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649] [schemeHandler=3, webPageID=8, frameID=8589934593, taskID=58] WebURLSchemeTaskProxy::didComplete
+2026-12-26 23:48:41.421 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=58 SubResourceLoader::didFinishLoading
+2026-12-26 23:48:44.129 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x113128100 NavigationState is releasing background process assertion because a page load completed
+2026-12-26 23:48:44.129 Df App[5641:56b8] [com.apple.WebKit:ProcessSuspension] 0x11305c330 - [PID=5649, throttler=0x1130dc150] ProcessThrottler::Activity::invalidate: Ending background activity / 'Page Load'
+2026-12-26 23:48:47.737 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=180] ResourceLoader::willSendRequestInternal: calling completion handler
+2026-12-26 23:48:47.737 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=180 SubResourceLoader::willSendRequestInternal: resource load finished; calling completion handler
+2026-12-26 23:48:47.737 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::scheduleLoad: URL will be scheduled with the NetworkProcess
+2026-12-26 23:48:47.737 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webPageID=8, frameID=8, resourceID=8] WebLoaderStrategy::scheduleLoad: Resource is being scheduled with the NetworkProcess (priority=2, existingNetworkResourceLoadIdentifierToResume=0)
+2026-12-26 23:48:47.738 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webPageID=8, frameID=8589934593, resourceID=180] WebResourceLoader::WebResourceLoader
+2026-12-26 23:49:01.843 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webPageID=8, frameID=8589934593, resourceID=180] WebResourceLoader::didReceiveResponse: (httpStatusCode=200)
+2026-12-26 23:49:01.844 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webPageID=8, frameID=8589934593, resourceID=180] WebResourceLoader::didReceiveData: Started receiving data
+2026-12-26 23:49:01.844 Df App[5641:5701] [com.apple.WebKit:Network] WebContent[5649]: [webPageID=8, frameID=8589934593, resourceID=180] WebResourceLoader::didFinishResourceLoad: (length=23)
+2026-12-26 23:49:01.846 Df App[5641:5701] [com.apple.WebKit:ResourceLoading] WebContent[5649]: [pageID=8, frameID=8589934593, resourceID=180 SubResourceLoader::didFinishLoading
+2026-12-26 23:49:01.922 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]: PerformanceMonitor::measurePostLoadMemoryUsage: Process was using 169779328 bytes of memory after the page load.
+2026-12-26 23:49:01.922 Df App[5641:5701] [com.apple.WebKit:PerformanceLogging] WebContent[5649]: PerformanceMonitor::measurePostLoadCPUUsage: Process was using 4.7% CPU after the page load.
