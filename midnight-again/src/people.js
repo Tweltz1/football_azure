@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lit } from './light.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
@@ -323,8 +324,8 @@ export class Person {
     this.power = { value: 1 };
     const add = (geo, mat) => { const q = new THREE.SkinnedMesh(geo, mat); q.bind(first.skeleton, first.bindMatrix); q.frustumCulled = false; q.castShadow = !echo; q.receiveShadow = !echo; first.parent.add(q); return q; };
     if (echo) { const g = ghostMat(echo, this.power); this.meshes = [add(outfit(m), g), add(headShape(m), g)]; this.meshes[0].material.vertexColors = false; } else {
-      const s = surfaces.cloth(); coatMat ||= new THREE.MeshStandardMaterial({ ...s, vertexColors: true, normalScale: new THREE.Vector2(0.7, 0.7), side: THREE.DoubleSide });
-      const [t, e] = paintHead(m); headMats[m.id] ||= new THREE.MeshStandardMaterial({ map: t, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.38 });
+      const s = surfaces.cloth(); coatMat ||= new THREE.MeshStandardMaterial({ ...s, vertexColors: true, normalScale: new THREE.Vector2(0.4, 0.4), side: THREE.DoubleSide }); if (!coatMat.userData.lit) { lit(coatMat, 'coat', 0, 0.4); coatMat.userData.lit = true; }
+      const [t, e] = paintHead(m); headMats[m.id] ||= lit(new THREE.MeshStandardMaterial({ map: t, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.42 }), 'head', 0, 0.35);
       this.meshes = [add(outfit(m), coatMat), add(headShape(m), headMats[m.id])];
     }
     old.forEach((o) => o.removeFromParent());

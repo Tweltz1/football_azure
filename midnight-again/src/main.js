@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { LEVELS, HZ, hasStranger } from './levels.js';
 import { Sim, Recorder, SPEED, at, helps } from './sim.js';
 import { Stage } from './stage.js';
+import { loadSurfaces } from './textures.js';
 import { Ride } from './ride.js';
 import { loadPeople, Person, MASKS, wear } from './people.js';
 import { WORDS, nameOf } from './names.js';
@@ -70,7 +71,7 @@ function addButton(p) { if (!acct.in || !p.id || p.key === G.room.key || acct.fr
 const loading = h('div', { class: 'load' }, h('h2', {}, 'Midnight Again'), h('p', {}, 'Lighting the lamps')); ui.append(loading);
 let stage;
 async function start() {
-  try { await Promise.all([loadPeople(new URL('models/person.glb', document.baseURI).href), document.fonts.load('40px Limelight')]); stage = new Stage(document.getElementById('view')); } catch (e) { console.error(e); loading.lastChild.textContent = IN_APP ? 'The fair couldn\'t open. Close the game and try again.' : 'This phone or browser can\'t draw the fair. Try a newer browser.'; loading.append(h('small', {}, String(e?.message || e).slice(0, 160))); return; }
+  try { await Promise.all([loadSurfaces(), loadPeople(new URL('models/person.glb', document.baseURI).href), document.fonts.load('40px Limelight')]); stage = new Stage(document.getElementById('view')); } catch (e) { console.error(e); loading.lastChild.textContent = IN_APP ? 'The fair couldn\'t open. Close the game and try again.' : 'This phone or browser can\'t draw the fair. Try a newer browser.'; loading.append(h('small', {}, String(e?.message || e).slice(0, 160))); return; }
   const join = cleanCode(Q.get('room') || location.hash.replace('#', ''));
   title(); requestAnimationFrame(frame); setTimeout(() => { loading.style.opacity = 0; setTimeout(() => loading.remove(), 600); }, 250);
   if (join.length === 8) joinRoom(join);
