@@ -92,4 +92,4 @@ h1, h2, .clock { font-family: Limelight, Georgia, serif; font-weight: 400; margi
 /* The Apple button follows Apple's own rules: white, system font, their logo from that font. */
 .apple { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 54px; border-radius: 12px; background: #fff; color: #000; font: 600 20px -apple-system, system-ui, sans-serif; } .apple i { font-style: normal; font-size: 22px; margin-top: -3px; } .apple:disabled { opacity: .6; }
 .pals { margin-top: 26px; } .pals h3 { margin: 0; } .who li span:first-child { flex: 1; } .pals .who li::before { background: var(--gold); }
-.small { min-height: 44px; padding: 8px 16px; border-radius: 12px; background: var(--cream); color: var(--ink); font-size: 16px; font-weight: 700; } .small.dim { background: #35285a; color: var(--cream); } .small:disabled { opacity: .6; }
+button.small { min-height: 44px; padding: 8px 16px; border-radius: 12px; background: var(--cream); color: var(--ink); font-size: 16px; font-weight: 700; } button.small.dim { background: #35285a; color: var(--cream); } button.small:disabled { opacity: .6; }

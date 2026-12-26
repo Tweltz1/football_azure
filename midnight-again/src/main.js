@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { LEVELS, HZ, hasStranger } from './levels.js';
 import { Sim, Recorder, SPEED, at, helps } from './sim.js';
 import { Stage } from './stage.js';
+import { loadSurfaces } from './textures.js';
 import { Ride } from './ride.js';
 import { loadPeople, Person, MASKS, wear } from './people.js';
 import { WORDS, nameOf } from './names.js';
@@ -70,7 +71,7 @@ function addButton(p) { if (!acct.in || !p.id || p.key === G.room.key || acct.fr
 const loading = h('div', { class: 'load' }, h('h2', {}, 'Midnight Again'), h('p', {}, 'Lighting the lamps')); ui.append(loading);
 let stage;
 async function start() {
-  try { await Promise.all([loadPeople(new URL('models/person.glb', document.baseURI).href), document.fonts.load('40px Limelight')]); stage = new Stage(document.getElementById('view')); } catch (e) { console.error(e); loading.lastChild.textContent = IN_APP ? 'The fair couldn\'t open. Close the game and try again.' : 'This phone or browser can\'t draw the fair. Try a newer browser.'; loading.append(h('small', {}, String(e?.message || e).slice(0, 160))); return; }
+  try { await Promise.all([loadSurfaces(), loadPeople(new URL('models/person.glb', document.baseURI).href), document.fonts.load('40px Limelight')]); stage = new Stage(document.getElementById('view')); } catch (e) { console.error(e); loading.lastChild.textContent = IN_APP ? 'The fair couldn\'t open. Close the game and try again.' : 'This phone or browser can\'t draw the fair. Try a newer browser.'; loading.append(h('small', {}, String(e?.message || e).slice(0, 160))); return; }
   const join = cleanCode(Q.get('room') || location.hash.replace('#', ''));
   title(); requestAnimationFrame(frame); setTimeout(() => { loading.style.opacity = 0; setTimeout(() => loading.remove(), 600); }, 250);
   if (join.length === 8) joinRoom(join);
@@ -93,20 +94,8 @@ const addPerson = (mask, echo) => { const p = new Person(mask, { echo }); stage.
 function title() {
   leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); place('square'); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
   G.news = h('p', {}, save.w.flags.includes('dawn') ? 'It\'s a brand new night at the fair.' : save.w.met.length ? `${save.w.chimes.length} of 12 chimes are home. The fair is waiting.` : 'A fair stuck on its last night. You\'re the only one who remembers.');
-  acct.sync(); G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), canSignIn() ? btn('Account', 'link', account) : null, IN_APP ? null : btn('iPhone app', 'link', tellMe), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
+  acct.sync(); G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), canSignIn() ? btn('Account', 'link', account) : null, IN_APP ? null : h('a', { class: 'link', href: 'https://apps.apple.com/app/id6850986165', rel: 'noopener' }, 'iPhone app'), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
   ui.append(G.screen);
-}
-// "Tell me when it's out": one email when the iPhone app is on the App Store (website only, never inside the app).
-function tellMe() {
-  const inp = h('input', { type: 'email', class: 'mail', maxlength: 200, placeholder: 'you@example.com', autocomplete: 'email', 'aria-label': 'Email address', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); } }), err = h('p', { class: 'err', role: 'status' }), go = btn('Tell me when it\'s out', 'ticket', () => send());
-  const form = h('div', {}, h('p', {}, 'We\'ll send one email the day Midnight Again is on the App Store, then delete the address.'), h('p', { class: 'soft' }, 'Under 13? Ask a parent to type theirs.'), inp, err, h('div', { class: 'go' }, go));
-  async function send() {
-    const email = inp.value.trim(); if (go.disabled) return; if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Type an email address.'; inp.focus(); return; }
-    go.disabled = true; err.textContent = '';
-    try { const r = await fetch('/api/notify-me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'midnight', email }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That didn\'t save. Try again in a minute.'); form.replaceChildren(h('p', { role: 'status' }, 'You\'re on the list. We\'ll email you once, the day it\'s out.'), h('div', { class: 'go' }, btn('Done', 'ticket', closeCard))); }
-    catch (e) { go.disabled = false; err.textContent = e instanceof TypeError ? 'No connection. Try again in a minute.' : e.message; }
-  }
-  card(cardTop('Coming to iPhone', closeCard), form); inp.blur();
 }
 const soundButton = () => { const b = btn(soundOn() ? 'Sound is on' : 'Sound is off', 'link', () => { setSound(!soundOn()); b.textContent = soundOn() ? 'Sound is on' : 'Sound is off'; }); return b; };
 function masks() {
