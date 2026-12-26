@@ -8,7 +8,7 @@ import { lavaMaterial, tickLava } from '../world/lava.js';
 import { Undergrowth } from '../world/undergrowth.js';
 import { Clouds } from '../world/clouds.js';
 import { Wisps } from '../world/wisps.js';
-import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt, POCKET } from '../world/heightfield.js';
+import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt, POCKET, LAVA, inLava } from '../world/heightfield.js';
 import { roomModel } from './interiors.js';
 import { SEE_THROUGH, WIND as TREE_WIND } from '../world/trees.js';
 import { Guide } from './guide.js';
@@ -69,6 +69,7 @@ export class Game {
     const solidAt = (x, z, y) => {
       const road = roadInfo(x, z).d < 7;
       if (road) return false;
+      if (inLava(x, z, y)) return true;
       if (this.streamer.slopeAt(x, z) > 0.2) return true;
       return y > 150 && !isOpen(x, z);
     };
@@ -76,7 +77,7 @@ export class Game {
     this.groundAt = (x, z) => {
       const h = this.streamer.heightAt(x, z);
       for (const d of this.entities?.docks || []) {
-        const { cx, cz, len, rot } = d.dockRect; const c = Math.cos(-rot), s = Math.sin(-rot);
+        const { cx, cz, len, rot } = d.dockRect; const c = Math.cos(rot), s = Math.sin(rot);
         const dx = x - cx, dz = z - cz; const lx = dx * c - dz * s, lz = dx * s + dz * c;
         if (Math.abs(lx) < 1.6 && Math.abs(lz) < len / 2 + 0.5) return Math.max(h, 1.4);
       }
@@ -94,7 +95,7 @@ export class Game {
     };
     this.entities = new Entities(this);
     this.entities.build();
-    this.streamer.isReserved = (x, z) => this.entities.isReserved(x, z);
+    this.streamer.isReserved = (x, z) => roadInfo(x, z).d < 6 || this.entities.isReserved(x, z);
     progress(0.5, 'Raising the towns');
     await frame();
 
@@ -106,11 +107,11 @@ export class Game {
     st.scene.add(this.water);
 
     // Lava in the Ashen Reach.
-    this.lava = new THREE.Mesh(new THREE.CircleGeometry(900, 96), lavaMaterial());
+    this.lava = new THREE.Mesh(new THREE.CircleGeometry(LAVA.r, 96), lavaMaterial());
     this.lava.onBeforeRender = () => tickLava(performance.now() / 1000);
-    this.lava.rotation.x = -Math.PI / 2; this.lava.position.set(-2150, 26, -2150);
+    this.lava.rotation.x = -Math.PI / 2; this.lava.position.set(LAVA.x, LAVA.y, LAVA.z);
     st.scene.add(this.lava);
-    this.lavaLevel = 26;
+    this.lavaLevel = LAVA.y;
 
     this.falls = buildWaterfall();
     st.scene.add(this.falls.group);
@@ -958,6 +959,7 @@ export class Game {
     if (R) { c.pitch = 0.74; c.lift = 0.04; c.minDist = 5; c.dist = Math.max(R.w, R.d) * (innerHeight > innerWidth ? 0.85 : 0.7); c.first = true; }
     else if (this.camOut) { Object.assign(c, { pitch: this.camOut.pitch, dist: this.camOut.dist, lift: this.camOut.lift, minDist: this.camOut.min }); c.first = true; this.camOut = null; }
     this.room = R || null; if (!R) this.roomBlocks = null;
+    this.streamer.showPads?.(!!R);
     this.undergrowth.show(!R);   // no grass or flowers on a room's floor
     if (!R) { if (this.roomLight) this.roomLight.visible = false; return; }
     const m = roomModel(R);
@@ -1048,6 +1050,13 @@ export class Game {
     if (this.ticks % 15 === 0 && this.player.d.hp < this.player.maxHp && this.player.d.hp > 0) this.player.d.hp++;
     if (this.ticks % 5 === 0) this.quests.checkReach(this.pos.x, this.pos.z);
     if (this.ticks % 2 === 0) this.tutorial?.tick();
+    // Lava burns, in case you end up in it (it is kept off the walk grid).
+    if (this.ticks % 2 === 0 && this.player.d.hp > 0 && !this.room && inLava(this.pos.x, this.pos.z)) {
+      const dmg = Math.min(this.player.d.hp, Math.max(1, Math.round(this.player.maxHp * 0.08)));
+      this.player.d.hp -= dmg; this.ui.hitsplat({ obj: this.me.root, model: { height: 2 } }, dmg, true); this.me.hit?.();
+      if (!this.lavaWarned) { this.lavaWarned = true; this.ui.message('The lava burns! Get out of it.'); }
+      if (this.player.d.hp <= 0) this.die();
+    }
   }
 
   // Solid things standing between the camera and you (a furnace, a wall, a boulder) turn to a faint

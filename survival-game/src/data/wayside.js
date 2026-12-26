@@ -3,7 +3,7 @@
 // the roads, peddlers, carriage posts, herds, packs of monsters, resource
 // patches and landmarks, plus creatures and resources scattered through the wilds.
 
-import { KEEPS, ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad, islandN } from '../world/heightfield.js';
+import { KEEPS, ROADS, SPURS, REGIONS, height, slope, seaBlend, caveAt, lakeR, isRoad, islandN, inLava } from '../world/heightfield.js';
 import { mulberry32 } from '../world/noise.js';
 import { TOWN_FOLK, townAt } from './towns.js';
 import { FRONTIER_LAND, FRONTIER_RUMOURS } from './frontier.js';
@@ -52,7 +52,16 @@ function ok(x, z) {
   if (height(x, z) < 1.4 || slope(x, z) > 0.13) return false;
   if (seaBlend(x, z) > 0 || caveAt(x, z) || z > 2650 || islandN(x, z) > 0.88) return false;
   if (lakeR(x, z) < 1.08) return false;
-  return true;
+  const h0 = height(x, z);
+  if (inLava(x, z, h0)) return false;
+  // A flat pad for a tent or fire, and a way in: a ledge with cliffs on most sides is no camp.
+  let steep = 0;
+  for (let k = 0; k < 8; k++) {
+    const dx = Math.cos(k * Math.PI / 4), dz = Math.sin(k * Math.PI / 4);
+    if (Math.abs(height(x + dx * 4, z + dz * 4) - h0) > 1.2) return false;
+    if (Math.abs(height(x + dx * 14, z + dz * 14) - h0) > 5) steep++;
+  }
+  return steep < 4;
 }
 function settle(x, z, reach = 40) {
   if (ok(x, z)) return [x, z];
