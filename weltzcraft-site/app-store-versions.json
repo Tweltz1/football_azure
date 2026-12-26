@@ -42,9 +42,9 @@
       "released": null
     },
     "midnight": {
-      "store": null,
-      "storeMinOs": null,
-      "released": null
+      "store": "1.0",
+      "storeMinOs": "15.0",
+      "released": "2026-12-25T22:24:45Z"
     }
   }
 }
