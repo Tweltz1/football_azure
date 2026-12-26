@@ -7,6 +7,7 @@ import { buildWaterfall } from '../world/waterfall.js';
 import { lavaMaterial, tickLava } from '../world/lava.js';
 import { Undergrowth } from '../world/undergrowth.js';
 import { Clouds } from '../world/clouds.js';
+import { Sparks } from '../world/sparks.js';
 import { Wisps } from '../world/wisps.js';
 import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt, POCKET, LAVA, inLava } from '../world/heightfield.js';
 import { roomModel } from './interiors.js';
@@ -141,6 +142,7 @@ export class Game {
     this.ambient = new Ambient(st.scene);
     this.wisps = new Wisps(st.scene, { groundAt: (x, z) => this.groundAt(x, z), lite: st.lite });
     this.clouds = new Clouds(st.scene, st.lite ? 34 : 46);
+    this.sparks = new Sparks(st.scene);
     this.input = new Input(st.renderer.domElement, {
       onTap: (x, y) => this.tap(x, y, false),
       onLongPress: (x, y) => this.tap(x, y, true),
@@ -813,7 +815,16 @@ export class Game {
     m.hp -= dmg;
     this.net?.monsterHit(m);
     // Show the number when the blow lands: blade mid-swing, arrow or spell on arrival.
-    { const c2 = this.combat; const wait = c2?.magic ? 1.15 : c2?.ranged ? 1.55 : 0.6; setTimeout(() => this.ui.hitsplat(m, dmg), wait * 1000); }
+    { const c2 = this.combat, kind = c2?.magic ? 'magic' : c2?.ranged ? 'ranged' : 'melee'; const wait = kind === 'magic' ? 1.15 : kind === 'ranged' ? 1.55 : 0.6;
+      setTimeout(() => {
+        this.ui.hitsplat(m, dmg);
+        // Sparks where the blow lands: steel on a hit, a puff of grit on a miss, motes for a spell.
+        const o = m.obj?.position; if (!o) return;
+        const y = o.y + (m.model?.height || 1.6) * 0.6;
+        if (kind === 'magic') this.sparks.burst(o.x, y, o.z, { n: 18, color: [0.45, 0.7, 1], speed: 2.4, up: 1 });
+        else if (dmg) this.sparks.burst(o.x, y, o.z, { n: kind === 'ranged' ? 6 : 12, color: [1, 0.62, 0.25], speed: 3.4 });
+        else this.sparks.burst(o.x, y - 0.4, o.z, { n: 6, color: [0.55, 0.52, 0.46], speed: 1.6, up: 0.6 });
+      }, wait * 1000); }
     if (m.hp <= 0) this.killMonster(m);
   }
 
@@ -1041,6 +1052,8 @@ export class Game {
       a.count++;
       if (a.count % a.every === 0) {
         const r = a.tick();
+        // Pick on rock and hammer on anvil throw sparks.
+        const se = a.ent; if ((a.anim === 'mine' || a.anim === 'smith') && se?.x !== undefined) this.sparks.burst(se.x + (this.pos.x - se.x) * 0.3, this.groundAt(se.x, se.z) + (a.anim === 'smith' ? 1.0 : 0.7), se.z + (this.pos.z - se.z) * 0.3, { n: a.anim === 'smith' ? 12 : 9, color: a.anim === 'smith' ? [1, 0.55, 0.15] : [1, 0.85, 0.55], speed: 2.6 });
         if (r === 'stop') { this.activity = null; this.me.state = 'idle'; this.updateHeldTool(); }
       }
     }
@@ -1203,6 +1216,7 @@ export class Game {
     this.falls.update(this.time);
     this.wind.value = this.time; TREE_WIND.value = this.time;
     this.grassPlayer.value.copy(this.pos);
+    this.clouds.light(this.stage.sunDir, this.stage.sun.color);
     this.clouds.update(dt, this.pos, !this.inCave && !this.room);
     this.wisps.update(dt, this.time, this.pos, !this.inCave && !this.room);
     if (!this.inCave && !this.room) this.undergrowth.update(this.pos.x, this.pos.z, this.firstFrames ? 60 : 16);

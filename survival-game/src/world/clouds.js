@@ -40,25 +40,30 @@ function softClouds(count, r) {
   geo.instanceCount = n;
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) } },
-    vertexShader: `attribute vec4 aOff; attribute float aSeed; varying vec2 vUv; varying float vSeed; varying float vH;
-      void main() { vUv = position.xy; vSeed = aSeed; vH = aOff.y;
+    uniforms: { sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, sunCol: { value: new THREE.Color(1, 0.95, 0.85) } },
+    vertexShader: `uniform vec3 sunDir; attribute vec4 aOff; attribute float aSeed; varying vec2 vUv; varying float vSeed; varying float vH; varying vec3 vSun;
+      void main() { vUv = position.xy; vSeed = aSeed; vH = aOff.y; vSun = normalize((viewMatrix * vec4(sunDir, 0.0)).xyz);
         vec4 mv = viewMatrix * vec4(aOff.xyz, 1.0);
         mv.xy += position.xy * aOff.w * vec2(1.0, 0.62);
         gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `precision highp float; varying vec2 vUv; varying float vSeed; varying float vH;
+    fragmentShader: `precision highp float; uniform vec3 sunCol; varying vec2 vUv; varying float vSeed; varying float vH; varying vec3 vSun;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
         vec2 p = vUv; float d = length(p);
-        float n = noise(p * 2.3 + vSeed * 17.0) * 0.6 + noise(p * 5.1 + vSeed * 31.0) * 0.4;
-        float a = smoothstep(1.0, 0.25, d + (n - 0.5) * 0.55);
+        float n = noise(p * 2.3 + vSeed * 17.0) * 0.5 + noise(p * 5.1 + vSeed * 31.0) * 0.3 + noise(p * 11.0 + vSeed * 7.0) * 0.2;
+        float a = smoothstep(1.0, 0.25, d + (n - 0.5) * 0.6);
         if (a < 0.01) discard;
-        // bright tops, soft blue-grey undersides
-        float lit = clamp(0.5 + p.y * 0.55 + (n - 0.5) * 0.3, 0.0, 1.0);
-        vec3 c = mix(vec3(0.62, 0.68, 0.78), vec3(1.0, 0.99, 0.96), lit);
-        gl_FragColor = vec4(c, a * 0.9);
+        // Each puff is shaded as a lumpy ball: the side facing the sun is bright and warm, the far
+        // side and the underside fall into soft blue-grey, and thin edges toward the sun glow.
+        vec3 nrm = normalize(vec3(p * 0.9 + (n - 0.5) * 0.5, sqrt(max(0.05, 1.0 - d * d))));
+        float sunLit = clamp(dot(nrm, vSun) * 0.6 + 0.45, 0.0, 1.0);
+        float lit = clamp(sunLit * 0.75 + 0.3 + p.y * 0.3 + (n - 0.5) * 0.25, 0.0, 1.0);
+        vec3 c = mix(vec3(0.56, 0.62, 0.74), vec3(1.0, 0.98, 0.95) * mix(vec3(1.0), sunCol, 0.35), lit);
+        float rim = pow(1.0 - a, 2.0) * smoothstep(0.0, 0.6, dot(normalize(vec3(p, 0.0)), vSun) + 0.2);
+        c += sunCol * rim * 0.55;
+        gl_FragColor = vec4(c, a * 0.92);
         #include <colorspace_fragment>
       }`,
   });
@@ -93,6 +98,9 @@ export class Clouds {
       this.root.add(m); this.items.push(it);
     }
   }
+
+  // Sun direction and colour for the cloud lighting (from the stage, each frame).
+  light(dir, col) { if (!this.soft) return; const u = this.soft.mesh.material.uniforms; u.sunDir.value.copy(dir); u.sunCol.value.copy(col); }
 
   update(dt, cam, show = true) {
     this.root.visible = show;

@@ -100,6 +100,9 @@ function points(n, kind) {
   return p;
 }
 
+// A thin column of smoke rising from a chimney or a forge stack.
+export function makeSmoke(n = 14) { const p = points(n, 'smoke'); p.position.y = -0.4; const g = new THREE.Group(); g.add(p); return g; }
+
 // Living flame with embers and smoke. Returns a group; group.userData.flame is the flame mesh.
 export function makeFlame(h = 1.1, { smoke = true } = {}) {
   const g = new THREE.Group();

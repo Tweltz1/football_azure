@@ -53,7 +53,8 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
           float big = (texture2D(detailMap, cx * 0.21).r * bw.x + texture2D(detailMap, cz * 0.21).r * bw.z) / w2;
           float ledge = 0.5 + 0.5 * sin(vWPos.y * 0.85 + big * 7.0);
           vec3 rockTone = mix(vec3(0.9, 0.93, 1.0), vec3(1.08, 1.0, 0.88), big);
-          diffuseColor.rgb *= mix(vec3(1.0), rockTone * (0.5 + 0.75 * crack) * (0.82 + 0.3 * ledge), rockM);
+          // ledges come and go across a face instead of running as even stripes
+          diffuseColor.rgb *= mix(vec3(1.0), rockTone * (0.5 + 0.75 * crack) * (0.9 + 0.2 * ledge * smoothstep(0.35, 0.75, big)), rockM);
         }
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
