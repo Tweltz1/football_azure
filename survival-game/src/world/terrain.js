@@ -45,6 +45,17 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
         }
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 1.0, 0.86), smoothstep(0.55, 0.8, texture2D(detailMap, vWPos.xz * 0.006).r) * bw.y);
         {
+          // Meadows in patches: lush dark-green hollows, sun-dried yellow swathes and mottling in between.
+          float grassy = smoothstep(0.0, 0.06, diffuseColor.g - diffuseColor.r) * bw.y;
+          float pm = texture2D(detailMap, vWPos.xz * 0.0037 + 0.21).r, pm2 = texture2D(detailMap, vWPos.zx * 0.013 + 0.5).g;
+          vec3 tint = mix(vec3(0.8, 0.94, 0.76), vec3(1.14, 1.06, 0.78), smoothstep(0.3, 0.72, pm)) * (0.88 + 0.24 * pm2);
+          diffuseColor.rgb *= mix(vec3(1.0), tint, grassy);
+          // Close to the camera, a finer layer of blades and specks so the ground never looks smeared.
+          float near = 1.0 - smoothstep(5.0, 26.0, length(vViewPosition));
+          float t3 = texture2D(paintMap, vWPos.xz * 0.47 + 0.11).b, t4 = texture2D(paintMap, vWPos.zx * 1.3 + 0.7).b;
+          diffuseColor.rgb *= mix(1.0, (0.66 + 0.68 * t3) * (0.85 + 0.3 * t4), bw.y * near);
+        }
+        {
           // Rock faces: fine cracks, ledges that run level across the face, and warm and cool patches.
           float rockM = smoothstep(0.2, 0.42, 1.0 - vWNrm.y);
           vec2 cx = vWPos.zy * vec2(0.13, 0.19), cz = vWPos.xy * vec2(0.13, 0.19);
@@ -55,6 +66,10 @@ export function makeTerrainMaterial(detailTex, { far = false } = {}) {
           vec3 rockTone = mix(vec3(0.9, 0.93, 1.0), vec3(1.08, 1.0, 0.88), big);
           // ledges come and go across a face instead of running as even stripes
           diffuseColor.rgb *= mix(vec3(1.0), rockTone * (0.5 + 0.75 * crack) * (0.9 + 0.2 * ledge * smoothstep(0.35, 0.75, big)), rockM);
+          // Seen from afar: long gullies that run down the face and broad light and dark bands.
+          float gx = texture2D(detailMap, vec2((vWPos.x + vWPos.z) * 0.018, vWPos.y * 0.0025)).g;
+          float band = texture2D(detailMap, vec2((vWPos.x - vWPos.z) * 0.002, vWPos.y * 0.011)).r;
+          diffuseColor.rgb *= mix(1.0, (0.7 + 0.5 * gx) * (0.82 + 0.36 * band), rockM);
         }
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
