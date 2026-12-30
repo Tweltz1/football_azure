@@ -12,7 +12,7 @@ import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, Ic
 import { FOUNDER_SLOTS } from './badges';
 import { HaulerCard } from './Plus';
 import { alertStatus, turnOnAlerts } from './store';
-import { dryFor, wetLabel } from './rain';
+import { coveredLabel, dryFor, wetLabel } from './rain';
 
 const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away', not_started: 'hasn\'t headed out yet' };
 /** Close enough to the item to tap "Got it" (the server agrees at 0.6 km). */
@@ -155,15 +155,29 @@ function PieceList({ item, myIds, pick, onPick, onToggleTaken, busy }) {
   );
 }
 
-/** Rain or snow on the way for something left outside. */
-function RainCard({ item }) {
+/** Rain or snow on the way for something left outside, and whether the poster covered it. */
+function RainCard({ item, busy, onCovered }) {
   const up = item.status === 'available' || item.status === 'pending';
+  if (up && item.covered) {
+    return (
+      <div className="jk-rain" role="status">
+        <p><strong>{coveredLabel(item.covered)}.</strong></p>
+        <p className="jk-muted">{item.mine ? 'Neighbors can see it\'s covered.' : `${item.ownerName} covered it ${timeAgo(item.covered.at)}.`}</p>
+        {item.mine && <button type="button" className="jk-link" disabled={busy} onClick={() => onCovered(false)}>Not covered anymore</button>}
+      </div>
+    );
+  }
   const label = up ? wetLabel(item.wet) : '';
   if (!label) return null;
   return (
     <div className="jk-rain" role="status">
       <p><strong>{label}</strong>{dryFor(item.wet) ? `. ${dryFor(item.wet)}.` : '.'}</p>
-      {item.mine && <p className="jk-muted">Cover it up or bring it in if you can.</p>}
+      {item.mine && (
+        <>
+          <p className="jk-muted">Cover it up or bring it in if you can.</p>
+          <button type="button" className="jk-btn jk-full" disabled={busy} onClick={() => onCovered(true)}>It's covered now</button>
+        </>
+      )}
     </div>
   );
 }
@@ -399,6 +413,20 @@ export default function ItemPage() {
     }
   };
 
+  // "It's covered now" on the rain warning (the card itself says it worked).
+  const setCovered = async (covered) => {
+    setBusy(true);
+    setNotice('');
+    try {
+      const next = await updateItem(item.id, { covered });
+      setItem((prev) => ({ ...prev, ...next }));
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // The poster marks one thing in a multi-item post taken (or back up).
   const toggleTaken = async (piece) => {
     setBusy(true);
@@ -535,7 +563,7 @@ export default function ItemPage() {
         </p>
 
         <PickupAlertsCard item={item} />
-        <RainCard item={item} />
+        <RainCard item={item} busy={busy} onCovered={setCovered} />
 
         <div className="jk-facts">
           {!multiItem && <div><span className="jk-fact-label">Category</span><span>{categoryIcon(item.category)} {categoryLabel(item.category)}</span></div>}

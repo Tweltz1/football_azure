@@ -61,6 +61,8 @@ export interface JunkItem {
   handoff?: JunkHandoff;
   /** Sitting outside (gets rain alerts, junkRain.ts). Null: posted from an app that didn't ask. */
   outside?: boolean | null;
+  /** When the poster said "It's covered now" about something outside. Null: not covered. */
+  coveredAt?: string | null;
   /** The exact pickup pin (curb, end of the driveway, or a public meeting spot), never rounded. Only the poster and
    *  whoever may see the spot get it, as directions: the app never writes out a street address. */
   pinLat?: number | null;
@@ -503,9 +505,12 @@ const itemOut = (
   firstCome: !!i.firstCome,
   handoff: i.handoff === 'meet' ? 'meet' : 'porch',
   publicSpot: !!i.placeName,
-  outside: isOutside(i),
-  // Rain or snow due where it's sitting: { at, clock: "6 PM", kind } or null.
-  wet: wetOut(i, extra.rain, extra.now ?? new Date()),
+  // "It's outside, not covered" on the form, so false once it's covered.
+  outside: isOutside(i) && !i.coveredAt,
+  // Rain or snow due where it's sitting: { at, clock: "6 PM", kind } or null. Null once it's covered (older apps would
+  // keep warning about it), when it moves to `covered`.
+  wet: i.coveredAt ? null : wetOut(i, extra.rain, extra.now ?? new Date()),
+  covered: i.coveredAt && isOutside(i) ? { at: i.coveredAt, wet: wetOut(i, extra.rain, extra.now ?? new Date()) } : null,
   // The private spot for the poster, whoever is on the way (only while their trip is open), and people the poster
   // wrote to (only while it's still up). lat/lng is the exact pin when there is one, for the Directions button;
   // before that nobody gets a point, only the distance.
@@ -1266,6 +1271,17 @@ export async function junkRoute(
     const read = readFields(body, me, item);
     if ('error' in read) return bad(read.error);
     const next: JunkItem = { ...item, ...read.fields, ownerName: myName, updatedAt: nowIso };
+    // "It's covered now" / "Not covered anymore" on the rain warning.
+    if (body.covered === true && isOutside(item)) {
+      next.outside = true;
+      next.coveredAt = item.coveredAt ?? nowIso;
+    } else if (body.covered === false || body.outside === true) {
+      next.coveredAt = null;
+    } else if (item.coveredAt && body.outside === false) {
+      // Saving the edit form on something covered ("outside, not covered" is unticked there): still outside, still covered.
+      next.outside = item.outside;
+    }
+    if (!isOutside(next)) next.coveredAt = null;
     // A multi-item post is taken once everything in it is; marking something back up reopens it.
     if (next.pieces?.length && next.status !== 'hidden') {
       // "Mark available" on a post where everything was marked taken (an accidental tap): all of it goes back up.
@@ -1294,7 +1310,7 @@ export async function junkRoute(
       if (c.pieceIds?.length && c.pieceIds.every((id) => gone.has(id))) await takenBy(c);
     }
     if (gone.size) claims = await liveClaimsOn(item.id);
-    return ok(itemOut(deps, next, me, undefined, claims, { now }));
+    return ok(itemOut(deps, next, me, undefined, claims, { now, rain: (await rainOf([item.id])).get(item.id) }));
   }
 
   // ---- "I'm on my way": claim an item while you drive over; the trip is tracked ----

@@ -2151,6 +2151,57 @@ test('rain alerts: the poster and neighbors who want it each hear once; indoor s
   assert.equal((await w.call(null, 'POST', 'junk/tick'))?.status, 200);
 });
 
+test('"It\'s covered now": neighbors see it is covered, the rain alerts stop, and editing keeps it', async () => {
+  type Out = { outside: boolean; wet: { clock: string } | null; covered: { at: string; wet: { clock: string } | null } | null };
+  const w = world();
+  for (const [who, c] of [[ALICE, 'a'], [BOB, 'b']]) await w.call(who, 'POST', 'junk/push', { token: c.repeat(64) });
+  await w.call(BOB, 'POST', 'junk/searches', { q: 'dresser', ...HOME, miles: 10 });
+  w.freeAlerts.set(BOB, 'x');
+  const item = await w.post(ALICE, { outside: true });
+  const url = `junk/items/${item.id}`;
+  const seen = async (who: string) => (await w.call(who, 'GET', url))?.body as Out;
+  w.tick(3 * 3_600_000); // noon Central
+  w.weather(hourly({ 8: 70 }));
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal((await seen(BOB)).wet?.clock, '8 PM');
+  assert.equal((await seen(BOB)).covered, null);
+
+  // Only the poster can say so. The answer carries the forecast, so the page doesn't lose it.
+  assert.equal((await w.call(BOB, 'POST', url, { covered: true }))?.status, 403);
+  const done = (await w.call(ALICE, 'POST', url, { covered: true }))?.body as Out;
+  assert.equal(done.wet, null, 'older apps stop warning');
+  assert.equal(done.covered?.wet?.clock, '8 PM');
+  assert.equal((await seen(BOB)).covered?.wet?.clock, '8 PM');
+  assert.equal((await seen(BOB)).outside, false);
+
+  // Rain gets close: nobody is alerted, and the forecast stays fresh.
+  w.pushed.length = 0;
+  w.tick(6 * 3_600_000);
+  w.weather(hourly({ 2: 70 }));
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 0);
+  assert.equal((await seen(BOB)).covered?.wet?.clock, '8 PM');
+
+  // The edit form sends its unticked "outside, not covered": still covered. Other changes keep it too.
+  await w.call(ALICE, 'POST', url, { outside: false, handoff: 'porch' });
+  await w.call(ALICE, 'POST', url, { status: 'pending' });
+  assert.ok((await seen(ALICE)).covered);
+  // Uncovered again: the warning is back and the alerts go out.
+  const off = (await w.call(ALICE, 'POST', url, { covered: false, status: 'available' }))?.body as Out;
+  assert.equal(off.covered, null);
+  assert.equal(off.wet?.clock, '8 PM');
+  w.tick(60 * MIN);
+  w.weather(hourly({ 1: 70 }));
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 2);
+  // Ticking the box, or switching to meeting up, clears it; something that isn't outside can't be covered.
+  await w.call(ALICE, 'POST', url, { covered: true });
+  assert.equal(((await w.call(ALICE, 'POST', url, { outside: true }))?.body as Out).covered, null);
+  await w.call(ALICE, 'POST', url, { covered: true });
+  assert.equal(((await w.call(ALICE, 'POST', url, { handoff: 'meet' }))?.body as Out).covered, null);
+  assert.equal(((await w.call(ALICE, 'POST', url, { covered: true }))?.body as Out).covered, null);
+});
+
 test('message alerts: both people hear about new messages, with alerts on, and never your own', async () => {
   const w = world();
   const item = await w.post(ALICE);

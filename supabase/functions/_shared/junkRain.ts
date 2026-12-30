@@ -151,6 +151,8 @@ export async function rainPass(
     out.checked += 1;
     if (!f?.wet || !push || !alertDue(f, nowMs)) continue;
     for (const item of list) {
+      // Covered: the listing still shows the forecast, but there's nothing to warn anyone about.
+      if (item.coveredAt) continue;
       // No phone to tell: nothing is marked as sent, so turning alerts on later still works.
       const phones = await store.pushTokens([item.ownerId]);
       if (phones.length && await rain.claimRainAlert(item.id, 'owner', nowIso, ago(20))) {

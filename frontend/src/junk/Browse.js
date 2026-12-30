@@ -42,6 +42,7 @@ export function ItemCard({ item }) {
           <span>{timeAgo(item.createdAt)}</span>
           {item.firstCome && <span>First come</span>}
           {wetLabel(item.wet) && <span className="jk-wet">{wetLabel(item.wet)}</span>}
+          {item.covered && wetLabel(item.covered.wet) && <span>Covered</span>}
         </p>
       </div>
     </Link>
