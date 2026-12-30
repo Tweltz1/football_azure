@@ -57,7 +57,9 @@ jobs:
   train:
     needs: teach
     if: ${{ !cancelled() }}
-    runs-on: macos-15
+    # macos-15 never picked up this job on Dec 28, 29 or 30 (cancelled after 15 min each time); macos-26 is
+    # what the other Apple Vision training jobs use.
+    runs-on: macos-26
     timeout-minutes: 350
     defaults:
       run:
