@@ -8,7 +8,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..', 'weltzcraft-site');
-const PAGES = ['index.html', 'merch.html', 'build.html'];
+const PAGES = ['index.html', 'merch.html', 'build.html', 'familygames/index.html'];
 const WIDTHS = [375, 768, 1024, 1100, 1180, 1280, 1366, 1440, 1920];
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png' };
 
