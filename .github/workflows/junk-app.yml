@@ -25,6 +25,11 @@ on:
         description: 'Upload to TestFlight'
         type: boolean
         default: false
+      mac:
+        description: 'Mac to build on (try the Intel one when GitHub has no Apple-chip Macs free)'
+        type: choice
+        options: [macos-15, macos-26-intel]
+        default: macos-15
 
 concurrency:
   group: junk-app-${{ github.ref }}
@@ -34,7 +39,7 @@ jobs:
   build:
     permissions:
       contents: write
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 45
     env:
       REACT_APP_SUPABASE_URL: ${{ secrets.REACT_APP_SUPABASE_URL || 'https://nkwedlskhnojseeroezm.supabase.co' }}
