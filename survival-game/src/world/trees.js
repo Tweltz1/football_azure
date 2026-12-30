@@ -224,6 +224,22 @@ function leafTree(seed, { trunkH = 0.42, crown = [0, 0.66, 0], R = 0.32, squash 
   b.limb([top[0], trunkH * 0.9, 0], [C.x, C.y + R * squash * 0.6, C.z], trunkR * 0.5, trunkR * 0.12, rgb(bark), 5);
   // Normals lean well upward, so the whole crown catches the sky and the underside is never black.
   const nrm = (P) => new THREE.Vector3((P.x - C.x) * 0.6, Math.abs(P.y - C.y) / squash * 0.5 + R * 0.9, (P.z - C.z) * 0.6).normalize();
+  // A shaded leafy core inside each lobe, so sky never shows straight through the middle of a crown.
+  if (!hang) for (const l of L) {
+    const core = new THREE.IcosahedronGeometry(1, 0), cp = core.attributes.position, base = b.p.length / 3;
+    const [u0, v0, u1, v1] = ATLAS.white, uv = [(u0 + u1) / 2, (v0 + v1) / 2];
+    for (let k = 0; k < cp.count; k++) {
+      const wob = 0.56 + 0.06 * Math.sin(cp.getX(k) * 7.1 + l.r * 40) * Math.cos(cp.getZ(k) * 6.3 + cp.getY(k) * 5.2);   // same for shared corners, so no cracks
+      const P = new THREE.Vector3(l.c.x + cp.getX(k) * l.r * wob, l.c.y + cp.getY(k) * l.r * wob * squash, l.c.z + cp.getZ(k) * l.r * wob);
+      const hgt = THREE.MathUtils.clamp((P.y - (C.y - R * squash)) / (2 * R * squash), 0, 1);
+      // lit only by the sky from below, like the shade deep inside real foliage
+      const n = new THREE.Vector3(cp.getX(k) * 0.35, -1, cp.getZ(k) * 0.35).normalize();
+      b.vert(P.toArray(), n.toArray(), uv, T(0.55 + 0.35 * hgt).map((v, j) => v * [0.3, 0.46, 0.22][j]));
+    }
+    const ix = core.index ? core.index.array : [...Array(cp.count).keys()];
+    for (const v of ix) b.idx.push(base + v);
+  }
+  clusters = Math.round(clusters * 1.7);
   for (let i = 0; i < clusters; i++) {
     const l = L[i % L.length];
     // points spread through the lobe, biased to the outside

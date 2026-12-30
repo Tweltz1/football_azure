@@ -62,8 +62,10 @@ function hairCut(m, cut) {
 const BLADES = new Set(['sword', 'dagger', 'greatsword', 'scimitar', 'mace', 'spear']);
 const HOLD_OF = (k) => (BLADES.has(k) ? 'blade' : k === 'axe' || k === 'pickaxe' || k === 'hammer' ? 'haft' : k === 'staff' || k === 'bow' ? k : null);
 // How the hand's slot turns the item while carried (x, y, z), per way of holding it.
-const TILT = { blade: [1.4, 0, 0], haft: [0.7, 0, 0], staff: [1.57, 0, 0], bow: [0.3, 0, 0], staffCast: [0.6, 0, 0], chop: [-1.2, 0, 0] };
+const TILT = { blade: [1.4, 0, 0], haft: [0.7, 0, 0], staff: [1.57, 0, 0], bow: [0.3, 0, 0], staffCast: [0.6, 0, 0], chop: [1.3, 0, 0] };
 if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('shot')) window.__TILT = TILT;
+// The axe only lies level as it meets the trunk; through the wind-up it stays in line with the arm.
+const chopTilt = (t) => { const ph = t % 1.55, w = Math.max(0, 1 - Math.abs(ph - 0.45) / 0.35); return [TILT.chop[0] * w, 0, 0]; };
 const BASES = {};
 let HAIR = null, BASE = null;
 const HAIRSETS = {};
@@ -484,7 +486,7 @@ export class Character {
     // At rest a tool hangs from the hand, head down beside the leg; it only comes up to work or fight.
     if (this.toolSlot) {
       const rest = this.state === 'idle' || this.state === 'walk' || this.state === 'run' || this.state === 'talk';
-      const want = rest && hold ? TILT[hold] : this.toolKind === 'rod' && this.state !== 'fish' ? [-0.75, 0, 0] : rest && !hold ? [CARRY, 0, 0] : this.toolKind === 'staff' && this.state === 'cast' ? TILT.staffCast || [0, 0, 0] : this.state === 'chop' ? TILT.chop : [0, 0, 0];
+      const want = rest && hold ? TILT[hold] : this.toolKind === 'rod' && this.state !== 'fish' ? [-0.75, 0, 0] : rest && !hold ? [CARRY, 0, 0] : this.toolKind === 'staff' && this.state === 'cast' ? TILT.staffCast || [0, 0, 0] : this.state === 'chop' ? chopTilt(this.anim?.t || 0) : [0, 0, 0];
       const slot = this.toolKind === 'bow' ? this.leftSlot : this.toolSlot, k = Math.min(1, dt * 10);
       slot.rotation.x += (want[0] - slot.rotation.x) * k; slot.rotation.y += (want[1] - slot.rotation.y) * k; slot.rotation.z += (want[2] - slot.rotation.z) * k;
     }

@@ -7,6 +7,21 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildSky, sunVector } from '../world/sky.js';
 import { FIRE } from '../world/fire.js';
 
+// Colour grade, folded into the filmic tone curve so it costs nothing extra on phones: a touch more
+// colour, cool shadows, warm highlights and a gentle S-curve for depth. ?grade=0 turns it off.
+const GRADE = new URLSearchParams(location.search).get('grade') !== '0';
+if (GRADE && !THREE.ShaderChunk.tonemapping_pars_fragment.includes('ACESFilmicToneMappingBase')) {
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {', 'vec3 ACESFilmicToneMappingBase( vec3 color ) {') + `
+vec3 ACESFilmicToneMapping( vec3 color ) {
+  vec3 c = ACESFilmicToneMappingBase( color );
+  float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+  c = max( mix( vec3( l ), c, 1.2 ), 0.0 );
+  c *= mix( vec3( 0.9, 0.98, 1.1 ), vec3( 1.07, 1.0, 0.89 ), smoothstep( 0.03, 0.55, l ) );
+  vec3 g = sqrt( c );
+  g += 0.14 * ( g - 0.5 ) * ( 1.0 - abs( 2.0 * g - 1.0 ) );
+  return saturate( g * g );
+}`;
+}
 const Q = new URLSearchParams(location.search);
 const SUN = +(Q.get('sun') || 3), HEMI = +(Q.get('hemi') || 1.6), EXPO = +(Q.get('expo') || 1);
 // Renderer, camera, sky, sun, fog and post effects. Time of day drives the light.

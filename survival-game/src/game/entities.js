@@ -9,6 +9,7 @@ import { Character, suit } from './character.js';
 import { creatureModel, animateCreature } from './creatures.js';
 import { mulberry32 } from '../world/noise.js';
 import { height, slope, isRoad } from '../world/heightfield.js';
+import { meshHeight } from '../world/streamer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Scenery nobody taps. Each 128 m square of it is baked into a few meshes, which is far cheaper
@@ -199,7 +200,7 @@ export class Entities {
   #node(kind, x, z, water) {
     const def = RES[kind];
     const m = buildResourceModel(kind);
-    const y = water ? (water === 'lava' ? this.g.lavaLevel ?? 0 : 0) : height(x, z);
+    const y = water ? (water === 'lava' ? this.g.lavaLevel ?? 0 : 0) : meshHeight(x, z);
     m.position.set(x, y, z);
     m.rotation.y = (x * 13.7 + z * 7.1) % 6.28;
     this.root.add(m);
@@ -320,7 +321,8 @@ export class Entities {
     const creating = !!this.g.titleView?.creator;
     for (const e of this.list) {
       const far = e.baked ? 240 : e.kind === 'building' && !SMALL.has(e.def.type) ? 520 : this.g.stage.lite ? 125 : 170;
-      const near = Math.abs(e.x - px) < far && Math.abs(e.z - pz) < far;
+      // Rooms sit on pads far out in the sea: what's in them is only seen from inside.
+      const near = Math.abs(e.x - px) < far && Math.abs(e.z - pz) < far && (e.z < 3940 || !!this.g.room || pz > 3940);
       e.obj.visible = near && !(e.kind === 'monster' && e.dead > 0 && e.def.respawn > 0 && e.state === 'gone')
         // Nobody else stands in the picture while you design your character.
         && !(creating && (e.kind === 'npc' || e.kind === 'monster') && Math.abs(e.x - px) < 16 && Math.abs(e.z - pz) < 16);

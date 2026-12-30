@@ -7,8 +7,9 @@ import { buildWaterfall } from '../world/waterfall.js';
 import { lavaMaterial, tickLava } from '../world/lava.js';
 import { Undergrowth } from '../world/undergrowth.js';
 import { Clouds } from '../world/clouds.js';
+import { Sparks } from '../world/sparks.js';
 import { Wisps } from '../world/wisps.js';
-import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt, POCKET } from '../world/heightfield.js';
+import { regionAt, regionWeights, roadInfo, isRoad, seaIsleAt, caveAt, POCKET, LAVA, inLava } from '../world/heightfield.js';
 import { roomModel } from './interiors.js';
 import { SEE_THROUGH, WIND as TREE_WIND } from '../world/trees.js';
 import { Guide } from './guide.js';
@@ -69,6 +70,7 @@ export class Game {
     const solidAt = (x, z, y) => {
       const road = roadInfo(x, z).d < 7;
       if (road) return false;
+      if (inLava(x, z, y)) return true;
       if (this.streamer.slopeAt(x, z) > 0.2) return true;
       return y > 150 && !isOpen(x, z);
     };
@@ -76,7 +78,7 @@ export class Game {
     this.groundAt = (x, z) => {
       const h = this.streamer.heightAt(x, z);
       for (const d of this.entities?.docks || []) {
-        const { cx, cz, len, rot } = d.dockRect; const c = Math.cos(-rot), s = Math.sin(-rot);
+        const { cx, cz, len, rot } = d.dockRect; const c = Math.cos(rot), s = Math.sin(rot);
         const dx = x - cx, dz = z - cz; const lx = dx * c - dz * s, lz = dx * s + dz * c;
         if (Math.abs(lx) < 1.6 && Math.abs(lz) < len / 2 + 0.5) return Math.max(h, 1.4);
       }
@@ -94,7 +96,7 @@ export class Game {
     };
     this.entities = new Entities(this);
     this.entities.build();
-    this.streamer.isReserved = (x, z) => this.entities.isReserved(x, z);
+    this.streamer.isReserved = (x, z) => roadInfo(x, z).d < 6 || this.entities.isReserved(x, z);
     progress(0.5, 'Raising the towns');
     await frame();
 
@@ -106,11 +108,11 @@ export class Game {
     st.scene.add(this.water);
 
     // Lava in the Ashen Reach.
-    this.lava = new THREE.Mesh(new THREE.CircleGeometry(900, 96), lavaMaterial());
+    this.lava = new THREE.Mesh(new THREE.CircleGeometry(LAVA.r, 96), lavaMaterial());
     this.lava.onBeforeRender = () => tickLava(performance.now() / 1000);
-    this.lava.rotation.x = -Math.PI / 2; this.lava.position.set(-2150, 26, -2150);
+    this.lava.rotation.x = -Math.PI / 2; this.lava.position.set(LAVA.x, LAVA.y, LAVA.z);
     st.scene.add(this.lava);
-    this.lavaLevel = 26;
+    this.lavaLevel = LAVA.y;
 
     this.falls = buildWaterfall();
     st.scene.add(this.falls.group);
@@ -140,6 +142,7 @@ export class Game {
     this.ambient = new Ambient(st.scene);
     this.wisps = new Wisps(st.scene, { groundAt: (x, z) => this.groundAt(x, z), lite: st.lite });
     this.clouds = new Clouds(st.scene, st.lite ? 34 : 46);
+    this.sparks = new Sparks(st.scene);
     this.input = new Input(st.renderer.domElement, {
       onTap: (x, y) => this.tap(x, y, false),
       onLongPress: (x, y) => this.tap(x, y, true),
@@ -812,7 +815,16 @@ export class Game {
     m.hp -= dmg;
     this.net?.monsterHit(m);
     // Show the number when the blow lands: blade mid-swing, arrow or spell on arrival.
-    { const c2 = this.combat; const wait = c2?.magic ? 1.15 : c2?.ranged ? 1.55 : 0.6; setTimeout(() => this.ui.hitsplat(m, dmg), wait * 1000); }
+    { const c2 = this.combat, kind = c2?.magic ? 'magic' : c2?.ranged ? 'ranged' : 'melee'; const wait = kind === 'magic' ? 1.15 : kind === 'ranged' ? 1.55 : 0.6;
+      setTimeout(() => {
+        this.ui.hitsplat(m, dmg);
+        // Sparks where the blow lands: steel on a hit, a puff of grit on a miss, motes for a spell.
+        const o = m.obj?.position; if (!o) return;
+        const y = o.y + (m.model?.height || 1.6) * 0.6;
+        if (kind === 'magic') this.sparks.burst(o.x, y, o.z, { n: 18, color: [0.45, 0.7, 1], speed: 2.4, up: 1 });
+        else if (dmg) this.sparks.burst(o.x, y, o.z, { n: kind === 'ranged' ? 6 : 12, color: [1, 0.62, 0.25], speed: 3.4 });
+        else this.sparks.burst(o.x, y - 0.4, o.z, { n: 6, color: [0.55, 0.52, 0.46], speed: 1.6, up: 0.6 });
+      }, wait * 1000); }
     if (m.hp <= 0) this.killMonster(m);
   }
 
@@ -958,6 +970,7 @@ export class Game {
     if (R) { c.pitch = 0.74; c.lift = 0.04; c.minDist = 5; c.dist = Math.max(R.w, R.d) * (innerHeight > innerWidth ? 0.85 : 0.7); c.first = true; }
     else if (this.camOut) { Object.assign(c, { pitch: this.camOut.pitch, dist: this.camOut.dist, lift: this.camOut.lift, minDist: this.camOut.min }); c.first = true; this.camOut = null; }
     this.room = R || null; if (!R) this.roomBlocks = null;
+    this.streamer.showPads?.(!!R);
     this.undergrowth.show(!R);   // no grass or flowers on a room's floor
     if (!R) { if (this.roomLight) this.roomLight.visible = false; return; }
     const m = roomModel(R);
@@ -1039,6 +1052,8 @@ export class Game {
       a.count++;
       if (a.count % a.every === 0) {
         const r = a.tick();
+        // Pick on rock and hammer on anvil throw sparks.
+        const se = a.ent; if ((a.anim === 'mine' || a.anim === 'smith') && se?.x !== undefined) this.sparks.burst(se.x + (this.pos.x - se.x) * 0.3, this.groundAt(se.x, se.z) + (a.anim === 'smith' ? 1.0 : 0.7), se.z + (this.pos.z - se.z) * 0.3, { n: a.anim === 'smith' ? 12 : 9, color: a.anim === 'smith' ? [1, 0.55, 0.15] : [1, 0.85, 0.55], speed: 2.6 });
         if (r === 'stop') { this.activity = null; this.me.state = 'idle'; this.updateHeldTool(); }
       }
     }
@@ -1048,6 +1063,13 @@ export class Game {
     if (this.ticks % 15 === 0 && this.player.d.hp < this.player.maxHp && this.player.d.hp > 0) this.player.d.hp++;
     if (this.ticks % 5 === 0) this.quests.checkReach(this.pos.x, this.pos.z);
     if (this.ticks % 2 === 0) this.tutorial?.tick();
+    // Lava burns, in case you end up in it (it is kept off the walk grid).
+    if (this.ticks % 2 === 0 && this.player.d.hp > 0 && !this.room && inLava(this.pos.x, this.pos.z)) {
+      const dmg = Math.min(this.player.d.hp, Math.max(1, Math.round(this.player.maxHp * 0.08)));
+      this.player.d.hp -= dmg; this.ui.hitsplat({ obj: this.me.root, model: { height: 2 } }, dmg, true); this.me.hit?.();
+      if (!this.lavaWarned) { this.lavaWarned = true; this.ui.message('The lava burns! Get out of it.'); }
+      if (this.player.d.hp <= 0) this.die();
+    }
   }
 
   // Solid things standing between the camera and you (a furnace, a wall, a boulder) turn to a faint
@@ -1194,6 +1216,7 @@ export class Game {
     this.falls.update(this.time);
     this.wind.value = this.time; TREE_WIND.value = this.time;
     this.grassPlayer.value.copy(this.pos);
+    this.clouds.light(this.stage.sunDir, this.stage.sun.color);
     this.clouds.update(dt, this.pos, !this.inCave && !this.room);
     this.wisps.update(dt, this.time, this.pos, !this.inCave && !this.room);
     if (!this.inCave && !this.room) this.undergrowth.update(this.pos.x, this.pos.z, this.firstFrames ? 60 : 16);

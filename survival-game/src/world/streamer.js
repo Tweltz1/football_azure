@@ -8,6 +8,14 @@ import { mulberry32 } from './noise.js';
 export const CHUNK = 256;        // meters
 const SEG = 64;                  // 4 m vertex spacing
 const STEP = CHUNK / SEG;
+// The height of the drawn ground (4 m triangles), which on steep slopes can sit metres off the true
+// height; things standing on the ground use this so they don't float or sink.
+export function meshHeight(x, z) {
+  const i = Math.floor(x / STEP), j = Math.floor(z / STEP), tx = x / STEP - i, tz = z / STEP - j;
+  const H = (a, b) => height(a * STEP, b * STEP);
+  const a = H(i, j), b = H(i, j + 1), c = H(i + 1, j + 1), d = H(i + 1, j);
+  return tx + tz <= 1 ? a + (d - a) * tx + (b - a) * tz : c + (b - c) * (1 - tx) + (d - c) * (1 - tz);
+}
 const RING = 3;                  // chunks loaded around the focus (Chebyshev)
 const NEAR_TREES = 1;            // chunks around focus that use full-detail trees
 
@@ -31,6 +39,8 @@ export class WorldStreamer {
     const n = 256, s = (WORLD.half * 2) / n;
     const x0 = -WORLD.half, z0 = -WORLD.half;
     const h = samplePatch(x0, z0, n, s);
+    // Room pads never show in the distance.
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * s, z = z0 + j * s; if (z > POCKET.z - 20 && pocketAt(x, z)) h[j * (n + 1) + i] = -8; }
     onProgress?.(0.5);
     const geo = patchGeometry(x0, z0, n, s, h, { forestTint: true });
     this.far = new THREE.Mesh(geo, this.farMat);
@@ -91,11 +101,15 @@ export class WorldStreamer {
     const group = new THREE.Group();
     group.add(mesh);
     const chunk = { cx, cz, x0, z0, h, mesh, group, flora: [] };
+    // The strip along the far south holds the room pads: hidden outdoors (Cinder Atoll's tip stays).
+    chunk.pads = z0 >= 3840 && !(x0 >= 0 && x0 < 512); if (chunk.pads) group.visible = !!this.padsShown;
     this.#flora(chunk);
     for (const cb of this.extraPerChunk) cb(chunk);
     this.scene.add(group);
     this.chunks.set(this.key(cx, cz), chunk);
   }
+
+  showPads(on) { this.padsShown = on; for (const c of this.chunks.values()) if (c.pads) c.group.visible = on; }
 
   #unload(k, c) {
     this.scene.remove(c.group);

@@ -101,7 +101,7 @@ export class Undergrowth {
     this.heightAt = heightAt; this.blocked = blocked;
     this.N = lite ? 11 : 15;                 // cells across the pool (odd)
     const reach = (this.N - 1) / 2 * CELL;   // metres from the player to the edge of the pool
-    const per = { tuft: lite ? 36 : 48, flower: 4, fern: 2, pebble: 2, stump: 1 };
+    const per = { tuft: lite ? 62 : 100, flower: 5, fern: 5, pebble: 3, stump: 1 };
     this.per = per;
     const mk = (g, n, opts = {}) => {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: opts.solid ? THREE.FrontSide : THREE.DoubleSide, roughness: 1, flatShading: !!opts.solid });
@@ -175,7 +175,7 @@ export class Undergrowth {
     const green = c.g > c.r * 1.08 && c.g > c.b * 1.2;      // meadow, forest floor, marsh
     const dry = !green && c.r > c.b * 1.25 && c.r < 0.6;     // dry grass, fields, red sand: sparse scrub
     const lush = hash(wx >> 2, wz >> 2, 11);                 // patches of thick and thin growth
-    const flowers = hash(wx >> 1, wz >> 1, 12) > 0.72, ferny = hash(wx >> 1, wz >> 1, 13) > 0.6 && c.g < 0.3;
+    const flowers = hash(wx >> 1, wz >> 1, 12) > 0.72, ferny = hash(wx >> 1, wz >> 1, 13) > 0.42 && c.g < 0.32;
     const place = (kind, i, fn) => {
       const m = this.mesh[kind], idx = slot * m.userData.per + i;
       const px = x0 + hash(wx, wz, i * 5 + kind.length) * CELL, pz = z0 + hash(wx, wz, i * 5 + kind.length + 1) * CELL;
@@ -188,7 +188,7 @@ export class Undergrowth {
       return { idx, m, px, pz, y, r1, r2 };
     };
     for (let i = 0; i < this.per.tuft; i++) {
-      const t = place('tuft', i, () => (green ? i < this.per.tuft * (0.45 + lush * 0.55) : dry && i < 8));
+      const t = place('tuft', i, () => (green ? i < this.per.tuft * (0.62 + lush * 0.38) : dry && i < 18));
       if (!t) continue;
       const k = (green ? 0.55 : 0.45) + t.r2 * t.r2 * 0.6;
       S.set(k * 1.3, k * (0.8 + t.r1 * 0.5), k * 1.3); P.set(t.px, t.y - 0.04, t.pz);

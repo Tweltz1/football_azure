@@ -402,7 +402,7 @@ export class Animator {
           if (ctx.tool !== 'greatsword') {
             // Skip the clip's opening crouch (blade flat on the ground) and grow out of the guard instead.
             // Cut off as the blade lifts after the stroke; past that the clip's lean-back recovery reads as a fall.
-            const cut = 0.36, ease = 0.4, lead = 0.1, open = 0.14;
+            const cut = 0.36, ease = 0.4, lead = 0.22, open = 0.14;
             const p = clipPose('Sword_Regular_A', (lead + Math.min(t, cut) * (1 - lead / 0.6)) * (0.43 / 0.6));
             if (p) {
               if (t < open) return mixWrap(GUARD_FULL, p, smooth(t / open));
@@ -440,7 +440,7 @@ export class Animator {
     }
     let pose = this.#target(state, ctx);
     // Stances: a shield is carried up across the body on the bent left arm, a blade held ready rather than dangling.
-    if (ctx.shield && ctx.tool !== 'greatsword' && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
+    if (ctx.shield && ctx.tool !== 'greatsword' && SHIELD_STATES[state]) { const k = SHIELD_STATES[state]; pose = { ...pose }; for (const b of ['clavL', 'upperArmL', 'foreArmL', 'handL']) { const a0 = get(pose, b), s0 = STANCE.shield[b] || ZERO; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     if (ctx.hold && HOLD_STATES[state]) { const k = HOLD_STATES[state], S = STANCE[ctx.hold]; pose = { ...pose }; for (const b of Object.keys(S)) { const a0 = get(pose, b), s0 = S[b]; pose[b] = [s0[0] + a0[0] * k, s0[1] + a0[1] * k, s0[2] + a0[2] * k]; } }
     // Chopping: the clip's wrists roll the axe head round behind; keep both fists square on the haft.
     if (state === 'chop') { pose = { ...pose }; pose.handR = [0, 0, 0]; pose.handL = [0, 0, 0]; }

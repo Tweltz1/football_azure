@@ -70,8 +70,8 @@ export class Grid {
   }
   addRect(x, z, w, d, rot = 0, opener = false) {
     const R = Math.hypot(w, d) / 2 + 1;
-    const c = Math.cos(-rot), s = Math.sin(-rot);
-    const o = { x0: x - R, x1: x + R, z0: z - R, z1: z + R, test: (px, pz) => { const dx = px - x, dz = pz - z; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) <= w / 2 + 0.3 && Math.abs(lz) <= d / 2 + 0.3; } };
+    const c = Math.cos(rot), s = Math.sin(rot);
+    const o = { x, z, w, d, rot, x0: x - R, x1: x + R, z0: z - R, z1: z + R, test: (px, pz) => { const dx = px - x, dz = pz - z; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) <= w / 2 + 0.3 && Math.abs(lz) <= d / 2 + 0.3; } };
     if (opener) { this.openers.push(o); this.#restamp(o, 0); } else { this.blockers.push(o); this.#restamp(o, 3); }
     return o;
   }

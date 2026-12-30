@@ -275,3 +275,6 @@ body:has(.dialog-wrap:not(.hidden)) .edge-pointer { visibility: hidden; }
 
 /* 16px keeps iPhone Safari from zooming the whole game in when you type. */
 .chat-in { font-size: 16px !important; }
+
+/* Soft darkening toward the screen edges, drawn by the page so it costs the GPU nothing. */
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 58%, rgba(10, 8, 6, 0.26) 100%); }

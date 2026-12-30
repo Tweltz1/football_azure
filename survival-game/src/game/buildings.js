@@ -5,6 +5,8 @@ import { height } from '../world/heightfield.js';
 import { surface, rockGeometry } from '../world/surfaces.js';
 import { styleAt } from '../data/towns.js';
 import { CASTLES } from './castles.js';
+import { makeSmoke } from '../world/fire.js';
+let smokeN = 0;
 
 function roofGeo(w, d, h) {
   const s = new THREE.Shape();
@@ -77,6 +79,8 @@ function house({ w = 6, d = 8, h = 3.2, wall, roof, trim, sign = null, shutter, 
     root.add(M(roofGeo(w - 0.9, d - 0.1, h * pitch * 0.93 - 0.3), trim, [0, h + 0.4, 0]));
     if (!S.thatch) root.add(M(new THREE.BoxGeometry(0.7, 2.2, 0.7), S.stone ? 0x6a665e : 0x7b746b, [w * 0.25, h + 1.6, -d * 0.2], { kind: 'stone' }));
     if (!S.thatch) root.add(M(new THREE.BoxGeometry(0.9, 0.25, 0.9), 0x5a544c, [w * 0.25, h + 2.8, -d * 0.2]));
+    // Two homes in three have the fire lit.
+    if (!S.thatch && smokeN++ % 3) { const sm = makeSmoke(); sm.position.set(w * 0.25, h + 2.9, -d * 0.2); root.add(sm); }
   }
   root.add(M(new THREE.BoxGeometry(1.1, 2, 0.1), S.door ?? 0x3a281b, [0, 1.4, d / 2 + 0.03]));
   // Door with frame, step and a lantern.
