@@ -3091,7 +3091,8 @@ function Scoring({ league, act }) {
                 <label key={r.key} className={`scoring-row${custom ? ' is-custom' : ''}`}>
                   <span>{r.label}</span>
                   {edit ? (
-                    <input type="number" step="0.01" inputMode="decimal" value={v} onChange={(e) => setVals({ ...vals, [r.key]: e.target.value })} aria-label={`${r.label} points`} />
+                    // No inputMode: the iPhone's decimal keypad has no minus key, and fumbles need one.
+                    <input type="number" step="0.01" value={v} onChange={(e) => setVals({ ...vals, [r.key]: e.target.value })} aria-label={`${r.label} points`} />
                   ) : <strong>{fmt(r.value)}</strong>}
                 </label>
               );
@@ -3105,7 +3106,7 @@ function Scoring({ league, act }) {
           <button type="button" onClick={() => applyPreset(s.scoring)}>Reset to {PRESET_NAMES[s.scoring]}</button>
         </div>
       )}
-      <p className="playoff-muted">Yards count per yard (0.04 = 1 point every 25 passing yards; 0.1 = 1 point every 10). With no changes, points come straight from Sleeper's {PRESET_NAMES[s.scoring]} numbers.</p>
+      <p className="playoff-muted">Yards count per yard (0.04 = 1 point every 25 passing yards; 0.1 = 1 point every 10). Bonuses add to the regular points: with a catch at 1 and a tight end bonus of 0.5, a tight end catch is 1.5. A lost fumble counts both fumble rows. With no changes, points come straight from Sleeper's {PRESET_NAMES[s.scoring]} numbers.</p>
     </section>
   );
 }

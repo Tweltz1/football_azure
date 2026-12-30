@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../functions/_shared/handlers.ts';
 import type { ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import { getPlayoffPlayers } from '../functions/_shared/playoffPlayers.ts';
-import { scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
+import { fullPoints, scoreStats, scoringTable } from '../functions/_shared/playoffScoring.ts';
 import { loadNflRace, parseGamesLeft, parseOdds, parseStandings, type NflRace } from '../functions/_shared/nflRace.ts';
 import { draftGrades, expectedGames, ROAST_LINES, SAVAGE_LINES } from '../functions/_shared/playoffGrades.ts';
 import { gradesFor, bestAvailable, forgetPlayoffUser, bowlOrder, withBowlEdits, cleanBowlName, parseBowlBoard, parseTotalYards, playoffRoute, syncBowls, syncNflResults, autoChallenges, wildCardStart, roundAlerts, PHOTO_LIMITS, draftReminders, kickoffAlerts, organizerNudges, newClinches, clinchAlerts, clinchQuiet, playoffTick, bowlAlerts, bowlEventAlerts, bowlSnap, mergeByPerson, type PlayoffLeague, type PlayoffStore } from '../functions/_shared/playoff.ts';
@@ -552,6 +552,26 @@ test('custom scoring: changed values adjust Sleeper points, defense included', (
   assert.equal(rows.find((r) => r.key === 'rec')!.value, 1);
   assert.equal(rows.find((r) => r.key === 'int')!.value, 3);
   assert.ok(table.some((g) => g.who === 'def'));
+});
+
+test('custom scoring: long TD bonuses, tight end catches, fumbles and 4th down stops', () => {
+  const custom = { pass_int: -1, pass_td_40p: 2, rush_td_40p: 4, rec_td_40p: 2, bonus_rec_te: 0.5, fum: -1, fum_lost: -1,
+    sack: 2, int: 4, fum_rec: 3, def_st_fum_rec: 3, def_4_and_stop: 1, pts_allow_7_13: 5, pts_allow_14_20: 3, pts_allow_21_27: 1, pts_allow_28_34: 0, pts_allow_35p: 0 };
+  const both = (stats: Record<string, number>, isDef: boolean, sleeper: number, want: number) => {
+    assert.equal(scoreStats(stats, 'ppr', custom, isDef, sleeper), want);
+    assert.equal(fullPoints(stats, 'ppr', custom, isDef), want);
+    // A league that never touched these keeps Sleeper's number.
+    assert.equal(scoreStats(stats, 'ppr', {}, isDef, sleeper), sleeper);
+    assert.equal(fullPoints(stats, 'ppr', {}, isDef), sleeper);
+  };
+  // Tight end: 6 catches at 1.5, 80 yards, a 45-yard TD worth 8.
+  both({ rec: 6, bonus_rec_te: 6, rec_yd: 80, rec_td: 1, rec_td_40p: 1 }, false, 20, 9 + 8 + 8);
+  // Running back: 100 yards, two TDs (one of 40+), one fumble kept (-1) and one lost (-2).
+  both({ rush_yd: 100, rush_td: 2, rush_td_40p: 1, fum: 2, fum_lost: 1 }, false, 20, 10 + 16 - 3);
+  both({ pass_yd: 250, pass_td: 2, pass_td_40p: 1, pass_int: 1 }, false, 17, 10 + 10 - 1);
+  // Defense: 3 sacks, 1 pick, 1 recovery, 2 stops on 4th down, 17 allowed.
+  both({ sack: 3, int: 1, fum_rec: 1, def_4_and_stop: 2, pts_allow: 17, pts_allow_14_20: 1 }, true, 7, 6 + 4 + 3 + 2 + 3);
+  both({ sack: 1, pts_allow: 38, pts_allow_35p: 1 }, true, -3, 2);
 });
 
 test('custom scoring saved by the organizer and used on refresh', async () => {

@@ -12,19 +12,27 @@ export const SCORING_GROUPS: ScoringGroup[] = [
     { key: 'pass_td', label: 'Passing TD', std: 4 },
     { key: 'pass_int', label: 'Interception thrown', std: -1 },
     { key: 'pass_2pt', label: '2-pt pass', std: 2 },
+    // The bonuses are 0 in every preset (Sleeper's too) and add to the value above them: a 45-yard TD pass is
+    // pass_td + pass_td_40p.
+    { key: 'pass_td_40p', label: '40+ yd passing TD bonus', std: 0 },
   ] },
   { name: 'Rushing', who: 'off', rules: [
     { key: 'rush_yd', label: 'Rushing yard', std: 0.1 },
     { key: 'rush_td', label: 'Rushing TD', std: 6 },
     { key: 'rush_2pt', label: '2-pt run', std: 2 },
+    { key: 'rush_td_40p', label: '40+ yd rushing TD bonus', std: 0 },
   ] },
   { name: 'Receiving', who: 'off', rules: [
     { key: 'rec', label: 'Catch', std: 0, half: 0.5, ppr: 1 },
+    { key: 'bonus_rec_te', label: 'Tight end catch bonus', std: 0 },
     { key: 'rec_yd', label: 'Receiving yard', std: 0.1 },
     { key: 'rec_td', label: 'Receiving TD', std: 6 },
     { key: 'rec_2pt', label: '2-pt catch', std: 2 },
+    { key: 'rec_td_40p', label: '40+ yd receiving TD bonus', std: 0 },
   ] },
   { name: 'Misc offense', who: 'off', rules: [
+    // Sleeper counts a lost fumble under both keys, so a lost one is worth fum + fum_lost.
+    { key: 'fum', label: 'Fumble (lost or not)', std: 0 },
     { key: 'fum_lost', label: 'Fumble lost', std: -2 },
     { key: 'st_td', label: 'Kick/punt return TD', std: 6 },
     { key: 'fum_rec_td', label: 'Fumble recovered for TD', std: 6 },
@@ -48,7 +56,8 @@ export const SCORING_GROUPS: ScoringGroup[] = [
     { key: 'def_td', label: 'Defensive TD', std: 6 },
     { key: 'def_st_td', label: 'Special teams TD', std: 6 },
     { key: 'safe', label: 'Safety', std: 2 },
-    { key: 'blk_kick', label: 'Blocked kick', std: 2 },
+    { key: 'blk_kick', label: 'Blocked kick or punt', std: 2 },
+    { key: 'def_4_and_stop', label: '4th down stop', std: 0 },
     { key: 'ff', label: 'Forced fumble', std: 1 },
     { key: 'def_st_ff', label: 'Special teams forced fumble', std: 1 },
     { key: 'def_st_fum_rec', label: 'Special teams fumble recovery', std: 1 },
