@@ -30,7 +30,7 @@ concurrency:
 
 env:
   BUNDLE: com.weltzcraft.midnightagain
-  APP_VERSION: '1.0.1'
+  APP_VERSION: '1.0.2' # 1.0.1 (build 32) went to App Review on 2026-12-30. 1.0.2 adds play counts
   UPLOAD: ${{ inputs.upload || contains(github.event.head_commit.message, '[testflight]') }}
 
 jobs:

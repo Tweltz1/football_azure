@@ -2648,6 +2648,7 @@ const RL_RULES = [
   [(p) => p.startsWith('/api/portal/') || p === '/portal/done', 'portal', 60, 60_000],
   [(p) => p.startsWith('/api/hit'), 'hit', 60, 60_000],
   [(p) => p.startsWith('/api/midnight/'), 'midnight', 40, 60_000],
+  [(p) => p === '/api/games/count', 'plays', 60, 60_000],
   [(p) => p === '/img/x', 'img', 120, 60_000],
   [(p) => p.startsWith('/api/') || p.startsWith('/live/') || p.startsWith('/curbsy/advertise/'), 'api', 120, 60_000],
 ];
@@ -2707,6 +2708,32 @@ async function notifyMe(request, env) {
     if (!r.ok) return json(502, { error: 'Could not save that. Try again in a minute.' });
   }
   return json(200, { ok: true });
+}
+
+// ---- Play counts for Burpaloo Run, Burpaloo Splat and Midnight Again ----------------------------------------------
+// POST /api/games/count {g: game, d: day, p, n: 1 when this phone is counted (as new) that day, s: seconds, r: rounds,
+// m: [new places, streets or chimes]}. The numbers are added to that day's totals and the message is forgotten.
+// Children play these games: never save or log an address, a device, an ID or a single message here. The three
+// privacy pages promise that. See burple/shared/count.js and burple/server/plays.sql.
+const PLAY_MARKS = { run: 25, splat: 200, midnight: 12, 'midnight-web': 12 };
+async function playCount(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'POST only' });
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== 'capacitor://localhost' && origin !== 'null' && new URL(origin).host !== new URL(request.url).host) return json(403, { error: 'Wrong site' });
+  const bad = () => json(400, { error: 'Bad request' }), text = await request.text();
+  if (text.length > 1000) return bad();
+  let b; try { b = JSON.parse(text); } catch (e) { return bad(); }
+  const top = b && typeof b === 'object' && typeof b.g === 'string' && Object.hasOwn(PLAY_MARKS, b.g) ? PLAY_MARKS[b.g] : 0;
+  const whole = (v, max) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= max), marks = b?.m ?? [];
+  const age = /^\d{4}-\d\d-\d\d$/.test(b?.d || '') ? (Date.now() - Date.parse(b.d)) / 864e5 : NaN; // days since that day began
+  if (!top || !(age > -1 && age < 9) || !whole(b.p, 1) || !whole(b.n, 1) || !whole(b.s, 43200) || !whole(b.r, 1000)
+    || !Array.isArray(marks) || marks.length > 30 || !marks.every((v) => Number.isInteger(v) && v > 0 && v <= top)) return bad();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json(503, { error: 'Not set up' });
+  const add = {};
+  for (const [k, v] of [['players', b.p], ['new', b.n], ['seconds', b.s], ['rounds', b.r]]) if (v) add[k] = v;
+  for (const v of marks) add['reached:' + v] = (add['reached:' + v] || 0) + 1;
+  if (Object.keys(add).length && !(await sb(env, 'rpc/game_plays_add', { method: 'POST', body: JSON.stringify({ p_game: b.g, p_day: b.d, p_add: add }) })).ok) return json(502, { error: 'Try again later' });
+  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 }
 
 // ---- Midnight Again (weltzcraft.com/midnight): echoes strangers leave for each other ----------------------------
@@ -2897,6 +2924,9 @@ export default {
       try { return await tapsPage(env); } catch (e) { return new Response('Something went wrong. Try again in a minute.', { status: 500 }); }
     }
     if (url.pathname === '/api/hit' || url.pathname.startsWith('/api/hit/')) return hit(request);
+    if (url.pathname === '/api/games/count') {
+      try { return await playCount(request, env); } catch (e) { return json(502, { error: 'Try again later' }); }
+    }
     if (url.pathname.startsWith('/api/midnight/')) return midnightFor(request, env, url);
     if (url.pathname === '/api/notify-me') {
       try { return await notifyMe(request, env); } catch (e) { return json(500, { error: 'Something went wrong. Try again in a minute.' }); }
