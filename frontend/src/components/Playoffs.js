@@ -4,6 +4,7 @@
 //
 // Inside the iPhone app the money parts (buy-in, payouts, prizes, Venmo) are left out: real-money pools are
 // a gambling risk at App Review. They stay on the website.
+import { drawRecapImage, shareImage } from './recapShare';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
@@ -19,15 +20,27 @@ import MockDraft from './PlayoffMock';
 import { usePlayoffTheme } from './playoffTheme';
 import TeamMark from './TeamMark';
 import { downloadDraft } from './draftExport';
-import { alertStatus, alertsSaved, haptic, syncDraftCard, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, turnOnDraftAlerts } from '../playoffapp/native';
+import { addDraftToCalendar, alertAskDismissed, haptic, syncDraftCard, inPlayoffApp, onDraftAlertOpen, refreshDraftAlerts, shouldAskAlerts, turnOnDraftAlerts } from '../playoffapp/native';
 import PlayoffAppHome from '../playoffapp/PlayoffAppHome';
 import PlayoffAccount from '../playoffapp/PlayoffAccount';
 import PlayoffWelcome from '../playoffapp/PlayoffWelcome';
 import PullRefresh from '../playoffapp/PullRefresh';
 import { BellIcon, ChatIcon, ChevronLeft, ChevronRight, DraftIcon, HomeIcon, LiveIcon, MoreIcon, ShieldIcon, TrophyIcon } from '../playoffapp/icons';
 import '../playoffapp/PlayoffApp.css';
-import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, useTeamLook } from './teamLook';
-import { TEAM_PICS, TeamPic } from './teamPics';
+import { BadgeIcon, TEAM_BADGES, TEAM_COLORS, TeamLooks, teamColor, useTeamLook } from './teamLook';
+import { TEAM_PICS, TeamPic, picSvg } from './teamPics';
+import { useDraftLook } from './extras/draftThemes';
+import { watchPurchases } from './extras/store';
+import LeaguePass, { LeaguePassCard } from './extras/LeaguePass';
+import SeasonRecap from './extras/SeasonRecap';
+import TeamPacks from './extras/TeamPacks';
+import TrophyCase from './extras/TrophyCase';
+import WalkupEffect from './extras/WalkupEffect';
+import TeamDrawPad from './TeamDrawPad';
+import ChampionGear, { gearShop } from './ChampionGear';
+import PackLabel from './extras/PackLabel';
+import { usePromo } from './extras/promos';
+import { RoastTease, RoastTeaseEnd, tellOrganizer } from './extras/RoastTease';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
 const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'];
@@ -56,6 +69,9 @@ function PlayoffPhoneApp() {
   const navigate = useNavigate();
   usePlayoffTheme();
   useEffect(() => { refreshDraftAlerts().catch(() => {}); }, []);
+  const { user } = useAuth() || {};
+  const userId = user?.userId || '';
+  useEffect(() => (userId ? watchPurchases() : undefined), [userId]);
   // Tapping a "you're on the clock" alert opens that league.
   useEffect(() => onDraftAlertOpen((path) => navigate(path)), [navigate]);
   return (
@@ -65,6 +81,7 @@ function PlayoffPhoneApp() {
           <Route path="/playoffs" element={<PlayoffAppHome />} />
           <Route path="/playoffs/account" element={<PlayoffAccount />} />
           <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
+          <Route path="/playoffs/join/:code/:invite" element={<PlayoffJoinCode />} />
           <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
           <Route path="*" element={<PlayoffAppHome />} />
         </Routes>
@@ -89,6 +106,7 @@ function PlayoffWebApp() {
           <Route path="/playoffs" element={<PlayoffAppHome />} />
           <Route path="/playoffs/account" element={<PlayoffAccount />} />
           <Route path="/playoffs/join/:code" element={<PlayoffJoinCode />} />
+          <Route path="/playoffs/join/:code/:invite" element={<PlayoffJoinCode />} />
           <Route path="/playoffs/:leagueId" element={<PlayoffLeaguePage />} />
           <Route path="*" element={<PlayoffAppHome />} />
         </Routes>
@@ -100,16 +118,21 @@ function PlayoffWebApp() {
 // ---- League list ---------------------------------------------------------------
 
 // ---- Join link: hood-league.com/playoffs/join/CODE ----------------------------
+// A team invite link adds the team's token: hood-league.com/playoffs/join/CODE/TOKEN (the league opens on that team).
 
 export function PlayoffJoinCode() {
-  const { code } = useParams();
+  const { code, invite } = useParams();
   const navigate = useNavigate();
   const [error, setError] = useState('');
   useEffect(() => {
-    axios.get(api(`/code/${encodeURIComponent(code)}`))
-      .then((r) => navigate(`/playoffs/${r.data.id}?join=1`, { replace: true }))
+    axios.get(api(`/code/${encodeURIComponent(code)}${invite ? `/${encodeURIComponent(invite)}` : ''}`))
+      .then((r) => {
+        const saved = r.data.invite;
+        const extra = !saved ? '' : saved.teamId ? `&invite=${encodeURIComponent(invite)}&team=${encodeURIComponent(saved.teamId)}` : '&invite=used';
+        navigate(`/playoffs/${r.data.id}?join=1${extra}`, { replace: true });
+      })
       .catch((e) => { setError(errText(e)); haptic('error'); });
-  }, [code, navigate]);
+  }, [code, invite, navigate]);
   return (
     <div className="page-shell playoff-page">
       {error ? <p className="playoff-error">{error} <Link to="/playoffs">Try another code</Link></p> : <p className="playoff-muted">Finding the league...</p>}
@@ -165,6 +188,7 @@ export function PlayoffLeaguePage() {
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [setupSection, setSetupSection] = useState(null);
+  const [packOpen, setPackOpen] = useState(''); // the team pack My team opens on
   const [needLogin, setNeedLogin] = useState(false);
 
   // Every fetch and action gets a number; an answer older than one already shown is dropped. Without this a
@@ -241,7 +265,7 @@ export function PlayoffLeaguePage() {
       setError('');
       haptic(action === 'pick' ? 'success' : 'light');
       if (done) { setNotice(done); setTimeout(() => setNotice(''), 2500); }
-      return true;
+      return r.data || true;
     } catch (e) {
       actErrorAt.current = Date.now();
       setError(errText(e));
@@ -275,6 +299,7 @@ export function PlayoffLeaguePage() {
     ['scoring', 'Scoring'],
     ...(drafted ? [['bowls', 'Bowl games']] : []),
     ...(showMoney() ? [['pay', 'Buy-in']] : []),
+    ...(league.isCommissioner && !league.guest ? [['pass', 'League Pass']] : []),
     ...(league.isCommissioner ? [['setup', 'Setup']] : []),
   ];
   const all = [...main.map(([k]) => k), ...more.map(([k]) => k), 'bracket', 'mock'];
@@ -284,6 +309,7 @@ export function PlayoffLeaguePage() {
     const [key, section = null] = String(target).split('/');
     if (key !== current) haptic('select');
     if (key === 'setup') setSetupSection(section);
+    if (key === 'myteam') setPackOpen(section || '');
     setTab(key); setMoreOpen(false); window.scrollTo(0, 0);
     // A copy older than 15 seconds (or the saved one shown at launch) gets a fresh fetch on every tab change.
     if (league.cached || !league.loadedAt || Date.now() - league.loadedAt > 15000) load();
@@ -296,7 +322,7 @@ export function PlayoffLeaguePage() {
   return (
     <TeamLooks.Provider value={looks}>
     <div className="playoff-page playoff-league">
-      <AppNavBar title={current === 'home' ? '' : league.name} />
+      <AppNavBar title={current === 'home' ? '' : league.name} onBack={current === 'home' ? null : () => go(current === 'setup' && setupSection ? 'setup' : 'home')} back={current === 'setup' && setupSection ? 'Setup' : 'Home'} />
       <PullRefresh onRefresh={load} />
       <OnClockBuzz league={league} />
       {/* The full league card is on Home; other tabs show the name in the bar at the top so the page starts right away. */}
@@ -342,13 +368,14 @@ export function PlayoffLeaguePage() {
       {current === 'chat' && <section className="playoff-card playoff-chat-page"><DraftChat league={league} act={act} /></section>}
       {current === 'standings' && <Standings {...props} />}
       {current === 'rosters' && <Rosters {...props} />}
-      {current === 'myteam' && <MyTeam {...props} />}
+      {current === 'myteam' && <MyTeam {...props} packOpen={packOpen} />}
       {current === 'mock' && <MockDraft league={league} />}
       {current === 'bracket' && <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={myNflTeams(league)} />}
       {current === 'challenges' && <Challenges {...props} />}
       {current === 'bowls' && <Bowls {...props} />}
       {current === 'scoring' && <Scoring {...props} />}
       {current === 'pay' && <BuyIn {...props} />}
+      {current === 'pass' && <LeaguePass {...props} />}
       {current === 'setup' && <Setup {...props} section={setupSection} setSection={(k) => { setSetupSection(k); window.scrollTo(0, 0); }} />}
 
       {moreOpen && (
@@ -356,6 +383,7 @@ export function PlayoffLeaguePage() {
           {more.map(([key, label]) => (
             <button key={key} type="button" role="menuitem" className={current === key ? 'active' : ''} onClick={() => go(key)}>{label}</button>
           ))}
+          <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); window.open(gearShop(league), '_blank', 'noopener'); }}>Champion gear</button>
           <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); navigate('/playoffs/account', { state: { back: `/playoffs/${leagueId}` } }); }}>Account and settings</button>
         </div>
       )}
@@ -374,24 +402,24 @@ export function PlayoffLeaguePage() {
   );
 }
 
-// In the app, once you have a team: one ask to turn on alerts (your pick, @mentions, round results).
-const ALERTS_ASKED = 'playoff-alerts-asked';
+// In the app, once you have a team: an ask to turn on alerts (your pick, @mentions, round results). "Not now"
+// brings it back a few days later and again in the last day before the draft (rule in playoffapp/native.js).
 function AlertsAsk({ league }) {
   const [show, setShow] = useState(false);
   const [note, setNote] = useState('');
   const want = inPlayoffApp() && !!league.myTeamId && !league.guest;
+  const draftAt = league.draft.status === 'setup' ? Date.parse(league.settings.draftStartAt || '') || null : null;
   useEffect(() => {
-    if (!want) return;
-    let asked = false;
-    try { asked = !!window.localStorage.getItem(ALERTS_ASKED); } catch (e) { /* private mode */ }
-    if (asked) return;
-    alertStatus().then((st) => setShow(st === 'ask' || st === 'prompt' || (st === 'granted' && !alertsSaved())));
-  }, [want]);
+    if (!want) return undefined;
+    let live = true;
+    shouldAskAlerts(draftAt).then((yes) => { if (live) setShow(yes); });
+    return () => { live = false; };
+  }, [want, draftAt]);
   if (!show) return null;
-  const done = () => { try { window.localStorage.setItem(ALERTS_ASKED, '1'); } catch (e) { /* private mode */ } setShow(false); };
+  const done = () => { alertAskDismissed(); setShow(false); };
   const turnOn = async () => {
     const r = await turnOnDraftAlerts();
-    if (r.ok) { haptic('success'); done(); } else setNote(r.reason || 'Alerts are off in Settings.');
+    if (r.ok) { haptic('success'); setShow(false); } else setNote(r.reason || 'Alerts are off in Settings.');
   };
   return (
     <section className="playoff-card alerts-ask">
@@ -409,11 +437,14 @@ function AlertsAsk({ league }) {
   );
 }
 
-// Fantasy Playoff Showdown app: iPhone-style bar with Back to Leagues.
-function AppNavBar({ title = '' }) {
+// iPhone-style bar. On Home (or with no league yet) the back link goes to Leagues; on any other tab it says
+// Home and goes to the league's Home tab. A page inside Setup says Setup and goes up to Setup's list.
+function AppNavBar({ title = '', back = 'Home', onBack = null }) {
   return (
     <nav className="pa-navbar is-sticky">
-      <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>
+      {onBack
+        ? <button type="button" className="pa-back" onClick={() => { haptic('select'); onBack(); }}><ChevronLeft size={22} />{back}</button>
+        : <Link to="/playoffs" className="pa-back" onClick={() => haptic('select')}><ChevronLeft size={22} />Leagues</Link>}
       {title && <span className="pa-navbar-title">{title}</span>}
     </nav>
   );
@@ -654,24 +685,39 @@ function GameDay({ league, row }) {
   );
 }
 
-/** Live (the tab after the draft): this round's NFL games, every fantasy team's points this round, and whose
- *  players are on the field right now. Points refresh on their own while a game is on. */
+/** Live (the tab after the draft): this round's NFL games, every fantasy team's points in this round only (Standings
+ *  has the full total), and whose players are on the field right now. Tap a team to see which players scored.
+ *  Points refresh on their own while a game is on. */
 function LiveTab({ league, teamName }) {
+  const [open, setOpen] = useState(null);
   const games = league.nflGames || [];
   const round = (games.find((g) => g.state === 'in') || games.find((g) => g.state === 'pre') || games[games.length - 1] || {}).round;
   const inRound = games.filter((g) => g.round === round);
   const status = (nfl) => { const g = inRound.find((x) => x.home === nfl || x.away === nfl); return g ? g.state : 'none'; };
   const picks = league.draft.picks;
+  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const rows = league.teams.map((t) => {
     const mine = picks.filter((p) => p.teamId === t.id);
-    const pts = mine.reduce((sum, p) => sum + (playerPts(league, p.player.id, round) || 0), 0);
+    const players = mine.map((p) => ({ ...p.player, state: status(p.player.team), pts: playerPts(league, p.player.id, round) }));
+    const pts = players.reduce((sum, p) => sum + (p.pts || 0), 0);
     return {
       team: t,
       pts: Math.round(pts * 10) / 10,
-      now: mine.filter((p) => status(p.player.team) === 'in').length,
-      left: mine.filter((p) => status(p.player.team) === 'pre').length,
+      players,
+      now: players.filter((p) => p.state === 'in').length,
+      left: players.filter((p) => p.state === 'pre').length,
+      played: players.filter((p) => p.state === 'post').length,
+      out: players.filter((p) => p.state === 'none').length,
+      total: (league.standings || []).find((s) => s.teamId === t.id),
     };
   }).sort((a, b) => b.pts - a.pts || a.team.name.localeCompare(b.team.name));
+  const note = (r) => {
+    if (r.now || r.left) return [r.now ? `${r.now} playing now` : '', r.left ? `${r.left} still to play` : ''].filter(Boolean).join(', ');
+    return r.played ? `${plural(r.played, 'player')} played, all done` : 'No players left in the playoffs';
+  };
+  const roundName = round === 'SB' ? 'Super Bowl' : `${ROUND_NAMES[round] || 'Playoff'} round`;
+  const roundOver = inRound.length > 0 && inRound.every((g) => g.state === 'post');
+  const anyOn = inRound.some((g) => g.state === 'in');
   const time = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const nick = (t) => NFL_NICK[t] || t;
   if (!round) {
@@ -688,18 +734,34 @@ function LiveTab({ league, teamName }) {
     <>
       <section className="playoff-card pa-live">
         <div className="playoff-head">
-          <h2>{round === 'SB' ? 'Super Bowl' : `${ROUND_NAMES[round] || 'Playoff'} round`}</h2>
-          {inRound.some((g) => g.state === 'in') && <span className="pa-live-dot">Games on now</span>}
+          <h2>{roundName} points</h2>
+          {anyOn && <span className="pa-live-dot">Games on now</span>}
         </div>
+        <p className="playoff-muted pa-live-sub">{roundOver ? `Final points from ${round === 'SB' ? 'the Super Bowl' : `the ${roundName}`}.` : 'Points so far this round.'} Earlier rounds count in Standings. Tap a team to see who scored.</p>
         <ol className="pa-live-board">
-          {rows.map((r, i) => (
-            <li key={r.team.id} className={r.team.id === league.myTeamId ? 'mine' : ''}>
-              <span className="pa-live-place">{i + 1}</span>
-              <TeamAvatar id={r.team.id} name={r.team.name} size={28} />
-              <span className="pa-live-name"><strong>{r.team.name}</strong><small>{[r.now ? `${r.now} playing now` : '', r.left ? `${r.left} still to play` : '', !r.now && !r.left ? 'Done this round' : ''].filter(Boolean).join(' · ')}</small></span>
-              <span className="pa-live-pts">{r.pts}</span>
-            </li>
-          ))}
+          {rows.map((r, i) => {
+            const isOpen = open === r.team.id;
+            const scored = r.players.filter((p) => p.state !== 'none').sort((a, b) => (b.pts || 0) - (a.pts || 0) || a.name.localeCompare(b.name));
+            return (
+              <li key={r.team.id} className={`${r.team.id === league.myTeamId ? 'mine' : ''}${isOpen ? ' is-open' : ''}`}>
+                <button type="button" className="pa-live-row" aria-expanded={isOpen} onClick={() => { haptic('select'); setOpen(isOpen ? null : r.team.id); }}>
+                  <span className="pa-live-place">{i + 1}</span>
+                  <TeamAvatar id={r.team.id} name={r.team.name} size={28} />
+                  <span className="pa-live-name"><strong>{r.team.name}</strong><small>{note(r)}</small></span>
+                  <span className="pa-live-pts">{r.pts}</span>
+                </button>
+                {isOpen && (
+                  <div className="pa-live-detail">
+                    {scored.length ? scored.map((p) => (
+                      <p key={p.id}><i className={`pos-${String(p.position).toLowerCase()}`} /><span>{p.name}{p.state === 'in' ? <small> playing now</small> : p.state === 'pre' ? <small> not started</small> : null}</span><b>{p.state === 'pre' ? '–' : (p.pts ?? 0)}</b></p>
+                    )) : <p className="playoff-muted">None of their players' teams made it to this round.</p>}
+                    {scored.length > 0 && r.out > 0 && <p className="playoff-muted">{plural(r.out, 'other player')} on teams already knocked out.</p>}
+                    {r.total && <p className="pa-live-total"><span>All rounds total</span><b>{Math.round(r.total.total * 10) / 10}, {ordinal(r.total.place)}</b></p>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ol>
       </section>
       {shownGames.map((g) => {
@@ -744,7 +806,7 @@ function Overview({ league, act, teamName, go }) {
     { done: s.playoffTeams.length >= 12, label: 'Pick the NFL playoff teams', tab: 'setup/nfl' },
     { done: bowlsDrawn, label: 'Hand out bowl games', tab: 'setup/bowls' },
     { done: bowlsScored, label: 'Bowl games played (scores fill in on their own)', tab: 'bowls' },
-    { done: status !== 'setup', label: 'Start the draft', tab: 'setup/teams' },
+    { done: status !== 'setup', label: 'Start the draft', tab: 'setup/draft' },
   ];
   const row = league.standings.find((r) => r.teamId === league.myTeamId);
   const leader = league.standings[0];
@@ -753,9 +815,14 @@ function Overview({ league, act, teamName, go }) {
 
   return (
     <>
-      {needsJoin && <ClaimTeam league={league} act={act} />}
+      {!league.myTeamId && <InviteJoin league={league} act={act} />}
+      {needsJoin && !invited(league) && <ClaimTeam league={league} act={act} />}
       {status === 'done' && <GameDay league={league} row={row} />}
+      <TrophyCase league={league} act={act} />
+      {status === 'done' && <SeasonRecap league={league} />}
+      {status === 'done' && league.seasonOver && league.isCommissioner && <NextSeason league={league} act={act} />}
       {status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} mineOnly />}
+      {status === 'done' && <ChampionGear league={league} />}
       {status === 'setup' && <DraftClock league={league} go={go} />}
       {status === 'setup' && <BowlDay league={league} />}
       {status === 'setup' && <BowlSwapCard league={league} go={go} />}
@@ -789,7 +856,7 @@ function Overview({ league, act, teamName, go }) {
       {status === 'setup' && !league.isCommissioner && (
         <section className="playoff-card">
           <h2>{s.draftStartAt ? 'How the draft works' : `Draft ${s.draftAt ? `on ${s.draftAt}` : 'coming up'}`}</h2>
-          <p className="playoff-muted">{s.slots.length}-round snake draft, one player for each spot: {s.slots.join(', ')}. Only players on NFL playoff teams.{s.pickSeconds ? ` ${s.pickSeconds} seconds per pick.` : ''}</p>
+          <p className="playoff-muted">{s.slots.length}-round snake draft, one player for each spot: {s.slots.join(', ')}. Only players on NFL playoff teams.{clockSummary(s) ? ` ${clockSummary(s)}` : ''}</p>
           {myTeam?.bowl && <p>Your bowl game: <strong>{myTeam.bowl}</strong>{myTeam.bowlPoints != null ? ` (${myTeam.bowlPoints} pts)` : ''}</p>}
         </section>
       )}
@@ -849,6 +916,7 @@ function Overview({ league, act, teamName, go }) {
         </section>
       )}
 
+      {(status === 'setup' || league.seasonOver) && <LeaguePassCard league={league} go={go} />}
       {s.notes && <section className="playoff-card"><h2>League notes</h2><p className="playoff-notes">{s.notes}</p></section>}
       {status === 'setup' && league.joinCode && (
         <section className="playoff-card playoff-invite">
@@ -890,11 +958,82 @@ function InviteButtons({ league }) {
   return <button type="button" className="playoff-primary" onClick={share}>{copied ? 'Link copied' : 'Share invite link'}</button>;
 }
 
+// ---- Team invite links --------------------------------------------------------
+// The organizer adds a team for someone and shares that team's own link. Whoever opens it joins as that team
+// (even after the draft started: its picks come with it) and can rename it. The server only hands a link out for
+// an unclaimed team, uses it up on join, and never moves a team someone already claimed.
+
+const inviteParams = () => new URLSearchParams(window.location.search);
+/** The league page was opened from a team invite link that still points at an open team. */
+const invited = (league) => {
+  const q = inviteParams();
+  const team = league.teams.find((t) => t.id === q.get('team'));
+  return !!(q.get('invite') && team && !team.ownerId);
+};
+const teamInviteLink = (league, token) => `${siteOrigin()}/playoffs/join/${league.joinCode}/${token}`;
+const onIphoneWeb = () => !inApp() && !inPlayoffApp() && /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+
+function InviteJoin({ league, act }) {
+  const navigate = useNavigate();
+  const q = inviteParams();
+  const token = q.get('invite');
+  if (!token) return null;
+  const team = league.teams.find((t) => t.id === q.get('team'));
+  const clear = () => navigate(window.location.pathname, { replace: true });
+  if (token === 'used' || !team || team.ownerId) {
+    return (
+      <section className="playoff-card">
+        <h2>That invite link was already used</h2>
+        <p className="playoff-muted">Someone joined with it, or the organizer made a new one. Ask {league.commissionerName || 'the organizer'} for a fresh link{league.draft.status === 'setup' ? ', or join as a new team below' : ''}.</p>
+      </section>
+    );
+  }
+  const join = async () => { if (await act('join', { invite: token }, `You're in as ${team.name}`)) clear(); };
+  return (
+    <section className="playoff-card playoff-claim">
+      <h2>Join as {team.name}</h2>
+      <p className="playoff-muted">{league.commissionerName || 'The organizer'} saved this team for you in {league.name}. You can rename it and pick its look once you're in.</p>
+      <button type="button" className="playoff-primary" onClick={join}>Join as {team.name}</button>
+      {onIphoneWeb() && league.joinCode && (
+        <p className="playoff-muted">Have the Showdown app? <a href={`showdown://playoffs/join/${league.joinCode}/${token}`}>Open this in the app</a></p>
+      )}
+    </section>
+  );
+}
+
+/** Organizer, Setup > Teams: share the link for one unclaimed team (made the first time it's asked for). */
+function TeamInviteLink({ league, team, act }) {
+  const [state, setState] = useState(''); // '' | 'ready' (tap again to share) | 'copied'
+  const saved = league.teams.find((t) => t.id === team.id);
+  const token = saved?.invite;
+  const share = async (tok) => {
+    const link = teamInviteLink(league, tok);
+    const text = `Your spot in ${league.name} is saved as ${saved?.name || team.name}. Tap to join:`;
+    try {
+      if (navigator.share) { await navigator.share({ title: league.name, text, url: link }); setState(''); return; }
+      await navigator.clipboard.writeText(`${text} ${link}`);
+      setState('copied'); setTimeout(() => setState(''), 2000);
+    } catch (e) {
+      // The share sheet needs a fresh tap after the link was just made; closing the sheet is fine.
+      if (e?.name === 'NotAllowedError') setState('ready');
+    }
+  };
+  const go = async () => {
+    haptic('light');
+    if (token) { share(token); return; }
+    const fresh = await act('invite', { teamId: team.id });
+    const tok = fresh?.teams?.find((t) => t.id === team.id)?.invite;
+    if (tok) share(tok);
+  };
+  return <button type="button" className="playoff-link" onClick={go}>{state === 'copied' ? 'Link copied' : state === 'ready' ? 'Tap to share' : 'Share invite link'}</button>;
+}
+
 function ClaimTeam({ league, act }) {
   const { user } = useAuth() || {};
   const [teamId, setTeamId] = useState('');
   const [name, setName] = useState(() => (user?.userDetails || '').split('@')[0].slice(0, 60));
-  const open = league.teams.filter((t) => !t.ownerId);
+  // Teams the organizer saved for someone with an invite link only open from that link.
+  const open = league.teams.filter((t) => !t.ownerId && !t.reserved);
   const canJoin = league.draft.status === 'setup';
   return (
     <section className="playoff-card playoff-claim">
@@ -928,7 +1067,8 @@ function ClaimTeam({ league, act }) {
 
 function Standings({ league, act }) {
   const hasPicks = league.draft.picks.length > 0;
-  const [view, setView] = useState(league.draft.picks.length > 0 ? 'league' : 'race');
+  const hasBowls = league.teams.some((t) => t.bowl);
+  const [view, setView] = useState(hasPicks ? 'league' : hasBowls ? 'bowls' : 'race');
   // How many of my players are on each NFL team (shown in the race).
   const mine = {};
   league.draft.picks.filter((p) => p.teamId === league.myTeamId).forEach((p) => { mine[p.player.team] = (mine[p.player.team] || 0) + 1; });
@@ -936,10 +1076,12 @@ function Standings({ league, act }) {
     <>
       <div className="rank-segmented playoff-segment" role="tablist" aria-label="Standings">
         {hasPicks && <button type="button" role="tab" aria-selected={view === 'league'} className={view === 'league' ? 'active' : ''} onClick={() => setView('league')}>League</button>}
+        {hasBowls && <button type="button" role="tab" aria-selected={view === 'bowls'} className={view === 'bowls' ? 'active' : ''} onClick={() => setView('bowls')}>Bowl games</button>}
         <button type="button" role="tab" aria-selected={view === 'race'} className={view === 'race' ? 'active' : ''} onClick={() => setView('race')}>NFL race</button>
         <button type="button" role="tab" aria-selected={view === 'bracket'} className={view === 'bracket' ? 'active' : ''} onClick={() => setView('bracket')}>Bracket</button>
       </div>
-      {view === 'bracket' ? <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={mine} />
+      {view === 'bowls' ? <BowlStandings league={league} />
+        : view === 'bracket' ? <PlayoffBracket season={league.season} playoffTeams={league.settings.playoffTeams} eliminated={league.eliminated} myTeams={mine} />
         : view === 'race' ? <NflRace season={league.season} myTeams={mine} /> : hasPicks ? <LeagueStandings league={league} act={act} /> : (
         <section className="playoff-card"><p className="playoff-muted">League standings show up once the draft starts. Until then, follow the NFL playoff race.</p></section>
       )}
@@ -981,7 +1123,7 @@ function LeagueStandings({ league, act }) {
                   <td className="num">{row.alive}/{league.settings.slots.length}</td>
                 </tr>
                 {openId === row.teamId && (
-                  <tr className="playoff-expand"><td colSpan={ROUNDS.length + 5}><RosterTable league={league} teamId={row.teamId} /></td></tr>
+                  <tr className="playoff-expand"><td colSpan={ROUNDS.length + 5}><RosterTable league={league} teamId={row.teamId} /><ReportPicture league={league} team={league.teams.find((t) => t.id === row.teamId)} act={act} /></td></tr>
                 )}
               </React.Fragment>
             ))}
@@ -1086,6 +1228,9 @@ function DraftClock({ league, act, go, room = false, reload }) {
         </div>
         <strong className="draft-clock-left">{untilText(at - now)}</strong>
       </div>
+      {!due && (
+        <button type="button" className="playoff-link draft-clock-cal" onClick={() => addDraftToCalendar(league.id)}>Add to my calendar</button>
+      )}
       <p className="playoff-muted">
         {open
           ? (auto ? 'The draft starts on its own at the set time.' : 'The organizer starts the draft.')
@@ -1127,17 +1272,36 @@ function useCountdown(league) {
   return Math.max(0, league.clockLeft - Math.floor((now - (league.loadedAt || now)) / 1000));
 }
 
-const mmss = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+const pad2 = (n) => String(n).padStart(2, '0');
+const mmss = (secs) => (secs >= 3600
+  ? `${Math.floor(secs / 3600)}:${pad2(Math.floor((secs % 3600) / 60))}:${pad2(secs % 60)}`
+  : `${Math.floor(secs / 60)}:${pad2(secs % 60)}`);
 
-const AVATAR_COLORS = TEAM_COLORS.slice(0, 12);
-/** A team's own badge color, or one picked from its id. */
-export function teamColor(id, look) {
-  if (look?.color) return look.color;
-  const key = String(id || '?');
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+// Pick clock choices, from a fast live draft to a slow one that runs over a day.
+/** "30 seconds", "1 minute 30 seconds", "2 hours". The same words everywhere, in the list and in sentences. */
+export function pickTimeText(secs) {
+  if (!secs) return 'no clock';
+  return [[Math.floor(secs / 3600), 'hour'], [Math.floor((secs % 3600) / 60), 'minute'], [secs % 60, 'second']]
+    .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' ');
 }
+export const PICK_TIMES = [0, 30, 60, 90, 120, 180, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, 43200, 86400]
+  .map((n) => [n, n ? pickTimeText(n) : 'No clock']);
+
+/** Seconds per pick for each round: the round's own time, or the league's. */
+export function roundTimes(s) {
+  return s.slots.map((_, i) => (typeof s.roundSeconds?.[i] === 'number' ? s.roundSeconds[i] : (s.pickSeconds || 0)));
+}
+
+/** The pick clock in a sentence: "2 hours per pick." or "Round 1: 2 hours per pick. Rounds 2-8: 5 minutes per pick." */
+export function clockSummary(s) {
+  const t = roundTimes(s);
+  if (!t.some(Boolean)) return '';
+  if (t.every((x) => x === t[0])) return `${pickTimeText(t[0])[0].toUpperCase()}${pickTimeText(t[0]).slice(1)} per pick.`;
+  const runs = [];
+  t.forEach((x, i) => { const r = runs[runs.length - 1]; if (r && r.secs === x) r.to = i + 1; else runs.push({ from: i + 1, to: i + 1, secs: x }); });
+  return runs.map((r) => `${r.from === r.to ? `Round ${r.from}` : `Rounds ${r.from}-${r.to}`}: ${r.secs ? `${pickTimeText(r.secs)} per pick` : 'no clock'}.`).join(' ');
+}
+
 /** Round badge for a fantasy team: its picture (or initials) on its color. */
 export function TeamAvatar({ id, name, size = 32, look: given }) {
   const found = useTeamLook(id);
@@ -1147,7 +1311,8 @@ export function TeamAvatar({ id, name, size = 32, look: given }) {
   const color = teamColor(id || name, look);
   return (
     <span className="team-avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.38, background: color, '--team-color': color }}>
-      {look?.badge && TEAM_PICS[look.badge] ? <TeamPic name={look.badge} size={Math.round(size * 0.86)} />
+      {look?.badge === 'drawn' && look.drawing?.url ? <img className="team-avatar-drawing" src={look.drawing.url} alt="" draggable="false" />
+        : look?.badge && picSvg(look.badge) ? <TeamPic name={look.badge} size={Math.round(size * 0.86)} />
         : look?.badge && TEAM_BADGES[look.badge] ? <BadgeIcon name={look.badge} size={Math.round(size * 0.58)} /> : initials}
     </span>
   );
@@ -1160,7 +1325,7 @@ function TimerRing({ left, total }) {
   const frac = total ? Math.max(0, Math.min(1, left / total)) : 1;
   const tone = left <= 10 ? 'is-low' : frac < 0.34 ? 'is-mid' : '';
   return (
-    <div className={`timer-ring ${tone}`} aria-live="polite" aria-label={`${mmss(left)} left`}>
+    <div className={`timer-ring ${tone}${left >= 3600 ? ' is-long' : ''}`} aria-live="polite" aria-label={`${mmss(left)} left`}>
       <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true">
         <circle cx="40" cy="40" r={r} className="timer-ring-track" />
         <circle cx="40" cy="40" r={r} className="timer-ring-bar" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 40 40)" />
@@ -1217,19 +1382,21 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
   const queue = league.myQueue || [];
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const left = queue.map((id) => byId[id]).filter(Boolean);
-  const save = (ids) => act('queue', { ids });
+  // Queued players whose team didn't make the playoffs (or who were drafted) stay saved but are skipped.
+  const gone = queue.length - left.length;
+  const save = (ids) => act('queue', { ids: [...ids, ...queue.filter((id) => !byId[id])] });
   const move = (i, d) => { const ids = left.map((p) => p.id); const j = i + d; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; save(ids); };
   return (
     <section className="playoff-card playoff-pane-queue">
       <div className="playoff-head"><h2>Your queue</h2>{left.length > 0 && <span className="playoff-muted">{left.length} player{left.length === 1 ? '' : 's'}</span>}</div>
-      <p className="playoff-muted">{league.settings.pickSeconds ? 'If your time runs out, the top player here who fits is picked for you. Only you see this list.' : 'Line up who you want next. Only you see this list.'}</p>
+      <p className="playoff-muted">{roundTimes(league.settings).some(Boolean) ? 'If your time runs out, the top player here who fits is picked for you. Only you see this list.' : 'Line up who you want next. Only you see this list.'}</p>
       {adding}
       <ul className="playoff-players queue-list">
         {left.map((p, i) => (
           <li key={p.id}>
             <span className="pl-rank">{i + 1}</span>
             <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-            <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}</small></span>
+            <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.injury && <span className="playoff-injury"> · {p.injury}</span>}</small></span>
             <span className="queue-tools">
               <button type="button" className="queue-move" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
               <button type="button" className="queue-move" aria-label={`Move ${p.name} down`} disabled={i === left.length - 1} onClick={() => move(i, 1)}>↓</button>
@@ -1240,6 +1407,8 @@ function QueuePanel({ league, players, act, canPick, fits, pick, busy, adding })
         ))}
         {!left.length && <li className="playoff-muted">Tap the star next to a player to add them.</li>}
       </ul>
+      {left.some((p) => p.ir) && <p className="playoff-muted">Players on injured reserve are still picked from your queue if your time runs out. Take them off if you don't want that.</p>}
+      {gone > 0 && league.draft.status === 'setup' && <p className="playoff-muted">{gone} queued player{gone === 1 ? ' is' : 's are'} on a team out of the playoff race and will be skipped.</p>}
     </section>
   );
 }
@@ -1315,14 +1484,54 @@ function ReactCount({ c }) {
 const gradeTone = (g) => (g.startsWith('A') ? 'is-a' : g.startsWith('D') || g === 'F' ? 'is-low' : '');
 
 /** Every team's grade and roast (Draft results), or just yours with a link to the rest (Home). */
+function SharePlayoffRoster({ league, grade, teamName }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const picks = league.draft.picks.filter((p) => p.teamId === league.myTeamId && p.player);
+  if (!picks.length || !league.myTeamId || league.guest) return null;
+  const share = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const blob = await drawRecapImage({
+        brand: 'Fantasy Playoff Showdown',
+        footer: 'hood-league.com/playoffs',
+        kicker: 'Fantasy Playoff Showdown',
+        title: teamName(league.myTeamId),
+        subtitle: `Draft grade ${grade} · ${picks.length} picks`,
+        lines: picks.map(({ n, player }) => ({
+          left: `#${n + 1}  ${player.name}`,
+          right: [player.position, player.team].filter(Boolean).join(' · '),
+        })),
+      });
+      if (!blob) throw new Error('Image unavailable');
+      const result = await shareImage(blob, 'playoff-roster.png', 'My Fantasy Playoff Showdown draft');
+      if (result === 'downloaded') setMessage('Roster image download started.');
+    } catch {
+      setMessage('Could not create the image. Try again in your browser.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="playoff-row">
+      <button type="button" onClick={share} disabled={busy}>{busy ? 'Preparing image…' : 'Share my draft card'}</button>
+      <span className="playoff-muted" role="status">{message || 'Includes your team name, grade and picks.'}</span>
+    </div>
+  );
+}
+
 function DraftGrades({ league, teamName, go, mineOnly = false }) {
+  const [closed, close] = usePromo(`roasts-${league.id}`);
   const grades = league.grades || [];
+  const tease = !mineOnly && !closed && !league.pass && !league.guest && !!(league.myTeamId || league.isCommissioner) && grades.some((g) => g.tease);
   if (!grades.length) return null;
   const mine = grades.find((g) => g.teamId === league.myTeamId);
   const row = (g) => (
     <li key={g.teamId} className={g.teamId === league.myTeamId && !mineOnly ? 'is-me' : ''}>
       <TeamAvatar id={g.teamId} name={teamName(g.teamId)} size={34} />
-      <span className="grade-text"><strong>{teamName(g.teamId)}</strong><span>{g.line}</span></span>
+      <span className="grade-text"><strong>{teamName(g.teamId)}</strong><span>{g.line}</span>{tease && g.tease && <RoastTease text={g.tease} />}</span>
       <span className={`grade-mark ${gradeTone(g.grade)}`}>{g.grade}</span>
     </li>
   );
@@ -1341,6 +1550,8 @@ function DraftGrades({ league, teamName, go, mineOnly = false }) {
       <h2>Draft grades</h2>
       <p className="playoff-muted">Value for where each player went, how far their NFL teams should go, and a little off for auto-picks. Graded on a curve.</p>
       <ul className="grade-list">{grades.map(row)}</ul>
+      {tease && <RoastTeaseEnd league={league} onClose={close} onPass={() => go('pass')} onTell={() => { chatStart = tellOrganizer(league); go('chat'); }} />}
+      {mine && <SharePlayoffRoster league={league} grade={mine.grade} teamName={teamName} />}
       <DraftAwards league={league} teamName={teamName} />
     </section>
   );
@@ -1390,6 +1601,7 @@ function WalkupPicker({ league, team, act }) {
 }
 
 function DraftRoom({ league, act, teamName, reload, go }) {
+  const snowing = useDraftLook(league);
   const [players, setPlayers] = useState([]);
   const [pos, setPos] = useState('ALL');
   const [query, setQuery] = useState('');
@@ -1412,7 +1624,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const teamsKey = settings.playoffTeams.map((t) => t.team).join(',');
   const playersSeq = React.useRef(0);
   useEffect(() => {
-    if (draft.status === 'setup' && !settings.playoffTeams.length) return;
+    // Before the field is set the server still lists every team alive in the race, so people can queue.
     const my = ++playersSeq.current;
     axios.get(api(`/${league.id}/players`)).then((r) => { if (my === playersSeq.current) setPlayers(r.data); }).catch(() => {});
   }, [league.id, pickedKey, draft.status, teamsKey, settings.playoffTeams.length]);
@@ -1440,6 +1652,8 @@ function DraftRoom({ league, act, teamName, reload, go }) {
     setBusy(false);
   };
   const queued = new Set(league.myQueue || []);
+  // Only queued players still on the board count (drafted ones, or teams that missed the playoffs, are skipped).
+  const queueCount = players.filter((p) => queued.has(p.id)).length;
   const star = (p) => league.myTeamId && (
     <button type="button" className={`queue-star${queued.has(p.id) ? ' is-on' : ''}`} aria-pressed={queued.has(p.id)} aria-label={queued.has(p.id) ? `Take ${p.name} off your queue` : `Add ${p.name} to your queue`}
       onClick={() => act('queue', { ids: queued.has(p.id) ? [...queued].filter((x) => x !== p.id) : [...queued, p.id] }, queued.has(p.id) ? '' : `${p.name} added to your queue.`)}>
@@ -1456,16 +1670,18 @@ function DraftRoom({ league, act, teamName, reload, go }) {
   const last = draft.picks[draft.picks.length - 1];
   const myTurn = draft.status === 'live' && league.onClock === league.myTeamId;
   const walkup = draft.status === 'live' ? league.teams.find((t) => t.id === league.onClock)?.walkup : null;
+  const effect = draft.status === 'live' ? league.teams.find((t) => t.id === league.onClock)?.effect : '';
   const [reactTo, setReactTo] = useState(null);
   const reactPick = reactTo != null ? draft.picks.find((p) => p.n === reactTo) : null;
 
   if (draft.status === 'setup') {
     return (
       <>
+      {snowing && <div className="sdx-snowfall" aria-hidden="true" />}
       <DraftClock league={league} act={act} room reload={reload} />
       <section className="playoff-card">
         <h2>Draft hasn't started</h2>
-        <p className="playoff-muted">{settings.draftAt && !settings.draftStartAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{settings.pickSeconds ? ` ${settings.pickSeconds} seconds per pick; when time runs out the best player left is picked for you.` : ''}</p>
+        <p className="playoff-muted">{settings.draftAt && !settings.draftStartAt ? `Planned for ${settings.draftAt}. ` : ''}{rounds}-round snake draft, one player for each spot: {settings.slots.join(', ')}. Only players on NFL playoff teams.{clockSummary(settings) ? ` ${clockSummary(settings)} When time runs out, the top player in your queue who fits is picked for you (or the best player left).` : ''}</p>
         <div className="playoff-row">
           <button type="button" className="playoff-primary" onClick={() => go('mock')}>Practice with a mock draft</button>
           {league.myTeamId && league.chatMedia?.gifs && !league.teams.find((t) => t.id === league.myTeamId)?.walkup && <button type="button" onClick={() => go('myteam')}>Pick a walk-up GIF</button>}
@@ -1486,7 +1702,7 @@ function DraftRoom({ league, act, teamName, reload, go }) {
                     <li key={p.id}>
                       <span className="pl-rank">{p.rank}</span>
                       <span className={`playoff-pos pos-${p.position.toLowerCase()}`}>{p.position}</span>
-                      <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}</small></span>
+                      <span className="playoff-pname">{p.name} <small><TeamMark team={p.team} size={16} />{p.team}{p.injury && <span className="playoff-injury"> · {p.injury}</span>}</small>{p.outside && <small className="playoff-muted queue-outside">Not in a playoff spot right now</small>}</span>
                       {star(p)}
                     </li>
                   ))}
@@ -1501,8 +1717,10 @@ function DraftRoom({ league, act, teamName, reload, go }) {
 
   return (
     <>
+      {snowing && <div className="sdx-snowfall" aria-hidden="true" />}
       {draft.status === 'live' && (
         <section className={`playoff-card playoff-clock ${myTurn ? 'is-me' : ''}${walkup && !myTurn ? ' has-walkup' : ''}`}>
+          {effect && !league.paused && <WalkupEffect key={`${league.onClock}-${pickCount}`} kind={effect} />}
           {walkup && !myTurn && <div className="walkup-wrap"><img key={`${league.onClock}-${pickCount}`} className="walkup-gif" src={walkup.url} alt={`${teamName(league.onClock)} walk-up GIF`} /></div>}
           <div className="playoff-clock-main">
             <TeamAvatar id={league.onClock} name={teamName(league.onClock)} size={52} />
@@ -1516,18 +1734,20 @@ function DraftRoom({ league, act, teamName, reload, go }) {
               <p className="playoff-clock-needs">
                 {needs.map((n, i) => <span key={`${n}${i}`} className={`slot-badge pos-${n.toLowerCase()}`}>{n}</span>)}
               </p>
+              {effect && !myTurn && !league.paused && league.myTeamId && !league.guest && <PackLabel effect={effect} go={go} />}
               {last && <p className="playoff-muted playoff-clock-last">Last pick: <strong>{last.player.name}</strong> to {teamName(last.teamId)}{last.auto ? ' (auto)' : ''}</p>}
               {last && <PickReactions league={league} pick={last} act={act} />}
             </div>
           </div>
           <div className="playoff-clock-side">
-            {left != null && <TimerRing left={left} total={settings.pickSeconds} />}
+            {left != null && <TimerRing left={left} total={league.clockTotal ?? settings.pickSeconds} />}
             {league.paused && <span className="playoff-timer">Paused</span>}
             {league.isCommissioner && (
               <div className="playoff-row">
                 {league.paused
                   ? <button type="button" onClick={() => act('pause', { resume: true }, 'Draft resumed.')}>Resume</button>
                   : <button type="button" onClick={() => act('pause', {}, 'Draft paused. Only you can pick until you resume.')}>Pause</button>}
+                <button type="button" onClick={() => { if (window.confirm(`Auto-pick now for ${teamName(league.onClock)}? They get their top queued player who fits, or the best player left.`)) act('pick', { auto: true, n: pickCount }, `Auto-picked for ${teamName(league.onClock)}.`); }}>Auto-pick now</button>
                 {pickCount > 0 && <button type="button" onClick={() => { if (window.confirm(`Undo pick ${pickCount}: ${last?.player.name} to ${teamName(last?.teamId)}?`)) act('undo', {}, `Pick ${pickCount} undone. ${last?.player.name} is back in the pool.`); }}>Undo</button>}
                 <button type="button" className="playoff-link" onClick={() => go('setup/backups')}>Backups</button>
               </div>
@@ -1546,10 +1766,10 @@ function DraftRoom({ league, act, teamName, reload, go }) {
           <p className="playoff-muted">Every pick in order, each team's players by round, and the draft board.</p>
         </section>
       )}
-      {draft.status === 'done' && <DraftGrades league={league} teamName={teamName} />}
+      {draft.status === 'done' && <DraftGrades league={league} teamName={teamName} go={go} />}
 
       <div className="playoff-segment-mobile rank-segmented" role="tablist" aria-label="Draft room">
-        {[...(draft.status === 'live' ? [['players', 'Players']] : []), ...(draft.status === 'live' && league.myTeamId ? [['queue', `Queue${queued.size ? ` (${queued.size})` : ''}`]] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
+        {[...(draft.status === 'live' ? [['players', 'Players']] : []), ...(draft.status === 'live' && league.myTeamId ? [['queue', `Queue${queueCount ? ` (${queueCount})` : ''}`]] : []), ['roster', 'Rosters'], ['board', 'Board'], ['chat', `Chat${(league.chat || []).length ? ` (${league.chat.length})` : ''}`]].map(([k, label]) => (
           <button key={k} type="button" className={panel === k ? 'active' : ''} onClick={() => setPanel(k)}>{label}</button>
         ))}
       </div>
@@ -1715,6 +1935,9 @@ function GifPicker({ leagueId, send, close }) {
   );
 }
 
+/** Same windows the server enforces (supabase/functions/_shared/chatEdits.ts). */
+const CHAT_UNSEND_MS = 2 * 60_000;
+const CHAT_EDIT_MS = 15 * 60_000;
 const HIDDEN_KEY = 'playoff-chat-hidden';
 const HIDDEN_KEY_ACCOUNT = 'playoff_chat_hidden';
 const hiddenPeople = () => { try { return JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]'); } catch (e) { return []; } };
@@ -1742,12 +1965,14 @@ function ChatDot({ league }) {
   const n = useChatUnread(league);
   return n ? <span className="tab-badge" aria-label={`${n} new`}>{n > 9 ? '9+' : n}</span> : null;
 }
+let chatStart = ''; // text waiting in the box when the chat opens ("Tell your organizer")
 function DraftChat({ league, act }) {
   const { user } = useAuth() || {};
   const rootRef = React.useRef(null);
   // Seen once it's actually on screen (the Draft tab keeps it mounted but hidden on phones until Chat is picked).
   useEffect(() => { if (rootRef.current && rootRef.current.offsetParent !== null) markChatSeen(league); });
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => chatStart);
+  useEffect(() => { chatStart = ''; }, []);
   const [open, setOpen] = useState(null);
   const [hidden, setHidden] = useState(hiddenPeople);
   // People you hid follow your account between the website and the app.
@@ -1764,11 +1989,24 @@ function DraftChat({ league, act }) {
   const listRef = React.useRef(null);
   const lines = (league.chat || []).filter((c) => !c.userId || !hidden.includes(c.userId));
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [lines.length]);
+  // Editing one of your messages: its text goes in the box and Send saves it (15 minutes; unsend is 2 minutes).
+  const [editing, setEditing] = useState(null);
   const send = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
+    if (editing) {
+      if (await act('chat/edit', { messageId: editing.id, text: text.trim() })) { setEditing(null); setText(''); }
+      return;
+    }
     if (await act('chat', { text: text.trim() })) setText('');
   };
+  const startEdit = (c) => {
+    setOpen(null);
+    setEditing(c);
+    setText(c.text);
+    requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(c.text.length, c.text.length); } });
+  };
+  const cancelEdit = () => { setEditing(null); setText(''); };
   const media = league.chatMedia || {};
   const canPost = !league.guest && (!!league.myTeamId || league.isCommissioner);
   const [gifOpen, setGifOpen] = useState(false);
@@ -1793,6 +2031,9 @@ function DraftChat({ league, act }) {
     setOpen(null);
   };
   const mine = (c) => user?.userId && c.userId === user.userId;
+  const age = (c) => Date.now() - Date.parse(c.at);
+  const canUnsend = (c) => mine(c) && !c.unsent && age(c) <= CHAT_UNSEND_MS;
+  const canEdit = (c) => mine(c) && !c.unsent && !c.gif && !c.photo && age(c) <= CHAT_EDIT_MS;
   // @mentions: typing @ opens a list of teams that narrows as you type; tapping one puts its name in.
   const inputRef = React.useRef(null);
   const [caret, setCaret] = useState(0);
@@ -1837,17 +2078,20 @@ function DraftChat({ league, act }) {
       <h2>Chat</h2>
       <ul ref={listRef} className="playoff-chat-list">
         {lines.map((c) => (
-          <li key={c.id}>
+          <li key={c.id} className={editing?.id === c.id ? 'is-editing' : undefined}>
             <button type="button" className="playoff-chat-line" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
-              <strong>{c.name}</strong> <span>{withMentions(c.text)}</span>
+              <strong>{c.name}</strong> {c.unsent ? <span className="chat-unsent">Message unsent</span> : <span>{withMentions(c.text)}</span>}
               {c.gif && <img className="chat-media" src={c.gif.url} alt={c.gif.title || 'GIF'} width={c.gif.w} height={c.gif.h} loading="lazy" />}
-              {c.photo && <img className="chat-media" src={c.photo.url} alt={`From ${c.name}`} width={c.photo.w} height={c.photo.h} loading="lazy" />} <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>
+              {c.photo && <img className="chat-media" src={c.photo.url} alt={`From ${c.name}`} width={c.photo.w} height={c.photo.h} loading="lazy" />} <small>{new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}{c.editedAt && !c.unsent ? ' · Edited' : ''}</small>
             </button>
             {open === c.id && (
               <span className="playoff-chat-actions">
-                {(mine(c) || league.isCommissioner) && <button type="button" onClick={() => { setOpen(null); act('chat/delete', { messageId: c.id }, 'Message deleted'); }}>Delete</button>}
-                {!mine(c) && <button type="button" onClick={() => { setOpen(null); act('chat/report', { messageId: c.id }, 'Reported. The message is gone and we\'ll review it.'); }}>Report</button>}
+                {canEdit(c) && <button type="button" onClick={() => startEdit(c)}>Edit</button>}
+                {canUnsend(c) && <button type="button" onClick={() => { setOpen(null); if (editing?.id === c.id) cancelEdit(); act('chat/unsend', { messageId: c.id }); }}>Unsend</button>}
+                {league.isCommissioner && !c.unsent && <button type="button" onClick={() => { setOpen(null); act('chat/delete', { messageId: c.id }, 'Message deleted'); }}>Delete</button>}
+                {!mine(c) && !c.unsent && <button type="button" onClick={() => { setOpen(null); act('chat/report', { messageId: c.id }, 'Reported. The message is gone and we\'ll review it.'); }}>Report</button>}
                 {!mine(c) && c.userId && <button type="button" onClick={() => hide(c)}>Hide {c.name}</button>}
+                {mine(c) && !league.isCommissioner && !canEdit(c) && !canUnsend(c) && <span className="playoff-muted">Messages can be edited for 15 minutes and unsent for 2.</span>}
               </span>
             )}
           </li>
@@ -1872,9 +2116,15 @@ function DraftChat({ league, act }) {
       )}
       {gifOpen && <GifPicker leagueId={league.id} send={sendGif} close={() => setGifOpen(false)} />}
       {sending && <p className="playoff-muted">Sending {sending}...</p>}
+      {editing && (
+        <div className="chat-editing">
+          <span>Editing message</span>
+          <button type="button" className="playoff-link" onClick={cancelEdit}>Cancel</button>
+        </div>
+      )}
       <form className="playoff-row chat-form" onSubmit={send}>
-        {canPost && media.gifs && <button type="button" className="chat-tool" onClick={() => setGifOpen(!gifOpen)} aria-label="Send a GIF">GIF</button>}
-        {canPost && media.photos && (
+        {canPost && !editing && media.gifs && <button type="button" className="chat-tool" onClick={() => setGifOpen(!gifOpen)} aria-label="Send a GIF">GIF</button>}
+        {canPost && !editing && media.photos && (
           <>
             <button type="button" className="chat-tool" onClick={() => photoRef.current && photoRef.current.click()} aria-label="Send a photo">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-5 4 4 3-3 4 4" /></svg>
@@ -1884,7 +2134,7 @@ function DraftChat({ league, act }) {
         )}
         <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
           onSelect={(e) => setCaret(e.target.selectionStart ?? 0)} maxLength={300} placeholder="Message, @ to mention" aria-label="Chat message" />
-        <button type="submit" disabled={!text.trim()}>Send</button>
+        <button type="submit" disabled={!text.trim()}>{editing ? 'Save' : 'Send'}</button>
       </form>
     </div>
   );
@@ -1939,9 +2189,25 @@ function RosterTable({ league, teamId, compact = false, editing = false, act, sh
 
 // ---- My team ---------------------------------------------------------------------
 
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="#fff">
+      <path d="M15.6 3.6a2 2 0 0 1 2.8 0l2 2a2 2 0 0 1 0 2.8L9 19.8 3.5 21 4.7 15.5z" />
+    </svg>
+  );
+}
+
+/** "Report picture" on another team's drawing: it comes off the team for everyone and is kept for review. */
+function ReportPicture({ league, team, act }) {
+  if (!team?.drawing || team.badge !== 'drawn' || team.id === league.myTeamId || (!league.myTeamId && !league.isCommissioner)) return null;
+  return <button type="button" className="playoff-link report-picture" onClick={() => act('drawing/report', { teamId: team.id }, 'Reported. The picture is gone and we\'ll review it.')}>Report picture</button>;
+}
+
 // Edit team, all in one place: name, badge color and picture. Shows everywhere the team does.
 function EditTeam({ league, team, act }) {
   const [open, setOpen] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const canDraw = !!league.chatMedia?.photos;
   const [name, setName] = useState(team.name);
   useEffect(() => { setName(team.name); }, [team.name]);
   const color = teamColor(team.id, team);
@@ -1978,6 +2244,12 @@ function EditTeam({ league, team, act }) {
           </div>
           <h3 className="team-look-title">Picture</h3>
           <div className="team-look-badges" role="radiogroup" aria-label="Team picture">
+            {canDraw && (
+              <button type="button" className="team-look-draw" onClick={() => setDrawing(true)}>
+                {disc(<PencilIcon />)}<small>{team.drawing ? 'Draw new' : 'Draw'}</small>
+              </button>
+            )}
+            {team.drawing && choice('drawn', 'Drawing', disc(<img className="team-avatar-drawing" src={team.drawing.url} alt="" draggable="false" />))}
             {choice('', 'Initials', <TeamAvatar id={team.id} name={team.name} size={44} look={{ color }} />)}
             {Object.entries(TEAM_PICS).map(([key, p]) => choice(key, p.label, disc(<TeamPic name={key} size={38} />)))}
             {Object.entries(TEAM_BADGES).map(([key, b]) => choice(key, b.label, disc(<BadgeIcon name={key} size={25} />)))}
@@ -1985,11 +2257,18 @@ function EditTeam({ league, team, act }) {
           <WalkupPicker league={league} team={team} act={act} />
         </>
       )}
+      {drawing && (
+        <TeamDrawPad
+          base={color}
+          close={() => setDrawing(false)}
+          save={(image) => act('drawing', { teamId: team.id, image }, 'Team picture saved.')}
+        />
+      )}
     </section>
   );
 }
 
-function MyTeam({ league, act, teamName, go }) {
+function MyTeam({ league, act, teamName, go, packOpen = '' }) {
   const s = league.settings;
   const myTeam = league.teams.find((t) => t.id === league.myTeamId);
   const [vs, setVs] = useState('');
@@ -2007,6 +2286,7 @@ function MyTeam({ league, act, teamName, go }) {
   return (
     <>
       <EditTeam league={league} team={myTeam} act={act} />
+      <TeamPacks open={packOpen} team={myTeam} save={(body) => act('look', { teamId: myTeam.id, ...body })} />
       <section className="playoff-card playoff-myteam">
         <div className="playoff-head">
           <div>
@@ -2155,6 +2435,7 @@ function TeamList({ league, act }) {
               <strong>{t.name}{t.id === league.myTeamId && <span className="team-list-you">You</span>}</strong>
               <small>{t.ownerName || 'Not claimed yet'}{t.bowl ? ` · ${t.bowl}` : ''}</small>
             </span>
+            <ReportPicture league={league} team={t} act={act} />
             {t.id === league.myTeamId && <RenameTeam league={league} team={t} act={act} />}
           </li>
         ))}
@@ -2186,7 +2467,7 @@ function Rosters({ league, act }) {
                 <h3>{row?.place}. {team.name}{teamId === league.myTeamId && <RenameTeam league={league} team={team} act={act} />}</h3>
                 <strong>{row?.total ?? 0} pts</strong>
               </div>
-              <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive</p>
+              <p className="playoff-muted">{team.ownerName ? team.ownerName : 'Not claimed yet'}{team.bowl ? ` · ${team.bowl}` : ''} · {row?.alive}/{league.settings.slots.length} alive <ReportPicture league={league} team={team} act={act} /></p>
               <RosterTable league={league} teamId={teamId} editing={editing} act={act} />
             </section>
           );
@@ -2507,6 +2788,48 @@ function useBowlData(league) {
   return { games, gameOf, drawList, others, when };
 }
 
+// Every team's bowl game and score, best total first: this is the draft order race.
+function BowlTable({ league, place = false }) {
+  const { gameOf, when } = useBowlData(league);
+  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
+  const g = (t) => gameOf(t.bowl);
+  return (
+    <div className="rank-table-wrap">
+      <table className="rank-table playoff-table">
+        <thead><tr>{place && <th>#</th>}<th>Team</th><th>Bowl game</th><th className="num">Total</th><th className="num">High</th><th className="num playoff-hide-sm">Yds</th></tr></thead>
+        <tbody>
+          {sorted.map((t, i) => (
+            <tr key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
+              {place && <td className="rank-num">{t.bowlPoints != null ? i + 1 : '–'}</td>}
+              <td>{t.name}</td>
+              <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (drawn: {t.bowlDrawn})</small>}{bowlLocked(g(t)) && <small className="playoff-muted"> 🔒</small>}<br /><small className="playoff-muted">{g(t)?.matchup && g(t).matchup !== 'TBD vs TBD' ? `${g(t).matchup} · ` : ''}{when(g(t))}</small></td>
+              <td className="num">{t.bowlPoints ?? '–'}</td>
+              <td className="num">{t.bowlHigh ?? '–'}</td>
+              <td className="num playoff-hide-sm">{t.bowlYards ?? '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Standings > Bowl games: where every team stands in the bowl game race that sets the draft order.
+function BowlStandings({ league }) {
+  const { manual, played } = draftOrderState(league);
+  const n = league.teams.length;
+  if (!league.teams.some((t) => t.bowl)) {
+    return <section className="playoff-card"><p className="playoff-muted">Bowl games haven't been handed out yet. Once they are, this shows every team's game and score.</p></section>;
+  }
+  return (
+    <section className="playoff-card">
+      <div className="playoff-head"><h2>Bowl games</h2><span className="playoff-muted">{played} of {n} played</span></div>
+      <p className="playoff-muted">{league.draft.status !== 'setup' ? 'Final bowl scores.' : manual ? 'The organizer set the draft order by hand, so these scores are just for fun.' : 'Highest total score picks first in the draft. Ties go to the higher single-team score, then total yards.'}</p>
+      <BowlTable league={league} place />
+    </section>
+  );
+}
+
 function Bowls({ league, act, teamName, go }) {
   const s = league.settings;
   const offers = league.bowlOffers || [];
@@ -2514,7 +2837,6 @@ function Bowls({ league, act, teamName, go }) {
   const [target, setTarget] = useState('');
   const open = league.draft.status === 'setup' && s.bowlTradesOpen !== false;
   const assigned = league.teams.some((t) => t.bowl);
-  const sorted = [...league.teams].sort((a, b) => (b.bowlPoints ?? -1) - (a.bowlPoints ?? -1) || (b.bowlHigh ?? -1) - (a.bowlHigh ?? -1) || (b.bowlYards ?? -1) - (a.bowlYards ?? -1));
   const { gameOf, drawList: rawList, when } = useBowlData(league);
   const sort = useBowlSort();
   const drawList = sort.sortGames(rawList);
@@ -2539,24 +2861,7 @@ function Bowls({ league, act, teamName, go }) {
             </ul>
           </>
         )}
-        {assigned && (
-          <div className="rank-table-wrap">
-            <table className="rank-table playoff-table">
-              <thead><tr><th>Team</th><th>Bowl game</th><th className="num">Total</th><th className="num">High</th><th className="num playoff-hide-sm">Yds</th></tr></thead>
-              <tbody>
-                {sorted.map((t) => (
-                  <tr key={t.id} className={t.id === league.myTeamId ? 'mine' : ''}>
-                    <td>{t.name}</td>
-                    <td>{t.bowl || '–'}{t.bowlDrawn && <small className="playoff-muted"> (drawn: {t.bowlDrawn})</small>}{bowlLocked(gameOf(t.bowl)) && <small className="playoff-muted"> 🔒</small>}<br /><small className="playoff-muted">{gameOf(t.bowl)?.matchup && gameOf(t.bowl).matchup !== 'TBD vs TBD' ? `${gameOf(t.bowl).matchup} · ` : ''}{when(gameOf(t.bowl))}</small></td>
-                    <td className="num">{t.bowlPoints ?? '–'}</td>
-                    <td className="num">{t.bowlHigh ?? '–'}</td>
-                    <td className="num playoff-hide-sm">{t.bowlYards ?? '–'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {assigned && <BowlTable league={league} />}
       </section>
 
       {myTeam && open && assigned && (
@@ -2786,7 +3091,8 @@ function Scoring({ league, act }) {
                 <label key={r.key} className={`scoring-row${custom ? ' is-custom' : ''}`}>
                   <span>{r.label}</span>
                   {edit ? (
-                    <input type="number" step="0.01" inputMode="decimal" value={v} onChange={(e) => setVals({ ...vals, [r.key]: e.target.value })} aria-label={`${r.label} points`} />
+                    // No inputMode: the iPhone's decimal keypad has no minus key, and fumbles need one.
+                    <input type="number" step="0.01" value={v} onChange={(e) => setVals({ ...vals, [r.key]: e.target.value })} aria-label={`${r.label} points`} />
                   ) : <strong>{fmt(r.value)}</strong>}
                 </label>
               );
@@ -2800,7 +3106,7 @@ function Scoring({ league, act }) {
           <button type="button" onClick={() => applyPreset(s.scoring)}>Reset to {PRESET_NAMES[s.scoring]}</button>
         </div>
       )}
-      <p className="playoff-muted">Yards count per yard (0.04 = 1 point every 25 passing yards; 0.1 = 1 point every 10). With no changes, points come straight from Sleeper's {PRESET_NAMES[s.scoring]} numbers.</p>
+      <p className="playoff-muted">Yards count per yard (0.04 = 1 point every 25 passing yards; 0.1 = 1 point every 10). Bonuses add to the regular points: with a catch at 1 and a tight end bonus of 0.5, a tight end catch is 1.5. A lost fumble counts both fumble rows. With no changes, points come straight from Sleeper's {PRESET_NAMES[s.scoring]} numbers.</p>
     </section>
   );
 }
@@ -2826,12 +3132,44 @@ function draftTimeFields(basics) {
   return { draftAt: text, draftStartAt: d.toISOString(), draftTz: tz };
 }
 
-function Setup({ league, act, teamName, section, setSection }) {
+const SwitchRow = ({ label, sub, on, onChange }) => (
+  <div className="playoff-switchrow">
+    <span>{label}{sub && <small>{sub}</small>}</span>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} className={`pa-switch${on ? ' is-on' : ''}`} onClick={() => onChange(!on)}><span /></button>
+  </div>
+);
+
+/** The pick time choices, plus a league's saved time if it isn't one of them. */
+const pickTimeOptions = (current) => {
+  const n = Number(current);
+  return current !== '' && current != null && !PICK_TIMES.some(([v]) => v === n) ? [...PICK_TIMES, [n, pickTimeText(n)]].sort((a, b) => a[0] - b[0]) : PICK_TIMES;
+};
+
+// After the Super Bowl: the same people and teams start over with a new draft. Free; the champion is always kept (the
+// trophy case itself comes with the League Pass).
+function NextSeason({ league, act, done }) {
+  const next = `${league.season + 1}-${String(league.season + 2).slice(2)}`;
+  const start = async () => {
+    if (!window.confirm(`Start the ${next} season? This clears the draft, the points and the bowl games. Teams, people and chat stay. A copy goes to Setup, Backups.`)) return;
+    if (await act('next-season', {}, `Welcome to the ${next} season.`)) done?.();
+  };
+  return (
+    <section className="playoff-card">
+      <h2>Run it back next year</h2>
+      <p className="playoff-muted">Keep this league and everyone in it, and start fresh for {next}.</p>
+      <button type="button" onClick={start}>Start the {next} season</button>
+    </section>
+  );
+}
+
+function Setup({ league, act, teamName, go, section, setSection }) {
   const navigate = useNavigate();
   const s = league.settings;
   const [basics, setBasics] = useState({
     name: league.name, season: league.season, draftAt: s.draftAt, draftStart: toLocalInput(s.draftStartAt), hadStart: !!s.draftStartAt, autoStart: s.autoStart !== false, scoring: s.scoring, venmo: s.venmo,
     buyIn: s.buyIn, payouts: s.payouts.join(', '), challengePrize: s.challengePrize, notes: s.notes, pickSeconds: s.pickSeconds ?? 0,
+    byRound: Array.isArray(s.roundSeconds) && s.roundSeconds.some((x) => typeof x === 'number'),
+    roundSeconds: s.slots.map((_, i) => (typeof s.roundSeconds?.[i] === 'number' ? String(s.roundSeconds[i]) : '')),
   });
   const seeded = (conf) => Array.from({ length: 7 }, (_, i) => s.playoffTeams.find((t) => t.conf === conf && t.seed === i + 1)?.team || '');
   const [afc, setAfc] = useState(seeded('AFC'));
@@ -2855,13 +3193,29 @@ function Setup({ league, act, teamName, section, setSection }) {
   const saveBasics = (e) => {
     e.preventDefault();
     const body = {
-      name: basics.name, season: Number(basics.season), ...draftTimeFields(basics), autoStart: basics.autoStart, scoring: basics.scoring, notes: basics.notes, pickSeconds: Number(basics.pickSeconds) || 0,
+      name: basics.name, season: Number(basics.season), scoring: basics.scoring, notes: basics.notes,
       ...(showMoney() ? {
         venmo: basics.venmo, buyIn: Number(basics.buyIn) || 0, challengePrize: Number(basics.challengePrize) || 0,
         payouts: basics.payouts.split(/[,\s]+/).filter(Boolean).map((x) => Number(x.replace(/\$/g, ''))),
       } : {}),
     };
     act('settings', body, 'League saved.');
+  };
+  // Draft time and pick timer (Setup > Draft). Start saves them first, so a time changed but not saved still counts.
+  const draftBody = () => ({
+    ...draftTimeFields(basics), autoStart: basics.autoStart, pickSeconds: Number(basics.pickSeconds) || 0,
+    roundSeconds: basics.byRound ? basics.roundSeconds.map((v) => (v === '' ? null : Number(v))) : null,
+  });
+  const [savedDraft, setSavedDraft] = useState(() => JSON.stringify(draftBody()));
+  const saveDraft = async (done) => {
+    const body = draftBody();
+    const ok = await act('settings', body, done);
+    if (ok) { setSavedDraft(JSON.stringify(body)); setBasics((b) => ({ ...b, hadStart: !!body.draftStartAt })); }
+    return ok;
+  };
+  const startDraft = async () => {
+    if (JSON.stringify(draftBody()) !== savedDraft && !(await saveDraft())) return;
+    act('start', {}, 'The draft is on.');
   };
   const saveNfl = () => {
     const list = [
@@ -2899,12 +3253,14 @@ function Setup({ league, act, teamName, section, setSection }) {
   const bowlsOut = league.teams.filter((t) => t.bowl).length;
   const sections = [
     ['invite', 'Invite people', league.joinCode ? `Code ${league.joinCode} · ${league.teams.length} teams` : `${league.teams.length} teams`],
-    ['league', 'League details', `${s.draftAt ? `Draft ${s.draftAt}` : 'Draft time not set'} · ${({ half: 'Half PPR', ppr: 'PPR', std: 'Standard' })[s.scoring] || s.scoring}`],
+    ['league', 'League details', `Name, notes and ${({ half: 'half PPR', ppr: 'PPR', std: 'standard' })[s.scoring] || s.scoring} scoring`],
     ['nfl', 'NFL playoff teams', s.playoffTeams.length ? `${s.playoffTeams.length} teams${league.playoffTeamsManual ? ', set by hand' : ''}` : 'Fill in once the field is set'],
-    ['teams', 'Teams and draft order', started ? `Draft ${league.draft.status === 'live' ? 'running' : 'done'}` : `${league.teams.length} teams · ${league.orderSetBy === 'manual' ? 'order set by hand' : league.orderSetBy === 'random' ? 'random order' : 'order from bowl scores'}`],
+    ['teams', 'Teams', `${league.teams.length} ${league.teams.length === 1 ? 'team' : 'teams'}`],
+    ['draft', 'Draft time, timer and order', started ? `Draft ${league.draft.status === 'live' ? 'running' : 'done'}` : `${s.draftAt || 'Time not set'} · ${s.pickSeconds ? `${pickTimeText(s.pickSeconds)} per pick` : 'no pick timer'}`],
     ['bowls', 'Bowl games', started ? 'Locked' : `${bowlsOut} of ${league.teams.length} handed out · trades ${s.bowlTradesOpen !== false ? 'open' : 'closed'}`],
     ['results', 'Results', 'Knocked-out teams, challenge winners, Super Bowl final'],
     ['backups', 'Backups', 'Roll back to an earlier moment, save the picks'],
+    ...(league.seasonOver ? [['next', 'Start next season', 'Same league, same teams, new draft']] : []),
     ['danger', started ? 'Clear the draft or delete' : 'Delete league', 'Can\'t be undone'],
   ];
   const open = sections.find(([k]) => k === section);
@@ -2925,7 +3281,6 @@ function Setup({ league, act, teamName, section, setSection }) {
   }
   return (
     <>
-      <button type="button" className="playoff-link playoff-setup-back" onClick={() => setSection(null)}><ChevronLeft size={18} />Setup</button>
       {section === 'invite' && (
       <section className="playoff-card">
         <h2>Invite people</h2>
@@ -2935,32 +3290,24 @@ function Setup({ league, act, teamName, section, setSection }) {
           <input readOnly value={link} aria-label="League link" onFocus={(e) => e.target.select()} />
           <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
         </div>
-        <label className="playoff-check">
-          <input type="checkbox" checked={!!league.publicView} onChange={(e) => act('settings', { publicView: e.target.checked }, e.target.checked ? 'Anyone with the link can look now.' : 'Only league members can look now.')} />
-          <span><strong>Let anyone look</strong> (view only, no sign-in): {siteOrigin()}/playoffs/{league.id}. Turn it off any time.</span>
-        </label>
-        {(league.featured || league.canFeature) && <label className="playoff-check">
-          <input type="checkbox" checked={!!league.featured} onChange={(e) => act('settings', { featured: e.target.checked }, e.target.checked ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')} />
-          <span><strong>Show in everyone's Playoffs list</strong> (signed-in people see it under Your playoff leagues, view only).</span>
-        </label>}
+        <SwitchRow label="Let anyone look" on={!!league.publicView} onChange={(on) => act('settings', { publicView: on }, on ? 'Anyone with the link can look now.' : 'Only league members can look now.')}
+          sub={`View only, no sign-in: ${siteOrigin()}/playoffs/${league.id}`} />
+        {(league.featured || league.canFeature) && <SwitchRow label="Show in everyone's Playoffs list" on={!!league.featured} onChange={(on) => act('settings', { featured: on }, on ? 'Showing in everyone\'s Playoffs list.' : 'Removed from everyone\'s list.')}
+          sub="Signed-in people see it under Your playoff leagues, view only." />}
       </section>
 
       )}
+      {section === 'next' && <NextSeason league={league} act={act} done={() => setSection(null)} />}
       {section === 'league' && (
       <form className="playoff-card" onSubmit={saveBasics}>
         <h2>League details</h2>
         <div className="playoff-grid">
           <label>League name<input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={80} /></label>
           <label>NFL season<input type="number" value={basics.season} onChange={(e) => setBasics({ ...basics, season: e.target.value })} /></label>
-          <label>Draft date and time<input type="datetime-local" value={basics.draftStart} onChange={(e) => setBasics({ ...basics, draftStart: e.target.value })} /></label>
-          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts. The draft room opens 30 minutes early so people can check in.</p>
-          <label className="playoff-check"><input type="checkbox" checked={basics.autoStart} onChange={(e) => setBasics({ ...basics, autoStart: e.target.checked })} /> Start the draft on its own at this time</label>
-          <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
-            {[[0, 'No clock'], [30, '30 seconds'], [60, '1 minute'], [90, '1:30'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select></label>
           <label>Scoring<select value={basics.scoring} onChange={(e) => setBasics({ ...basics, scoring: e.target.value })}>
             <option value="half">Half PPR</option><option value="ppr">PPR</option><option value="std">Standard (no PPR)</option>
           </select></label>
+          <p className="playoff-muted">This sets the points for a catch. Every other scoring value is under More, Scoring.</p>
           {showMoney() && <>
             <label>Your Venmo username<input value={basics.venmo} onChange={(e) => setBasics({ ...basics, venmo: e.target.value })} placeholder="@your-venmo" /></label>
             <label>Buy-in ($)<input type="number" min="0" value={basics.buyIn} onChange={(e) => setBasics({ ...basics, buyIn: e.target.value })} /></label>
@@ -3001,13 +3348,14 @@ function Setup({ league, act, teamName, section, setSection }) {
         <>
       <section className="playoff-card">
         <h2>Teams</h2>
-        <p className="playoff-muted">People who join with the code show up here on their own. You can also add a team for someone and they pick it when they join.</p>
+        <p className="playoff-muted">People who join with the code show up here on their own. You can also add a team for someone, save it, and share that team's invite link so they join right into it.</p>
         <div className="playoff-team-rows">
           {teams.map((t, i) => (
             <div key={t.id || `new-${i}`} className="playoff-team-row playoff-name-row">
               <input value={t.name} onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Team / person" aria-label="Team name" />
               <span className="playoff-muted playoff-owner">
                 {t.ownerName || 'Unclaimed'}
+                {t.id && !t.ownerId && <TeamInviteLink league={league} team={t} act={act} />}
                 {t.id && (!started || t.ownerId) && <button type="button" className="playoff-link" onClick={() => {
                   const msg = started
                     ? `Remove ${t.ownerName || 'the owner'} from ${t.name}? The team and its picks stay so the board and scores still work; you can pick for it or let someone else take it over.`
@@ -3024,6 +3372,39 @@ function Setup({ league, act, teamName, section, setSection }) {
           <button type="button" className="playoff-primary" onClick={() => saveTeams()}>Save teams</button>
         </div>
       </section>
+        </>
+      )}
+      {section === 'draft' && (
+        <>
+      <form className="playoff-card" onSubmit={(e) => { e.preventDefault(); saveDraft('Draft time saved.'); }}>
+        <h2>Draft time and pick timer</h2>
+        <div className="playoff-grid">
+          <label>Draft date and time
+            <span className="playoff-when">
+              <input type="datetime-local" value={basics.draftStart} onChange={(e) => setBasics({ ...basics, draftStart: e.target.value })} />
+              {!basics.draftStart && <span aria-hidden="true">Tap to pick a date and time</span>}
+            </span>
+          </label>
+          <p className="playoff-muted">Everyone gets an alert on draft day and an hour before it starts. The draft room opens 30 minutes early so people can check in.</p>
+          {basics.draftStart && <SwitchRow label="Start the draft on its own at this time" on={basics.autoStart} onChange={(autoStart) => setBasics({ ...basics, autoStart })} />}
+          <label>Time per pick<select value={basics.pickSeconds} onChange={(e) => setBasics({ ...basics, pickSeconds: e.target.value })}>
+            {pickTimeOptions(basics.pickSeconds).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select></label>
+          <SwitchRow label="Different time for some rounds" on={basics.byRound} onChange={(byRound) => setBasics({ ...basics, byRound })} />
+          {basics.byRound && (
+            <div className="round-times">
+              {s.slots.map((_, i) => (
+                <label key={i}>Round {i + 1}<select value={basics.roundSeconds[i] ?? ''} onChange={(e) => { const next = [...basics.roundSeconds]; next[i] = e.target.value; setBasics({ ...basics, roundSeconds: next }); }}>
+                  <option value="">Same</option>
+                  {pickTimeOptions(basics.roundSeconds[i]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select></label>
+              ))}
+            </div>
+          )}
+        </div>
+        <button type="submit" className="playoff-primary">Save draft time</button>
+      </form>
+      {!started && <LeaguePassCard league={league} go={go} />}
 
       <section className="playoff-card">
         <h2>Draft order</h2>
@@ -3044,7 +3425,7 @@ function Setup({ league, act, teamName, section, setSection }) {
             );
           })}
         </ol>
-        {!started && <button type="button" className="playoff-primary" onClick={() => act('start', {}, 'The draft is on.')}>Start the draft</button>}
+        {!started && <button type="button" className="playoff-primary" onClick={startDraft}>Start the draft</button>}
         {started && <p className="playoff-muted">The draft {league.draft.status === 'live' ? 'is running' : 'is done'}. Run it from the Draft tab: you can pick for any team, and members can pick for their own team when it's up.</p>}
       </section>
 

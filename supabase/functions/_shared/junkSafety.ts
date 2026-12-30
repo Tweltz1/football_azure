@@ -220,7 +220,7 @@ export const SAFETY_RULES: SafetyRule[] = [
 ];
 
 /** Rules that also apply to private chat messages (the rest only matter for public listings). */
-export const CHAT_RULES = ['hate', 'money'];
+export const CHAT_RULES = ['hate', 'money', 'adult'];
 
 // Look-alike characters inside a word ("w33d", "p0rn", "c@nnabis"). Only these, so "cat5" or "2x4" stay as they are.
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '@': 'a', '$': 's' };
@@ -287,7 +287,7 @@ const EMAIL = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i;
 /** Why this public text shouldn't hold personal details, or null. */
 export function personalDetails(text: string): string | null {
   if (ADDRESS.test(text)) {
-    return 'Keep your street address out of the public listing. Put it in "Exact spot (private)" instead: only the person coming to pick it up sees it.';
+    return 'Keep your street address out of the public listing. Drop a pickup pin instead: only the person coming to get it sees it, as directions.';
   }
   if (PHONE.test(text) || EMAIL.test(text)) {
     return 'Keep phone numbers and emails out of the public listing. People can message you in Curbsy.';

@@ -63,6 +63,54 @@ export async function sendTestAlert() {
 
 export const alertsSaved = () => { try { return !!window.localStorage.getItem('playoff-alerts-token'); } catch (e) { return false; } };
 
+// ---- Asking to turn on alerts, more than once ----------------------------------------
+// "Not now" is not forever: the ask comes back after 3 days, and again inside the last day before a draft
+// (at most every 6 hours), up to 5 times in all. Turning alerts on ends it.
+const ASK_KEY = 'playoff-alerts-ask'; // { n, at }
+const OLD_ASK_KEY = 'playoff-alerts-asked'; // the earlier one-time flag
+export const ALERT_ASK_MAX = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Pure rule. state: { n, at } (how many asks were dismissed, and when the last one was). draftMs: the draft's
+ *  start time or null. */
+export function alertAskDue(state, draftMs, nowMs) {
+  const n = Number(state?.n) || 0;
+  const at = Number(state?.at) || 0;
+  if (!n) return true;
+  if (n >= ALERT_ASK_MAX) return false;
+  const soon = !!draftMs && draftMs > nowMs && draftMs - nowMs <= DAY_MS;
+  return nowMs - at >= (soon ? 6 * 60 * 60 * 1000 : 3 * DAY_MS);
+}
+export function alertAskState() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(ASK_KEY) || 'null');
+    if (saved) return saved;
+    // People who tapped "Not now" on the old one-time ask get asked again, starting the 3-day wait now.
+    if (window.localStorage.getItem(OLD_ASK_KEY)) { const s = { n: 1, at: Date.now() }; window.localStorage.setItem(ASK_KEY, JSON.stringify(s)); return s; }
+  } catch (e) { /* private mode */ }
+  return { n: 0, at: 0 };
+}
+/** "Not now" was tapped. */
+export function alertAskDismissed() {
+  const s = alertAskState();
+  try { window.localStorage.setItem(ASK_KEY, JSON.stringify({ n: (Number(s.n) || 0) + 1, at: Date.now() })); } catch (e) { /* private mode */ }
+}
+/** True when it's a good moment to ask: in the app, alerts not on (and not blocked in Settings), and the rule says so. */
+export async function shouldAskAlerts(draftMs) {
+  if (!inPlayoffApp()) return false;
+  const st = await alertStatus();
+  const canAsk = st === 'ask' || st === 'prompt' || (st === 'granted' && !alertsSaved());
+  return canAsk && alertAskDue(alertAskState(), draftMs, Date.now());
+}
+
+/** The link that puts a league's draft on the phone's calendar (with reminders 1 hour and 10 minutes ahead). */
+export const draftCalendarUrl = (leagueId) => `${API_BASE_URL}/playoff/${encodeURIComponent(leagueId)}/draft.ics`;
+/** Opens the calendar's own "Add event" sheet (the iPhone app hands the link to Safari, which shows it). */
+export function addDraftToCalendar(leagueId) {
+  haptic('select');
+  window.location.assign(draftCalendarUrl(leagueId));
+}
+
 /** Keeps the saved token current once permission was given (Apple can change it). */
 export async function refreshDraftAlerts() {
   if (alertsSaved() && (await alertStatus()) === 'granted') await turnOnDraftAlerts();
@@ -90,6 +138,7 @@ export function draftCardState(league) {
   let until = -1;
   if (league.myTeamId && t) for (let k = n; k < total; k++) if (teamAt(k) === league.myTeamId) { until = k - n; break; }
   const last = draft.picks[n - 1];
+  const mine = teams.find((x) => x.id === league.myTeamId);
   const name = (id) => teams.find((x) => x.id === id)?.name || '';
   const left = league.clockLeft == null ? null : Math.max(0, league.clockLeft - Math.floor((Date.now() - (league.loadedAt || Date.now())) / 1000));
   return {
@@ -97,6 +146,7 @@ export function draftCardState(league) {
     pick: Math.min(n + 1, total), total, round: t ? Math.floor(Math.min(n, total - 1) / t) + 1 : 1, picksUntilMe: until,
     ...(left != null && !league.paused ? { endsAt: Math.floor(Date.now() / 1000) + left } : {}),
     lastPick: last ? `${last.player.name} to ${name(last.teamId)}` : '', paused: !!league.paused, done: draft.status === 'done',
+    ...(mine?.cardStyle ? { style: mine.cardStyle } : {}),
   };
 }
 
@@ -130,10 +180,10 @@ export function cardReasonText(reason) {
 }
 
 /** Account > "Show a sample draft card": puts a sample card on the Lock Screen for a minute, so people (and App Review) can see it without a live draft. */
-export async function showSampleDraftCard() {
+export async function showSampleDraftCard(style = '') {
   const c = Card();
   if (!c) return { started: false, reason: 'unavailable' };
-  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Weltzin Warriors', paused: false, done: false };
+  const state = { onClock: 'You', isMe: true, pick: 12, total: 135, round: 1, picksUntilMe: 0, endsAt: Math.floor(Date.now() / 1000) + 90, lastPick: 'Josh Allen to Mahomes Alone', paused: false, done: false, ...(style ? { style } : {}) };
   try {
     const r = await c.start({ leagueId: 'sample-card', leagueName: 'Sample draft', myTeam: 'Your team', state });
     if (r?.started) setTimeout(() => { c.end({ leagueId: 'sample-card', state: { ...state, done: true } }).catch(() => {}); }, 2 * 60 * 1000);

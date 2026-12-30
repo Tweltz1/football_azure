@@ -54,7 +54,8 @@ export function access(p: PlanState | undefined | null, now: Date, trial: TrialS
   const base = { trialEndsAt: ends, daysLeft };
   if (!p || p.plan === null) return { ...base, state: 'free', canWork: true, textLimit: null, period: month, carLimit: null };
   if (p.plan !== 'trial' && PAID_OK.includes(p.status)) {
-    return { ...base, state: p.status === 'past_due' ? 'past_due' : 'active', canWork: true, textLimit: null, period: month, carLimit: null };
+    // The monthly texts the plan includes (Starter 1,000, Pro 3,000), counted by calendar month (UTC).
+    return { ...base, state: p.status === 'past_due' ? 'past_due' : 'active', canWork: true, textLimit: PLANS[p.plan]?.texts ?? null, period: month, carLimit: null };
   }
   if (ends && Date.parse(ends) > now.getTime()) {
     return { ...base, state: 'trial', canWork: true, textLimit: trial.trialTexts, period: 'trial', carLimit: trial.trialCars };
@@ -164,6 +165,8 @@ export function checkoutFields(o: {
     'line_items[0][price_data][unit_amount]': String((o.interval === 'year' ? p.year : p.month) * 100),
     'line_items[0][price_data][recurring][interval]': o.interval,
     'line_items[0][price_data][product_data][name]': `Talk Shops ${p.name}`,
+    // Auto-renewal laws (e.g. California) want the renewal terms right next to the pay button.
+    'custom_text[submit][message]': `Talk Shops ${p.name} renews automatically every ${o.interval} at $${o.interval === 'year' ? p.year : p.month} until you cancel. Cancel any time on the Plan tab (Manage billing); your plan stays on until the end of the period you paid for.`,
     allow_promotion_codes: 'true',
     success_url: o.siteUrl + '/?plan=success',
     cancel_url: o.siteUrl + '/?plan=canceled',

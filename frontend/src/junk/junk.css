@@ -121,6 +121,7 @@
 .jk-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
 .jk-btn-primary { --b: var(--jk-accent); background: var(--b); --bc: var(--jk-accent); border-color: var(--bc); color: var(--jk-accent-ink); }
 .jk-btn-danger { --b: var(--jk-danger); background: var(--b); --bc: var(--jk-danger); border-color: var(--bc); color: #fff; }
+.jk-btn-danger-outline { background: transparent; border-color: var(--jk-danger); color: var(--jk-danger); }
 .jk-btn-icon { width: 48px; padding: 0; flex: none; }
 .jk-full { width: 100%; }
 .jk-grow { flex: 1; }
@@ -341,7 +342,7 @@
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
   padding: 6px 8px calc(var(--jk-safe-bottom) + 6px);
   background: var(--jk-surface);
@@ -401,6 +402,11 @@
 .jk-dots { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
 .jk-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); box-shadow: 0 0 2px rgba(0, 0, 0, 0.4); }
 .jk-dots span.is-on { background: #fff; }
+.jk-gallery-arrow { position: absolute; top: 50%; display: none; place-items: center; width: 40px; height: 40px; margin-top: -20px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.5); color: #fff; cursor: pointer; }
+.jk-gallery-arrow.is-prev { left: 12px; }
+.jk-gallery-arrow.is-next { right: 12px; }
+.jk-gallery-arrow.is-next svg { transform: scaleX(-1); }
+@media (hover: hover) and (pointer: fine) { .jk-gallery-arrow { display: grid; } }
 
 .jk-item-body { padding: 18px 16px 0; display: grid; gap: 12px; }
 .jk-item-body h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
@@ -593,6 +599,8 @@
 .jk-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .jk-location-note { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--jk-accent-soft); color: var(--jk-ink); font-size: 14px; }
 .jk-location-note svg { flex: none; color: var(--jk-accent); margin-top: 1px; }
+.jk-location-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
+.jk-location-actions .jk-link { padding: 6px 12px; }
 .jk-form-actions { position: sticky; bottom: calc(var(--jk-safe-bottom) + 12px); }
 
 /* ---------- Messages ---------- */
@@ -640,6 +648,13 @@
 .jk-bubble.is-mine { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: var(--jk-accent); color: var(--jk-accent-ink); }
 .jk-bubble p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .jk-bubble time { display: block; margin-top: 2px; font-size: 11px; opacity: 0.65; text-align: right; }
+/* Your own message while it can still be edited (15 min) or unsent (2 min): tap for Edit / Unsend. */
+.jk-app button.jk-bubble { --b: var(--jk-accent); display: block; text-align: left; border-radius: 18px 18px 6px 18px; background: var(--jk-accent); color: var(--jk-accent-ink); }
+.jk-bubble.is-unsent { background: transparent; color: var(--jk-ink-2); box-shadow: inset 0 0 0 1px var(--jk-line); }
+.jk-bubble.is-editing { opacity: 0.5; }
+.jk-chat-editing { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 6px; font-size: 13px; color: var(--jk-ink-2); }
+.jk-chat-editing .jk-link-btn { margin-top: 0; justify-self: auto; }
+.jk-sheet-quote { margin: 0 0 12px; color: var(--jk-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .jk-chat-error { position: fixed; left: 16px; right: 16px; bottom: calc(var(--jk-safe-bottom) + 76px); }
 .jk-composer {
   position: fixed;
@@ -829,6 +844,30 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-spot { border: 1px dashed var(--jk-line); border-radius: 12px; padding: 10px 12px; }
 .jk-spot .jk-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; }
 .jk-spot-note { font-size: 13px; margin: 6px 0; }
+.jk-spot p { margin: 4px 0; }
+.jk-spot .jk-directions { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 10px 0 6px; text-decoration: none; }
+.jk-spot .jk-muted { font-size: 13px; }
+.jk-pin-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--jk-surface-2); }
+.jk-pin-row p { flex: 1; margin: 0; }
+.jk-pin-row .jk-link { white-space: nowrap; }
+.jk-pin-sheet { max-height: 92vh; overflow-y: auto; }
+.jk-pin-sheet h2 { margin-bottom: 4px; }
+.jk-pin-map { position: relative; overflow: hidden; border-radius: 12px; margin: 10px 0; background: var(--jk-surface-2); touch-action: none; cursor: grab; user-select: none; }
+.jk-pin-map:active { cursor: grabbing; }
+.jk-pin-map .jk-zone-tiles img { pointer-events: none; }
+.jk-pin-marker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
+.jk-pin-marker path { fill: var(--jk-accent); stroke: #fff; stroke-width: 2; }
+.jk-pin-marker circle { fill: #fff; }
+.jk-pin-zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: var(--jk-surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
+.jk-pin-zoom button { width: 36px; height: 36px; border: 0; background: none; color: var(--jk-ink); font-size: 20px; }
+.jk-pin-search { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 0 12px; border-radius: 12px; background: var(--jk-surface-2); }
+.jk-pin-search input { flex: 1; min-width: 0; padding: 11px 0; border: 0; background: none; color: inherit; font-size: 16px; outline: none; }
+.jk-pin-suggest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
+.jk-pin-results { list-style: none; margin: 8px 0 0; padding: 0; }
+.jk-pin-results button { display: block; width: 100%; padding: 9px 2px; border: 0; border-bottom: 1px solid var(--jk-line); background: none; color: inherit; text-align: left; }
+.jk-pin-results li:last-child button { border-bottom: 0; }
+.jk-pin-results small { display: block; color: var(--jk-ink-3); font-size: 12px; }
+.jk-pin-name { margin: 0 0 10px; }
 .jk-member { display: flex; gap: 12px; align-items: center; margin: 14px 0 6px; padding: 12px; border-radius: 14px; background: var(--jk-surface-2); }
 .jk-member strong { margin-right: 8px; }
 .jk-member p { margin: 2px 0 0; font-size: 13px; }
@@ -927,14 +966,6 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-answering { margin: 0 16px 8px; }
 
 /* "Looking for" posts */
-.jk-wants { margin: 4px 16px 12px; padding: 12px; border-radius: 14px; background: var(--jk-surface-2); border: 1px solid var(--jk-line); }
-.jk-wants-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.jk-wants-head h2 { font-size: 16px; font-weight: 800; margin: 0; }
-.jk-wants-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.jk-wants-list li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--jk-surface, #fff); }
-.jk-wants-list .jk-want-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
-.jk-wants-list .jk-want-text small { display: block; color: var(--jk-muted, #6b6b6b); }
-.jk-wants-list .jk-btn { flex: none; padding: 8px 12px; font-size: 14px; }
 .jk-want-form { display: grid; gap: 8px; margin-top: 10px; }
 .jk-want-form input, .jk-want-form select { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--jk-line); background: var(--jk-surface, #fff); color: inherit; }
 
@@ -962,10 +993,107 @@ body.jk-body::before { background: #f5f3ee; }
 /* ---------- "Hold it for me" / "Need more time?" ---------- */
 .jk-trip-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
 .jk-trip-actions:empty { display: none; }
+.jk-trip-ask { display: grid; gap: 8px; margin: 8px 0 4px; }
+.jk-trip-ask span { color: var(--jk-ink); font-weight: 600; }
+.jk-trip-ask .jk-trip-actions { gap: 8px; }
+.jk-trip-ask .jk-btn { flex: 1; justify-content: center; }
 .jk-hold { display: grid; gap: 8px; margin-top: 4px; }
 .jk-hold .jk-muted { margin: 0; }
 .jk-hold-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .jk-hold-row .jk-btn { justify-content: center; padding-left: 8px; padding-right: 8px; }
+/* "Get listed" under the hauler list, and the business sign-up sheet (AdvertiseSheet in Plus.js). */
+.jk-hauler-join { justify-self: start; font-size: 14px; }
+.jk-advertise .jk-field input { font-size: 16px; }
+
+/* Requests tab ("Looking for") */
+.jk-req-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jk-req-head .jk-btn { padding: 9px 14px; font-size: 15px; }
+.jk-req-form { margin: 0 0 18px; padding: 14px; border-radius: 16px; background: var(--jk-surface); box-shadow: var(--jk-shadow); display: grid; gap: 10px; }
+.jk-req-form p { margin: 0; line-height: 1.4; }
+.jk-req-note { margin: 0 0 14px; }
+.jk-req-section { margin-bottom: 22px; }
+.jk-req-section .jk-list-head span { font-size: 14px; }
+.jk-req-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.jk-req-list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--jk-surface); box-shadow: var(--jk-shadow); }
+.jk-req-list .jk-want-text { flex: 1; min-width: 0; font-size: 16px; line-height: 1.35; }
+.jk-req-list .jk-want-text b { display: block; }
+.jk-req-list .jk-want-text small { display: block; margin-top: 2px; font-size: 13px; color: var(--jk-ink-3); }
+.jk-req-detail { display: block; font-size: 14px; color: var(--jk-ink-2, inherit); }
+.jk-req-list .jk-btn { flex: none; padding: 8px 12px; font-size: 14px; }
+.jk-req-hint { margin: -4px 0 10px; font-size: 14px; }
+.jk-req-skel { height: 64px; }
+.jk-req-teaser { display: flex; align-items: center; gap: 10px; margin: 4px 16px 14px; padding: 12px 14px; border-radius: 14px; background: var(--jk-surface); box-shadow: var(--jk-shadow); color: inherit; font-size: 15px; }
+.jk-req-teaser span { flex: 1; }
+.jk-req-teaser b { color: var(--jk-accent); font-weight: 700; }
+.jk-offer-list { display: grid; gap: 8px; margin: 14px 0; }
+.jk-offer { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 14px; border: 2px solid transparent; background: var(--jk-surface-2); color: inherit; font: inherit; text-align: left; min-height: 64px; }
+.jk-offer.is-on { border-color: var(--jk-accent); }
+.jk-offer img, .jk-offer-nophoto { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--jk-line); }
+.jk-offer-title { font-weight: 650; }
+.jk-offer-note { width: 100%; font: inherit; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--jk-line); background: var(--jk-surface); color: inherit; margin-bottom: 12px; }
+.jk-offer-actions { display: grid; gap: 8px; }
+.jk-offer-actions .jk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Badges: Founder + giver levels (badges.js) */
+.jk-badge-icons { display: inline-flex; gap: 3px; vertical-align: -2px; margin: 0 6px 0 4px; }
+.jk-badge-icon { display: inline-flex; color: var(--jk-accent); }
+.jk-trust-line .jk-badge-icons { margin: 0 6px 0 0; }
+.jk-badges ul { list-style: none; margin: 0; padding: 0; }
+.jk-badges li { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.jk-badges li strong { display: block; font-size: 15px; }
+.jk-badges li small { display: block; color: var(--jk-ink-2); font-size: 13px; }
+.jk-badges li .jk-badge-icon { width: 36px; height: 36px; border-radius: 50%; align-items: center; justify-content: center; background: var(--jk-surface-2); flex: none; }
+.jk-badge-locked .jk-badge-icon { color: var(--jk-ink-3, var(--jk-ink-2)); opacity: 0.5; }
+.jk-badge-locked strong { color: var(--jk-ink-2); }
+.jk-badges-note { font-size: 12px; margin: 4px 0 16px; }
+.jk-founder-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; font-size: 14px; }
+.jk-founder-note svg { color: var(--jk-accent); flex: none; margin-top: 1px; }
+.jk-member strong + .jk-badge-icons { margin-left: -4px; }
+.jk-badge-plus { color: var(--jk-ink); }
+.jk-plus-mark { stroke: var(--jk-free); }
+@media (prefers-color-scheme: dark) { .jk-plus-mark { stroke: var(--jk-bg); } }
+
+/* ---------- Pull to refresh (Browse) ---------- */
+
+.jk-pr { display: flex; align-items: flex-end; justify-content: center; overflow: hidden; transition: height 0.25s ease; }
+.jk-pr.is-on:not(.is-busy) { transition: none; }
+.jk-pr-tile {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: var(--jk-accent);
+  color: var(--jk-accent-ink);
+  box-shadow: 0 6px 16px rgba(21, 128, 61, 0.3);
+  opacity: 0.85;
+}
+.jk-pr-tile.is-ready { opacity: 1; }
+.jk-pr.is-busy .jk-pr-tile { opacity: 1; animation: jk-pr-pop 0.9s cubic-bezier(.3, 1.6, .5, 1) infinite; }
+@keyframes jk-pr-pop {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.3) rotate(90deg); }
+  60% { transform: scale(0.92) rotate(90deg); }
+  100% { transform: scale(1) rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) { .jk-pr.is-busy .jk-pr-tile { animation-duration: 1.8s; } }
+.jk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Me > Rate your recent pickups ---------- */
+
+.jk-rate-list li { padding-left: 10px; padding-right: 10px; }
+.jk-rate-thumb { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: var(--jk-surface-2); color: var(--jk-ink-3); }
+.jk-rate-list .jk-saved-open { padding: 10px 4px; }
+.jk-rate-given { flex: none; color: #e0a106; letter-spacing: 1px; font-size: 14px; }
+.jk-rate-note { font-size: 13px; margin: 0 0 16px; }
+.jk-share-card .jk-post-another { display: block; margin: 12px auto 0; font-size: 15px; }
+.jk-same-spot { margin: 0 0 6px; }
+
+/* Rain or snow on the way for something left outside */
+.jk-card-meta .jk-wet { color: var(--jk-ink); font-weight: 700; }
+.jk-rain { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--jk-accent-soft); }
+.jk-rain p { margin: 0; line-height: 1.4; }
 
 /* Brand-new posts only Plus can see yet (Browse, when the feed is empty). */
 .jk-early-note { display: grid; gap: 2px; margin: 0 0 14px; padding: 14px; border-radius: 14px; background: var(--jk-surface); box-shadow: var(--jk-shadow); }

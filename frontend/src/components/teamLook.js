@@ -35,3 +35,13 @@ export function BadgeIcon({ name, size = 16, color = '#fff' }) {
 /** Every team in the league page, by id, so any TeamAvatar can find its team's color and picture. */
 export const TeamLooks = createContext({});
 export const useTeamLook = (id) => useContext(TeamLooks)[id] || null;
+
+const AVATAR_COLORS = TEAM_COLORS.slice(0, 12);
+/** A team's own badge color, or one picked from its id. */
+export function teamColor(id, look) {
+  if (look?.color) return look.color;
+  const key = String(id || '?');
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}

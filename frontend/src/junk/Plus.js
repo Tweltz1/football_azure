@@ -14,13 +14,25 @@ const PERKS = [
   ['✨', 'No sponsor cards', 'Just free stuff in your feed.'],
 ];
 
+/** "$2.99 first month" from the App Store's introductory offer, or '' when this Apple ID can't get one. */
+export function introText(intro) {
+  if (!intro || !intro.price) return '';
+  const n = Number(intro.periods) || 1;
+  const unit = intro.period || 'month';
+  if (intro.mode === 'free') return n === 1 ? `First ${unit} free` : `First ${n} ${unit}s free`;
+  if (intro.mode === 'upfront') return `${intro.price} for the first ${n === 1 ? unit : `${n} ${unit}s`}`;
+  return n === 1 ? `${intro.price} first ${unit}` : `${intro.price}/${unit} for the first ${n} ${unit}s`;
+}
+
 const endDate = (iso) => {
   try { return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }); } catch (error) { return ''; }
 };
 
 /** The Curbsy Plus sheet: what you get, the price, and Apple's required subscription terms. */
 export function PlusSheet({ reason, onClose }) {
-  const { me, plus, setPlus, askSignIn } = useJunk();
+  const { me, plus, setPlus, askSignIn, askPlus } = useJunk();
+  // Signed out: sign in first, then this sheet comes back so they can carry on.
+  const backHere = () => askPlus(reason);
   const [product, setProduct] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,8 +45,10 @@ export function PlusSheet({ reason, onClose }) {
   }, []);
 
   const price = product ? product.price : PLUS_PRICE;
+  const intro = introText(product && product.intro);
+  const renewal = `${intro ? `${intro}, then ` : ''}${price}/mo. Renews automatically. Cancel anytime in Settings at least 24 hours before renewal.`;
   const subscribe = async () => {
-    if (!me) { onClose(); askSignIn('Sign in to get Curbsy Plus. It stays with your account.'); return; }
+    if (!me) { onClose(); askSignIn('Sign in to get Curbsy Plus. It stays with your account.', backHere); return; }
     setBusy(true);
     setError('');
     try {
@@ -59,7 +73,7 @@ export function PlusSheet({ reason, onClose }) {
     }
   };
   const doRestore = async () => {
-    if (!me) { onClose(); askSignIn('Sign in to restore your purchases.'); return; }
+    if (!me) { onClose(); askSignIn('Sign in to restore your purchases.', backHere); return; }
     setBusy(true);
     setError('');
     try {
@@ -75,7 +89,7 @@ export function PlusSheet({ reason, onClose }) {
   };
 
   const doRedeem = async () => {
-    if (!me) { onClose(); askSignIn('Sign in first so your promo code stays with your account.'); return; }
+    if (!me) { onClose(); askSignIn('Sign in first so your promo code stays with your account.', backHere); return; }
     setBusy(true);
     setError('');
     try {
@@ -107,7 +121,12 @@ export function PlusSheet({ reason, onClose }) {
           ))}
         </ul>
         {error && <p className="jk-error">{error}</p>}
-        {plus && plus.plus ? (
+        {plus && plus.plus && plus.comp ? (
+          <>
+            <p className="jk-muted jk-center">{plus.expiresAt ? `Plus is on your account free through ${endDate(plus.expiresAt)}.` : 'Plus is on your account for free. Nothing to pay and nothing renews.'}</p>
+            <button type="button" className="jk-btn jk-btn-primary jk-full" onClick={onClose}>Done</button>
+          </>
+        ) : plus && plus.plus ? (
           <>
             <p className="jk-muted jk-center">Paid through {endDate(plus.expiresAt)}. It renews monthly unless you cancel.</p>
             <button type="button" className="jk-btn jk-full" onClick={() => manageSubscription()}>Manage subscription</button>
@@ -116,16 +135,18 @@ export function PlusSheet({ reason, onClose }) {
         ) : (
           <>
             <button type="button" className="jk-btn jk-btn-primary jk-full jk-plus-buy" disabled={busy || !canBuy()} onClick={subscribe}>
-              {busy ? 'One moment…' : `Subscribe for ${price}/month`}
+              {busy ? 'One moment…' : !intro ? `Subscribe for ${price}/month` : product.intro.mode === 'free' ? 'Try it free' : `Start for ${product.intro.price}`}
             </button>
+            {canBuy() && <p className="jk-muted jk-center jk-plus-renewal">{renewal}</p>}
             {!canBuy() && <p className="jk-muted jk-center">Update Curbsy from the App Store to subscribe.</p>}
             <button type="button" className="jk-link jk-center-block" disabled={busy || !canBuy()} onClick={doRestore}>Restore purchases</button>
             {canRedeem() && <button type="button" className="jk-link jk-center-block" disabled={busy} onClick={doRedeem}>Have a promo code?</button>}
           </>
         )}
         <p className="jk-legal">
-          Curbsy Plus is {price} a month, charged to your Apple ID. It renews every month unless you cancel at least 24 hours
-          before the end of the month, in Settings &gt; your name &gt; Subscriptions. Listing and claiming free stuff stays free for everyone.
+          Curbsy Plus is {intro ? `${intro} for new subscribers, then ${price} a month` : `${price} a month`}, charged to your Apple ID.
+          It renews automatically every month unless you cancel at least 24 hours before renewal, in Settings &gt; your name &gt; Subscriptions.
+          Listing and claiming free stuff stays free for everyone.
           {' '}<a href="https://weltzcraft.com/curbsy/terms">Terms of Use</a> · <a href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>
         </p>
       </div>
@@ -231,6 +252,7 @@ const mapsSearch = (what, item) => `https://maps.apple.com/?q=${encodeURICompone
 export function HaulerCard({ item }) {
   const [haulers, setHaulers] = useState(null);
   const [open, setOpen] = useState(false);
+  const [join, setJoin] = useState(false);
   useEffect(() => {
     if (!open || item.lat === undefined) return undefined;
     let live = true;
@@ -266,6 +288,83 @@ export function HaulerCard({ item }) {
           <a className="jk-chip" href={mapsSearch('donation pickup', item)} target="_blank" rel="noopener noreferrer">Find donation pickup</a>
         </div>
       )}
+      <button type="button" className="jk-link jk-hauler-join" onClick={() => setJoin(true)}>Run a hauling business? Get listed here</button>
+      {join && <AdvertiseSheet kind="hauler" onClose={() => setJoin(false)} />}
+    </div>
+  );
+}
+
+// ---- Businesses sign up to be listed ----
+// The form goes to weltzcraft.com, which emails Tyler to approve it. After he approves, the business gets an email
+// with how to pay (on the web, never in the app) and its listing turns on once paid.
+const ADVERTISE_URL = 'https://weltzcraft.com/api/curbsy/advertise';
+const AREAS = [10, 25, 50];
+
+/** "Advertise your business on Curbsy": junk haulers (shown to posters) or a sponsor card in the feed. */
+export function AdvertiseSheet({ kind: startKind = 'hauler', onClose }) {
+  const { spot } = useJunk();
+  const [f, setF] = useState({ kind: startKind, name: '', blurb: '', phone: '', url: '', town: '', miles: 25, contact: '', email: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const ready = f.name.trim() && f.town.trim() && (f.phone.trim() || f.url.trim()) && /\S+@\S+\.\S+/.test(f.email);
+  const send = async (e) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch(ADVERTISE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...f, from: 'app', lat: spot ? spot.lat : undefined, lng: spot ? spot.lng : undefined }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(out.error || 'Couldn\'t send that. Try again in a minute.');
+      setSent(true);
+    } catch (err) {
+      setError(err.message === 'Failed to fetch' || err.message === 'Load failed' ? 'No connection. Try again in a minute.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="jk-sheet-backdrop" role="presentation" onClick={onClose}>
+      <form className="jk-sheet jk-advertise" role="dialog" aria-modal="true" aria-label="Advertise on Curbsy" onClick={(e) => e.stopPropagation()} onSubmit={send}>
+        <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onClose} aria-label="Close"><IconClose /></button>
+        <h2>Advertise on Curbsy</h2>
+        {sent ? (
+          <>
+            <p className="jk-muted">Thanks! We look at every business ourselves, usually within a day. You'll get an email at {f.email} with the next steps.</p>
+            <button type="button" className="jk-btn jk-btn-primary jk-full" onClick={onClose}>Done</button>
+          </>
+        ) : (
+          <>
+            <div className="jk-seg jk-seg-wide" role="group" aria-label="What kind of listing">
+              <button type="button" className={f.kind === 'hauler' ? 'is-on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'hauler' }))}>Junk hauler</button>
+              <button type="button" className={f.kind === 'sponsor' ? 'is-on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'sponsor' }))}>Feed sponsor</button>
+            </div>
+            <p className="jk-muted">
+              {f.kind === 'hauler'
+                ? 'When someone\'s free stuff isn\'t getting picked up, Curbsy shows them local haulers with a Call button.'
+                : 'One card marked Sponsored in the free stuff feed for people near you.'}
+            </p>
+            <label className="jk-field"><span>Business name</span><input value={f.name} onChange={set('name')} maxLength={60} autoComplete="organization" /></label>
+            <label className="jk-field"><span>One line about it<em>optional</em></span><input value={f.blurb} onChange={set('blurb')} maxLength={90} placeholder={f.kind === 'hauler' ? 'Same-day junk removal, fair prices' : 'Fresh coffee on Main St'} /></label>
+            <label className="jk-field"><span>Phone</span><input type="tel" inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={20} autoComplete="tel" /></label>
+            <label className="jk-field"><span>Website<em>optional</em></span><input type="url" inputMode="url" value={f.url} onChange={set('url')} maxLength={200} autoCapitalize="none" placeholder="https://" /></label>
+            <label className="jk-field"><span>Town or ZIP you serve</span><input value={f.town} onChange={set('town')} maxLength={60} autoComplete="postal-code" /></label>
+            <div className="jk-seg jk-seg-wide" role="group" aria-label="How far you go">
+              {AREAS.map((m) => <button key={m} type="button" className={f.miles === m ? 'is-on' : ''} onClick={() => setF((x) => ({ ...x, miles: m }))}>{m} miles</button>)}
+            </div>
+            <label className="jk-field"><span>Your name</span><input value={f.contact} onChange={set('contact')} maxLength={60} autoComplete="name" /></label>
+            <label className="jk-field"><span>Email for next steps</span><input type="email" inputMode="email" value={f.email} onChange={set('email')} maxLength={120} autoCapitalize="none" autoComplete="email" /></label>
+            {error && <p className="jk-error">{error}</p>}
+            <button type="submit" className="jk-btn jk-btn-primary jk-full" disabled={busy || !ready}>{busy ? 'Sending…' : 'Send'}</button>
+          </>
+        )}
+      </form>
     </div>
   );
 }

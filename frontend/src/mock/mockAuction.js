@@ -69,7 +69,8 @@ export function newDraft(players, seed = Date.now(), { nextSeason = false } = {}
   const rand = mulberry(seed);
   const valueOf = nextSeason ? nextSeasonValue : (p) => getEstimatedAuctionValue({ ...p, scoringRank: p.rank });
   const pool = players
-    .filter((p) => POSITIONS.includes(p.position))
+    // Injured reserve ends this season but not next, so those players are only up for next season's draft.
+    .filter((p) => POSITIONS.includes(p.position) && (nextSeason || p.status !== 'Inactive'))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, 160)
     .map((p) => ({ ...p, value: valueOf(p) }));

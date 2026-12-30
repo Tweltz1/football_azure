@@ -1,0 +1,71 @@
+name: Chat photo filter test
+
+# Runs the free chat photo filter (supabase/functions/photo-check) on a fixed list of real Wikimedia Commons photos:
+# first a local copy of the function, then the live one, then the full chat flow on the live server with a
+# throwaway account and league (deleted at the end). Run it by hand, or it runs when the filter changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/photo-filter-test.mjs"
+      - "scripts/photo-filter-photos.json"
+      - ".github/workflows/photo-filter-test.yml"
+      - "supabase/functions/photo-check/**"
+      - "supabase/functions/_shared/photoVerdict.ts"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Filter on real photos (local copy of the function)
+        run: |
+          mkdir -p /tmp/pcm && (cd /tmp/pcm && pip download -q --no-deps nudenet==3.4.2 -d . && unzip -q -j -o nudenet-3.4.2-py3-none-any.whl nudenet/320n.onnx && npm pack -s onnxruntime-web@1.18.0 > /dev/null && tar xzf onnxruntime-web-1.18.0.tgz package/dist/ort-wasm-simd.wasm && cp package/dist/ort-wasm-simd.wasm .)
+          (cd supabase/functions/photo-check/vendor && npm ci --no-audit --no-fund > /dev/null && node build.mjs)
+          ports="8001 8002 8003"
+          for p in $ports; do (cd supabase/functions/photo-check && DENO_SERVE_ADDRESS=tcp:127.0.0.1:$p PHOTO_MODEL_DIR=/tmp/pcm SUPABASE_SERVICE_ROLE_KEY=local-test deno run -A index.ts > /tmp/fn-$p.log 2>&1 &); done
+          for p in $ports; do for i in $(seq 1 60); do curl -fsS http://localhost:$p/ > /dev/null 2>&1 && break; sleep 1; done; done
+          CHECK_URL=http://localhost:8001/,http://localhost:8002/,http://localhost:8003/ CHECK_KEY=local-test LABEL=local node scripts/photo-filter-test.mjs || { tail -n 20 /tmp/fn-*.log; exit 1; }
+      - name: Filter on real photos (live function) + full chat flow
+        if: github.ref == 'refs/heads/claude/project-thread-6lgsrr' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-sr2l6m' || github.event_name == 'workflow_dispatch'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          keys=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/api-keys?reveal=true")
+          SERVICE_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "service_role")][0].api_key')
+          ANON_KEY=$(echo "$keys" | jq -r '[.[] | select(.name == "anon")][0].api_key')
+          echo "::add-mask::$SERVICE_KEY"; echo "::add-mask::$ANON_KEY"
+          URL="https://$SUPABASE_PROJECT_ID.supabase.co"
+          # One photo first, with the time it takes (a cold start downloads the NudeNet model).
+          f=$(ls /tmp/photo-filter-imgs/safe-*.jpg 2>/dev/null | head -1 || true)
+          [ -n "$f" ] || f=$(find backseat-view -name examplecrib.jpg | head -1)
+          curl -sS -m 30 -w " (health: HTTP %{http_code} in %{time_total}s)\n" "$URL/functions/v1/photo-check" || true
+          for i in 1 2; do rm -f /tmp/one.json; curl -sS -m 120 -o /tmp/one.json -w "live check $i: HTTP %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: image/jpeg" --data-binary @"$f" "$URL/functions/v1/photo-check" || true; head -c 400 /tmp/one.json 2>/dev/null || true; echo; done
+          CHECK_URL="$URL/functions/v1/photo-check" CHECK_KEY="$SERVICE_KEY" LABEL=live PER_KIND=6 \
+            SUPABASE_URL="$URL" SERVICE_KEY="$SERVICE_KEY" ANON_KEY="$ANON_KEY" node scripts/photo-filter-test.mjs
+      - name: Photo check function logs (last 30 min)
+        if: always()
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          start=$(date -u -d '-30 min' +%Y-%m-%dT%H:%M:%SZ); end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          q="select datetime(timestamp) as t, event_message from function_logs order by timestamp desc limit 60"
+          curl -sS -G -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/analytics/endpoints/logs.all" \
+            --data-urlencode "sql=$q" --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" \
+            > /tmp/logs.json || true
+          jq -r '.result[]? | "\(.t) \(.event_message[0:300])"' /tmp/logs.json | head -60 || head -c 1000 /tmp/logs.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-filter-test
+          path: out/

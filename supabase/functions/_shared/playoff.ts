@@ -8,13 +8,19 @@
 // Anyone signed in who has the league's link can view it (and it then shows in their list).
 
 import type { Ctx, Res } from './handlers.ts';
+import { jpegSize } from './jpegSize.ts';
 import type { Player } from './models.ts';
 import { hideEmail, hideEmailOrNull } from './privacy.ts';
 
 import type { NflRace } from './nflRace.ts';
 import { cleanCustom, fullPoints, scoreStats, scoringTable } from './playoffScoring.ts';
 import { checkText } from './junkSafety.ts';
+import { editBlock, keepOriginal, UNSENT_TEXT, unsendBlock } from './chatEdits.ts';
 import { draftGrades, expectedGames, type TeamGrade } from './playoffGrades.ts';
+import {
+  DRAFT_THEMES, isPack, MAX_TROPHIES, packOfBadge, packsIn, type PackId, PASS_PRODUCT, PLAYOFF_BUNDLE_ID, type PurchaseStore,
+  readTransaction, type Trophy,
+} from './playoffExtras.ts';
 
 export const ROUNDS = ['WC', 'DIV', 'CONF', 'SB'] as const;
 export type Round = typeof ROUNDS[number];
@@ -69,7 +75,16 @@ export interface Pick { n: number; round: number; teamId: string; player: Picked
   fixedFrom?: string }
 export interface ChatGif { id: string; url: string; w: number; h: number; title?: string }
 export interface ChatPhoto { path: string; url: string; w: number; h: number }
-export interface ChatLine { id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto }
+export interface TeamDrawing { path: string; url: string; at: string; by: string }
+/** Badge value for a team's own drawing (team.drawing). */
+export const DRAWN_BADGE = 'drawn';
+export interface ChatLine {
+  id: string; userId: string; name: string; text: string; at: string; gif?: ChatGif; photo?: ChatPhoto;
+  /** Last edit (the writer, within 15 minutes). */
+  editedAt?: string;
+  /** Unsent by the writer (within 2 minutes): text is "Message unsent", GIF and photo are gone. */
+  unsent?: boolean;
+}
 export const MAX_TEAMS = 40;
 export interface FantasyTeam {
   id: string;
@@ -88,10 +103,18 @@ export interface FantasyTeam {
   prediction: { winner: string; winnerScore: number; loserScore: number } | null;
   /** The team's badge color (one of TEAM_COLORS); unset = a color picked from the team id. */
   color?: string;
-  /** The team's badge picture (one of TEAM_BADGES); unset = the team's initials. */
+  /** The team's badge picture (one of TEAM_BADGES, or 'drawn' for its own drawing); unset = the team's initials. */
   badge?: string;
+  /** A picture the owner drew in the app (checked by the photo filter, stored in the playoff-chat bucket). */
+  drawing?: TeamDrawing;
   /** Walk-up GIF (GIPHY, G/PG): plays for the league while this team is on the clock. */
   walkup?: ChatGif;
+  /** Team pack extras: the walk-up effect and Lock Screen card style (playoffExtras.ts), kept while the owner has the pack. */
+  effect?: PackId;
+  cardStyle?: PackId;
+  /** Invite link token for a team the organizer added for someone (hood-league.com/playoffs/join/CODE/TOKEN).
+   *  Only works while the team is unclaimed, and is used up when someone joins with it. Organizer only. */
+  invite?: string;
 }
 /** Colors and built-in pictures a team can pick for its badge (no uploads, so nothing to moderate). */
 export const TEAM_COLORS = ['#5b3fe0', '#0f8a57', '#d9480f', '#1971c2', '#c2255c', '#2b8a3e', '#e67700', '#7048e8', '#0c8599', '#a61e4d', '#5c940d', '#364fc7', '#e03131', '#212529', '#f08c00', '#862e9c'];
@@ -127,6 +150,11 @@ export interface Settings {
   bowlTradesOpen: boolean;
   /** Seconds per pick in the live draft (0 = no clock). When it runs out, the best player left is picked. */
   pickSeconds: number;
+  /** Seconds per pick for each round (index 0 = round 1); null or missing = use pickSeconds. */
+  roundSeconds?: (number | null)[];
+  /** League Pass: the draft room's look (DRAFT_THEMES) and which roasts the draft grades use. */
+  theme?: string;
+  roast?: 'savage';
 }
 export interface PlayoffLeague {
   id: string;
@@ -162,6 +190,8 @@ export interface PlayoffLeague {
   chatAlertAt?: Record<string, string>;
   /** Chat messages someone reported (taken out of the chat, kept here for review). */
   chatReports?: { line: ChatLine; by: string; at: string }[];
+  /** Team drawings someone reported (taken off the team, kept here for review). */
+  picReports?: { teamId: string; teamName: string; drawing: TeamDrawing; by: string; at: string }[];
   eliminated: string[];
   /** Fantasy points by player id and round, from Sleeper's playoff stats. */
   points: Record<string, Partial<Record<Round, number>>>;
@@ -191,12 +221,24 @@ export interface PlayoffLeague {
   /** The organizer picked the NFL playoff teams by hand, so they no longer follow the live standings. */
   playoffTeamsManual?: boolean;
   /** Timed alerts already sent: draft reminders (for this start time) and NFL games whose kickoff alert went out. */
-  reminders?: { draftKey?: string; day?: boolean; hour?: boolean; games?: string[] };
+  reminders?: {
+    draftKey?: string; day?: boolean; hour?: boolean; games?: string[]; nudged?: string; clinched?: string[];
+    /** Bowl alerts sent, as "teamId|bowl": game-day heads-up and final score. */
+    bowlDay?: string[]; bowlFinal?: string[];
+    /** The bowl-score draft order last announced (team ids joined). */
+    bowlOrder?: string;
+    /** NFL playoff games that ended: when the server first saw it, then '' once their after-game alert went out. */
+    finals?: Record<string, string>;
+  };
   playoffTeamsAutoAt?: string | null;
   /** Super Bowl kickoff from ESPN's schedule; Super Bowl guesses lock then. */
   sbKickoff?: string | null;
   /** Organizer turned on "anyone with the link can look": view-only, no sign-in needed. */
   publicView?: boolean;
+  /** League Pass: bought once for this league, lasts as long as the league does. */
+  pass?: { at: string; tx: string } | null;
+  /** Champions of earlier seasons, newest first (this season's is worked out from the standings). */
+  trophies?: Trophy[];
   /** Shown in every signed-in person's Playoffs list (view only for non-members), e.g. the demo league. */
   featured?: boolean;
 }
@@ -439,9 +481,25 @@ export function teamOnClock(l: PlayoffLeague, n = l.draft.picks.length): string 
 
 const slotPos = (position: string) => (position === 'DST' ? 'DEF' : position);
 
+/** The longest pick clock: 24 hours (slow drafts run over a day or two). */
+export const MAX_PICK_SECONDS = 24 * 60 * 60;
+
+/** Seconds for pick n (default: the pick that's up): that round's own time if the organizer set one, else the league's. */
+export function pickSecondsAt(l: PlayoffLeague, n = l.draft.picks.length): number {
+  const t = l.draft.order.length || 1;
+  const own = l.settings.roundSeconds?.[Math.floor(n / t)];
+  return typeof own === 'number' ? own : (l.settings.pickSeconds ?? 0);
+}
+
+/** A pick time in words: "30 seconds", "1 minute 30 seconds", "2 hours". */
+export function timeText(secs: number): string {
+  return ([[Math.floor(secs / 3600), 'hour'], [Math.floor((secs % 3600) / 60), 'minute'], [secs % 60, 'second']] as [number, string][])
+    .filter(([n]) => n).map(([n, unit]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' ') || '0 seconds';
+}
+
 /** Seconds left for the team on the clock, or null when there's no clock (or it's paused). */
 export function clockLeft(l: PlayoffLeague, nowMs: number): number | null {
-  const secs = l.settings.pickSeconds ?? 0;
+  const secs = pickSecondsAt(l);
   if (l.draft.status !== 'live' || !secs || !l.draft.clockAt) return null;
   return Math.max(0, secs - Math.floor((nowMs - Date.parse(l.draft.clockAt)) / 1000));
 }
@@ -476,7 +534,8 @@ export function bestAvailable(l: PlayoffLeague, teamId: string, pool: Player[]):
   const shared = sharedPositions(l, pool);
   const ok = (p: Player) => teams.has(p.team) && (!taken.has(p.id) || (shared.has(slotPos(p.position)) && !hasPlayer(l, teamId, p.id)))
     && !!openSlotFor(l, teamId, p.position);
-  // The team's queue first, in its order, then the best ranked player left.
+  // The team's queue first, in its order, then the best ranked player left. A queued player on injured
+  // reserve still counts (a bet on his return); the ranking puts everyone else on injured reserve last.
   const byId = new Map(pool.map((p) => [p.id, p]));
   for (const id of l.queues?.[teamId] ?? []) { const p = byId.get(id); if (p && ok(p)) return p; }
   return [...pool].sort((a, b) => a.rank - b.rank).find(ok) ?? null;
@@ -494,7 +553,7 @@ function addPick(l: PlayoffLeague, teamId: string, player: PickedPlayer, slot: s
   l.draft.picks.push({ n, round: Math.floor(n / l.draft.order.length) + 1, teamId, player, slot, at, by, ...(auto ? { auto: true } : {}), ...(rank ? { rank } : {}) });
   // While the organizer holds the draft, the next team's clock waits too.
   l.draft.clockAt = l.draft.hold ? null : at;
-  l.draft.pausedLeft = l.draft.hold ? (l.settings.pickSeconds || null) : null;
+  l.draft.pausedLeft = l.draft.hold ? (pickSecondsAt(l) || null) : null;
   if (l.draft.picks.length >= totalPicks(l)) { l.draft.status = 'done'; l.draft.doneAt = at; l.draft.firstDoneAt ??= at; l.draft.clockAt = null; l.pointsUpdatedAt = null; }
 }
 
@@ -765,28 +824,59 @@ export async function refreshAll(l: PlayoffLeague, fetchJson: FetchJson): Promis
   autoChallenges(l);
 }
 
+// ---- Champions -----------------------------------------------------------------
+
+/** The Super Bowl is final and the stats are in, so the league has a champion. */
+export const seasonOver = (l: PlayoffLeague) => l.draft.status === 'done' && l.roundsFinal?.SB === true && standings(l).some((r) => r.total > 0);
+
+/** This season's trophy (ties share it), once the season is over. */
+export function seasonTrophy(l: PlayoffLeague): Trophy | null {
+  if (!seasonOver(l)) return null;
+  const table = standings(l);
+  const top = table.filter((r) => r.place === 1);
+  const owners = top.map((r) => hideEmail(l.teams.find((t) => t.id === r.teamId)?.ownerName ?? '')).filter(Boolean);
+  const last = table[table.length - 1];
+  return {
+    season: l.season, team: top.map((r) => hideEmail(r.name)).join(' and '), points: top[0].total,
+    ...(owners.length ? { owner: owners.join(' and ') } : {}),
+    ...(last.place > 1 ? { last: hideEmail(last.name) } : {}),
+  };
+}
+/** Every champion, newest season first. */
+export function trophyCase(l: PlayoffLeague): Trophy[] {
+  const now = seasonTrophy(l);
+  return [...(now ? [now] : []), ...(l.trophies ?? []).filter((t) => !now || t.season !== now.season)].sort((a, b) => b.season - a.season);
+}
+
 // ---- What the page gets --------------------------------------------------------
 
-export function view(l: PlayoffLeague, userId: string) {
+export function view(l: PlayoffLeague, userId: string, nowMs = Date.now()) {
   const myTeam = l.teams.find((t) => t.ownerId === userId) ?? null;
   return {
     ...l,
     // Names other people see never carry an email address (older leagues may have saved one).
     commissionerName: hideEmail(l.commissionerName ?? ''),
-    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName) })),
+    // Invite links are the organizer's to hand out; nobody else gets them (they'd let a stranger take the spot).
+    teams: l.teams.map((t) => ({ ...t, name: hideEmail(t.name), ownerName: hideEmailOrNull(t.ownerName), invite: l.commissionerId === userId && !t.ownerId ? t.invite : undefined, drawing: t.drawing ? { url: t.drawing.url, at: t.drawing.at } : undefined, reserved: !t.ownerId && !!t.invite || undefined })),
     viewers: undefined,
     chatReports: undefined,
+    picReports: undefined,
     chatAlertAt: undefined,
     queues: undefined,
     liveCards: undefined,
+    pass: l.pass ? { at: l.pass.at } : null,
+    trophies: l.pass ? trophyCase(l) : [],
+    trophyCount: trophyCase(l).length,
+    seasonOver: seasonOver(l),
     chatMedia: { gifs: false, photos: false },
     myQueue: myTeam ? l.queues?.[myTeam.id] ?? [] : [],
     // Only the organizer sees who else is following; everyone sees owners' display names.
     isCommissioner: l.commissionerId === userId,
     myTeamId: myTeam?.id ?? null,
     onClock: teamOnClock(l),
-    clockLeft: clockLeft(l, Date.now()),
-    paused: l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0)),
+    clockLeft: clockLeft(l, nowMs),
+    clockTotal: l.draft.status === 'live' ? pickSecondsAt(l) : null,
+    paused: l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && pickSecondsAt(l) > 0)),
     chat: (l.chat ?? []).slice(-100).map((c) => (c.name?.includes('@') ? { ...c, name: hideEmail(c.name) } : c)),
     totalPicks: totalPicks(l),
     standings: standings(l).map((r) => ({ ...r, name: hideEmail(r.name) })),
@@ -821,8 +911,15 @@ export interface PlayoffDeps {
   nflRace?: (season: number) => Promise<NflRace | null>;
   /** Phone alerts in the Fantasy Playoff Showdown app (draft started, you're on the clock). Never throws. */
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<number | void>;
+  /** Account > Send a test alert waits this long first, so the phone can be locked (live: 8 s). */
+  testAlertWaitMs?: number;
   /** The site's demo league. Only its organizer may put a league in everyone's list (featured). */
   demoLeagueId?: string;
+  /** One-time "Pick your draft time" note to an organizer: a phone alert if they have the app, else an email.
+   *  Returns whether it went out. Absent = no nudges. */
+  nudgeOrganizer?: (userId: string, note: OrganizerNudge) => Promise<boolean>;
+  /** App Store purchases: Apple's signature check and the purchase table. Absent = nothing for sale. */
+  purchases?: { verify: (jws: string) => Promise<Record<string, unknown>>; store: PurchaseStore };
   /** GIPHY (family-safe ratings only). Absent = no GIF button. */
   gifs?: {
     search: (q: string) => Promise<ChatGif[]>;
@@ -893,22 +990,63 @@ async function snapTeamGames(l: PlayoffLeague, deps: PlayoffDeps): Promise<boole
   return true;
 }
 
+/** Guest (signed-out) views of public leagues, kept briefly per league version. */
+const guestViews = new Map<string, { at: number; body: unknown }>();
+const GUEST_VIEW_MS = 15_000;
+export const clearGuestViews = () => guestViews.clear();
+
 /** Draft grades for a finished draft (empty before then). */
 export function gradesFor(l: PlayoffLeague, pool?: Player[]): TeamGrade[] {
   if (l.draft.status !== 'done') return [];
   const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
   const ranks = pool ? new Map(playoffRanks(pool.filter((p) => teams.has(p.team))).map((p) => [p.id, p.rank])) : null;
-  return draftGrades({
+  const input = {
     id: l.id, teams: l.teams, slots: l.settings.slots, picks: l.draft.picks, seeds: l.settings.playoffTeams,
     games: l.draft.teamGames ?? expectedGames(l.settings.playoffTeams, null),
-    rankOf: (id) => ranks?.get(id),
-  });
+    rankOf: (id: string) => ranks?.get(id),
+  };
+  const grades = draftGrades({ ...input, savage: !!l.pass && l.settings.roast === 'savage' });
+  if (l.pass) return grades;
+  // No League Pass: the first half of each team's savage roast. The rest is never sent.
+  const savage = new Map(draftGrades({ ...input, savage: true }).map((g) => [g.teamId, g.line]));
+  return grades.map((g) => ({ ...g, tease: firstHalf(savage.get(g.teamId) ?? '') }));
 }
+const firstHalf = (line: string) => { const w = line.split(' '); return w.slice(0, Math.max(2, Math.floor(w.length / 2))).join(' '); };
 
-/** Chat photo spend guard. Google Cloud Vision SafeSearch is free for the first 1,000 checks a month. */
-export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 900 };
+/** Chat photo limits. The check is our own free filter (photo-check function); the monthly cap keeps it inside Supabase's free plan. */
+export const PHOTO_LIMITS = { personPerDay: 10, leaguePerDay: 40, perMonth: 5000 };
+/** Longest side the photo check takes (the app sends 1280 px). */
+export const PHOTO_MAX_SIDE = 1300;
+export { jpegSize };
 /** GIPHY ratings allowed in chat (G and PG). */
 export const GIF_RATINGS = ['g', 'pg'];
+
+/** A JPEG from the app, through the spend guard and the free photo filter. Chat photos and team drawings share the limits. */
+async function checkedJpeg(ctx: Ctx, photos: NonNullable<PlayoffDeps['photos']>, userId: string, leagueId: string, image: unknown, what: 'photo' | 'picture'): Promise<{ jpeg: Uint8Array } | Res> {
+  const raw = str(image, 4_500_000).replace(/^data:image\/jpeg;base64,/, '');
+  let jpeg: Uint8Array;
+  try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad(`That ${what} could not be read.`); }
+  if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad(`Send a JPEG ${what}.`);
+  if (jpeg.length > 3_000_000) return bad(`That ${what} is too big.`);
+  // The app shrinks photos to 1280 px; bigger ones would take the free photo check past its CPU budget.
+  const size = jpegSize(jpeg);
+  if (!size) return bad(`That ${what} could not be read.`);
+  if (Math.max(size.w, size.h) > PHOTO_MAX_SIDE) return bad(`That ${what} is too big.`);
+  if (photos.used) {
+    const u = await photos.used(userId, leagueId, ctx.now().getTime()).catch(() => null);
+    if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+    if (u.month >= (photos.perMonth ?? PHOTO_LIMITS.perMonth)) return { status: 429, body: 'Photos and drawings are taking a break until the 1st of next month. GIFs and messages still work.' };
+    if (u.person >= PHOTO_LIMITS.personPerDay) return { status: 429, body: `That's ${PHOTO_LIMITS.personPerDay} photos and drawings today. Try again tomorrow.` };
+    if (u.league >= PHOTO_LIMITS.leaguePerDay) return { status: 429, body: 'This league has sent a lot of photos today. Try again tomorrow, GIFs still work.' };
+  }
+  if (photos.log && !(await photos.log(userId, leagueId).then(() => true, () => false))) {
+    return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
+  }
+  const verdict = await photos.check(jpeg).catch(() => null);
+  if (verdict === null) return { status: 502, body: `The ${what} check is not answering. Try again in a minute.` };
+  if (verdict === 'blocked') return bad(`That ${what} can't be used here. Keep it friendly.`);
+  return { jpeg };
+}
 
 /** The demo league on hood-league.com/playoffs (frontend PlayoffWelcome.js DEMO_LEAGUE). */
 const DEMO_LEAGUE_ID = 'rcd9bwnzbd28';
@@ -970,7 +1108,7 @@ async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string, nowM
   const rows = deps.reactions && l.draft.status !== 'setup' ? await deps.reactions.list(l.id).catch(() => []) : [];
   const fun = tallyReactions(l, rows, userId);
   const grades = l.draft.status === 'done' ? gradesFor(l, deps.players?.()) : [];
-  const v = { ...view(l, userId), chatMedia: { gifs: !!deps.gifs, photos: !!deps.photos }, ...(lobby ? { lobby } : {}), ...fun, grades, canReact: !!deps.reactions };
+  const v = { ...view(l, userId, nowMs), chatMedia: { gifs: !!deps.gifs, photos: !!deps.photos }, ...(lobby ? { lobby } : {}), ...fun, grades, canReact: !!deps.reactions };
   return v.isCommissioner ? { ...v, canFeature: (await featureOwner(deps)) === userId } : v;
 }
 
@@ -1031,9 +1169,9 @@ export function draftAlerts(before: PlayoffLeague | string, after: PlayoffLeague
   const onClock = after.teams.find((t) => t.id === teamOnClock(after));
   if (onClock?.ownerId && onClock.ownerId !== actorId) {
     const last = after.draft.picks.at(-1);
-    const secs = after.settings.pickSeconds ?? 0;
+    const secs = pickSecondsAt(after);
     const lead = last ? `${last.player.name} just went to ${after.teams.find((t) => t.id === last.teamId)?.name ?? 'a team'}. ` : '';
-    notes.push({ userIds: [onClock.ownerId], title: `You're on the clock in ${after.name}`, body: `${lead}Your pick${secs ? `: ${Math.round(secs / 60) >= 1 ? `${Math.round(secs / 60)} min` : `${secs} sec`} to choose` : ''}.`, path });
+    notes.push({ userIds: [onClock.ownerId], title: `You're on the clock in ${after.name}`, body: `${lead}Your pick${secs ? `: ${timeText(secs)} to choose` : ''}.`, path });
   }
   return notes;
 }
@@ -1125,7 +1263,7 @@ export function liveCardState(l: PlayoffLeague, userId: string, nowMs: number) {
   const onClockId = teamOnClock(l);
   const last = l.draft.picks.at(-1);
   const left = clockLeft(l, nowMs);
-  const paused = l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && (l.settings.pickSeconds ?? 0) > 0));
+  const paused = l.draft.status === 'live' && (l.draft.hold === true || (!l.draft.clockAt && pickSecondsAt(l) > 0));
   return {
     onClock: l.teams.find((x) => x.id === onClockId)?.name ?? '',
     isMe: !!mine && onClockId === mine,
@@ -1134,6 +1272,7 @@ export function liveCardState(l: PlayoffLeague, userId: string, nowMs: number) {
     ...(left != null && !paused ? { endsAt: Math.floor(nowMs / 1000) + left } : {}),
     lastPick: last ? `${last.player.name} to ${l.teams.find((x) => x.id === last.teamId)?.name ?? 'a team'}` : '',
     paused, done: l.draft.status === 'done',
+    ...(l.teams.find((x) => x.id === mine)?.cardStyle ? { style: l.teams.find((x) => x.id === mine)!.cardStyle } : {}),
   };
 }
 const cardKey = (l: PlayoffLeague) => `${clockKey(l)}:${l.draft.hold ? 'h' : ''}${l.draft.clockAt ? '' : 'p'}:${l.draft.picks.at(-1)?.player.id ?? ''}`;
@@ -1195,6 +1334,298 @@ export function kickoffAlerts(l: PlayoffLeague, nowMs: number) {
   r.games = [...sent].slice(-40);
   return notes;
 }
+
+/** Stats settle for a few minutes after the whistle, so the after-game alert waits this long. */
+export const FINAL_WAIT_MS = 10 * 60_000;
+/** Games that kicked off longer ago than this are old news (a league drafted late, a server catching up). */
+const FINAL_FRESH_MS = 12 * 3600_000;
+/**
+ * NFL playoff games whose after-game alert is due now. Remembers when each game was first seen final, and marks the
+ * due (and the old) ones as done, so each is announced once. Changes the league's reminders.
+ */
+export function gamesJustOver(l: PlayoffLeague, nowMs: number): NflPlayoffGame[] {
+  if (l.draft.status !== 'done' || l.featured) return [];
+  const due: NflPlayoffGame[] = [];
+  for (const g of l.nflGames ?? []) {
+    if (g.state !== 'post') continue;
+    const seen = l.reminders?.finals?.[g.id];
+    if (seen === '') continue;
+    const finals = ((l.reminders ??= {}).finals ??= {});
+    if (!(nowMs - Date.parse(g.date) <= FINAL_FRESH_MS)) finals[g.id] = '';
+    else if (!seen) finals[g.id] = new Date(nowMs).toISOString();
+    else if (nowMs - Date.parse(seen) >= FINAL_WAIT_MS) { finals[g.id] = ''; due.push(g); }
+  }
+  return due;
+}
+/**
+ * After a game: one alert to each team with players in it, and nobody else, with what those players scored.
+ * `withPlace` adds where the team stands (left out when the round-is-final alert says it in the same pass).
+ */
+export function gameOverAlerts(l: PlayoffLeague, games: NflPlayoffGame[], withPlace = true): Note[] {
+  const notes: Note[] = [];
+  const table = standings(l);
+  for (const g of games) {
+    const homeWon = (g.homeScore ?? 0) >= (g.awayScore ?? 0);
+    const [win, lose] = homeWon ? [g.home, g.away] : [g.away, g.home];
+    const [hi, lo] = homeWon ? [g.homeScore, g.awayScore] : [g.awayScore, g.homeScore];
+    for (const t of l.teams) {
+      if (!t.ownerId) continue;
+      const mine = l.draft.picks.filter((p) => p.teamId === t.id && (p.player.team === g.home || p.player.team === g.away))
+        .map((p) => ({ p, pts: playerRoundPoints(l, p.player.id, g.round) ?? 0 }))
+        .sort((a, b) => b.pts - a.pts);
+      if (!mine.length) continue;
+      const total = round1(mine.reduce((s, x) => s + x.pts, 0));
+      const row = table.find((x) => x.teamId === t.id)!;
+      const place = withPlace ? ` You're ${ordinal(row.place)} of ${table.length} with ${row.total}.` : '';
+      notes.push({
+        userIds: [t.ownerId], path: `/playoffs/${l.id}`,
+        title: `${win} beat ${lose}${hi != null && lo != null ? ` ${hi}-${lo}` : ''}: you got ${total} points`,
+        body: `${mine.map((x) => `${x.p.player.name} ${x.pts}`).join(', ')}.${place} ${l.name}.`,
+      });
+    }
+  }
+  return notes;
+}
+
+/** Clinch alerts go out 9 AM to 8 PM US Central; a late-night clinch waits for the morning pass. */
+export const clinchQuiet = (nowMs: number) => { const h = new Date(nowMs).getUTCHours(); return h >= 2 && h < 15; };
+const nickname = (name: string) => name.trim().split(/\s+/).at(-1) ?? name;
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+/** "Sat, Jan 10 at 7:00 PM" in the organizer's time zone. */
+function draftWhen(l: PlayoffLeague): string {
+  const t = l.settings.draftStartAt ? new Date(l.settings.draftStartAt) : null;
+  if (!t || Number.isNaN(t.getTime())) return '';
+  const tz = l.settings.draftTz || 'America/Chicago';
+  try { return `${t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz })} at ${draftClock(l)}`; } catch { return ''; }
+}
+
+/**
+ * NFL teams that newly clinched a playoff spot, for a league still before its draft. The first look only remembers who
+ * has clinched (so a new league isn't flooded with old news). Changes the league's reminders when the list grows.
+ */
+export function newClinches(l: PlayoffLeague, race: NflRace | null): string[] {
+  if (!race || l.draft.status !== 'setup' || l.featured) return [];
+  const now = race.teams.filter((t) => t.clinch && t.clinch !== 'e').map((t) => t.team);
+  const r = (l.reminders ??= {});
+  if (!r.clinched) { r.clinched = now; return []; }
+  const fresh = now.filter((t) => !r.clinched!.includes(t));
+  if (fresh.length) r.clinched = [...r.clinched, ...fresh];
+  return fresh;
+}
+
+/**
+ * One "clinched a playoff spot" alert per person, however many of their leagues are waiting on a draft.
+ * `hits` are the leagues that just saw new clinches (saved), with the NFL race they came from.
+ */
+export function clinchAlerts(hits: { league: PlayoffLeague; teams: string[]; race: NflRace }[]) {
+  const byUser = new Map<string, { teams: string[]; leagues: PlayoffLeague[]; race: NflRace }>();
+  for (const h of hits) {
+    const who = new Set([h.league.commissionerId, ...h.league.teams.map((t) => t.ownerId)].filter((x): x is string => !!x));
+    for (const u of who) {
+      const row = byUser.get(u) ?? { teams: [], leagues: [], race: h.race };
+      for (const t of h.teams) if (!row.teams.includes(t)) row.teams.push(t);
+      row.leagues.push(h.league);
+      byUser.set(u, row);
+    }
+  }
+  const notes: { userIds: string[]; title: string; body: string; path: string }[] = [];
+  for (const [userId, { teams, leagues, race }] of byUser) {
+    const names = teams.map((t) => nickname(race.teams.find((x) => x.team === t)?.name ?? t));
+    const locked = race.teams.filter((t) => t.clinch && t.clinch !== 'e').length;
+    const title = `${andList(names)} clinched ${names.length === 1 ? 'a playoff spot' : 'playoff spots'}`;
+    const l = leagues[0];
+    const spots = `${Math.min(locked, 14)} of 14 playoff spots are locked.`;
+    const when = draftWhen(l);
+    const tail = leagues.length > 1
+      ? ` Your ${leagues.length} leagues draft once the field is set.`
+      : when ? ` ${l.name} drafts ${when}.` : l.commissionerId === userId ? ` ${l.name} has no draft time yet, pick one.` : ` ${l.name} drafts once the field is set.`;
+    notes.push({ userIds: [userId], title, body: spots + tail, path: leagues.length > 1 ? '/playoffs' : `/playoffs/${l.id}` });
+  }
+  return notes;
+}
+
+// ---- Bowl game alerts ----------------------------------------------------------
+type Note = { userIds: string[]; title: string; body: string; path: string };
+const BOWL_DAY_LEAD_MS = 12 * 3600 * 1000;
+/** A final score only makes news for a day; older ones (a draw after the game, a new feature) stay quiet. */
+const BOWL_FINAL_FRESH_MS = 24 * 3600 * 1000;
+const leagueTz = (l: PlayoffLeague) => l.settings.draftTz || 'America/Chicago';
+/** Kickoff of a bowl game (ESPN's, or the date the organizer typed for a game they added), or NaN. */
+function bowlKick(l: PlayoffLeague, name: string): number {
+  const g = (l.bowlGames ?? []).find((x) => x.name === name);
+  return Date.parse(g?.date ?? (l.settings.bowlsAdded ?? []).find((x) => x.name === name)?.date ?? '');
+}
+function fmt(ms: number, tz: string, o: Intl.DateTimeFormatOptions) {
+  try { return new Date(ms).toLocaleString('en-US', { ...o, timeZone: tz }); } catch { return new Date(ms).toLocaleString('en-US', { ...o, timeZone: 'America/Chicago' }); }
+}
+const clockAt = (ms: number, tz: string) => fmt(ms, tz, { hour: 'numeric', minute: '2-digit' });
+const dayAt = (ms: number, tz: string) => fmt(ms, tz, { weekday: 'short', month: 'short', day: 'numeric' });
+/** "OSU vs ORE, Thu, Jan 1 at 3:00 PM." or "Already final: 45 points." */
+function bowlLine(l: PlayoffLeague, name: string): string {
+  const g = (l.bowlGames ?? []).find((x) => x.name === name);
+  if (g?.state === 'post' && g.total != null) return `Already final: ${g.total} points.`;
+  const kick = bowlKick(l, name);
+  const when = Number.isFinite(kick) ? `${dayAt(kick, leagueTz(l))} at ${clockAt(kick, leagueTz(l))}` : '';
+  const what = [g && !/TBD vs TBD/.test(g.matchup) ? g.matchup : '', when].filter(Boolean).join(', ');
+  return what ? `${what}.` : '';
+}
+/** A short name the ESPN sync swapped for the full one ("Alamo Bowl" -> "Valero Alamo Bowl") isn't news. */
+const renamedOnly = (a: string, b: string) => { const k = a.toLowerCase().replace(/ game$/, '').trim(); return k.length >= 4 && b.toLowerCase().includes(k); };
+
+type BowlSnap = { teams: { id: string; bowl: string }[]; offers: BowlOffer[] };
+export const bowlSnap = (l: PlayoffLeague): BowlSnap => ({ teams: l.teams.map((t) => ({ id: t.id, bowl: t.bowl ?? '' })), offers: [...(l.bowlOffers ?? [])] });
+
+/**
+ * Alerts for what someone just did to bowl games: the draw (or the organizer handing you a game), a trade offer to
+ * you, your offer accepted (your game changed) or turned down. The person who did it never hears about it.
+ */
+export function bowlEventAlerts(before: BowlSnap, l: PlayoffLeague, actorId: string | null): Note[] {
+  if (l.featured || l.draft.status !== 'setup') return [];
+  const notes: Note[] = [];
+  const path = `/playoffs/${l.id}`;
+  const spot = ` Its total points set your draft spot in ${l.name}.`;
+  for (const t of l.teams) {
+    const prev = before.teams.find((x) => x.id === t.id);
+    if (!t.ownerId || t.ownerId === actorId || !prev || !t.bowl || prev.bowl === t.bowl) continue;
+    if (prev.bowl && renamedOnly(prev.bowl, t.bowl)) continue;
+    const took = prev.bowl ? l.teams.find((x) => x !== t && x.bowl === prev.bowl) : null;
+    const line = bowlLine(l, t.bowl);
+    notes.push({
+      userIds: [t.ownerId], path,
+      title: prev.bowl ? `Your bowl game is now the ${t.bowl}` : `You drew the ${t.bowl}`,
+      body: `${took ? `${took.name} has your ${prev.bowl} now. ` : ''}${line ? `${line}` : ''}${spot}`.trim(),
+    });
+  }
+  const had = new Set(before.offers.map((o) => o.id));
+  for (const o of l.bowlOffers ?? []) {
+    if (had.has(o.id)) continue;
+    const from = l.teams.find((t) => t.id === o.fromTeam);
+    const to = l.teams.find((t) => t.id === o.toTeam);
+    if (!from || !to?.ownerId || to.ownerId === actorId) continue;
+    notes.push({ userIds: [to.ownerId], path, title: 'Bowl trade offer', body: `${from.name} wants to swap their ${from.bowl} for your ${to.bowl} in ${l.name}. Tap to answer.` });
+  }
+  const now = new Set((l.bowlOffers ?? []).map((o) => o.id));
+  for (const o of before.offers) {
+    if (now.has(o.id)) continue;
+    const from = l.teams.find((t) => t.id === o.fromTeam);
+    const to = l.teams.find((t) => t.id === o.toTeam);
+    if (!from?.ownerId || !to || from.ownerId === actorId || to.ownerId !== actorId) continue;
+    // Only a plain "no": when the bowls moved, the change alert above already told them.
+    const same = (t: FantasyTeam) => before.teams.find((x) => x.id === t.id)?.bowl === t.bowl;
+    if (!same(from) || !same(to)) continue;
+    notes.push({ userIds: [from.ownerId], path, title: 'Bowl trade turned down', body: `${to.name} is keeping the ${to.bowl}. You still have the ${from.bowl}.` });
+  }
+  return notes;
+}
+
+/**
+ * Timed bowl alerts for a league before its draft, 9 AM to 8 PM Central (see clinchQuiet): your game kicks off within
+ * 12 hours, your game is final (with where its total ranks), and the draft order once every bowl is final.
+ * Changes the league's reminders when it sends.
+ */
+export function bowlAlerts(l: PlayoffLeague, nowMs: number): Note[] {
+  const notes: Note[] = [];
+  if (l.featured || l.draft.status !== 'setup' || clinchQuiet(nowMs)) return notes;
+  const r = (l.reminders ??= {});
+  const day = new Set(r.bowlDay ?? []);
+  const fin = new Set(r.bowlFinal ?? []);
+  const tz = leagueTz(l);
+  const path = `/playoffs/${l.id}`;
+  const scored = bowlOrder(l).filter((id) => l.teams.find((t) => t.id === id)?.bowlPoints != null);
+  const allDone = l.teams.length > 1 && scored.length === l.teams.length;
+  for (const t of l.teams) {
+    if (!t.ownerId || !t.bowl) continue;
+    const key = `${t.id}|${t.bowl}`;
+    const g = (l.bowlGames ?? []).find((x) => x.name === t.bowl);
+    const kick = bowlKick(l, t.bowl);
+    if (t.bowlPoints != null) {
+      if (fin.has(key)) continue;
+      fin.add(key);
+      if (!Number.isFinite(kick) || nowMs - kick > BOWL_FINAL_FRESH_MS) continue;
+      const score = g?.high != null && g.total != null ? ` ${g.matchup} ended ${g.high}-${g.total - g.high}.` : '';
+      const rank = allDone ? '' : ` That's ${ordinal(scored.indexOf(t.id) + 1)} of ${scored.length} bowl totals so far in ${l.name}. Highest total picks first.`;
+      notes.push({ userIds: [t.ownerId], path, title: `${t.bowl} final: ${t.bowlPoints} points`, body: `${score}${rank}`.trim() || `${l.name}.` });
+    } else if (!day.has(key) && (!g || g.state === 'pre') && Number.isFinite(kick) && kick > nowMs && kick - nowMs <= BOWL_DAY_LEAD_MS) {
+      day.add(key);
+      const when = dayAt(kick, tz) === dayAt(nowMs, tz) ? 'today' : 'tomorrow';
+      const vs = g && !/TBD/.test(g.matchup) ? `${g.matchup} kicks off` : 'Kickoff is';
+      const change = l.settings.bowlTradesOpen ? ' You can still switch or trade until kickoff.' : '';
+      notes.push({ userIds: [t.ownerId], path, title: `Your ${t.bowl} is ${when}`, body: `${vs} at ${clockAt(kick, tz)}. Its total points set your draft spot in ${l.name}.${change}` });
+    }
+  }
+  // Every bowl is final and the order follows the scores: everyone hears their spot, once per order.
+  const order = l.draft.order.join();
+  if (allDone && l.orderSetBy === 'bowl' && r.bowlOrder !== order) {
+    const last = Math.max(...l.teams.map((t) => bowlKick(l, t.bowl)).filter(Number.isFinite));
+    if (r.bowlOrder !== undefined || nowMs - last <= BOWL_FINAL_FRESH_MS) {
+      const when = draftWhen(l);
+      const tail = when ? ` The draft is ${when}.` : '';
+      for (const t of l.teams) {
+        if (!t.ownerId) continue;
+        const spot = l.draft.order.indexOf(t.id) + 1;
+        notes.push({ userIds: [t.ownerId], path, title: `${l.name}: draft order is set`, body: `Every bowl game is final. You pick ${ordinal(spot)} of ${l.teams.length}.${tail}` });
+      }
+      if (l.commissionerId && !l.teams.some((t) => t.ownerId === l.commissionerId)) {
+        notes.push({ userIds: [l.commissionerId], path, title: `${l.name}: draft order is set`, body: `Every bowl game is final, so the draft order follows the bowl totals.${tail}` });
+      }
+    }
+    r.bowlOrder = order;
+  }
+  r.bowlDay = [...day].slice(-80);
+  r.bowlFinal = [...fin].slice(-80);
+  return notes;
+}
+
+/** One alert per person per pass: several bowl updates (across leagues too) become one. */
+export function mergeByPerson(notes: Note[]): Note[] {
+  const by = new Map<string, Note[]>();
+  for (const n of notes) for (const u of n.userIds) by.set(u, [...(by.get(u) ?? []), n]);
+  return [...by].map(([u, list]) => {
+    if (list.length === 1) return { ...list[0], userIds: [u] };
+    const paths = new Set(list.map((n) => n.path));
+    return {
+      userIds: [u], title: 'Bowl game updates',
+      body: list.map((n) => `${n.title}.`).join(' '),
+      path: paths.size === 1 ? list[0].path : '/playoffs',
+    };
+  });
+}
+
+export interface OrganizerNudge { title: string; body: string; path: string; leagueName: string; link: string }
+/** A league is nudged once it is a day old, still has no draft time, and the draft hasn't happened. */
+const NUDGE_AFTER_MS = 24 * 3600 * 1000;
+/** Leagues older than this are left alone (an old test league shouldn't wake anyone). */
+const NUDGE_MAX_AGE_MS = 45 * 86_400_000;
+
+/**
+ * "Pick your draft time": one note per organizer (all their leagues that need it at once), never twice for a league.
+ * Sent 9 AM to 8 PM US Central only, so nobody gets it at night. Pure: returns what to send and which leagues to mark.
+ */
+export function organizerNudges(all: { league: PlayoffLeague; version: number }[], nowMs: number, demoId = DEMO_LEAGUE_ID) {
+  const hour = new Date(nowMs).getUTCHours();
+  if (hour >= 2 && hour < 15) return [];
+  const byOrganizer = new Map<string, { league: PlayoffLeague; version: number }[]>();
+  for (const row of all) {
+    const l = row.league;
+    const age = nowMs - Date.parse(l.createdAt ?? '');
+    if (l.id === demoId || !l.commissionerId || l.draft.status !== 'setup' || l.settings.draftStartAt) continue;
+    if (l.reminders?.nudged || !Number.isFinite(age) || age < NUDGE_AFTER_MS || age > NUDGE_MAX_AGE_MS) continue;
+    byOrganizer.set(l.commissionerId, [...(byOrganizer.get(l.commissionerId) ?? []), row]);
+  }
+  return [...byOrganizer].map(([userId, rows]) => {
+    const first = rows[0].league;
+    const alone = rows.every(({ league }) => league.teams.filter((t) => t.ownerId).length <= 1);
+    const which = rows.length === 1 ? first.name : `${first.name} and ${rows.length - 1} more league${rows.length > 2 ? 's' : ''}`;
+    const body = `${which} ${rows.length === 1 ? 'has' : 'have'} no draft time yet. Set one so everyone gets a reminder before the draft.`
+      + (alone ? ' Then share your invite link, it\'s just you so far.' : '');
+    const note: OrganizerNudge = {
+      title: 'Pick your draft time', body, path: `/playoffs/${first.id}`, leagueName: first.name,
+      link: `https://hood-league.com/playoffs/${first.id}`,
+    };
+    return { userId, note, rows };
+  });
+}
+
 let lastTick = 0;
 /** One pass over active leagues: draft reminders, then kickoff alerts (playoff schedule from ESPN, once per pass). */
 export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }, deps: PlayoffDeps): Promise<{ leagues: number; alerts: number; skipped?: boolean }> {
@@ -1217,6 +1648,20 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
       boardsBySeason.set(season, b);
     }
   }
+  // The NFL playoff race, once per season per pass: September through January, daytime only (see clinchQuiet).
+  const races = new Map<number, NflRace | null>();
+  if ((month >= 8 || month === 0) && !clinchQuiet(nowMs) && deps.nflRace) {
+    for (const season of new Set(all.filter(({ league }) => league.draft.status === 'setup' && league.id !== (deps.demoLeagueId ?? DEMO_LEAGUE_ID)).map(({ league }) => league.season))) {
+      races.set(season, await deps.nflRace(season).catch(() => null));
+    }
+  }
+  const clinchHits: { league: PlayoffLeague; teams: string[]; race: NflRace }[] = [];
+  const bowlNotes: Note[] = [];
+  // Bowl season: leagues with bowls handed out pull ESPN scores here too, so game-day and final alerts don't wait
+  // for someone to open the league. One fetch per address per pass, shared by every league.
+  const bowlSeason = month === 11 || month === 0 || month === 10;
+  const cache = new Map<string, Promise<unknown>>();
+  const sharedFetch: FetchJson = (url: string) => { if (!cache.has(url)) cache.set(url, ctx.fetchJson(url)); return cache.get(url)!; };
   const pool = deps.players?.() ?? null;
   for (const { league, version } of all) {
     const boards = boardsBySeason.get(league.season) ?? null;
@@ -1235,13 +1680,57 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     const autoPicked = !started && league.draft.status === 'live' && !!pool && autoPickIfExpired(league, pool, ctx.now());
     if (autoPicked) await snapTeamGames(league, deps);
     const moved = started || autoPicked;
-    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...(moved ? draftAlerts(clockBefore, league, null) : [])];
-    if (!moved && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
+    const race = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID) ? null : races.get(league.season) ?? null;
+    const clinched = newClinches(league, race);
+    let bowlsSynced = false;
+    const isDemo = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID);
+    if (bowlSeason && !isDemo && league.draft.status === 'setup' && league.teams.some((t) => t.bowl)
+      && (!league.bowlsTriedAt || nowMs - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS)) {
+      if (await syncBowls(league, sharedFetch).catch(() => false)) league.bowlsCheckedAt = ctx.now().toISOString();
+      league.bowlsTriedAt = ctx.now().toISOString();
+      followBowlScores(league);
+      bowlsSynced = true;
+    }
+    // A playoff game ended: pull the points, then tell only the teams with players in it.
+    const over = isDemo ? [] : gamesJustOver(league, nowMs);
+    const finalBefore = { ...(league.roundsFinal ?? {}) };
+    if (over.length) {
+      await refreshAll(league, sharedFetch);
+      league.pointsUpdatedAt = ctx.now().toISOString();
+    }
+    const roundNews = over.length ? roundAlerts(finalBefore, league) : [];
+    const bowlNews = isDemo ? [] : bowlAlerts(league, nowMs);
+    const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...gameOverAlerts(league, over, !roundNews.length), ...roundNews, ...(moved ? draftAlerts(clockBefore, league, null) : [])];
+    if (!moved && !bowlsSynced && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
     if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;
     await sendAlerts(deps, notes);
     if (moved) await pushLiveCards(deps, cardBefore, league, nowMs);
     alerts += notes.length;
+    if (clinched.length && race) clinchHits.push({ league, teams: clinched, race });
+    bowlNotes.push(...bowlNews);
+  }
+  // Bowl news goes out after every league is saved, one alert per person.
+  const bowlSent = mergeByPerson(bowlNotes);
+  await sendAlerts(deps, bowlSent);
+  alerts += bowlSent.length;
+  // Clinches go out after every league is saved, so someone in three leagues hears it once.
+  const clinchNotes = clinchAlerts(clinchHits);
+  await sendAlerts(deps, clinchNotes);
+  alerts += clinchNotes.length;
+  if (deps.nudgeOrganizer) {
+    for (const { userId, note, rows } of organizerNudges(all, nowMs, deps.demoLeagueId)) {
+      // Mark first (a league whose save loses a race waits for the next pass), then send once.
+      const stamp = new Date(nowMs).toISOString();
+      let marked = 0;
+      for (const { league } of rows) {
+        const fresh = await deps.store.get(league.id).catch(() => null);
+        if (!fresh || fresh.league.reminders?.nudged || fresh.league.settings.draftStartAt) continue;
+        (fresh.league.reminders ??= {}).nudged = stamp;
+        if (await deps.store.put(fresh.league, fresh.version, membersOf(fresh.league)).catch(() => false)) marked++;
+      }
+      if (marked && await deps.nudgeOrganizer(userId, note).catch(() => false)) alerts++;
+    }
   }
   return { leagues: all.length, alerts };
 }
@@ -1255,11 +1744,179 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const raceWhy = (deps: PlayoffDeps) => { const w = (deps.nflRace as { lastError?: string } | undefined)?.lastError; return w ? ` (${w})` : ''; };
 
 /** A team loses its owner but stays in the draft: their private queue, walk-up GIF and Lock Screen card go with them. */
+/** Takes pack extras off a team: the given pack's, or every pack's. */
+function stripPacks(team: FantasyTeam, only?: PackId) {
+  const hit = (p: PackId | null | undefined) => !!p && (!only || p === only);
+  if (team.badge && hit(packOfBadge(team.badge))) delete team.badge;
+  if (hit(team.effect)) delete team.effect;
+  if (hit(team.cardStyle)) delete team.cardStyle;
+}
+
+// ---- Purchases (playoffExtras.ts) ----------------------------------------------
+
+/** What this person owns: their packs, and League Passes not used on a league yet. */
+async function ownedBy(deps: PlayoffDeps, userId: string) {
+  const rows = deps.purchases ? await deps.purchases.store.list(userId) : [];
+  return { packs: packsIn(rows), unusedPasses: rows.filter((r) => r.productId === PASS_PRODUCT && !r.leagueId).length };
+}
+
+/** Puts a League Pass on a league the person runs. Null when it worked, else the reason. */
+async function usePass(ctx: Ctx, deps: PlayoffDeps, tx: string, leagueId: string): Promise<string | null> {
+  const store = deps.purchases!.store;
+  const row = await store.get(tx);
+  if (!row || row.productId !== PASS_PRODUCT || row.userId !== ctx.userId) return 'That League Pass was not found.';
+  if (row.leagueId && row.leagueId !== leagueId) return 'That League Pass is already used on another league.';
+  const found = await deps.store.get(leagueId);
+  if (!found) return 'That playoff league was not found.';
+  if (found.league.commissionerId !== ctx.userId) return 'Only the league organizer can add a League Pass.';
+  if (found.league.pass) return found.league.pass.tx === tx ? null : 'This league already has a League Pass.';
+  // Claimed first, so two requests at once can't put one pass on two leagues. A pass already claimed for this same
+  // league (the save after it failed) goes straight to the save.
+  if (!row.leagueId && !(await store.claim(tx, leagueId))) return 'That League Pass is already used on another league.';
+  let kept = '';
+  const res = await mutate(ctx, deps, leagueId, (l) => {
+    if (l.commissionerId !== ctx.userId) return forbidden();
+    if (!l.pass) l.pass = { at: ctx.now().toISOString(), tx };
+    kept = l.pass.tx;
+  }).catch(() => null);
+  if (res?.status === 200 && kept === tx) return null;
+  await store.release(tx);
+  return res?.status === 200 ? 'This league already has a League Pass.' : 'The League Pass was not added. Try again in a minute.';
+}
+
+/** playoff/purchases: GET what you own; POST { transactions, leagueId? } from the phone, or { useCredit, leagueId }. */
+async function purchasesRoute(ctx: Ctx, deps: PlayoffDeps, method: string, body: Body): Promise<Res> {
+  const me = ctx.userId!;
+  if (!deps.purchases) return method === 'GET' ? ok({ packs: [], unusedPasses: 0 }) : { status: 503, body: "Purchases can't be checked right now. Try again later." };
+  const { verify, store } = deps.purchases;
+  if (method === 'GET') return ok(await ownedBy(deps, me));
+  if (method !== 'POST') return { status: 404, body: 'Not found.' };
+  const leagueId = str(body.leagueId, 40);
+  if (body.useCredit === true) {
+    const free = (await store.list(me)).find((r) => r.productId === PASS_PRODUCT && !r.leagueId);
+    if (!free) return bad('You have no unused League Pass.');
+    const why = await usePass(ctx, deps, free.transactionId, leagueId);
+    return why ? bad(why) : ok({ ...(await ownedBy(deps, me)), passAdded: true });
+  }
+  const list = Array.isArray(body.transactions) ? body.transactions.filter((x): x is string => typeof x === 'string').slice(0, 20) : [];
+  if (!list.length) return bad('Nothing to check.');
+  // `done`: transactions the phone may finish (saved here, or nothing we will ever act on).
+  const done: string[] = [];
+  let otherAccount = false;
+  let passAdded = false;
+  let note = '';
+  for (const jws of list) {
+    let t: Record<string, unknown>;
+    try { t = await verify(jws); } catch (error) { ctx.log.warn('playoff: purchase refused', error); continue; }
+    const appleId = String(t.transactionId ?? '');
+    const read = readTransaction(t, me);
+    if ('skip' in read) {
+      if (read.skip === 'account') otherAccount = true; else if (appleId) done.push(appleId);
+      continue;
+    }
+    const saved = await store.add(read.purchase);
+    if (saved === 'taken') { otherAccount = true; continue; }
+    if (appleId) done.push(appleId);
+    if (saved === 'revoked' || read.purchase.productId !== PASS_PRODUCT || !leagueId) continue;
+    // The purchase is safe now. If the pass can't go on this league, it waits as an unused pass.
+    const row = await store.get(read.purchase.transactionId);
+    if (row?.leagueId && row.leagueId !== leagueId) continue;
+    const why = await usePass(ctx, deps, read.purchase.transactionId, leagueId);
+    if (why) note = `${why} You still have the pass and can use it on another league you run.`; else passAdded = true;
+  }
+  return ok({ ...(await ownedBy(deps, me)), done, passAdded, ...(note ? { note } : otherAccount ? { note: 'That purchase belongs to a different account. Sign in with that account to use it.' } : {}) });
+}
+
+/** App Store Server Notifications V2: a refund takes the pass or pack away, a reversed refund gives it back. */
+async function appleNotify(ctx: Ctx, deps: PlayoffDeps, body: Body): Promise<Res> {
+  if (!deps.purchases || typeof body.signedPayload !== 'string') return bad('Nothing to read.');
+  const { verify, store } = deps.purchases;
+  let n: Record<string, unknown>; let t: Record<string, unknown>;
+  try {
+    n = await verify(body.signedPayload);
+    const signed = ((n.data ?? {}) as Record<string, unknown>).signedTransactionInfo;
+    if (typeof signed !== 'string') return ok({ ok: true, skipped: 'no transaction' });
+    t = await verify(signed);
+  } catch { return bad('Not signed by Apple.'); }
+  if (t.bundleId !== PLAYOFF_BUNDLE_ID) return ok({ ok: true, skipped: 'other app' });
+  const back = n.notificationType === 'REFUND_REVERSED';
+  if (!back && !t.revocationDate) return ok({ ok: true, skipped: 'nothing to change' });
+  const isPass = t.productId === PASS_PRODUCT;
+  const id = String((isPass ? t.transactionId : t.originalTransactionId ?? t.transactionId) ?? '');
+  const row = await store.setRevoked(id, back ? null : ctx.now().toISOString());
+  if (!row) {
+    // Refunded before the phone ever sent it here: save it as refunded, so the same purchase can't be turned in later.
+    const { revocationDate: _refunded, ...sale } = t;
+    const buyer = typeof t.appAccountToken === 'string' ? t.appAccountToken.toLowerCase() : 'unknown';
+    const read = back ? null : readTransaction(sale, buyer);
+    if (read && 'purchase' in read) { await store.add(read.purchase); await store.setRevoked(id, ctx.now().toISOString()); }
+    return ok({ ok: true, skipped: 'not seen' });
+  }
+  const as = { ...ctx, userId: row.userId };
+  if (isPass) {
+    if (row.leagueId) {
+      await mutate(as, deps, row.leagueId, (l) => {
+        if (back) l.pass ??= { at: row.boughtAt, tx: row.transactionId };
+        else if (l.pass?.tx === row.transactionId) l.pass = null;
+      });
+    }
+  } else if (!back) {
+    const pack = packsIn([row])[0];
+    for (const { id } of await deps.store.listFor(row.userId)) {
+      await mutate(as, deps, id, (l) => { for (const team of l.teams) if (team.ownerId === row.userId) stripPacks(team, pack); });
+    }
+  }
+  return ok({ ok: true });
+}
+
 function dropOwner(l: PlayoffLeague, team: FantasyTeam) {
   if (team.ownerId && l.liveCards?.[team.ownerId]) { const cards = { ...l.liveCards }; delete cards[team.ownerId]; l.liveCards = cards; }
   if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
   delete team.walkup;
+  stripPacks(team);
+  // Their drawing goes too (the file stays until the league is cleaned up; nobody sees it).
+  if (team.drawing) { delete team.drawing; if (team.badge === DRAWN_BADGE) delete team.badge; }
   team.ownerId = null; team.ownerName = null;
+}
+
+/** Before the draft a team that loses its person is deleted (its bowl game goes back in the pool); after, it stays without an owner. */
+function leaveTeam(l: PlayoffLeague, team: FantasyTeam) {
+  if (l.draft.status === 'setup') {
+    l.teams = l.teams.filter((t) => t.id !== team.id);
+    l.draft.order = l.draft.order.filter((tid) => tid !== team.id);
+    l.bowlOffers = (l.bowlOffers ?? []).filter((o) => o.fromTeam !== team.id && o.toTeam !== team.id);
+    if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
+    return;
+  }
+  dropOwner(l, team);
+}
+
+/**
+ * "Delete my Fantasy Playoff Showdown data" (and the first step of deleting the whole account). The shared sign-in stays.
+ * The person's teams leave like the Leave button does, they stop watching leagues, and a league they organize passes to
+ * another team owner. A league nobody else is in is deleted. Returns how many leagues were changed or deleted.
+ */
+export async function forgetPlayoffUser(ctx: Ctx, deps: PlayoffDeps, userId: string): Promise<number> {
+  let changed = 0;
+  for (const { id } of await deps.store.listFor(userId)) {
+    let alone = false;
+    const res = await mutate({ ...ctx, userId }, deps, id, (l) => {
+      l.viewers = (l.viewers ?? []).filter((v) => v !== userId);
+      for (const team of l.teams.filter((t) => t.ownerId === userId)) {
+        if (l.liveCards?.[userId]) { const cards = { ...l.liveCards }; delete cards[userId]; l.liveCards = cards; }
+        leaveTeam(l, team);
+      }
+      if (l.commissionerId === userId) {
+        const next = l.teams.find((t) => t.ownerId && t.ownerId !== userId);
+        if (!next) { alone = true; return { status: 204, body: null }; }
+        l.commissionerId = next.ownerId!;
+        l.commissionerName = next.ownerName || next.name;
+      }
+    });
+    if (alone) await deps.store.remove(id);
+    if (alone || res.status < 300) changed++;
+  }
+  return changed;
 }
 
 const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ctx.playerPool();
@@ -1267,6 +1924,8 @@ const poolOf = (ctx: Ctx, deps: PlayoffDeps): Player[] => deps.players?.() ?? ct
 export function newJoinCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
+const SAVED_FOR_LINK = 'That team is saved for someone with an invite link. Ask the organizer for the link, or join as a new team.';
+export const cleanInvite = (raw: string) => (/^[a-z0-9]{8,24}$/.test(raw) ? raw : '');
 export const cleanCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 
 function shortId() {
@@ -1282,15 +1941,16 @@ async function mutate(ctx: Ctx, deps: PlayoffDeps, id: string, change: (l: Playo
     const league = found.league;
     const before = clockKey(league);
     const beforeCard = cardKey(league);
+    const beforeBowls = bowlSnap(league);
     const refusal = change(league);
     if (refusal) return refusal;
     followBowlScores(league);
     await snapTeamGames(league, deps);
     league.updatedAt = ctx.now().toISOString();
     if (await deps.store.put(league, found.version, membersOf(league))) {
-      await sendAlerts(deps, draftAlerts(before, league, ctx.userId));
+      await sendAlerts(deps, [...draftAlerts(before, league, ctx.userId), ...bowlEventAlerts(beforeBowls, league, ctx.userId)]);
       await pushLiveCards(deps, beforeCard, league, ctx.now().getTime());
-      return ok(await viewFor(deps, league, ctx.userId!));
+      return ok(await viewFor(deps, league, ctx.userId!, ctx.now().getTime()));
     }
     await new Promise((r) => setTimeout(r, 30 + Math.random() * 120));
   }
@@ -1309,6 +1969,11 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
   if ('scoring' in body) {
     const sc = str(body.scoring);
     if (!['std', 'half', 'ppr'].includes(sc)) return 'Scoring must be standard, half PPR or PPR.';
+    // Picking another preset sets its points for a catch, over a custom value typed in for the old preset.
+    if (sc !== s.scoring && s.scoringCustom) {
+      const { rec: _rec, ...rest } = s.scoringCustom;
+      s.scoringCustom = rest;
+    }
     s.scoring = sc as Settings['scoring'];
   }
   if ('scoringCustom' in body) {
@@ -1353,7 +2018,22 @@ function parseSettings(body: Body, current: Settings, draftStarted: boolean): Se
     const w = body.sleeperWeeks as Body;
     for (const r of ROUNDS) if (r in w) { const n = Math.trunc(Number(w[r])); if (n >= 1 && n <= 6) s.sleeperWeeks[r] = n; }
   }
-  if ('pickSeconds' in body) { const n = Math.trunc(Number(body.pickSeconds)); if (!(n >= 0 && n <= 3600)) return 'Pick time must be 0 to 3600 seconds.'; s.pickSeconds = n; }
+  if ('pickSeconds' in body) { const n = Math.trunc(Number(body.pickSeconds)); if (!(n >= 0 && n <= MAX_PICK_SECONDS)) return 'Pick time must be between no clock and 24 hours.'; s.pickSeconds = n; }
+  if ('roundSeconds' in body) {
+    if (body.roundSeconds == null) delete s.roundSeconds;
+    else {
+      if (!Array.isArray(body.roundSeconds) || body.roundSeconds.length > 30) return 'Send a time for each round.';
+      const list: (number | null)[] = [];
+      for (const v of body.roundSeconds) {
+        if (v == null || v === '') { list.push(null); continue; }
+        const n = Math.trunc(Number(v));
+        if (!(n >= 0 && n <= MAX_PICK_SECONDS)) return 'Pick time must be between no clock and 24 hours.';
+        list.push(n);
+      }
+      while (list.length && list[list.length - 1] == null) list.pop();
+      if (list.length) s.roundSeconds = list; else delete s.roundSeconds;
+    }
+  }
   if ('bowlTradesOpen' in body) s.bowlTradesOpen = body.bowlTradesOpen === true;
   if ('bowls' in body) {
     if (!Array.isArray(body.bowls) || body.bowls.length > 60) return 'Up to 60 bowl games.';
@@ -1376,6 +2056,20 @@ export function projectedField(race: NflRace): PlayoffTeamSeed[] {
   return race.teams.filter((t) => t.seed && t.seed <= 7).map((t) => ({ team: t.team, seed: t.seed!, conf: t.conf }));
 }
 
+/**
+ * NFL teams people can queue from before the draft: every team not knocked out of the race (all 32 when the
+ * race can't load and no field is set). inSpot = teams in a playoff spot today. Null once the field is final.
+ */
+async function queueField(l: PlayoffLeague, deps: PlayoffDeps): Promise<{ teams: Set<string>; inSpot: Set<string> } | null> {
+  const race = deps.nflRace ? await deps.nflRace(l.season).catch(() => null) : null;
+  if (race && fieldClinched(race)) return null;
+  if (!race) return l.settings.playoffTeams.length ? null : { teams: new Set(NFL_TEAMS), inSpot: new Set(NFL_TEAMS) };
+  return {
+    teams: new Set(race.teams.filter((t) => t.clinch !== 'e').map((t) => t.team)),
+    inSpot: new Set(race.teams.filter((t) => t.seed && t.seed <= 7).map((t) => t.team)),
+  };
+}
+
 /** True when all 14 playoff spots are clinched (seeds can still move until the season ends). */
 export const fieldClinched = (race: NflRace) => {
   const field = race.teams.filter((t) => t.seed && t.seed <= 7);
@@ -1395,6 +2089,25 @@ export function autoFillPlayoffTeams(l: PlayoffLeague, race: NflRace, now: strin
   return true;
 }
 
+/** The draft as a calendar file (name and time only, nothing private), with reminders 1 hour and 10 minutes ahead.
+ *  Null when no draft time is set. */
+export function draftIcs(l: PlayoffLeague, now: Date): string | null {
+  const at = Date.parse(l.settings.draftStartAt ?? '');
+  if (!Number.isFinite(at)) return null;
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const text = (v: string) => v.replace(/[\r\n]+/g, ' ').replace(/([\\;,])/g, '\\$1').slice(0, 120);
+  const title = text(`${l.name} draft`);
+  const alarm = (trigger: string, what: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${what}`, `TRIGGER:${trigger}`, 'END:VALARM'];
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Weltzcraft//Fantasy Playoff Showdown//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VEVENT', `UID:playoff-draft-${l.id}@weltzcraft.com`, `DTSTAMP:${stamp(now)}`,
+    `DTSTART:${stamp(new Date(at))}`, `DTEND:${stamp(new Date(at + 60 * 60 * 1000))}`,
+    `SUMMARY:${title}`, 'DESCRIPTION:Your playoff fantasy draft. Open Fantasy Playoff Showdown a few minutes early. If you miss a pick\\, the best player left is picked for you.',
+    ...alarm('-PT1H', `${title} starts in 1 hour`), ...alarm('-PT10M', `${title} starts in 10 minutes`),
+    'END:VEVENT', 'END:VCALENDAR', '',
+  ].join('\r\n');
+}
+
 export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: string, parts: string[], data: unknown): Promise<Res | null> {
   if (parts[0] !== 'playoff') return null;
   if (!deps) return { status: 503, body: 'Playoff leagues are not available here.' };
@@ -1405,11 +2118,16 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const found = await deps.store.findByCode(code);
     if (!found) return { status: 404, body: 'No playoff league has that code. Check it with your organizer.' };
     const l = found.league;
-    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: hideEmailOrNull(l.commissionerName), teams: l.teams.length });
+    // A team invite link (join/CODE/TOKEN) also says which team was saved for you, or that it's taken.
+    const token = cleanInvite(parts[3] ?? '');
+    const saved = token ? l.teams.find((t) => t.invite === token) : undefined;
+    const invite = token ? (saved ? { teamId: saved.id, team: hideEmail(saved.name) } : { gone: true }) : undefined;
+    return ok({ id: l.id, name: l.name, season: l.season, commissionerName: hideEmailOrNull(l.commissionerName), teams: l.teams.length, ...(invite ? { invite } : {}) });
   }
   // Public (no sign-in needed): nothing private in it.
   // The live NFL playoff race (seeds, clinched spots, odds), for the Standings tab and mock drafts.
   // Timed alerts, called every 5 minutes by pg_cron (no sign-in; it only sends alerts that are due, once).
+  if (parts[1] === 'apple-notify' && method === 'POST' && !parts[2]) return appleNotify(ctx, deps, (data && typeof data === 'object' ? data : {}) as Body);
   if (parts[1] === 'tick' && method === 'POST' && !parts[2]) return ok(await playoffTick(ctx, deps));
   if (parts[1] === 'nfl' && method === 'GET') {
     const season = Math.trunc(Number(parts[2])) || (ctx.now().getUTCMonth() >= 7 ? ctx.now().getUTCFullYear() : ctx.now().getUTCFullYear() - 1);
@@ -1417,16 +2135,32 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!race) return { status: 503, body: `NFL standings are not available right now. Try again in a minute.${raceWhy(deps)}` };
     return ok({ ...race, clinched: fieldClinched(race) });
   }
+  // The draft as a calendar file. No sign-in: the phone's calendar opens it from a plain link. Name and time only.
+  if (method === 'GET' && parts[1] && parts[2] === 'draft.ics' && !parts[3]) {
+    const found = await deps.store.get(parts[1]);
+    const file = found ? draftIcs(found.league, ctx.now()) : null;
+    if (!file) return { status: 404, body: 'No draft time is set for this league yet.' };
+    return { status: 200, body: file, headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' } };
+  }
   const userId = ctx.userId;
   // A league the organizer opened to everyone can be looked at without signing in (view only).
   if (!userId && method === 'GET' && parts[1] && !parts[2]) {
     const found = await deps.store.get(parts[1]);
     if (found?.league.publicView) {
+      // The guest view is the same for every guest, so it is kept for a few seconds per league version (the demo
+      // league on hood-league.com/playoffs is opened by every visitor). Load test 2026-12-12: without this, the
+      // page slowed past 1 s at ~25 requests/s and timed out at ~50/s.
+      const key = `${found.league.id}:${found.version}`;
+      const hit = guestViews.get(key);
+      if (hit && ctx.now().getTime() - hit.at < GUEST_VIEW_MS) return ok(hit.body);
       // Guests don't get anyone's account ids.
       const v = view(found.league, '');
       const rows = deps.reactions && found.league.draft.status !== 'setup' ? await deps.reactions.list(found.league.id).catch(() => []) : [];
-      return ok({ ...v, ...tallyReactions(found.league, rows, ''), grades: gradesFor(found.league, deps.players?.()), guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
-        chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } });
+      const body = { ...v, ...tallyReactions(found.league, rows, ''), grades: gradesFor(found.league, deps.players?.()), guest: true, commissionerId: '', teams: v.teams.map((t) => ({ ...t, ownerId: t.ownerId ? 'member' : null })),
+        chat: (v.chat ?? []).map((c) => ({ ...c, userId: '' })), draft: { ...v.draft, picks: v.draft.picks.map((p) => ({ ...p, by: '' })) } };
+      if (guestViews.size > 200) guestViews.clear();
+      guestViews.set(key, { at: ctx.now().getTime(), body });
+      return ok(body);
     }
   }
   // Guests of a public league can practice with the mock draft too (read-only route).
@@ -1444,10 +2178,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   // Account > Send a test alert: proves alerts reach this person's phone (how many phones got it).
   if (id === 'alerts-test' && method === 'POST' && !action) {
     if (!deps.notify) return ok({ sent: 0 });
+    // A few seconds' wait, so you can lock the phone and see the alert the way a real one arrives.
+    if (deps.testAlertWaitMs) await new Promise((r) => setTimeout(r, deps.testAlertWaitMs));
     const sent = await deps.notify([userId], { title: 'Alerts are working', body: "This is how you'll hear about your pick, @mentions and round results.", path: '/playoffs' });
     return ok({ sent: typeof sent === 'number' ? sent : 0 });
   }
 
+
+  if (id === 'purchases' && !action) return purchasesRoute(ctx, deps, method, body);
 
   if (!id && method === 'GET') {
     // Your list: leagues you run or have a team in. Leagues you only opened (link, code) stay reachable but aren't listed.
@@ -1496,7 +2234,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     // stored, never an auto-pick that wasn't saved.
     if (dirty && !(await deps.store.put(league, found.version, membersOf(league)).catch(() => false))) {
       const fresh = await deps.store.get(id);
-      if (fresh) return ok(await viewFor(deps, fresh.league, userId));
+      if (fresh) return ok(await viewFor(deps, fresh.league, userId, ctx.now().getTime()));
     }
     // An auto-pick (time ran out) moves the clock too; whoever opened the page didn't pick, so nobody is skipped.
     if (dirty) await sendAlerts(deps, [...draftAlerts(clockBefore, league, null), ...roundAlerts(finalBefore, league)]);
@@ -1511,6 +2249,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (found.league.commissionerId !== userId) return forbidden();
     await deps.store.remove(id);
     await deps.reactions?.clear?.(id).catch(() => {});
+    // A League Pass on a league whose draft never finished goes back to the person who bought it.
+    if (found.league.pass && !found.league.draft.firstDoneAt && !found.league.trophies?.length) await deps.purchases?.store.release(found.league.pass.tx).catch(() => {});
     return ok({ deleted: true });
   }
 
@@ -1519,14 +2259,20 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
     const l = found.league;
     const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
+    // Before the draft, while the playoff field isn't set yet, people still queue players: every team still
+    // alive in the NFL race is searchable, and players on teams outside a playoff spot today say so.
+    // Auto-pick only ever takes players on the league's playoff teams, so a queued player whose team misses is skipped.
+    const contenders = l.draft.status === 'setup' ? await queueField(l, deps) : null;
+    const searchable = contenders ? new Set([...teams, ...contenders.teams]) : teams;
+    const outside = (team: string) => !!contenders && !(teams.size ? teams.has(team) : contenders.inSpot.has(team));
     const taken = new Set(l.draft.picks.map((p) => p.player.id));
     const byes = new Set(l.settings.playoffTeams.filter((t) => t.seed === 1).map((t) => t.team));
     const shared = sharedPositions(l, poolOf(ctx, deps));
     // Rank = place among playoff-team players (1, 2, 3...), so the list reads #1 down; drafted players leave gaps.
-    const field = playoffRanks(poolOf(ctx, deps).filter((p: Player) => teams.has(p.team)));
+    const field = playoffRanks(poolOf(ctx, deps).filter((p: Player) => searchable.has(p.team)));
     const pool = field
       .filter((p: Player) => !taken.has(p.id) || shared.has(slotPos(p.position)))
-      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
+      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, bye: byes.has(p.team), ...(outside(p.team) ? { outside: true } : {}), ...(p.injury ? { injury: p.injury } : {}), ...(p.ir ? { ir: true } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
     return ok(pool);
   }
 
@@ -1534,7 +2280,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
   if (action === 'mock' && method === 'GET') {
     const found = await deps.store.get(id);
     if (!found) return { status: 404, body: 'That playoff league was not found.' };
-    let field = found.league.settings.playoffTeams;
+    // A field only part filled in (say, one team picked so far) would leave a mock with just those teams' players.
+    const set = found.league.settings.playoffTeams;
+    let field = set.length >= 14 ? set : [];
     let source: 'league' | 'projected' | 'all' = 'league';
     if (!field.length) {
       const race = deps.nflRace ? await deps.nflRace(found.league.season).catch(() => null) : null;
@@ -1543,8 +2291,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     }
     const teams = new Set(field.map((t) => t.team));
     const players = playoffRanks(poolOf(ctx, deps).filter((p: Player) => source === 'all' || teams.has(p.team)))
-      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
-    return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players });
+      .map((p: Player & { injury?: string; injuryInfo?: unknown }) => ({ id: p.id, name: p.name, position: slotPos(p.position), team: p.team, rank: p.rank, ...(p.injury ? { injury: p.injury } : {}), ...(p.ir ? { ir: true } : {}), ...(p.injuryInfo ? { injuryInfo: p.injuryInfo } : {}) }));
+    return ok({ source, field, slots: found.league.settings.slots, teams: found.league.teams.length, players, ...(set.length && set.length < 14 ? { partial: set.length } : {}) });
   }
 
   // Organizer: recent saved copies of the league, to roll back to after a mistake or a crash mid-draft.
@@ -1615,18 +2363,44 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!team) return bad('Pick a team.');
         if (team.ownerId && team.ownerId !== userId) return bad('Someone already claimed that team.');
         if (l.teams.some((t) => t.ownerId === userId && t.id !== team.id)) return bad('You already have a team in this league.');
-        team.ownerId = userId; team.ownerName = me;
+        if (team.invite && !team.ownerId) return bad(SAVED_FOR_LINK);
+        team.ownerId = userId; team.ownerName = me; delete team.invite;
+      });
+    case 'invite':
+      // Organizer: a link for one unclaimed team, so the person it's for lands right on it. Same link every time
+      // until it's used; reset: true makes a new one (the old one stops working).
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        const team = l.teams.find((t) => t.id === str(body.teamId));
+        if (!team) return bad('Save the team first, then share its link.');
+        if (team.ownerId) return bad(`${team.name} is already claimed.`);
+        if (!team.invite || body.reset === true) team.invite = shortId();
       });
     case 'join':
       // Join from the link or code: adds a new team for you (or takes the unclaimed team you pick).
       return mutate(ctx, deps, id, (l) => {
+        if ('invite' in body) {
+          // A team invite link: takes that one team, even after the draft started (its picks come with it).
+          // It never moves a team someone already claimed, and it's used up once someone joins with it.
+          const token = cleanInvite(str(body.invite));
+          const team = token ? l.teams.find((t) => t.invite === token) : undefined;
+          const mine = l.teams.find((t) => t.ownerId === userId);
+          if (mine && team && mine.id === team.id) return;
+          if (!team) return bad(mine ? 'You already have a team in this league.' : 'That invite link was already used or replaced. Ask the organizer for a new one.');
+          if (team.ownerId) return bad('Someone already claimed that team. Ask the organizer for a new link.');
+          if (mine) return bad(`You already have a team in this league (${mine.name}).`);
+          team.ownerId = userId; team.ownerName = me;
+          delete team.invite;
+          return;
+        }
         if (l.teams.some((t) => t.ownerId === userId)) return;
         if (l.draft.status !== 'setup') return bad('The draft already started. Ask the organizer to add you.');
         const pickId = str(body.teamId);
         if (pickId) {
           const team = l.teams.find((t) => t.id === pickId);
           if (!team || team.ownerId) return bad('That team is taken. Pick another or join as a new team.');
-          team.ownerId = userId; team.ownerName = me;
+          if (team.invite) return bad(SAVED_FOR_LINK);
+          team.ownerId = userId; team.ownerName = me; delete team.invite;
           return;
         }
         if (l.teams.length >= MAX_TEAMS) return bad('This league is full.');
@@ -1647,8 +2421,14 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (l.teams.some((t) => t.id !== team.id && t.name.toLowerCase() === name.toLowerCase())) return bad(`There's already a team called ${name}.`);
         team.name = name;
       });
-    case 'look':
-      // A team's owner (or the organizer) picks the team's badge color and picture.
+    case 'look': {
+      // A team's owner (or the organizer) picks the team's badge color and picture, and its team pack extras.
+      const wants = [packOfBadge(str(body.badge)), str(body.effect), str(body.cardStyle)].filter((x): x is string => !!x);
+      const packs = new Map<string, PackId[]>();
+      if (wants.length) {
+        const owner = (await deps.store.get(id))?.league.teams.find((t) => t.id === str(body.teamId))?.ownerId;
+        if (owner) packs.set(owner, (await ownedBy(deps, owner)).packs);
+      }
       return mutate(ctx, deps, id, (l) => {
         const team = l.teams.find((t) => t.id === str(body.teamId));
         if (!team) return bad('Pick a team.');
@@ -1660,10 +2440,107 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         }
         if ('badge' in body) {
           const b = str(body.badge);
-          if (b && !TEAM_BADGES.includes(b)) return bad('Pick one of the pictures.');
+          if (b === DRAWN_BADGE ? !team.drawing : b && !TEAM_BADGES.includes(b) && !packOfBadge(b)) return bad('Pick one of the pictures.');
           if (b) team.badge = b; else delete team.badge;
         }
+        for (const key of ['effect', 'cardStyle'] as const) {
+          if (!(key in body)) continue;
+          const v = str(body[key]);
+          if (v && !isPack(v)) return bad('Pick one of the team packs.');
+          if (v) team[key] = v as PackId; else delete team[key];
+        }
+        const have = (team.ownerId && packs.get(team.ownerId)) || [];
+        if (wants.some((w) => !have.includes(w as PackId))) return { status: 402, body: 'That comes with a team pack.' };
       });
+    }
+    case 'extras':
+      // League Pass, organizer: the draft room's look and the kind of roasts.
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        if (!l.pass) return { status: 402, body: 'That comes with the League Pass.' };
+        if ('theme' in body) {
+          const t = str(body.theme);
+          if (t && !DRAFT_THEMES.includes(t)) return bad('Pick one of the draft room looks.');
+          if (t) l.settings.theme = t; else delete l.settings.theme;
+        }
+        if ('roast' in body) { if (body.roast === 'savage') l.settings.roast = 'savage'; else delete l.settings.roast; }
+      });
+    case 'trophies':
+      // League Pass, organizer: champions from before the league was here (or a fix to an old one).
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        if (!l.pass) return { status: 402, body: 'That comes with the League Pass.' };
+        const season = Math.trunc(Number(body.season));
+        const thisYear = ctx.now().getUTCFullYear();
+        if (!(season >= 1960 && season <= thisYear)) return bad('Type the year the season started, like 2025.');
+        if (season === l.season && l.draft.status !== 'setup') return bad("This season's champion fills in on its own after the Super Bowl.");
+        const rest = (l.trophies ?? []).filter((t) => t.season !== season);
+        if (body.remove === true) { l.trophies = rest; return; }
+        const team = hideEmail(str(body.team, 60));
+        const last = hideEmail(str(body.last, 60));
+        if (!team) return bad('Who won it?');
+        if (checkText(team, ['hate']) || checkText(last, ['hate'])) return bad("That name can't be used here. Keep it friendly.");
+        if (rest.length >= MAX_TROPHIES) return bad(`The trophy case holds ${MAX_TROPHIES} seasons.`);
+        l.trophies = [...rest, { season, team, ...(last ? { last } : {}) }].sort((a, b) => b.season - a.season);
+      });
+    case 'next-season':
+      // Organizer, after the Super Bowl: the champion goes in the trophy case and the same teams start over.
+      return mutate(ctx, deps, id, (l) => {
+        if (!isComm(l)) return forbidden();
+        const won = seasonTrophy(l);
+        if (!won) return bad('You can start the next season once the Super Bowl is final.');
+        l.trophies = trophyCase(l).slice(0, MAX_TROPHIES);
+        l.season += 1;
+        l.draft = { status: 'setup', order: l.teams.map((t) => t.id), picks: [], startedAt: null, doneAt: null, clockAt: null, pausedLeft: null };
+        l.eliminated = []; l.points = {}; l.manualPoints = {}; l.yards = {}; l.plays = {}; l.pointsUpdatedAt = null;
+        l.challenges = {}; l.finalScore = null; l.bowlOffers = [];
+        for (const k of ['queues', 'liveCards', 'roundsFinal', 'nflGames', 'bowlGames', 'bowlsCheckedAt', 'bowlsTriedAt', 'orderSetBy', 'playoffTeamsManual', 'playoffTeamsAutoAt', 'sbKickoff', 'reminders'] as const) delete l[k];
+        for (const k of ['draftStartAt', 'bowlsManual', 'bowlsRemoved', 'bowlsAdded'] as const) delete l.settings[k];
+        l.settings.draftAt = ''; l.settings.playoffTeams = []; l.settings.bowls = [...DEFAULT_BOWLS];
+        for (const t of l.teams) { t.bowl = ''; t.bowlPoints = null; t.bowlHigh = null; t.bowlYards = null; delete t.bowlDrawn; t.paid = 'no'; t.paidAt = null; t.prediction = null; }
+      }).then(async (res) => { if (res.status === 200) await deps.reactions?.clear?.(id).catch(() => {}); return res; });
+    case 'drawing': {
+      // drawing: the team's owner (or the organizer) saves a picture drawn in the app as the team picture. It goes through
+      // the same free photo filter and limits as chat photos, since nobody else checks it.
+      // drawing/report: anyone in the league reports a team's drawing; it comes off the team and is kept for review.
+      if (!deps.photos) return { status: 503, body: 'Drawings are not set up yet.' };
+      const photos = deps.photos;
+      const teamId = str(body.teamId);
+      if (parts[3] === 'report') {
+        return mutate(ctx, deps, id, (l) => {
+          const team = l.teams.find((t) => t.id === teamId);
+          if (!team?.drawing) return bad('That picture is already gone.');
+          if (!isComm(l) && !l.teams.some((t) => t.ownerId === userId)) return forbidden('Only teams in this league can report a picture.');
+          if (team.ownerId === userId) return bad('Pick another picture instead.');
+          l.picReports = [...(l.picReports ?? []), { teamId: team.id, teamName: team.name, drawing: team.drawing, by: userId, at: now() }].slice(-100);
+          delete team.drawing;
+          if (team.badge === DRAWN_BADGE) delete team.badge;
+        });
+      }
+      const found = await deps.store.get(id);
+      if (!found) return { status: 404, body: 'That playoff league was not found.' };
+      const team = found.league.teams.find((t) => t.id === teamId);
+      if (!team) return bad('Pick a team.');
+      if (team.ownerId !== userId && !isComm(found.league)) return forbidden();
+      const got = await checkedJpeg(ctx, photos, userId, id, body.image, 'picture');
+      if ('status' in got) return got;
+      const path = `${id}/team-${shortId()}${shortId()}.jpg`;
+      const url = await photos.put(path, got.jpeg).catch(() => null);
+      if (!url) return { status: 502, body: 'The picture did not upload. Try again.' };
+      let old = '';
+      const res = await mutate(ctx, deps, id, (l) => {
+        const t = l.teams.find((x) => x.id === teamId);
+        if (!t) return bad('Pick a team.');
+        if (t.ownerId !== userId && !isComm(l)) return forbidden();
+        old = t.drawing?.path ?? '';
+        t.drawing = { path, url, at: now(), by: userId };
+        t.badge = DRAWN_BADGE;
+      });
+      // The picture it replaced (or this one, if the save didn't happen) leaves storage.
+      const drop = res.status === 200 ? old : path;
+      if (drop) await photos.remove([drop]).catch(() => {});
+      return res;
+    }
     case 'react': {
       // 🔥 😂 🗑️ on a pick, one per person per pick (same one again takes it back). League teams and the organizer only.
       if (!deps.reactions) return { status: 503, body: 'Reactions are not set up yet.' };
@@ -1712,8 +2589,13 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!team) return bad('Join the league to make a queue.');
         if (team.ownerId !== userId && !isComm(l)) return forbidden();
         if (!Array.isArray(body.ids)) return bad('Send the queue.');
-        const pool = new Set(poolOf(ctx, deps).map((p: Player) => p.id));
-        const ids = [...new Set(body.ids.map((x) => str(x)))].filter((x) => pool.has(x)).slice(0, 50);
+        const players = poolOf(ctx, deps);
+        const pool = new Map(players.map((p: Player) => [p.id, p]));
+        // Players already drafted drop off (a shared kicker or defense can still be taken twice).
+        const shared = sharedPositions(l, players);
+        const taken = new Set(l.draft.picks.map((p) => p.player.id));
+        const ids = [...new Set(body.ids.map((x) => str(x)))]
+          .filter((x) => pool.has(x) && (!taken.has(x) || shared.has(slotPos(pool.get(x)!.position)))).slice(0, 50);
         l.queues = { ...(l.queues ?? {}), [team.id]: ids };
       });
     case 'here': {
@@ -1738,14 +2620,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (team.ownerId !== userId && !isComm(l)) return forbidden();
         const gone = team.ownerId;
         if (gone && l.liveCards?.[gone]) { const cards = { ...l.liveCards }; delete cards[gone]; l.liveCards = cards; }
-        if (l.draft.status === 'setup') {
-          l.teams = l.teams.filter((t) => t.id !== team.id);
-          l.draft.order = l.draft.order.filter((tid) => tid !== team.id);
-          l.bowlOffers = (l.bowlOffers ?? []).filter((o) => o.fromTeam !== team.id && o.toTeam !== team.id);
-          if (l.queues?.[team.id]) { const q = { ...l.queues }; delete q[team.id]; l.queues = q; }
-          return;
-        }
-        dropOwner(l, team);
+        leaveTeam(l, team);
       });
     case 'unclaim':
       return mutate(ctx, deps, id, (l) => {
@@ -1793,6 +2668,17 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         // The pick the screen was showing: if the draft moved on meanwhile (time ran out, the organizer picked), don't
         // put this player on whoever is up now.
         if (body.n != null && Number(body.n) !== l.draft.picks.length) return { status: 409, body: 'That pick was already made. The board is up to date now.' };
+        // Organizer's "Auto-pick now": skip the wait and pick for the team on the clock the way the clock would,
+        // their top queued player who fits, else the best player left.
+        if (body.auto === true) {
+          if (!isComm(l)) return forbidden('Only the organizer can auto-pick for a team.');
+          const pool = poolOf(ctx, deps);
+          const p = bestAvailable(l, team.id, pool);
+          if (!p) return bad(`No player left who fits ${team.name}'s open spots.`);
+          const pos = slotPos(p.position);
+          addPick(l, team.id, { id: p.id, name: p.name, position: pos, team: p.team }, openSlotFor(l, team.id, pos)!, now(), userId, true, rankNow(l, pool, p.id));
+          return;
+        }
         let player: PickedPlayer | null = null;
         const custom = body.custom && typeof body.custom === 'object' ? body.custom as Body : null;
         if (custom) {
@@ -1824,7 +2710,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
         if (backup.league.commissionerId !== l.commissionerId) return forbidden();
-        const keep = { viewers: l.viewers, joinCode: l.joinCode };
+        // A purchase and the trophy case are never rolled back.
+        const keep = { viewers: l.viewers, joinCode: l.joinCode, pass: l.pass, trophies: l.trophies };
         for (const k of Object.keys(l)) delete (l as unknown as Record<string, unknown>)[k];
         Object.assign(l, clone(backup.league), keep);
         // A live draft restarts the clock for the team that's up, so nobody gets auto-picked right away.
@@ -1835,7 +2722,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
         if (l.draft.status !== 'live') return bad('The draft is not running.');
-        const secs = l.settings.pickSeconds ?? 0;
+        const secs = pickSecondsAt(l);
         if (body.resume === true) {
           l.draft.hold = false;
           const left = l.draft.pausedLeft ?? secs;
@@ -1849,21 +2736,66 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       });
     case 'chat':
       // chat/report: anyone in the league reports a message; it leaves the chat for everyone and is kept for review.
-      // chat/delete: the organizer or the writer takes a message down.
-      if (parts[3] === 'report' || parts[3] === 'delete') {
-        const sub = parts[3];
+      // chat/delete: the organizer takes any message down. The writer's own Delete (older app versions) is an unsend.
+      // chat/unsend: the writer, within 2 minutes; a "Message unsent" line stays. chat/edit: the writer's text,
+      // within 15 minutes, shown as Edited. GIFs and photos can't be edited. The version people saw is kept privately
+      // for 30 days first (chatEdits.ts).
+      if (parts[3] === 'report' || parts[3] === 'delete' || parts[3] === 'unsend' || parts[3] === 'edit') {
+        const found = await deps.store.get(id);
+        if (!found) return { status: 404, body: 'That playoff league was not found.' };
+        const messageId = str(body.messageId);
+        const first = (found.league.chat ?? []).find((c) => c.id === messageId);
+        if (!first) return bad('That message is already gone.');
+        const fl = found.league;
+        const sub = parts[3] === 'delete' && !isComm(fl) ? 'unsend' : parts[3];
+        const nowMs = ctx.now().getTime();
+        const newText = str(body.text, 300).trim();
+        const check = (line: ChatLine): Res | null => {
+          if (sub === 'report') return !isComm(fl) && !fl.teams.some((t) => t.ownerId === userId) ? forbidden() : null;
+          if (sub === 'delete') return null;
+          if (line.userId !== userId) return { status: 403, body: 'You can only change your own messages.' };
+          if (sub === 'unsend') return line.unsent ? bad('That message was already unsent.') : (unsendBlock(line.at, nowMs) ? bad(unsendBlock(line.at, nowMs)) : null);
+          const why = editBlock(line.at, nowMs, { media: !!(line.gif || line.photo), unsent: line.unsent });
+          if (why) return bad(why);
+          if (!newText) return bad('Type a message.');
+          if (newText === line.text) return bad('That message did not change.');
+          if (checkText(newText, ['hate'])) return bad('That message has words we don\'t allow here. Keep it friendly.');
+          return null;
+        };
+        const refused = check(first);
+        if (refused) return refused;
+        if (sub !== 'report') {
+          const { id: _i, userId: _u, ...original } = first;
+          const kept = await keepOriginal(ctx.chatHistory, {
+            app: 'playoff', room: id, messageId, userId: first.userId, kind: sub === 'edit' ? 'edited' : sub === 'unsend' ? 'unsent' : 'removed',
+            original: { ...original, ...(sub === 'delete' ? { removedBy: userId } : {}) }, at: now(),
+          });
+          if (kept) return { status: 502, body: kept };
+        }
         let gone = '';
         return mutate(ctx, deps, id, (l) => {
-          const line = (l.chat ?? []).find((c) => c.id === str(body.messageId));
+          const line = (l.chat ?? []).find((c) => c.id === messageId);
           if (!line) return bad('That message is already gone.');
-          if (sub === 'delete' && line.userId !== userId && !isComm(l)) return forbidden();
-          if (sub === 'report') {
-            if (!isComm(l) && !l.teams.some((t) => t.ownerId === userId)) return forbidden();
-            l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
+          const again = check(line);
+          if (again) return again;
+          if (sub === 'edit') {
+            line.text = newText;
+            line.editedAt = now();
+            return;
           }
+          if (sub === 'unsend') {
+            if (line.photo) gone = line.photo.path;
+            delete line.gif;
+            delete line.photo;
+            delete line.editedAt;
+            line.text = UNSENT_TEXT;
+            line.unsent = true;
+            return;
+          }
+          if (sub === 'report') l.chatReports = [...(l.chatReports ?? []), { line, by: userId, at: now() }].slice(-100);
           l.chat = (l.chat ?? []).filter((c) => c.id !== line.id);
           if (sub === 'delete' && line.photo && deps.photos) gone = line.photo.path;
-        }).then(async (res) => { if (res.status === 200 && gone) await deps.photos!.remove([gone]).catch(() => {}); return res; });
+        }).then(async (res) => { if (res.status === 200 && gone && deps.photos) await deps.photos.remove([gone]).catch(() => {}); return res; });
       }
       // chat/gifs: search GIPHY (family-safe). chat/photo: a picture, checked before anyone sees it.
       if (parts[3] === 'gifs') {
@@ -1884,24 +2816,9 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         if (!found) return { status: 404, body: 'That playoff league was not found.' };
         const fl = found.league;
         if (!fl.teams.some((t) => t.ownerId === userId) && !isComm(fl)) return forbidden('Only teams in this league can send photos.');
-        const raw = str(body.image, 4_500_000).replace(/^data:image\/jpeg;base64,/, '');
-        let jpeg: Uint8Array;
-        try { jpeg = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return bad('That photo could not be read.'); }
-        if (jpeg.length < 100 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return bad('Send a JPEG photo.');
-        if (jpeg.length > 3_000_000) return bad('That photo is too big.');
-        if (deps.photos.used) {
-          const u = await deps.photos.used(userId, id, ctx.now().getTime()).catch(() => null);
-          if (!u) return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
-          if (u.month >= (deps.photos.perMonth ?? PHOTO_LIMITS.perMonth)) return { status: 429, body: 'Photos are taking a break until the 1st of next month. GIFs and messages still work.' };
-          if (u.person >= PHOTO_LIMITS.personPerDay) return { status: 429, body: `That's ${PHOTO_LIMITS.personPerDay} photos today. Try again tomorrow, GIFs still work.` };
-          if (u.league >= PHOTO_LIMITS.leaguePerDay) return { status: 429, body: 'This league has sent a lot of photos today. Try again tomorrow, GIFs still work.' };
-        }
-        if (deps.photos.log && !(await deps.photos.log(userId, id).then(() => true, () => false))) {
-          return { status: 502, body: 'Photos are not answering. Try again in a minute.' };
-        }
-        const verdict = await deps.photos.check(jpeg).catch(() => null);
-        if (verdict === null) return { status: 502, body: 'The photo check is not answering. Try again in a minute.' };
-        if (verdict === 'blocked') return bad("That photo can't be posted here. Keep it friendly.");
+        const got = await checkedJpeg(ctx, deps.photos, userId, id, body.image, 'photo');
+        if ('status' in got) return got;
+        const jpeg = got.jpeg;
         const path = `${id}/${shortId()}${shortId()}.jpg`;
         const url = await deps.photos.put(path, jpeg).catch(() => null);
         if (!url) return { status: 502, body: 'The photo did not upload. Try again.' };
@@ -1973,7 +2890,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         // A shared kicker or defense keeps its points while another team still has him.
         if (!l.draft.picks.some((p) => p.player.id === last.player.id)) { delete l.points[last.player.id]; delete l.yards[last.player.id]; }
         if (l.draft.status === 'done') { l.draft.status = 'live'; l.draft.doneAt = null; }
-        l.draft.clockAt = l.draft.hold ? null : now(); l.draft.pausedLeft = l.draft.hold ? (l.settings.pickSeconds || null) : null;
+        l.draft.clockAt = l.draft.hold ? null : now(); l.draft.pausedLeft = l.draft.hold ? (pickSecondsAt(l) || null) : null;
       });
     case 'reset':
       return mutate(ctx, deps, id, (l) => {

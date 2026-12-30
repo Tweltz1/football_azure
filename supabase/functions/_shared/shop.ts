@@ -7,7 +7,7 @@ import { learnRow, scrubText, type LearnRow } from './learnTexts.ts';
 
 export interface HelpMiss { text: string; kind: 'unsure' | 'other' | 'notit' | 'picked'; guess: string; picked: string }
 const helpMissLog = new Map<string, number[]>();
-import { gsmText, smsSegments } from './smsFit.ts';
+import { branded, gsmText, smsSegments } from './smsFit.ts';
 import type { Ctx, Res } from './handlers.ts';
 import { salesRoute } from './shopSales.ts';
 
@@ -357,7 +357,7 @@ const LABEL: Record<Stage, string> = {
 // Texts are written to fit one 160-character segment (see smsFit.ts). SHORT is the fallback wording when a long
 // shop name, vehicle or hours would push the full one over; fillTemplate picks the first that fits.
 const TEMPLATES: Record<Stage, string> = {
-  invited: "{shop}: check in your vehicle and add photos here: {link} Reply STOP to opt out",
+  invited: "Talk Shops for {shop}: check in your vehicle and add photos here: {link} Reply STOP to opt out",
   checked_in: "{shop} has your {vehicle}. Track it here: {link} Reply STOP to opt out",
   diagnosing: "Hi {first}, we're inspecting your {vehicle} now.",
   approval: "Your {vehicle} estimate ({total}) is ready to approve: {link}",
@@ -368,7 +368,7 @@ const TEMPLATES: Record<Stage, string> = {
   picked_up: 'Thanks for choosing {shop}! How did we do? Reply STOP to opt out.',
 };
 const SHORT: Record<Stage, string> = {
-  invited: '{shop}: check in here: {link} Reply STOP to opt out',
+  invited: 'Talk Shops for {shop}: check in here: {link} Reply STOP to opt out',
   checked_in: '{shop} has your vehicle: {link} Reply STOP to opt out',
   diagnosing: "We're inspecting your vehicle now.",
   approval: 'Your estimate ({total}) is ready to approve: {link}',
@@ -418,9 +418,10 @@ export function fillTemplate(stage: Stage, shop: Shop, job: Job, linkBase: strin
     if (stage === 'picked_up' && reviewUrl) text = text.replace(' ' + say.stop, say.reviewTail(reviewUrl) + ' ' + say.stop);
     return text;
   };
-  // Every text names the shop, so a customer with cars at two places knows who is writing.
-  const named = (t: string) => (t.includes('{shop}') ? t : '{shop}: ' + t);
-  const fits = (t: string) => smsSegments(gsmText(t)) === 1;
+  // Every text names the shop, so a customer with cars at two places knows who is writing, and the sender, Talk Shops
+  // (the toll-free number is registered to Talk Shops; branded() adds "Talk Shops: " to texts that don't start with it).
+  const named = (t: string) => (t.includes('{shop}') ? t : (lang === 'es' ? 'Talk Shops para {shop}: ' : 'Talk Shops for {shop}: ') + t);
+  const fits = (t: string) => smsSegments(gsmText(branded(t))) === 1;
   const full = (lang === 'es' ? TEMPLATES_ES : TEMPLATES)[stage], short = (lang === 'es' ? SHORT_ES : SHORT)[stage];
   for (const t of [named(full), named(short), full]) { const text = fill(t); if (fits(text)) return text; }
   return fill(short);
@@ -499,6 +500,13 @@ async function saveJob(store: ShopStore, job: Job, readAt: string, sent = false)
 export const EMAIL_CAP = { trial: 75, paid: 500 } as const;
 const emailCap = (shop: Shop) => (shop.plan?.plan === 'trial' ? EMAIL_CAP.trial : EMAIL_CAP.paid);
 
+/** Why a text wasn't sent when the shop's texts for the trial or for this month are used up. */
+export function textsUsedUpMessage(shop: Shop, acc: Access): string {
+  if (acc.state === 'trial') return `The free trial includes ${acc.textLimit} texts and they're used up. Choose a plan on the Plan tab to keep texting.`;
+  return `Your shop has used all ${acc.textLimit?.toLocaleString('en-US')} texts included this month, so this text was not sent. Texting starts again on the 1st; customers set to email still get updates.`
+    + (shop.plan?.plan === 'pro' ? '' : ' Switch to Pro on the Plan tab for 3,000 texts a month.');
+}
+
 async function notifyCustomer(deps: ShopDeps, shop: Shop, job: Job, body: string, now: string, acc?: Access): Promise<Message[]> {
   const c = job.data.customer, preference = c.preference ?? 'sms';
   const channels: Channel[] = preference === 'both' ? ['sms', 'email'] : [preference];
@@ -508,13 +516,13 @@ async function notifyCustomer(deps: ShopDeps, shop: Shop, job: Job, body: string
     // Texts go out plain (no curly quotes, bullets or emoji) so each one bills as few segments as possible.
     // Emails drop the texting opt-out line ("Reply STOP"), which means nothing in an inbox.
     const mail = body.replace(/\s*(Reply STOP to opt out|Responda STOP para salir)\.?/g, '');
-    const text = channel === 'email' ? (job.token && !mail.includes(link) ? mail + '\n\n' + say.details + link : mail) : gsmText(body);
+    const text = channel === 'email' ? (job.token && !mail.includes(link) ? mail + '\n\n' + say.details + link : mail) : gsmText(branded(body));
     let result: SmsResult;
     if (!c.consent) result = { delivery: 'not_sent', note: 'Customer has not agreed to ' + (channel === 'sms' ? 'texts.' : 'email.') };
     else if (channel === 'sms') {
       const counted = !acc || !deps.store.useTexts || await deps.store.useTexts(shop.id, 1, acc.period, acc.textLimit);
       result = counted ? await deps.sms.send(c.phone, text)
-        : { delivery: 'not_sent', note: acc!.canWork ? `The free trial includes ${acc!.textLimit} texts and they're used up. Choose a plan on the Plan tab to keep texting.` : lockedMessage(acc!) };
+        : { delivery: 'not_sent', note: acc!.canWork ? textsUsedUpMessage(shop, acc!) : lockedMessage(acc!) };
     }
     else if (deps.email && c.email && deps.store.useEmails && !await deps.store.useEmails(shop.id, now.slice(0, 10), emailCap(shop)))
       result = { delivery: 'not_sent', note: `Your shop has sent its ${emailCap(shop)} customer emails for today. Email sending starts again tomorrow (UTC). Texts still work.` };
@@ -1908,7 +1916,25 @@ export async function stripeWebhook(deps: ShopDeps, raw: string, signature: stri
   const current = shop.plan?.stripeSubscriptionId;
   if (current && current !== subId && ['active', 'trialing', 'past_due'].includes(shop.plan?.status ?? '') && !['active', 'trialing', 'past_due'].includes(patch.status ?? ''))
     return ok({ ignored: 'old subscription' });
+  const firstNews = current !== subId; // Stripe can resend an event; only the first one emails.
   await deps.store.setPlan(shop.id, patch);
+  // Confirmation with the renewal terms and how to cancel (auto-renewal laws, e.g. California, require one).
+  if (event.type === 'checkout.session.completed' && firstNews && shop.email && deps.email) {
+    const item = sub.items?.data?.[0] ?? {};
+    const cents = Number(item.price?.unit_amount ?? item.plan?.amount ?? NaN);
+    const every = patch.interval ?? 'month';
+    const name = patch.plan === 'pro' ? 'Pro' : 'Starter';
+    const price = Number.isFinite(cents) ? ` at $${(cents / 100).toFixed(2)}` : '';
+    const first = typeof sub.trial_end === 'number' && sub.trial_end * 1000 > now.getTime() ? ` Your first charge is on ${new Date(sub.trial_end * 1000).toISOString().slice(0, 10)}, when your free trial ends.` : '';
+    const site = (deps.siteUrl || 'https://talkshops.app').replace(/\/$/, '');
+    try {
+      await deps.email.send(shop.email, `Your Talk Shops ${name} plan is on`, [
+        `Thanks for choosing Talk Shops ${name} for ${shop.name}.`, '',
+        `Your plan renews automatically every ${every}${price} on the same card until you cancel.${first}`, '',
+        `Cancel any time on the Plan tab in Talk Shops (Manage billing). Your plan stays on until the end of the period you paid for. Terms: ${site}/terms`,
+      ].join('\n'), { fromName: 'Talk Shops', button: { label: 'Open the Plan tab', url: site + '/plan' } });
+    } catch (e) { log.warn('plan confirmation email failed', { error: String(e) }); }
+  }
   return ok({ updated: shop.id, status: patch.status });
 }
 
@@ -1939,10 +1965,42 @@ export function createTelnyxSender(apiKey?: string, from?: string, fetchImpl: ty
   };
 }
 
+/** NANP area codes outside the US and Canada (Caribbean and Bermuda). They are billed as international and are a
+ * common target for "SMS pumping" fraud, so Talk Shops never texts them. */
+const NON_US_NANP = new Set(['242','246','264','268','284','345','441','473','649','658','664','721','758','767','784','809','829','849','868','869','876']);
+/** True for a US or Canada mobile number in +1 form. Talk Shops only texts these numbers. */
+export function textablePhone(phone: string): boolean {
+  const m = /^\+1([2-9]\d{2})\d{7}$/.exec(phone);
+  return !!m && !NON_US_NANP.has(m[1]);
+}
+/** Most texts one phone number can get from Talk Shops in a day, across every shop. Stops a bug, a bad actor or a
+ * stuck reminder from flooding one person. */
+export const TEXTS_PER_PHONE_PER_DAY = 15;
+
+/** Wraps a sender so it only texts US/Canada numbers and never more than TEXTS_PER_PHONE_PER_DAY to one number.
+ * `take` counts the send in the database and answers false once the number's daily cap is reached. */
+export function guardSms(inner: SmsSender, take?: (phone: string, day: string, limit: number) => Promise<boolean>, now: () => Date = () => new Date()): SmsSender {
+  return {
+    async send(to, body) {
+      if (!textablePhone(to)) return { delivery: 'not_sent', note: 'Talk Shops only texts US and Canada mobile numbers.' };
+      if (take) {
+        let allowed = true;
+        try { allowed = await take(to, now().toISOString().slice(0, 10), TEXTS_PER_PHONE_PER_DAY); } catch { allowed = true; /* the shop's plan cap still applies */ }
+        if (!allowed) return { delivery: 'not_sent', note: `This number already got ${TEXTS_PER_PHONE_PER_DAY} texts today. Texting it starts again tomorrow (UTC).` };
+      }
+      return inner.send(to, body);
+    },
+  };
+}
+
 /** Texts go through Telnyx when TELNYX_API_KEY is set, otherwise through Twilio (kept as a fallback). */
-export function createSmsSender(env: (name: string) => string | undefined, fetchImpl: typeof fetch = fetch): SmsSender {
-  if (env('TELNYX_API_KEY')) return createTelnyxSender(env('TELNYX_API_KEY'), env('TELNYX_FROM'), fetchImpl);
-  return createTwilioSender(env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN'), env('TWILIO_FROM'), fetchImpl);
+export function createSmsSender(env: (name: string) => string | undefined, fetchImpl: typeof fetch = fetch,
+  take?: (phone: string, day: string, limit: number) => Promise<boolean>): SmsSender {
+  const inner = env('TELNYX_API_KEY') ? createTelnyxSender(env('TELNYX_API_KEY'), env('TELNYX_FROM'), fetchImpl)
+    : createTwilioSender(env('TWILIO_ACCOUNT_SID'), env('TWILIO_AUTH_TOKEN'), env('TWILIO_FROM'), fetchImpl);
+  const guarded = guardSms(inner, take);
+  // Every text, auto-replies included, starts with the Talk Shops name (see branded()).
+  return { send: (to, body) => guarded.send(to, branded(body)) };
 }
 
 /** Twilio sender. Without credentials, texts are saved on the job but marked as not sent. */

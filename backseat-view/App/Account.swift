@@ -265,14 +265,18 @@ final class StorkAccount: NSObject, ObservableObject {
         message = "Signed out. Everything stays on this phone."
     }
 
-    /// Deletes the backup and the sign-in account (App Store rule 5.1.1(v)). This phone keeps its own copy.
-    func deleteAccount() {
+    /// The sign-in is shared with Hood League, Weltzcraft Games, Curbsy and Fantasy Playoff Showdown.
+    /// everything: every app's data and the sign-in (App Store rule 5.1.1(v)). Otherwise only the Stork View backup;
+    /// the sign-in stays for the other apps. Either way this phone keeps its own copy and signs out here.
+    func deleteAccount(everything: Bool) {
         Task { await run {
-            _ = try await self.api("DELETE", "stork/account")
+            _ = try await self.api("DELETE", everything ? "me/account" : "me/apps/stork")
             self.session = nil
             self.lastBackup = nil
             UserDefaults.standard.removeObject(forKey: "accountLastBackup")
-            self.message = "Your account and its backup are deleted. Everything on this phone stays."
+            self.message = everything
+                ? "Your account and its data in every app are deleted. Everything on this phone stays."
+                : "Your Stork View backup is deleted and you're signed out here. Everything on this phone stays."
         } }
     }
 
@@ -528,10 +532,11 @@ struct AccountSection: View {
                  : "Sign in to back up your sleep log and settings, and get them back on a new phone. You don't need an account to use Stork View.")
         }
         .task { if account.signedIn && account.name == nil { await account.refreshProfile() } }
-        .confirmationDialog("Delete your Stork View account?", isPresented: $askDelete, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) { account.deleteAccount() }
+        .confirmationDialog("Delete your account?", isPresented: $askDelete, titleVisibility: .visible) {
+            Button("Delete my Stork View data", role: .destructive) { account.deleteAccount(everything: false) }
+            Button("Delete everything", role: .destructive) { account.deleteAccount(everything: true) }
         } message: {
-            Text("This deletes your sign-in account and its backup. If you use the same sign-in for other Weltzcraft apps, you'll be signed out of them too. Everything on this phone stays.")
+            Text("Stork View shares one sign-in with Hood League, Weltzcraft Games, Curbsy and Fantasy Playoff Showdown. Delete my Stork View data deletes your backup and keeps the sign-in for the others. Delete everything removes your sign-in and your data in every app. Everything on this phone stays either way.")
         }
     }
 }

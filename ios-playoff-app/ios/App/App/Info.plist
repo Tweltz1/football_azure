@@ -74,5 +74,17 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<!-- showdown://playoffs/... opens that page in the app (team invite links on hood-league.com offer it on iPhones). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.weltzcraft.playoffs</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>showdown</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

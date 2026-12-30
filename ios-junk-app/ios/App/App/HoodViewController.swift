@@ -13,6 +13,9 @@ import MapKit
 // Registers the app's own native plugins with the web view.
 class HoodViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
+        // Capacitor's bridge makes itself the notification delegate when it starts, which hid alerts while the app was
+        // open and ignored alert taps. Take it back so PushRouter shows the banner and opens the right page.
+        UNUserNotificationCenter.current().delegate = PushRouter.shared
         bridge?.registerPluginInstance(NearbyPlugin())
         bridge?.registerPluginInstance(AuthSessionPlugin())
         bridge?.registerPluginInstance(TripPlugin())
@@ -741,17 +744,27 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func products(_ call: CAPPluginCall) {
         let ids = call.getArray("ids", String.self) ?? []
+        func name(_ period: Product.SubscriptionPeriod) -> String {
+            period.unit == .month ? (period.value == 1 ? "month" : "\(period.value) months")
+                : period.unit == .year ? "year" : period.unit == .week ? "week" : "day"
+        }
         Task {
             do {
                 let list = try await Product.products(for: ids)
-                call.resolve(["products": list.map { p -> [String: Any] in
+                var products: [[String: Any]] = []
+                for p in list {
                     var out: [String: Any] = ["id": p.id, "title": p.displayName, "description": p.description, "price": p.displayPrice]
-                    if let period = p.subscription?.subscriptionPeriod {
-                        out["period"] = period.unit == .month ? (period.value == 1 ? "month" : "\(period.value) months")
-                            : period.unit == .year ? "year" : period.unit == .week ? "week" : "day"
+                    if let sub = p.subscription {
+                        out["period"] = name(sub.subscriptionPeriod)
+                        // Introductory offer (e.g. $2.99 first month), only when this Apple ID can still get it.
+                        if let intro = sub.introductoryOffer, await sub.isEligibleForIntroOffer {
+                            let mode = intro.paymentMode == .freeTrial ? "free" : intro.paymentMode == .payUpFront ? "upfront" : "payAsYouGo"
+                            out["intro"] = ["price": intro.displayPrice, "period": name(intro.period), "periods": intro.periodCount, "mode": mode]
+                        }
                     }
-                    return out
-                }])
+                    products.append(out)
+                }
+                call.resolve(["products": products])
             } catch {
                 call.reject("The App Store isn't available right now.")
             }
@@ -842,7 +855,7 @@ public class StorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-// MARK: - Notifications for saved-search alerts
+// MARK: - Notifications (saved searches, messages, pickups, rain)
 // AppDelegate hands the device token and notification taps to PushRouter, which passes them to PushPlugin.
 final class PushRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PushRouter()
@@ -861,10 +874,17 @@ final class PushRouter: NSObject, UNUserNotificationCenterDelegate {
         list.forEach { $0(.failure(error)) }
     }
 
-    // Show alerts while the app is open too.
+    /// The page the app is on now (set by PushPlugin).
+    var currentPath: (() -> String?)?
+
+    // Show alerts while the app is open too, except for the chat that's already on screen.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list, .sound])
+        let path = notification.request.content.userInfo["path"] as? String ?? ""
+        DispatchQueue.main.async {
+            let reading = path.hasPrefix("/junk/chat/") && path == self.currentPath?()
+            completionHandler(reading ? [] : [.banner, .list, .sound])
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -886,6 +906,7 @@ public class PushPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     override public func load() {
+        PushRouter.shared.currentPath = { [weak self] in self?.bridge?.webView?.url?.path }
         PushRouter.shared.onOpen = { [weak self] path in
             self?.notifyListeners("open", data: ["path": path], retainUntilConsumed: true)
         }
@@ -938,7 +959,53 @@ public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "ZoneMap"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
     ]
+
+    /// Curbsy's own page in the Settings app. iOS only asks for location once, so after "Don't Allow"
+    /// this is the only way back. JS: openAppSettings in frontend/src/junk/device.js
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                call.reject("Settings can't be opened.")
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { ok in call.resolve(["opened": ok]) }
+        }
+    }
+
+    /// The poster's private pickup pin (mode "home") or a public meeting spot (mode "public"), picked on Apple Maps.
+    /// Resolves { lat, lng, name }, or {} when cancelled. JS: frontend/src/junk/PinPicker.js
+    @objc func pick(_ call: CAPPluginCall) {
+        guard let lat = call.getDouble("lat"), let lng = call.getDouble("lng") else {
+            call.reject("lat and lng are required")
+            return
+        }
+        let isPublic = call.getString("mode") == "public"
+        let name = call.getString("name") ?? ""
+        let wide = call.getBool("wide") ?? false
+        // "area": someone with location off picking the area Curbsy shows free stuff around.
+        let isArea = call.getString("mode") == "area"
+        DispatchQueue.main.async {
+            let picker = PinPickerViewController(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), isPublic: isPublic, placeName: name, wide: wide, isArea: isArea)
+            picker.onFinish = { result in
+                if let r = result {
+                    call.resolve(["lat": r.coordinate.latitude, "lng": r.coordinate.longitude, "name": r.name])
+                } else {
+                    call.resolve([:])
+                }
+            }
+            let nav = UINavigationController(rootViewController: picker)
+            nav.modalPresentationStyle = .pageSheet
+            guard let host = self.bridge?.viewController else {
+                call.reject("No screen to show the map on.")
+                return
+            }
+            host.present(nav, animated: true)
+        }
+    }
+
     // A snapshotter must stay alive until it finishes.
     private var running: [ObjectIdentifier: MKMapSnapshotter] = [:]
 
@@ -1002,5 +1069,281 @@ public class ZoneMapPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["src": "data:image/jpeg;base64," + data.base64EncodedString()])
             }
         }
+    }
+}
+
+// The map behind ZoneMapPlugin.pick: drag the map under a fixed pin. In public mode, Apple's place search and
+// nearby public places (police stations, libraries, parks, stores) to meet at; moving far from the place you
+// picked un-picks it. No street address is ever written out.
+final class PinPickerViewController: UIViewController, MKMapViewDelegate, UISearchBarDelegate,
+    UITableViewDataSource, UITableViewDelegate, UIAdaptivePresentationControllerDelegate {
+    struct Result {
+        let coordinate: CLLocationCoordinate2D
+        let name: String
+    }
+    var onFinish: ((Result?) -> Void)?
+
+    private let start: CLLocationCoordinate2D
+    private let isPublic: Bool
+    // No location to start from (location off): the map starts zoomed out and you search your address or town.
+    private let wide: Bool
+    private let isArea: Bool
+    private var placeName: String
+    private var placeCoordinate: CLLocationCoordinate2D?
+    private let map = MKMapView()
+    private let pin = UIImageView()
+    private let searchBar = UISearchBar()
+    private let table = UITableView(frame: .zero, style: .plain)
+    private let nameLabel = UILabel()
+    private let hintLabel = UILabel()
+    private let useButton = UIButton(type: .system)
+    private var suggestions: [MKMapItem] = []
+    private var results: [MKMapItem] = []
+    private var searching = false
+    private var search: MKLocalSearch?
+    private var finished = false
+    private static let green = UIColor(red: 0x15 / 255.0, green: 0x80 / 255.0, blue: 0x3d / 255.0, alpha: 1)
+
+    init(center: CLLocationCoordinate2D, isPublic: Bool, placeName: String, wide: Bool = false, isArea: Bool = false) {
+        self.start = center
+        self.isPublic = isPublic
+        self.wide = wide
+        self.isArea = isArea
+        self.placeName = placeName
+        self.placeCoordinate = placeName.isEmpty ? nil : center
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    private var shown: [MKMapItem] { searching ? results : suggestions }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        title = isPublic ? "Pick a public spot" : isArea ? "Your area" : "Pickup pin"
+        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
+        navigationController?.presentationController?.delegate = self
+
+        map.delegate = self
+        map.showsUserLocation = true
+        map.pointOfInterestFilter = isPublic ? .includingAll : .excludingAll
+        let meters: CLLocationDistance = wide ? 4_000_000 : isArea ? 4000 : isPublic ? (placeName.isEmpty ? 3000 : 300) : 120
+        map.setRegion(MKCoordinateRegion(center: start, latitudinalMeters: meters, longitudinalMeters: meters), animated: false)
+
+        let kind = UISegmentedControl(items: ["Map", "Satellite"])
+        kind.selectedSegmentIndex = 0
+        kind.addTarget(self, action: #selector(kindChanged(_:)), for: .valueChanged)
+        navigationItem.titleView = isPublic || isArea ? nil : kind
+
+        pin.image = UIImage(systemName: "mappin", withConfiguration: UIImage.SymbolConfiguration(pointSize: 40, weight: .semibold))
+        pin.tintColor = .systemRed
+        pin.translatesAutoresizingMaskIntoConstraints = false
+
+        nameLabel.font = .preferredFont(forTextStyle: .headline)
+        nameLabel.numberOfLines = 2
+        hintLabel.font = .preferredFont(forTextStyle: .footnote)
+        hintLabel.textColor = .secondaryLabel
+        hintLabel.numberOfLines = 0
+        hintLabel.text = homeHint
+
+        var config = UIButton.Configuration.filled()
+        config.title = isArea ? "Use this area" : "Use this spot"
+        config.baseBackgroundColor = Self.green
+        config.cornerStyle = .large
+        config.buttonSize = .large
+        useButton.configuration = config
+        useButton.addTarget(self, action: #selector(useTapped), for: .touchUpInside)
+
+        let panel = UIStackView(arrangedSubviews: [nameLabel, hintLabel, useButton])
+        panel.axis = .vertical
+        panel.spacing = 8
+        panel.isLayoutMarginsRelativeArrangement = true
+        panel.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        // Public: search stores, parks, libraries. Home: search an address or town to jump the map there.
+        searchBar.placeholder = isPublic ? "Search for a store, park or library" : "Search an address or town"
+        searchBar.searchBarStyle = .minimal
+        searchBar.delegate = self
+        table.dataSource = self
+        table.delegate = self
+        table.keyboardDismissMode = .onDrag
+        table.heightAnchor.constraint(equalToConstant: 220).isActive = true
+        table.isHidden = !isPublic || !placeName.isEmpty
+        stack.addArrangedSubview(searchBar)
+        stack.addArrangedSubview(table)
+        stack.addArrangedSubview(map)
+        stack.addArrangedSubview(panel)
+        view.addSubview(stack)
+        map.addSubview(pin)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            pin.centerXAnchor.constraint(equalTo: map.centerXAnchor),
+            pin.bottomAnchor.constraint(equalTo: map.centerYAnchor),
+        ])
+        updatePanel()
+        if isPublic && !wide { loadSuggestions() }
+        if wide { DispatchQueue.main.async { self.searchBar.becomeFirstResponder() } }
+    }
+
+    private var homeHint: String {
+        if isPublic { return "Pick somewhere busy and well lit. Only the person on the way gets directions here." }
+        if isArea { return "Search your town or drag the map. Curbsy shows free stuff around this spot, and nobody else sees it." }
+        if zoomedOut { return "Search your address or town above, or zoom in, then drag the map so the pin sits where the item will be." }
+        return "Drag the map so the pin sits where the item will be, like the curb or the end of the driveway. Only the person on the way gets directions here, never your address."
+    }
+
+    // Too far out to be a real spot (so nobody posts from the middle of the country by accident).
+    private var zoomedOut: Bool { map.region.span.latitudeDelta > (isArea ? 0.6 : 0.08) }
+
+    private func loadSuggestions() {
+        let request = MKLocalPointsOfInterestRequest(center: start, radius: 8000)
+        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.police, .library, .park, .store, .foodMarket, .fireStation])
+        let s = MKLocalSearch(request: request)
+        s.start { [weak self] response, _ in
+            guard let self = self, let items = response?.mapItems else { return }
+            self.suggestions = self.byDistance(items)
+            if !self.searching { self.table.reloadData() }
+        }
+    }
+
+    private func byDistance(_ items: [MKMapItem]) -> [MKMapItem] {
+        let here = CLLocation(latitude: start.latitude, longitude: start.longitude)
+        return Array(items.filter { ($0.name ?? "").count > 1 }
+            .sorted { a, b in
+                let ca = a.placemark.coordinate, cb = b.placemark.coordinate
+                return here.distance(from: CLLocation(latitude: ca.latitude, longitude: ca.longitude))
+                    < here.distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude))
+            }
+            .prefix(25))
+    }
+
+    private func updatePanel() {
+        if isPublic {
+            nameLabel.text = placeName.isEmpty ? "Pick a place from the list" : placeName
+            nameLabel.textColor = placeName.isEmpty ? .secondaryLabel : .label
+        } else {
+            nameLabel.isHidden = true
+        }
+        hintLabel.text = homeHint
+        useButton.isEnabled = isPublic ? !placeName.isEmpty : !zoomedOut
+    }
+
+    // MARK: Search
+
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        table.isHidden = !isPublic && results.isEmpty
+    }
+
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+            searching = false
+            results = []
+            if !isPublic { table.isHidden = true }
+            table.reloadData()
+        }
+    }
+
+    func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+        guard let text = searchBar.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return }
+        searchBar.resignFirstResponder()
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.resultTypes = isPublic ? .pointOfInterest : [.address, .pointOfInterest]
+        if !wide { request.region = MKCoordinateRegion(center: start, latitudinalMeters: 30000, longitudinalMeters: 30000) }
+        search?.cancel()
+        let s = MKLocalSearch(request: request)
+        search = s
+        s.start { [weak self] response, _ in
+            guard let self = self else { return }
+            self.searching = true
+            let items = response?.mapItems ?? []
+            self.results = self.wide ? Array(items.filter { ($0.name ?? "").count > 1 }.prefix(25)) : self.byDistance(items)
+            self.table.isHidden = false
+            self.table.reloadData()
+        }
+    }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { shown.count }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        let item = shown[indexPath.row]
+        cell.textLabel?.text = item.name
+        let c = item.placemark.coordinate
+        let miles = CLLocation(latitude: start.latitude, longitude: start.longitude)
+            .distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) / 1609.344
+        let place = [item.placemark.locality, item.placemark.administrativeArea].compactMap { $0 }.joined(separator: ", ")
+        cell.detailTextLabel?.text = wide
+            ? place
+            : [String(format: "%.1f mi", miles), isPublic ? item.placemark.thoroughfare : place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        let item = shown[indexPath.row]
+        let c = item.placemark.coordinate
+        searchBar.resignFirstResponder()
+        table.isHidden = true
+        if !isPublic {
+            // A street address lands right on it; a town shows the town so you can drag to your street.
+            let exact = item.placemark.thoroughfare != nil && !isArea
+            let meters: CLLocationDistance = exact ? 150 : 4000
+            map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: meters, longitudinalMeters: meters), animated: true)
+            return
+        }
+        placeName = String((item.name ?? "").prefix(80))
+        placeCoordinate = c
+        map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 250, longitudinalMeters: 250), animated: true)
+        updatePanel()
+    }
+
+    // MARK: Map
+
+    func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+        if !isPublic { updatePanel(); return }
+        guard let p = placeCoordinate else { return }
+        let moved = CLLocation(latitude: p.latitude, longitude: p.longitude)
+            .distance(from: CLLocation(latitude: mapView.centerCoordinate.latitude, longitude: mapView.centerCoordinate.longitude))
+        if moved > 300 {
+            placeName = ""
+            placeCoordinate = nil
+            updatePanel()
+        }
+    }
+
+    @objc private func kindChanged(_ control: UISegmentedControl) {
+        map.mapType = control.selectedSegmentIndex == 1 ? .hybrid : .standard
+    }
+
+    // MARK: Done
+
+    @objc private func useTapped() {
+        let c = map.centerCoordinate
+        finish(Result(coordinate: c, name: isPublic ? placeName : ""))
+    }
+
+    @objc private func cancelTapped() { finish(nil) }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        if !finished {
+            finished = true
+            onFinish?(nil)
+        }
+    }
+
+    private func finish(_ result: Result?) {
+        guard !finished else { return }
+        finished = true
+        onFinish?(result)
+        dismiss(animated: true)
     }
 }

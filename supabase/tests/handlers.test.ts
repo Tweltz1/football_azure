@@ -1,7 +1,8 @@
 // Runs the API handlers against in-memory storage: `node --test supabase/tests/`
+import { chatSigner, type ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearSnapshotTimes, handle, type Ctx } from '../functions/_shared/handlers.ts';
+import { clearSnapshotTimes, forgetLeagueUser, handle, type Ctx } from '../functions/_shared/handlers.ts';
 import { applyOps, diffObjects } from '../functions/_shared/diff.ts';
 import { HANDWRITING_LIMITS, learnFromBoard, sanitizeHandwriting, splitBoardDigits } from '../functions/_shared/handwriting.ts';
 import { getInitialPlayerPool } from '../functions/_shared/playerData.ts';
@@ -82,6 +83,7 @@ function memoryWorld({ latencyMs = 0 } = {}) {
     async countBetter(game, board, score, lowFirst) { return onBoard(game, board).filter((r) => (lowFirst ? r.score < score : r.score > score)).length; },
   };
 
+  const chatKept: ChatHistoryRow[] = [];
   const ctxFor = (userId: string | null): Ctx => ({
     leagues,
     profiles,
@@ -97,13 +99,15 @@ function memoryWorld({ latencyMs = 0 } = {}) {
     userId,
     displayName: userId ? `${userId}-name` : null,
     async notify(userIds, note) { notified.push({ userIds: [...userIds], ...note }); },
+    chatHistory: { async save(r) { chatKept.push(clone(r)); } },
+    chatSign: chatSigner('test-secret'),
   });
 
   const call = (userId: string | null, method: string, path: string, body?: unknown, query = '') =>
     handle(ctxFor(userId), method, path, new URLSearchParams(query), body);
 
   return {
-    call, sent, notified, leagueRows, historyRows, snapshotRows, fetched,
+    call, ctxFor, sent, notified, chatKept, leagueRows, historyRows, snapshotRows, fetched,
     respondWith: (fn: (url: string) => unknown) => { fetchResponses = fn; },
     advance: (seconds: number) => { clock += seconds * 1000; },
     league: (id: string) => leagueRows.get(id)!.league as League,
@@ -1161,6 +1165,26 @@ test('a player can leave a league before the draft starts', async () => {
   assert.equal((await world.call('cara', 'POST', `leagues/${leagueId}/leave`)).status, 400, 'teams stay once the draft starts');
 });
 
+test('"Delete my Hood League data": out of every league, the commissioner role passes on, a lone league is deleted', async () => {
+  const world = memoryWorld();
+  const leagueId = await setupAuctionLeague(world, ['admin', 'bob', 'cara']);
+  assert.equal((await world.call('admin', 'POST', `leagues/${leagueId}/settings`, { cohostId: 'cara' })).status, 200);
+  assert.equal(await forgetLeagueUser(world.ctxFor('bob'), 'bob'), 1);
+  let league = world.league(leagueId);
+  assert.ok(!league.members.includes('bob'));
+  assert.ok(!league.teams.some((t) => t.ownerId === 'bob'), 'before the draft the team goes');
+  await world.call('admin', 'POST', `leagues/${leagueId}/startDraft`, {});
+  assert.equal(await forgetLeagueUser(world.ctxFor('admin'), 'admin'), 1);
+  league = world.league(leagueId);
+  assert.equal(league.adminId, 'cara', 'the co-host takes over');
+  assert.equal(league.cohostId, null);
+  assert.ok(league.teams.some((t) => t.ownerId === 'admin'), 'after the start the team stays for the commissioner to hand on');
+  assert.ok(!league.members.includes('admin'));
+  assert.equal(await forgetLeagueUser(world.ctxFor('cara'), 'cara'), 1);
+  assert.equal(world.leagueRows.size, 0, 'nobody left, so the league is deleted');
+  assert.equal(await forgetLeagueUser(world.ctxFor('cara'), 'cara'), 0);
+});
+
 test('whiteboard: only the commissioner awards, within the max bid, and the pick keeps its boards', async () => {
   const world = memoryWorld();
   const leagueId = await setupWhiteboardLeague(world, 'whiteboard-manual');
@@ -1837,4 +1861,45 @@ test('draft room alert: the commissioner opening the room pings members who are 
   world.advance(13 * 3600);
   await world.call('admin', 'POST', `leagues/${leagueId}/connect`);
   assert.equal(world.notified.length, 2);
+});
+
+test('draft chat: signed messages, edit within 15 minutes, unsend within 2, originals kept privately', async () => {
+  const world = memoryWorld();
+  const leagueId = await setupAuctionLeague(world);
+  const sent = (await world.call('bob', 'POST', `leagues/${leagueId}/chat`, { message: 'Cara overpaid' })).body as any;
+  assert.ok(sent.id && sent.sig);
+  const edit = (who: string, m: any, extra: Record<string, unknown>) => world.call(who, 'POST', `leagues/${leagueId}/chat-edit`,
+    { id: m.id, userId: m.userId, sentAt: m.sentAt, original: m.message, sig: m.sig, teamName: m.teamName, ...extra });
+  // Someone else, or a forged original, is refused.
+  assert.equal((await edit('cara', sent, { message: 'hacked' })).status, 403);
+  assert.equal((await edit('bob', { ...sent, message: 'Cara is great' }, { message: 'x' })).status, 403);
+  const r = await edit('bob', sent, { message: 'Cara paid fair' });
+  assert.equal(r.status, 200, String(r.body));
+  const update = world.sent.at(-1)!;
+  assert.equal(update.event, 'draftChatUpdate');
+  assert.equal((update.payload as any).message, 'Cara paid fair');
+  assert.ok((update.payload as any).editedAt);
+  assert.deepEqual(world.chatKept.map((k) => [k.app, k.kind, k.userId, k.original.text]), [['hoodleague', 'edited', 'bob', 'Cara overpaid']]);
+  // The new signature covers the new text.
+  const now = { ...sent, message: 'Cara paid fair', sig: (r.body as any).sig };
+  world.advance(121);
+  const late = await edit('bob', now, { unsend: true });
+  assert.equal(late.status, 400);
+  assert.match(String(late.body), /2 minutes/);
+  world.advance(15 * 60);
+  assert.match(String((await edit('bob', now, { message: 'later' })).body), /15 minutes/);
+  const fresh = (await world.call('bob', 'POST', `leagues/${leagueId}/chat`, { message: 'oops' })).body as any;
+  assert.equal((await edit('bob', fresh, { unsend: true })).status, 200);
+  assert.deepEqual(world.sent.at(-1)!.payload, { id: fresh.id, unsent: true, message: 'Message unsent' });
+  assert.equal(world.chatKept.at(-1)!.original.text, 'oops');
+});
+
+test('players on injured reserve are left out of a new league draft pool', async () => {
+  const w = memoryWorld();
+  const pool = getInitialPlayerPool().map((p, i) => ({ ...p, ir: i === 0 }));
+  const created = await handle({ ...w.ctxFor('admin'), playerPool: () => pool }, 'POST', 'CreateLeague', new URLSearchParams(), { name: 'Reserve' });
+  assert.equal(created.status, 200);
+  const text = JSON.stringify([...w.leagueRows.values()][0].league);
+  assert.ok(!text.includes(`"${pool[0].id}"`));
+  assert.ok(text.includes(`"${pool[1].id}"`));
 });

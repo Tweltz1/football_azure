@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PullRefresh from './PullRefresh';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useJunk } from './JunkApp';
 import { earlyItems, saveSearch, searchItems, seeSavedSearch } from './junkApi';
 import { SponsorCard, useSponsor } from './Plus';
 import { turnOnAlerts } from './store';
+import { wetLabel } from './rain';
 import { CATEGORIES, MILES, clockTime, distanceLabel, milesToKm, timeAgo } from './device';
 import { IconBox, IconCamera, IconCar, IconClose, IconPin, IconSearch } from './icons';
-import Wants from './Wants';
+import { RequestsTeaser } from './Wants';
 import ZoneMap from './ZoneMap';
 
 export function ItemCard({ item }) {
@@ -39,6 +41,7 @@ export function ItemCard({ item }) {
           {item.km !== undefined && <span>{distanceLabel(item.km)}</span>}
           <span>{timeAgo(item.createdAt)}</span>
           {item.firstCome && <span>First come</span>}
+          {wetLabel(item.wet) && <span className="jk-wet">{wetLabel(item.wet)}</span>}
         </p>
       </div>
     </Link>
@@ -67,14 +70,19 @@ function FirstPostCard({ radiusMi, maxMiles, onFurther, onPlus100 }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const watch = async () => {
-    if (!me) { askSignIn('Sign in to hear when someone posts near you.'); return; }
+  // `justSignedIn` is true when the sign-in sheet carries this on (`me` in this copy is still from before).
+  const watch = async (justSignedIn) => {
+    if (!me && justSignedIn !== true) { askSignIn('Sign in to hear when someone posts near you.', () => watch(true)); return; }
     setBusy(true);
     try {
-      await saveSearch({ anything: true, lat: spot.lat, lng: spot.lng, miles: radiusMi });
+      const res = await saveSearch({ anything: true, lat: spot.lat, lng: spot.lng, miles: radiusMi });
       if (plus && plus.plus) {
         const alerts = await turnOnAlerts();
         setNote(alerts.ok ? 'Done. You\'ll get an alert the moment something is posted near you.' : `Saved. ${alerts.reason}`);
+      } else if (res && res.freeAlert) {
+        // Free accounts get one alert, for the first thing posted near them.
+        const alerts = await turnOnAlerts();
+        setNote(alerts.ok ? 'Done. We\'ll send you a free alert when the first thing is posted near you.' : `Saved. ${alerts.reason}`);
       } else {
         setNote('Done. New posts near you will show in Me > Saved searches.');
       }
@@ -112,7 +120,7 @@ function FirstPostCard({ radiusMi, maxMiles, onFurther, onPlus100 }) {
 }
 
 export default function Browse() {
-  const { spot, spotError, locating, refreshSpot, radiusMi: wantMi, setRadiusMi, maxMiles, askPlus, me, askSignIn, plus } = useJunk();
+  const { spot, spotError, locating, askLocation, chooseArea, radiusMi: wantMi, setRadiusMi, maxMiles, askPlus, me, askSignIn, plus } = useJunk();
   // A saved search opened from the Me tab arrives as ?q=…&category=…&saved=<id>.
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') || '');
@@ -123,11 +131,13 @@ export default function Browse() {
   const sponsor = useSponsor();
   // Past 25 miles is Curbsy Plus; a member whose Plus ended drops back to 25.
   const radiusMi = Math.min(wantMi, maxMiles);
+  const [largePhotos, setLargePhotos] = useState(false);
   const [sort, setSort] = useState('near');
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [showRadius, setShowRadius] = useState(false);
   const inputRef = useRef(null);
+  const meId = me ? me.userId : null;
 
   // Search as you type, after a short pause.
   useEffect(() => {
@@ -144,7 +154,8 @@ export default function Browse() {
       .then((list) => { if (live) setItems(list); })
       .catch((err) => { if (live) { setError(err.message); setItems([]); } });
     return () => { live = false; };
-  }, [spot, radiusMi, query, category, sort]);
+    // Signing in reloads the list (your own posts, people you blocked).
+  }, [spot, radiusMi, query, category, sort, meId]);
 
   // Free stuff goes fast: quietly check again every minute, and the moment the app comes back to the front,
   // so the feed never shows things that were taken while the phone was in a pocket.
@@ -175,6 +186,12 @@ export default function Browse() {
     return () => { live = false; };
   }, [spot, empty, isPlus, radiusMi, query, category]);
 
+  // Pull down at the top to check right away (the Curbsy + pops while it loads).
+  const refresh = () => (spot
+    ? searchItems({ lat: spot.lat, lng: spot.lng, km: milesToKm(radiusMi).toFixed(1), q: query, category, sort })
+      .then((list) => { setItems(list); setError(''); })
+    : Promise.resolve());
+
   const searching = Boolean(query || category);
   const emptyArea = !searching && !!items && items.length === 0 && !error;
 
@@ -193,14 +210,17 @@ export default function Browse() {
     setShowRadius(false);
   };
 
-  const save = async () => {
-    if (!me) { askSignIn('Sign in to save this search and hear about new matches.'); return; }
+  const save = async (justSignedIn) => {
+    if (!me && justSignedIn !== true) { askSignIn('Sign in to save this search and hear about new matches.', () => save(true)); return; }
     setSaving(true);
     try {
-      await saveSearch({ q: query, category, lat: spot.lat, lng: spot.lng, miles: radiusMi });
+      const res = await saveSearch({ q: query, category, lat: spot.lat, lng: spot.lng, miles: radiusMi });
       if (plus && plus.plus) {
         const alerts = await turnOnAlerts();
         setSaveNote(alerts.ok ? 'Saved. You\'ll get an alert the moment a match is posted.' : `Saved. ${alerts.reason}`);
+      } else if (res && res.freeAlert) {
+        const alerts = await turnOnAlerts();
+        setSaveNote(alerts.ok ? 'Saved. We\'ll send you a free alert for the first new match. Curbsy Plus alerts you every time.' : `Saved. ${alerts.reason}`);
       } else {
         setSaveNote('Saved. New matches show in Me > Saved searches. Get instant alerts with Curbsy Plus.');
       }
@@ -214,6 +234,7 @@ export default function Browse() {
 
   return (
     <main className="jk-page jk-browse">
+      <PullRefresh onRefresh={refresh} />
       <header className="jk-browse-head">
         <div className="jk-brand-row">
           <div>
@@ -248,7 +269,8 @@ export default function Browse() {
                 </button>
               ))}
             </div>
-            <button type="button" className="jk-link" onClick={() => { refreshSpot(); setShowRadius(false); }}>Update my location</button>
+            <button type="button" className="jk-link" onClick={() => { askLocation(); setShowRadius(false); }}>Update my location</button>
+            {spot && spot.picked && <button type="button" className="jk-link" onClick={() => { chooseArea(); setShowRadius(false); }}>Change my area</button>}
           </div>
         )}
         <div className="jk-cats" role="list">
@@ -268,7 +290,12 @@ export default function Browse() {
           <div className="jk-empty-art" aria-hidden="true"><IconPin size={34} /></div>
           <h2>{locating ? 'Finding you…' : 'Where are you?'}</h2>
           <p className="jk-muted">{spotError || 'Curbsy uses your location to show free stuff close by. Your exact spot is never shown to anyone.'}</p>
-          {!locating && <button type="button" className="jk-btn jk-btn-primary" onClick={refreshSpot}>Use my location</button>}
+          {!locating && (
+            <div className="jk-location-actions">
+              <button type="button" className="jk-btn jk-btn-primary" onClick={askLocation}>Use my location</button>
+              <button type="button" className="jk-link" onClick={chooseArea}>Pick my area on the map</button>
+            </div>
+          )}
         </div>
       )}
 
@@ -290,12 +317,12 @@ export default function Browse() {
               onPlus100={() => pickRadius(100)}
             />
           )}
-          {!searching && <Wants />}
+          {!searching && <RequestsTeaser />}
           {!emptyArea && <div className="jk-list-head">
             <h2>{searching ? `${items ? items.length : '…'} ${items && items.length === 1 ? 'match' : 'matches'}` : 'Up for grabs'}</h2>
             <div className="jk-seg" role="group" aria-label="Sort">
-              <button type="button" className={sort === 'near' ? 'is-on' : ''} onClick={() => setSort('near')}>Closest</button>
-              <button type="button" className={sort === 'new' ? 'is-on' : ''} onClick={() => setSort('new')}>Newest</button>
+              <button type="button" className={sort === 'near' ? 'is-on' : ''} aria-pressed={sort === 'near'} onClick={() => setSort('near')}>Closest</button>
+              <button type="button" className={sort === 'new' ? 'is-on' : ''} aria-pressed={sort === 'new'} onClick={() => setSort('new')}>Newest</button>
             </div>
           </div>}
           {searching && (
@@ -310,7 +337,11 @@ export default function Browse() {
             <div className="jk-grid">{SKELETONS.map((i) => <div key={i} className="jk-card jk-skeleton" />)}</div>
           )}
           {items && items.length > 0 && (
-            <div className="jk-grid">
+            <>
+            <button type="button" className="jk-link" style={{ minHeight: 44 }} onClick={() => setLargePhotos(!largePhotos)}>
+              {largePhotos ? 'Show compact grid' : 'Show larger photos'}
+            </button>
+            <div className="jk-grid" style={largePhotos ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
               {items.map((item, i) => (
                 <React.Fragment key={item.id}>
                   <ItemCard item={item} />
@@ -318,6 +349,7 @@ export default function Browse() {
                 </React.Fragment>
               ))}
             </div>
+            </>
           )}
           {searching && items && items.length === 0 && !error && (
             <div className="jk-empty">

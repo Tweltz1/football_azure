@@ -3,21 +3,24 @@
 // the health check are public; every other route checks the sign-in token itself in handlers.ts.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
-import { handle, type Ctx, type Res } from '../_shared/handlers.ts';
+import { forgetLeagueUser, handle, type Ctx, type Res } from '../_shared/handlers.ts';
+import { appDataRoute, type AppDataDeps } from '../_shared/appData.ts';
 import { emailName } from '../_shared/privacy.ts';
 import { getInitialPlayerPool } from '../_shared/playerData.ts';
 import { dndRoute } from '../_shared/dnd.ts';
 import { askRoute } from '../_shared/footballAsk.ts';
 import { cardsRoute } from '../_shared/cards.ts';
-import { playoffRoute } from '../_shared/playoff.ts';
+import { forgetPlayoffUser, type OrganizerNudge, playoffRoute } from '../_shared/playoff.ts';
+import { type FeedbackDeps, feedbackRoute } from '../_shared/playoffFeedback.ts';
 import { getPlayoffPlayers } from '../_shared/playoffPlayers.ts';
 import { makeNflRace } from '../_shared/nflRace.ts';
-import { geminiJunkDetector, junkRoute, type JunkDeps } from '../_shared/junk.ts';
-import { createJunkPhotos, createJunkStore } from './junkAdapters.ts';
+import { junkRoute, type JunkDeps } from '../_shared/junk.ts';
+import { createJunkPhotos, createJunkStore, createRainStore } from './junkAdapters.ts';
 import { twilioVerifier } from '../_shared/junkPhone.ts';
 import { appleDeviceChecker } from '../_shared/junkDeviceCheck.ts';
 import { verifyAppleJws } from '../_shared/appleJws.ts';
-import { applePushSender, liveActivitySender } from '../_shared/applePush.ts';
+import { totetrackProRoute, type TotetrackProDeps } from '../_shared/totetrackPro.ts';
+import { applePushSender, liveActivitySender, type PushResult } from '../_shared/applePush.ts';
 import { createShopEmailSender } from '../_shared/shopEmail.ts';
 import { confirmBySms, createSmsSender, runCron, shopRoute, stopReminders, stripeWebhook, type ShopDeps } from '../_shared/shop.ts';
 import { incomingSms, incomingTelnyxSms } from '../_shared/shopSms.ts';
@@ -28,9 +31,11 @@ import { HOWTO_SCHEMA } from '../_shared/shopHowTo.ts';
 import { geminiPriceReader } from '../_shared/shopPriceImport.ts';
 import { createTurn } from './turn.ts';
 import {
-  createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
+  createAccountStore, createAskLogStore, createSessionStore, createHowToLibrary, createStaffStore, createBroadcaster, createCardGameStore, createPlayoffStore, createPurchaseStore, createShopStore, createDndStore, createGameStore, createHistoryStore, createLeagueStore, createProfileStore, createSnapshotStore,
 } from './supabaseAdapters.ts';
 import { gameDay } from './gameDay.ts';
+import { checkApi, checkIp, clientIp, dbRule, Limiter, tooMany } from './rateLimit.ts';
+import { type ChatHistory, chatSigner } from '../_shared/chatEdits.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -45,10 +50,10 @@ const snapshots = createSnapshotStore(db);
 const games = createGameStore(db);
 const askLog = createAskLogStore(db);
 const cardGames = createCardGameStore(db);
-// Chat GIFs (GIPHY, G and PG only) and photos (Google Cloud Vision SafeSearch, then the public playoff-chat bucket).
-// Each turns on once its key is set (GitHub secrets GIPHY_API_KEY / GOOGLE_VISION_API_KEY, copied by deploy-supabase.yml).
+// Chat GIFs (GIPHY, G and PG only; on once the GIPHY_API_KEY GitHub secret is set, copied by deploy-supabase.yml) and
+// photos (checked by our own free filter, the photo-check function running the open-source NSFWJS model, then
+// stored in the public playoff-chat bucket).
 const GIPHY_KEY = Deno.env.get('GIPHY_API_KEY');
-const VISION_KEY = Deno.env.get('GOOGLE_VISION_API_KEY');
 type GiphyItem = { id: string; title?: string; rating?: string; images?: Record<string, { url?: string; width?: string; height?: string }> };
 const giphyGif = (g: GiphyItem) => {
   const img = g.images?.fixed_width ?? g.images?.downsized ?? g.images?.original;
@@ -73,21 +78,21 @@ const playoffGifs = GIPHY_KEY ? {
   },
 } : undefined;
 const CHAT_BUCKET = 'playoff-chat';
-const playoffPhotos = VISION_KEY ? {
-  check: async (jpeg: Uint8Array) => {
-    let bin = '';
-    for (let i = 0; i < jpeg.length; i += 0x8000) bin += String.fromCharCode(...jpeg.subarray(i, i + 0x8000));
-    const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${VISION_KEY}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12_000),
-      body: JSON.stringify({ requests: [{ image: { content: btoa(bin) }, features: [{ type: 'SAFE_SEARCH_DETECTION' }] }] }),
-    });
-    if (!res.ok) throw new Error(`Vision ${res.status}`);
-    const a = (await res.json()).responses?.[0]?.safeSearchAnnotation as Record<string, string> | undefined;
-    if (!a) throw new Error('Vision gave no answer');
-    // Family app: block anything likely adult, violent or racy.
-    const bad = (v?: string) => v === 'LIKELY' || v === 'VERY_LIKELY';
-    return bad(a.adult) || bad(a.violence) || bad(a.racy) ? 'blocked' as const : 'ok' as const;
-  },
+/** Our free photo filter (photo-check function): 'ok' or 'blocked', throws when it doesn't answer. Playoff chat and Curbsy. */
+async function photoCheck(jpeg: Uint8Array): Promise<'ok' | 'blocked'> {
+  // One retry: a fresh worker can run out of its CPU budget while it loads the models (HTTP 546).
+  const ask = () => fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/photo-check`, {
+    method: 'POST', headers: { Authorization: `Bearer ${SERVICE_ROLE_KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg, signal: AbortSignal.timeout(20_000),
+  });
+  let res = await ask();
+  if (res.status >= 500) { await res.body?.cancel(); res = await ask(); }
+  if (!res.ok) throw new Error(`photo-check ${res.status}`);
+  const r = await res.json() as { verdict?: string };
+  if (r.verdict !== 'ok' && r.verdict !== 'blocked') throw new Error('photo-check gave no answer');
+  return r.verdict;
+}
+const playoffPhotos = {
+  check: photoCheck,
   put: async (path: string, jpeg: Uint8Array) => {
     const { error } = await db.storage.from(CHAT_BUCKET).upload(path, jpeg, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
     if (error) throw error;
@@ -114,7 +119,7 @@ const playoffPhotos = VISION_KEY ? {
   },
   // Raise with the GitHub variable PLAYOFF_PHOTO_CHECKS_PER_MONTH (copied by deploy-supabase.yml).
   perMonth: Number(Deno.env.get('PLAYOFF_PHOTO_CHECKS_PER_MONTH')) || undefined,
-} : undefined;
+};
 const playoff = {
   // Draft room check-ins (table playoff_lobby): one row per team, the time it last checked in.
   lobby: {
@@ -146,7 +151,7 @@ const playoff = {
       return (data ?? []).map((r: { pick_n: number; player_id: string; user_id: string; kind: string }) => ({ n: r.pick_n, playerId: r.player_id, userId: r.user_id, kind: r.kind }));
     },
   },
-  store: createPlayoffStore(db), players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
+  store: createPlayoffStore(db), purchases: { verify: (jws: string) => verifyAppleJws(jws), store: createPurchaseStore(db) }, players: getPlayoffPlayers, nflRace: makeNflRace(espnJson), gifs: playoffGifs, photos: playoffPhotos,
   // Slow ESPN/Sleeper refreshes finish after the league is sent back (opening a league doesn't wait on them).
   later: (job: Promise<unknown>) => {
     const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
@@ -155,8 +160,34 @@ const playoff = {
   // The app's Lock Screen draft card (Live Activity) updates; the sender is set up below with the APNs key.
   liveCard: { send: (targets: Parameters<NonNullable<ReturnType<typeof liveActivitySender>>['send']>[0]) => playoffLiveCards?.send(targets) ?? Promise.resolve([]) },
   // "You're on the clock" and "the draft started" alerts in the Fantasy Playoff Showdown app.
+  testAlertWaitMs: 8000,
   notify: async (userIds: string[], note: { title: string; body: string; path?: string }) => {
     return await notifyApp('playoffs', userIds, note).catch((e) => { log.warn('playoff alert failed', e); return 0; });
+  },
+  // "Pick your draft time" (playoffTick, once per league): phone alert when the organizer has the app, else one email.
+  nudgeOrganizer: async (userId: string, note: OrganizerNudge) => {
+    const pushed = await notifyApp('playoffs', [userId], note).catch(() => 0);
+    if (pushed > 0) return true;
+    if (!RESEND_KEY) return false;
+    const { data } = await db.auth.admin.getUserById(userId);
+    const to = data?.user?.email;
+    if (!to) return false;
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const text = `${note.body}\n\nSet the draft time: ${note.link}\n\nYou're getting this one-time note because you started a playoff league in Fantasy Playoff Showdown. Questions? Just reply.\n\nWeltzcraft Studios`;
+    const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:16px;line-height:1.5;color:#111;max-width:520px">`
+      + `<p>${esc(note.body)}</p><p><a href="${note.link}" style="display:inline-block;background:#ffd60a;color:#101014;font-weight:700;padding:12px 20px;border-radius:8px;text-decoration:none">Set the draft time</a></p>`
+      + `<p style="color:#666;font-size:13px">You're getting this one-time note because you started a playoff league in Fantasy Playoff Showdown. Questions? Just reply.<br>Weltzcraft Studios</p></div>`;
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: 'Fantasy Playoff Showdown <showdown@weltzcraft.com>', to: [to], reply_to: FEEDBACK_TO,
+        subject: `Pick your draft time for ${note.leagueName}`, text, html,
+      }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (!res?.ok) log.warn(`organizer nudge email: Resend said ${res?.status ?? 'no answer'}`);
+    return !!res?.ok;
   },
 };
 // Repair shop app (Test tab). Texts go through Telnyx once TELNYX_API_KEY and TELNYX_FROM are set (Twilio's three secrets still work as a fallback).
@@ -197,7 +228,11 @@ const shop: ShopDeps = {
 const junk: JunkDeps = {
   store: createJunkStore(db),
   photos: createJunkPhotos(db, SUPABASE_URL),
-  detector: GEMINI_KEY ? geminiJunkDetector(GEMINI_KEY, fetch) : null,
+  // Off: Curbsy names items on the phone (Tyler, 2026-11-09). Left on, anyone could spend the shared Gemini key's free
+  // quota (which the other apps need) by calling the photo upload with detect: true.
+  detector: null,
+  // Every listing photo goes through our free nudity/sexual photo filter before it's saved (server side, so every app version gets it).
+  photoCheck: { check: photoCheck },
   // Curbsy Plus and tips: App Store purchases are checked against Apple's signature, no API key needed.
   verifyPurchase: (jws) => verifyAppleJws(jws),
   // Saved-search alerts go straight to Apple's notification service (secrets set in Supabase; off without them).
@@ -205,6 +240,19 @@ const junk: JunkDeps = {
     keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY'),
     topic: 'com.hoodleague.junk',
   }),
+  later: (job) => {
+    const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(job); else job.catch(() => {});
+  },
+  // Rain alerts for stuff left outside: the National Weather Service's free forecast (it wants an app name on each request).
+  rain: {
+    store: createRainStore(db),
+    fetchJson: async (url) => {
+      const res = await fetch(url, { headers: { Accept: 'application/geo+json', 'User-Agent': 'curbside-rain-check/1.0' }, signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) throw new Error(`forecast ${res.status}`);
+      return await res.json();
+    },
+  },
   deleteAccount: async (userId) => {
     const { error } = await db.auth.admin.deleteUser(userId);
     if (error) throw error;
@@ -247,7 +295,55 @@ async function espnJson(url: string): Promise<unknown> {
 }
 const broadcaster = createBroadcaster(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+// Unsend and edit in chats: private 30-day copies of changed messages, and signatures for Hood League draft chat.
+const chatHistory: ChatHistory = {
+  async save(r) {
+    const { error } = await db.from('chat_history').insert({
+      app: r.app, room: r.room, message_id: r.messageId, user_id: r.userId, kind: r.kind, original: r.original, created_at: r.at,
+    });
+    if (error) throw error;
+  },
+};
+const chatSign = chatSigner(SERVICE_ROLE_KEY);
+
 // iPhone app alerts (same Apple key as Curbsy's, each app its own topic). Off without the APNs secrets.
+// Showdown "Send feedback" (playoffFeedback.ts): saved in playoff_feedback and emailed to support from weltzcraft.com
+// (WELTZCRAFT_RESEND_API_KEY, copied in by deploy-supabase.yml). SHOWDOWN_FEEDBACK_TO can point it elsewhere.
+const RESEND_KEY = Deno.env.get('WELTZCRAFT_RESEND_API_KEY');
+const FEEDBACK_TO = Deno.env.get('SHOWDOWN_FEEDBACK_TO') || 'support@weltzcraft.com';
+const feedback: FeedbackDeps = {
+  save: async (row) => {
+    const { data, error } = await db.from('playoff_feedback').insert(row).select('id').single();
+    if (error) throw error;
+    return String(data.id);
+  },
+  emailed: async (id) => { await must(db.from('playoff_feedback').update({ emailed_at: new Date().toISOString() }).eq('id', id)); },
+  mailedSince: async (iso) => {
+    const { count, error } = await db.from('playoff_feedback').select('id', { count: 'exact', head: true }).gte('emailed_at', iso);
+    if (error) throw error;
+    return count ?? 0;
+  },
+  leagueFor: async (leagueId, userId) => {
+    const { data, error } = await db.from('playoff_leagues').select('data, members').eq('id', leagueId).maybeSingle();
+    if (error || !data) return null;
+    const members = (data.members ?? []) as string[];
+    return members.includes(userId) ? String((data.data as { name?: string })?.name ?? '') || null : null;
+  },
+  send: RESEND_KEY ? async (mail) => {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: 'Fantasy Playoff Showdown <showdown@weltzcraft.com>', to: [FEEDBACK_TO], subject: mail.subject,
+        text: mail.text, html: mail.html, ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) log.warn(`playoff feedback email: Resend said ${res.status}`);
+    return res.ok;
+  } : undefined,
+};
+
 // Hood League ('league') and Fantasy Playoff Showdown ('playoffs') share league_push_tokens; the app column says which.
 const apnsKeys = { keyId: Deno.env.get('APNS_KEY_ID'), teamId: Deno.env.get('APNS_TEAM_ID'), privateKey: Deno.env.get('APNS_PRIVATE_KEY') };
 const leaguePush = applePushSender({ ...apnsKeys, topic: 'com.hoodleague.draft' });
@@ -265,16 +361,26 @@ async function notifyApp(app: 'league' | 'playoffs', userIds: string[], note: { 
   const { data, error } = await db.from('league_push_tokens').select('token, sandbox').eq('app', app).in('user_id', ids);
   if (error) throw error;
   const targets = (data ?? []) as { token: string; sandbox: boolean }[];
-  if (!targets.length) return 0;
-  const dead = await sender.send(targets, note);
+  if (!targets.length) {
+    await db.from('push_log').insert({ app, user_ids: ids, title: note.title.slice(0, 120), phones: 0, accepted: 0, results: [] }).then(() => {}, () => {});
+    return 0;
+  }
+  const results: PushResult[] = [];
+  const dead = await sender.send(targets, note, (r) => results.push(r));
   if (dead.length) await db.from('league_push_tokens').delete().in('token', dead);
+  // What Apple said, kept 30 days, so "I didn't get an alert" can be checked (token tail only, never the whole token).
+  await db.from('push_log').insert({
+    app, user_ids: ids, title: note.title.slice(0, 120), phones: targets.length,
+    accepted: results.filter((r) => r.status === 200).length,
+    results: results.map((r) => ({ tail: r.token.slice(-6), status: r.status, ...(r.reason ? { reason: r.reason } : {}) })),
+  }).then(() => {}, () => {});
   return targets.length - dead.length;
 }
 const notifyLeague = (userIds: string[], note: { title: string; body: string; path?: string }) => notifyApp('league', userIds, note);
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device, x-curbsy-dc',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-curbsy-device, x-curbsy-dc, x-curbsy-terms',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
 };
 
@@ -343,10 +449,107 @@ async function rateHit(key: string): Promise<void> {
   if (Math.random() < 0.02) await db.from('api_rate_hits').delete().lt('at', new Date(Date.now() - 2 * 86_400_000).toISOString());
 }
 const PLAYOFF_CODE_MISSES_PER_HOUR = 30;
+// Same idea for a signed-in person (key is a hash of the kind, the day and the user id).
+async function userRateKey(kind: string, userId: string): Promise<string> {
+  const day = new Date().toISOString().slice(0, 10);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}:${day}:${userId}`));
+  return kind + ':' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+// Wrong Hood League passwords (join by league name), per person and per network.
+const LEAGUE_PASSWORD_MISSES_PER_HOUR = 10;
+// New leagues (Hood League + playoff) per person per day.
+const NEW_LEAGUES_PER_DAY = 15;
+// Unanswered chat-bar questions saved per network per day.
+const ASK_MISSES_PER_DAY = 40;
+// Request counts kept in memory (rateLimit.ts): floods, write bursts, chat spam, report spam.
+const limiter = new Limiter();
 
 // Stork View sign-in backup: the sleep log and settings, so a new phone gets them back (App/Account.swift).
-// Signed in with Apple or Google on the shared hobby accounts. DELETE stork/account deletes the backup and the
-// sign-in account itself (App Store rule 5.1.1(v)).
+// Signed in with Apple or Google on the shared hobby accounts.
+const must = async (q: PromiseLike<{ error: unknown }>) => { const { error } = await q; if (error) throw error; };
+
+// "Delete my <app> data" for each app on the shared sign-in, and "Delete everything" (supabase/functions/_shared/appData.ts).
+// Shared league records (draft history, chat already sent in a league) stay, like they always have on account deletion.
+const appData = (ctx: Ctx): AppDataDeps => ({
+  forget: {
+    hoodleague: async (userId) => {
+      await forgetLeagueUser(ctx, userId);
+      await must(db.from('profiles').delete().eq('id', userId));
+      await must(db.from('league_email_prefs').delete().eq('user_id', userId));
+      await must(db.from('league_push_tokens').delete().eq('user_id', userId).eq('app', 'league'));
+      await must(db.from('ask_log').update({ user_id: null }).eq('user_id', userId));
+    },
+    games: async (userId) => {
+      await must(db.from('game_scores').delete().eq('user_id', userId));
+      await must(db.from('game_sessions').delete().eq('user_id', userId));
+      await must(db.from('dnd_characters').delete().eq('user_id', userId));
+      // Campaigns they run pass to another player; one nobody else is in is deleted with its sessions.
+      const { data: camps, error } = await db.from('dnd_campaigns').select('id, owner_id, members').contains('members', [userId]);
+      if (error) throw error;
+      for (const c of (camps ?? []) as { id: string; owner_id: string; members: string[] | null }[]) {
+        const others = (c.members ?? []).filter((m) => m !== userId);
+        if (c.owner_id === userId && others.length === 0) {
+          await must(db.from('dnd_sessions').delete().eq('campaign_id', c.id));
+          await must(db.from('dnd_campaigns').delete().eq('id', c.id));
+        } else {
+          await must(db.from('dnd_campaigns').update({ members: others, owner_id: c.owner_id === userId ? others[0] : c.owner_id }).eq('id', c.id));
+        }
+      }
+      const { data: owned, error: ownedError } = await db.from('dnd_campaigns').select('id').eq('owner_id', userId);
+      if (ownedError) throw ownedError;
+      for (const c of owned ?? []) {
+        await must(db.from('dnd_sessions').delete().eq('campaign_id', c.id));
+        await must(db.from('dnd_campaigns').delete().eq('id', c.id));
+      }
+    },
+    curbsy: async (userId) => {
+      const paths = await junk.store.deleteUserData(userId);
+      await junk.photos.remove(paths).catch((error) => log.warn('curbsy: photo cleanup failed', error));
+    },
+    playoffs: async (userId) => {
+      await forgetPlayoffUser(ctx, playoff, userId);
+      await must(db.from('playoff_feedback').delete().eq('user_id', userId));
+      await must(db.from('playoff_reactions').delete().eq('user_id', userId));
+      await must(db.from('playoff_purchases').delete().eq('user_id', userId));
+      await must(db.from('league_push_tokens').delete().eq('user_id', userId).eq('app', 'playoffs'));
+    },
+    stork: async (userId) => {
+      await must(db.from('stork_backups').delete().eq('user_id', userId));
+    },
+  },
+  deleteSignIn: async (userId) => {
+    // Private copies of edited/unsent chat messages from every app.
+    await must(db.from('chat_history').delete().eq('user_id', userId));
+    const { error } = await db.auth.admin.deleteUser(userId);
+    if (error) throw error;
+  },
+});
+
+// ToteTrack Pro as the server knows it (supabase/functions/_shared/totetrackPro.ts). The table is made by
+// totetrack-app/tools/setup_supabase.py on the ToteTrack branch.
+const totetrackPro: TotetrackProDeps = {
+  verify: (jws) => verifyAppleJws(jws),
+  save: async (p) => {
+    const { data: prev, error } = await db.from('totetrack_pro').select('user_id').eq('original_transaction_id', p.originalTransactionId).maybeSingle();
+    if (error) throw error;
+    if (prev && (prev as { user_id: string }).user_id !== p.userId) return 'taken';
+    await must(db.from('totetrack_pro').upsert({
+      original_transaction_id: p.originalTransactionId, user_id: p.userId, product_id: p.productId,
+      expires_at: p.expiresAt, environment: p.environment, updated_at: p.updatedAt,
+    }));
+    return 'ok';
+  },
+  update: async (original, expiresAt, updatedAt) => {
+    await must(db.from('totetrack_pro').update({ expires_at: expiresAt, updated_at: updatedAt }).eq('original_transaction_id', original));
+  },
+  until: async (userId) => {
+    const { data, error } = await db.from('totetrack_pro').select('expires_at').eq('user_id', userId).order('expires_at', { ascending: false }).limit(1);
+    if (error) throw error;
+    return (data?.[0] as { expires_at: string } | undefined)?.expires_at ?? null;
+  },
+  now: () => new Date(),
+};
+
 async function storkRoute(userId: string | null, method: string, parts: string[], body: unknown): Promise<Res | null> {
   if (parts[0] !== 'stork') return null;
   if (!userId) return { status: 401, body: 'Sign in first.' };
@@ -364,12 +567,7 @@ async function storkRoute(userId: string | null, method: string, parts: string[]
     if (error) throw error;
     return { status: 200, body: { updatedAt } };
   }
-  if (parts[1] === 'account' && method === 'DELETE') {
-    await db.from('stork_backups').delete().eq('user_id', userId);
-    const { error } = await db.auth.admin.deleteUser(userId);
-    if (error) throw error;
-    return { status: 200, body: { deleted: true } };
-  }
+  // DELETE stork/account is handled by appDataRoute (every app's data, then the sign-in).
   return { status: 405, body: 'Not allowed.' };
 }
 
@@ -395,6 +593,10 @@ function withCors(req: Request, res: Response): Response {
 
 async function handleRequest(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  const ip = clientIp(req);
+  const flood = checkIp(limiter, ip);
+  if (flood) return tooMany(flood, corsHeaders);
 
   const url = new URL(req.url);
   // Requests arrive as /api/<route> (the function name, then the route the app asked for).
@@ -498,7 +700,9 @@ async function handleRequest(req: Request): Promise<Response> {
   // details are kept, only the question.
   if (path === 'ask/miss' && req.method === 'POST') {
     const question = String((body as Record<string, unknown> | null)?.question ?? '').trim().slice(0, 300);
-    if (question) {
+    const missKey = question ? await rateKey('ask-miss', req) : '';
+    if (question && await rateHits(missKey, 86_400) < ASK_MISSES_PER_DAY) {
+      await rateHit(missKey).catch(() => {});
       const { error } = await db.from('ask_misses').insert({ question });
       if (error) log.warn('Could not save a missed chat question.', error);
     }
@@ -534,6 +738,14 @@ async function handleRequest(req: Request): Promise<Response> {
 
   try {
     const user = await getSignedInUser(req);
+    const busy = checkApi(limiter, ip, user?.id ?? null, req.method, path);
+    if (busy) return tooMany(busy, corsHeaders);
+    // Chat messages and reports also count in the database, so the limit holds across every running copy.
+    const rule = user ? dbRule(req.method, path) : null;
+    if (rule) {
+      const { data: allowed, error } = await db.rpc('api_rate_take', { p_key: await userRateKey('db-' + rule.kind, user!.id), p_seconds: rule.seconds, p_max: rule.max });
+      if (!error && allowed === false) return tooMany({ retryAfter: rule.seconds, message: rule.message }, corsHeaders);
+    }
     const ctx: Ctx = {
       leagues,
       profiles,
@@ -556,7 +768,10 @@ async function handleRequest(req: Request): Promise<Response> {
       userProvider: user?.provider ?? null,
       deviceId: /^[0-9A-Fa-f-]{36}$/.test(req.headers.get('X-Curbsy-Device') ?? '') ? req.headers.get('X-Curbsy-Device')!.toLowerCase() : null,
       deviceToken: /^[A-Za-z0-9+/=]{20,6000}$/.test(req.headers.get('X-Curbsy-DC') ?? '') ? req.headers.get('X-Curbsy-DC') : null,
+      termsReady: req.headers.get('X-Curbsy-Terms') === '2',
       notify: async (userIds, note) => { await notifyLeague(userIds, note); },
+      chatHistory,
+      chatSign,
     };
 
     const parts = path.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
@@ -566,15 +781,40 @@ async function handleRequest(req: Request): Promise<Response> {
     if (codeLookup && await rateHits(codeKey, 3600) >= PLAYOFF_CODE_MISSES_PER_HOUR) {
       return new Response('Too many league codes tried. Wait an hour and try again.', { status: 429, headers: corsHeaders });
     }
-    const result = (await storkRoute(ctx.userId, req.method, parts, body))
+    // Joining a Hood League by name + password: wrong passwords are limited per person and per network.
+    const lowerPath = path.toLowerCase();
+    const passwordJoin = req.method === 'POST' && lowerPath === 'joinleague' && !!ctx.userId
+      && !String((body as Record<string, unknown> | null)?.leagueId ?? '').trim();
+    const pwKeys = passwordJoin ? [await rateKey('league-pw', req), await userRateKey('league-pw', ctx.userId!)] : [];
+    for (const k of pwKeys) {
+      if (await rateHits(k, 3600) >= LEAGUE_PASSWORD_MISSES_PER_HOUR) {
+        return new Response('Too many wrong league passwords. Wait an hour and try again.', { status: 429, headers: corsHeaders });
+      }
+    }
+    // New leagues per person per day (Hood League, offline draft copies, playoff leagues).
+    const creating = req.method === 'POST' && !!ctx.userId
+      && (lowerPath === 'createleague' || lowerPath === 'offline-create' || (parts.length === 1 && parts[0] === 'playoff'));
+    const createKey = creating ? await userRateKey('new-league', ctx.userId!) : '';
+    if (creating && await rateHits(createKey, 86_400) >= NEW_LEAGUES_PER_DAY) {
+      return new Response("That's a lot of new leagues for one day. Try again tomorrow.", { status: 429, headers: corsHeaders });
+    }
+    // Older app builds delete the whole account at junk/account (Curbsy, Hood League, Weltzcraft Games, Showdown)
+    // and stork/account (Stork View); both now clear every app's data first, like me/account.
+    const oldDelete = req.method === 'DELETE' && parts.length === 2 && (parts[0] === 'junk' || parts[0] === 'stork') && parts[1] === 'account';
+    const result = (await appDataRoute(ctx.userId, appData(ctx), req.method, oldDelete ? ['me', 'account'] : parts))
+      ?? (await storkRoute(ctx.userId, req.method, parts, body))
+      ?? (await totetrackProRoute(ctx.userId, totetrackPro, req.method, parts, body))
       ?? (await shopRoute(ctx, shop, req.method, parts, body))
       ?? (await dndRoute(ctx, dnd, req.method, parts, body))
+      ?? (await feedbackRoute(ctx, feedback, req.method, parts, body))
       ?? (await playoffRoute(ctx, playoff, req.method, parts, body))
       ?? (await cardsRoute(ctx, cardGames, req.method, parts, body, url.searchParams))
       ?? (await junkRoute(ctx, junk, req.method, parts, body, url.searchParams))
       ?? (await askRoute(ctx, dnd.narrator, req.method, parts, body, askLog))
       ?? await handle(ctx, req.method, path, url.searchParams, body);
     if (codeLookup && result.status === 404) await rateHit(codeKey).catch(() => {});
+    if (passwordJoin && result.status === 401) for (const k of pwKeys) await rateHit(k).catch(() => {});
+    if (creating && result.status < 300) await rateHit(createKey).catch(() => {});
     const headers: Record<string, string> = { ...corsHeaders, ...(result.headers ?? {}) };
 
     if (result.body === undefined || result.body === null) {

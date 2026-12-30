@@ -5,10 +5,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { useAuth } from '../AuthContext';
-import { haptic, inPlayoffApp } from './native';
+import { alertAskDismissed, haptic, inPlayoffApp, shouldAskAlerts, turnOnDraftAlerts } from './native';
 import { SITE } from './PlayoffWelcome';
 import PlayoffWelcome from './PlayoffWelcome';
 import PullRefresh from './PullRefresh';
+import { useLovingPrompt } from './loving';
 import { ChevronRight, EyeIcon, PersonIcon, PlusIcon, TicketIcon, TrophyIcon } from './icons';
 
 const api = (path) => `${API_BASE_URL}/playoff${path}`;
@@ -26,6 +27,30 @@ function draftWhen(iso) {
   const day = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
   return `${day}, ${time}`;
+}
+
+// Leagues screen: a second place to turn on alerts, for people who said "Not now" inside a league (or never
+// opened one). Same pacing as the ask in the league (playoffapp/native.js), sooner when a draft is a day away.
+function AlertsRow({ draftMs }) {
+  const [show, setShow] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    let live = true;
+    shouldAskAlerts(draftMs).then((yes) => { if (live) setShow(yes); });
+    return () => { live = false; };
+  }, [draftMs]);
+  if (!show) return null;
+  const turnOn = async () => {
+    const r = await turnOnDraftAlerts();
+    if (r.ok) { haptic('success'); setShow(false); } else setNote(r.reason || 'Alerts are off in Settings.');
+  };
+  return (
+    <div className="pa-alerts-row" role="group" aria-label="Draft alerts">
+      <span><strong>Get a tap when it's your pick</strong><small>{note || 'Draft start, your turn on the clock, and @mentions.'}</small></span>
+      <button type="button" className="pa-btn pa-btn-gold" onClick={turnOn}>Turn on</button>
+      <button type="button" className="pa-alerts-later" onClick={() => { alertAskDismissed(); setShow(false); }}>Not now</button>
+    </div>
+  );
 }
 
 function LeagueCard({ l }) {
@@ -81,12 +106,74 @@ function Sheet({ title, onClose, children }) {
   );
 }
 
+// "Send feedback": an idea or a problem, saved and emailed to support (supabase/functions/_shared/playoffFeedback.ts).
+let appVersion; // the iPhone app's version from app-build.json (website: none)
+function readAppVersion() {
+  if (!inPlayoffApp()) return Promise.resolve(null);
+  if (appVersion === undefined) {
+    appVersion = fetch('/app-build.json').then((r) => (r.ok ? r.json() : null)).then((b) => (b && b.version) || null).catch(() => null);
+  }
+  return appVersion;
+}
+
+export function FeedbackForm({ leagues, onDone }) {
+  const [kind, setKind] = useState('idea');
+  const [message, setMessage] = useState('');
+  const [leagueId, setLeagueId] = useState(leagues.length === 1 ? leagues[0].id : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const text = message.trim();
+  const send = async (event) => {
+    event.preventDefault();
+    if (text.length < 3 || busy) return;
+    setBusy(true); setError('');
+    try {
+      await axios.post(api('/feedback'), { kind, message: text, leagueId: leagueId || undefined, appVersion: (await readAppVersion()) || undefined });
+      haptic('success');
+      setSent(true);
+    } catch (e) { setError(errText(e)); haptic('error'); }
+    setBusy(false);
+  };
+  if (sent) {
+    return (
+      <div className="pa-sheet-form">
+        <p className="pa-feedback-thanks">Thanks, we got it. We read every message and reply by email when we have a question or a fix.</p>
+        <button type="button" className="pa-btn pa-btn-gold" onClick={onDone}>Done</button>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={send} className="pa-sheet-form pa-feedback">
+      <div className="pa-segment pa-feedback-kind" role="radiogroup" aria-label="Type of feedback">
+        {[['idea', 'Idea'], ['problem', 'Problem']].map(([k, label]) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => { if (kind !== k) { haptic('select'); setKind(k); } }}>{label}</button>
+        ))}
+      </div>
+      <label htmlFor="pa-feedback-text">{kind === 'idea' ? 'What should we add?' : 'What went wrong?'}</label>
+      <textarea id="pa-feedback-text" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={5}
+        placeholder={kind === 'idea' ? 'A feature you want, or something that would make your league better' : 'What you tapped, what you expected, and what happened instead'} />
+      {!!leagues.length && (
+        <>
+          <label htmlFor="pa-feedback-league">League</label>
+          <select id="pa-feedback-league" value={leagueId} onChange={(e) => setLeagueId(e.target.value)}>
+            <option value="">Not about one league</option>
+            {leagues.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </>
+      )}
+      {error && <p className="pa-error" role="alert">{error}</p>}
+      <button type="submit" className="pa-btn pa-btn-gold" disabled={busy || text.length < 3}>{busy ? 'Sending…' : 'Send'}</button>
+    </form>
+  );
+}
+
 export default function PlayoffAppHome() {
   const { user } = useAuth() || {};
   const navigate = useNavigate();
   const [leagues, setLeagues] = useState(null);
   const [error, setError] = useState('');
-  const [sheet, setSheet] = useState(null); // 'join' | 'create'
+  const [sheet, setSheet] = useState(null); // 'join' | 'create' | 'feedback'
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,9 +192,11 @@ export default function PlayoffAppHome() {
     if (!text) return;
     const byLink = /\/playoffs\/([a-z0-9]{6,40})\/?(?:[?#].*)?$/i.exec(text);
     if (byLink && byLink[1].toLowerCase() !== 'join') { navigate(`/playoffs/${byLink[1].toLowerCase()}?join=1`); return; }
-    const clean = ((/\/join\/([a-z0-9-]+)/i.exec(text) || [null, text])[1]).replace(/[^a-z0-9]/gi, '');
+    // A team invite link keeps its team token: .../join/CODE/TOKEN.
+    const [, linkCode, invite] = /\/join\/([a-z0-9-]+)(?:\/([a-z0-9]+))?/i.exec(text) || [null, text];
+    const clean = linkCode.replace(/[^a-z0-9]/gi, '');
     haptic('medium');
-    navigate(`/playoffs/join/${encodeURIComponent(clean)}`);
+    navigate(`/playoffs/join/${encodeURIComponent(clean)}${invite ? `/${invite}` : ''}`);
   };
   const create = async (event) => {
     event.preventDefault();
@@ -124,6 +213,10 @@ export default function PlayoffAppHome() {
   const demos = (leagues || []).filter((l) => l.featured);
   const myTurn = mine.find((l) => l.myTurn);
   const first = String(user?.displayName || '').split(/\s/)[0];
+  // Ask for an App Store review only here, with a league already joined and nothing else going on.
+  // The soonest draft that hasn't started, for pacing the alerts ask.
+  const nextDraft = mine.filter((l) => l.status === 'setup').map((l) => Date.parse(l.draftStartAt || '')).filter((t) => t > Date.now()).sort((x, y) => x - y)[0] || null;
+  const loving = useLovingPrompt(!!user && !!mine.length && !myTurn && !sheet);
   // A guest who came in through the demo league and tapped back to Leagues: sign in first.
   if (!user) return <PlayoffWelcome />;
 
@@ -147,6 +240,8 @@ export default function PlayoffAppHome() {
           <span className="pa-turn-go">Pick now</span>
         </Link>
       )}
+
+      {!myTurn && !!mine.length && <AlertsRow draftMs={nextDraft} />}
 
       {error && !sheet && <p className="pa-error" role="alert">{error}</p>}
 
@@ -198,6 +293,10 @@ export default function PlayoffAppHome() {
             <span className="pa-row-main"><strong>Account and settings</strong><small>Your name, light or dark, alerts, sign out</small></span>
             <ChevronRight size={18} />
           </Link>
+          <button type="button" className="pa-row pa-row-link pa-row-plain" onClick={() => open('feedback')}>
+            <span className="pa-row-main"><strong>Send feedback</strong><small>Ideas to add or problems you're having</small></span>
+            <ChevronRight size={18} />
+          </button>
         </div>
       </section>
 
@@ -205,6 +304,20 @@ export default function PlayoffAppHome() {
         <p className="pa-web-foot"><a href="/">Hood League</a> · <a href={`${SITE}/privacy.html`}>Privacy</a> · <a href={`${SITE}/terms.html`}>Terms</a></p>
       )}
 
+      {loving.open && !sheet && (
+        <Sheet title="Loving Fantasy Playoff Showdown?" onClose={loving.close}>
+          <div className="pa-sheet-form">
+            <p className="pa-hint">We're Weltzcraft Studios, a brand-new little studio, and a quick review really helps other leagues find the app. It takes about ten seconds.</p>
+            <button type="button" className="pa-btn pa-btn-gold" onClick={loving.review}>Leave a review</button>
+            <button type="button" className="pa-btn" onClick={loving.close}>Close</button>
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'feedback' && (
+        <Sheet title="Send feedback" onClose={() => setSheet(null)}>
+          <FeedbackForm leagues={mine} onDone={() => setSheet(null)} />
+        </Sheet>
+      )}
       {sheet === 'join' && (
         <Sheet title="Join a league" onClose={() => setSheet(null)}>
           <form onSubmit={join} className="pa-sheet-form">

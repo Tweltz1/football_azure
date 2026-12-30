@@ -7,6 +7,8 @@ import {
   type JunkDetection, type JunkDeps, type JunkItem, type JunkMessage, type JunkStore,
 } from '../functions/_shared/junk.ts';
 import type { JunkClaim } from '../functions/_shared/junkClaims.ts';
+import { alertDue, isOutside, readForecast, type JunkRain } from '../functions/_shared/junkRain.ts';
+import type { ChatHistoryRow } from '../functions/_shared/chatEdits.ts';
 import type { JunkLabelFix, JunkReview, JunkWant } from '../functions/_shared/junk.ts';
 import type { JunkPartner, JunkPlus, JunkSaved } from '../functions/_shared/junkPlus.ts';
 
@@ -23,17 +25,21 @@ function world(detection: JunkDetection | null = null) {
   const items = new Map<string, JunkItem>();
   const messages: JunkMessage[] = [];
   const reports = new Set<string>();
+  const reportLog: { reporterId: string; at: string }[] = [];
   const blocks = new Set<string>();
   const uploads: { userId: string; path: string; at: string }[] = [];
   const stored = new Set<string>();
   const deletedAccounts: string[] = [];
   const claims: JunkClaim[] = [];
   const reviews: JunkReview[] = [];
+  let founders = 0;
+  let filter: 'ok' | 'blocked' | 'down' | null = null;
+  const checked: number[] = [];
   // Everyone in these tests agreed to the Terms already, unless a test says otherwise.
-  const members = new Map<string, { termsAt: string | null; bannedAt: string | null; joinedAt?: string | null; provider?: string | null }>(
-    [ALICE, BOB, CARL].map((id) => [id, { termsAt: '2026-11-01T00:00:00Z', bannedAt: null }]),
+  const members = new Map<string, { termsAt: string | null; termsVersion?: number; bannedAt: string | null; joinedAt?: string | null; provider?: string | null }>(
+    [ALICE, BOB, CARL].map((id) => [id, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null }]),
   );
-  const feedback: { userId: string; body: string; createdAt: string; kind?: string; itemId?: string | null }[] = [];
+  const feedback: { userId: string; body: string; createdAt: string; kind?: string; itemId?: string | null; aboutId?: string | null }[] = [];
   const wants: JunkWant[] = [];
   const labelFixes: JunkLabelFix[] = [];
   const devices = new Map<string, { banned: boolean; at: string }>();
@@ -48,6 +54,13 @@ function world(detection: JunkDetection | null = null) {
   const partners: JunkPartner[] = [];
   const taps: { partnerId: string; userId: string | null; itemId: string | null }[] = [];
   const pushed: { tokens: string[]; title: string; body: string; path?: string }[] = [];
+  const chatKept: ChatHistoryRow[] = [];
+  const freeAlerts = new Map<string, string>();
+  // Rain alerts: off until a test sets a forecast (hourly chance of rain from the current hour).
+  let sky: ((nowMs: number) => unknown) | 'down' | null = null;
+  const rainRows = new Map<string, JunkRain & { owner?: string; neighbors?: string }>();
+  const rainTold = new Map<string, string>();
+  const lookups: string[] = [];
   let clock = Date.parse('2026-11-08T15:00:00Z');
   let seq = 0;
 
@@ -68,10 +81,13 @@ function world(detection: JunkDetection | null = null) {
     },
     async byOwner(ownerId) { return [...items.values()].filter((i) => i.ownerId === ownerId).map(clone); },
     async countItemsSince(ownerId, since) { return [...items.values()].filter((i) => i.ownerId === ownerId && i.createdAt >= since).length; },
-    async addReport(r) { const k = `${r.itemId}/${r.reporterId}`; if (reports.has(k)) return false; reports.add(k); return true; },
+    async addReport(r) { const k = `${r.itemId}/${r.reporterId}`; if (reports.has(k)) return false; reports.add(k); reportLog.push({ reporterId: r.reporterId, at: r.createdAt }); return true; },
+    async reportersOf(itemId) { return [...reports].filter((k) => k.startsWith(`${itemId}/`)).map((k) => k.split('/')[1]); },
+    async countReportsSince(reporterId, since) { return reportLog.filter((r) => r.reporterId === reporterId && r.at >= since).length; },
     async block(userId, blockedId) { blocks.add(`${userId}/${blockedId}`); },
     async blocked(userId) { return [...blocks].filter((k) => k.startsWith(`${userId}/`)).map((k) => k.split('/')[1]); },
     async addMessage(m) { messages.push(clone(m)); },
+    async updateMessage(m) { const i = messages.findIndex((x) => x.id === m.id); if (i >= 0) messages[i] = clone(m); },
     async messagesFor(userId, limit) {
       return messages.filter((m) => m.fromId === userId || m.toId === userId).slice().reverse().slice(0, limit).map(clone);
     },
@@ -105,8 +121,9 @@ function world(detection: JunkDetection | null = null) {
       for (let k = labelFixes.length - 1; k >= 0; k--) if (labelFixes[k].userId === userId) labelFixes.splice(k, 1);
       return paths;
     },
-    async member(userId) { const m = members.get(userId); return m ? clone(m) : null; },
-    async acceptTerms(userId, at) { members.set(userId, { bannedAt: null, ...members.get(userId), termsAt: at }); },
+    // Members set up in a test agreed to the current Terms unless the test says otherwise.
+    async member(userId) { const m = members.get(userId); return m ? { termsVersion: 2, ...clone(m) } : null; },
+    async acceptTerms(userId, at, version) { members.set(userId, { bannedAt: null, ...members.get(userId), termsAt: at, termsVersion: version }); },
     async setName(userId, name) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), name } as never); },
     async seeDevice(userId, deviceId, at, since) {
       devices.set(`${deviceId}/${userId}`, { banned: devices.get(`${deviceId}/${userId}`)?.banned ?? false, at });
@@ -122,6 +139,13 @@ function world(detection: JunkDetection | null = null) {
       return true;
     },
     async reviewedClaims(reviewerId) { return reviews.filter((r) => r.reviewerId === reviewerId).map((r) => r.claimId); },
+    async reviewsBy(reviewerId) { return reviews.filter((r) => r.reviewerId === reviewerId).map((r) => ({ claimId: r.claimId, stars: r.stars })); },
+    async rateSkipped(claimId, reviewerId, stars, at) {
+      const r = reviews.find((x) => x.claimId === claimId && x.reviewerId === reviewerId && x.stars === 0);
+      if (!r) return false;
+      r.stars = stars; r.createdAt = at;
+      return true;
+    },
     async reviewsAbout(subjectId) {
       return reviews.filter((r) => r.subjectId === subjectId && r.stars > 0).reverse().map((r) => ({ reviewerId: r.reviewerId, stars: r.stars }));
     },
@@ -134,14 +158,23 @@ function world(detection: JunkDetection | null = null) {
       return [...members].filter(([, m]) => (m as { phoneHash?: string }).phoneHash === hash).map(([userId, m]) => ({ userId, banned: !!m.bannedAt }));
     },
     async setPhone(userId, phoneHash, phoneTail, phoneAt) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), phoneHash, phoneTail, phoneAt } as never); },
+    async claimFounder(userId, slots) {
+      const m = members.get(userId) as { founderNo?: number | null; bannedAt: string | null } | undefined;
+      if (m?.founderNo) return m.founderNo;
+      if (founders >= slots || m?.bannedAt) return null;
+      founders += 1;
+      members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), founderNo: founders } as never);
+      return founders;
+    },
     async touchMember(userId, joinedAt, provider) { members.set(userId, { termsAt: null, bannedAt: null, ...members.get(userId), joinedAt, provider } as never); },
-    async addFeedback(f) { feedback.push({ userId: f.userId, body: f.body, createdAt: f.createdAt, kind: f.kind ?? 'contact', itemId: f.itemId ?? null }); },
+    async addFeedback(f) { feedback.push({ userId: f.userId, body: f.body, createdAt: f.createdAt, kind: f.kind ?? 'contact', itemId: f.itemId ?? null, aboutId: f.aboutId ?? null }); },
     async countFeedbackSince(userId, since) { return feedback.filter((f) => f.userId === userId && f.createdAt >= since).length; },
     async myFeedback(userId) { return feedback.filter((f) => f.userId === userId).map((f, i) => ({ id: String(i), body: f.body, kind: f.kind ?? 'contact', createdAt: f.createdAt, reply: null, repliedAt: null })); },
     async addWant(w) { wants.push(w); },
     async getWant(id) { return wants.find((w) => w.id === id) ?? null; },
     async wantsNear(lat, lng, km, limit) { return wants.filter((w) => w.status === 'open').map((w) => ({ ...w, km: distanceKm(lat, lng, w.lat, w.lng) })).filter((w) => w.km <= km).slice(0, limit); },
     async closeWant(id) { const w = wants.find((x) => x.id === id); if (w) w.status = 'closed'; },
+    async openWantsOf(ownerId, since) { return wants.filter((w) => w.ownerId === ownerId && w.status === 'open' && w.createdAt >= since).reverse(); },
     async countWantsSince(ownerId, since) { return wants.filter((w) => w.ownerId === ownerId && w.createdAt >= since).length; },
     async addLabelFix(f) { labelFixes.push(clone(f)); },
     async countLabelFixesSince(userId, since) { return labelFixes.filter((f) => f.userId === userId && f.createdAt >= since).length; },
@@ -160,11 +193,18 @@ function world(detection: JunkDetection | null = null) {
     async seeSavedSearch(userId, id, at) { saved.forEach((s) => { if (s.userId === userId && s.id === id) s.seenAt = at; }); },
     async savedSearchesNear() { return saved.map(clone); },
     async savePushToken(userId, token, sandbox) { const k = tokens.findIndex((t) => t.token === token); if (k >= 0) tokens.splice(k, 1); tokens.push({ userId, token, sandbox }); },
+    async removePushToken(userId, token) { const k = tokens.findIndex((t) => t.token === token && t.userId === userId); if (k >= 0) tokens.splice(k, 1); },
     async pushTokens(userIds) { return tokens.filter((t) => userIds.includes(t.userId)).map(clone); },
     async dropPushTokens(list) { for (let k = tokens.length - 1; k >= 0; k--) if (list.includes(tokens[k].token)) tokens.splice(k, 1); },
     async partnersNear(kind) { return partners.filter((p) => p.kind === kind).map(clone); },
     async getPartner(id) { const p = partners.find((x) => x.id === id); return p ? clone(p) : null; },
     async logPartnerTap(t) { taps.push({ partnerId: t.partnerId, userId: t.userId, itemId: t.itemId }); },
+    async itemsPostedBetween(from, to) {
+      return [...items.values()].filter((i) => i.status === 'available' && i.createdAt >= from && i.createdAt < to)
+        .sort((x, y) => x.createdAt.localeCompare(y.createdAt)).map(clone);
+    },
+    async usedFreeAlerts(userIds) { return userIds.filter((id) => freeAlerts.has(id)); },
+    async claimFreeAlert(userId, itemId) { if (freeAlerts.has(userId)) return false; freeAlerts.set(userId, itemId); return true; },
   };
   const deps: JunkDeps = {
     store,
@@ -174,6 +214,12 @@ function world(detection: JunkDetection | null = null) {
       url: (path) => `https://cdn.test/${path}`,
     },
     detector: detection ? { async detect() { return detection; } } : null,
+    // Stand-in for the photo-check function.
+    get photoCheck() {
+      return filter ? {
+        async check(jpeg: Uint8Array) { checked.push(jpeg.length); if (filter === 'down') throw new Error('photo-check 546'); return filter as 'ok' | 'blocked'; },
+      } : null;
+    },
     deleteAccount: async (id) => { deletedAccounts.push(id); },
     // Stand-in for Twilio Verify: the code is always the last 6 digits reversed.
     get phone() {
@@ -188,6 +234,28 @@ function world(detection: JunkDetection | null = null) {
       if (!jws.startsWith('signed.')) throw new Error('not signed by Apple');
       return JSON.parse(Buffer.from(jws.slice(7), 'base64').toString());
     },
+    get rain() {
+      return sky ? {
+        store: {
+          async outdoorItems(since: string) { return [...items.values()].filter((i) => (i.status === 'available' || i.status === 'pending') && i.updatedAt >= since).map(clone); },
+          async rainFor(ids: string[]) { return ids.flatMap((id) => (rainRows.has(id) ? [clone(rainRows.get(id)!)] : [])); },
+          async saveRain(rows: JunkRain[]) { rows.forEach((r) => rainRows.set(r.itemId, { ...rainRows.get(r.itemId), ...clone(r) })); },
+          async claimRainAlert(id: string, who: 'owner' | 'neighbors', at: string, before: string) {
+            const r = rainRows.get(id);
+            if (!r || (r[who] && r[who]! >= before)) return false;
+            r[who] = at;
+            return true;
+          },
+          async claimRainTold(u: string, at: string, before: string) { if ((rainTold.get(u) ?? '') >= before) return false; rainTold.set(u, at); return true; },
+        },
+        async fetchJson(url: string) {
+          lookups.push(url);
+          if (sky === 'down') throw new Error('forecast 500');
+          if (url.includes('/points/')) return { properties: { forecastHourly: 'https://api.weather.gov/gridpoints/MPX/1,1/forecast/hourly' } };
+          return (sky as (n: number) => unknown)(clock);
+        },
+      } : null;
+    },
     push: {
       async send(targets, note) {
         pushed.push({ tokens: targets.map((t) => t.token), ...note });
@@ -199,15 +267,18 @@ function world(detection: JunkDetection | null = null) {
   let phone: string | null = null;
   const providers = new Map<string, string>();
   const names = new Map<string, string>();
+  let termsReady = false;
   const call = (who: string | null, method: string, path: string, body?: unknown, query: Record<string, unknown> = {}) => {
     clock += 60_000;
     const ctx = {
+      termsReady,
       userCreatedAt: who ? joined.get(who) ?? '2026-01-01T00:00:00Z' : null,
       userProvider: who ? providers.get(who) ?? 'apple' : null,
       deviceId: phone,
       userId: who, displayName: who && names.has(who) ? names.get(who) : who === ALICE ? 'Alice' : who === BOB ? 'Bob' : 'Carl',
       now: () => new Date(clock), newId: () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
       log: { info() {}, warn() {}, error() {} },
+      chatHistory: { async save(r: ChatHistoryRow) { chatKept.push(clone(r)); } },
     } as unknown as Ctx;
     const params = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
     return junkRoute(ctx, deps, method, path.split('/'), body ?? null, params);
@@ -225,7 +296,7 @@ function world(detection: JunkDetection | null = null) {
     if (saved && !fields.fresh) saved.createdAt = new Date(Date.parse(saved.createdAt) - 45 * 60_000).toISOString();
     return out;
   };
-  return { reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
+  return { lookups, rainRows, weather: (v: typeof sky) => { sky = v; }, freeAlerts, photoFilter: (v: typeof filter) => { filter = v; }, checked, uploads, chatKept, reviews, names, plusRows, tips, saved, tokens, partners, taps, pushed, call, post, items, stored, messages, deletedAccounts, claims, members, feedback, wants, labelFixes, joined, devices, providers, usePhone: (id: string | null) => { phone = id; }, newApp: (on: boolean) => { termsReady = on; }, phoneSends, texted, textingOn: (on: boolean) => { phoneOn = on; }, now: () => new Date(clock).toISOString(), tick: (ms: number) => { clock += ms; } };
 }
 
 test('ignores routes that are not the Junk App', async () => {
@@ -287,6 +358,36 @@ test('Gemini fills in the item from the first photo, and refuses photos it shoul
   assert.equal(w.stored.size, 0, 'refused photos are not saved');
 });
 
+test('every photo goes through the photo filter before it is saved', async () => {
+  const w = world();
+  w.photoFilter('ok');
+  const up = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal(up?.status, 200);
+  assert.equal(w.checked.length, 1);
+  assert.equal(w.stored.size, 1);
+  assert.equal(w.uploads.length, 1, 'counted once');
+
+  w.photoFilter('blocked');
+  const blocked = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal(blocked?.status, 422);
+  assert.match(String(blocked?.body), /can't be posted/);
+  assert.equal(w.stored.size, 1, 'blocked photos are not saved');
+  assert.equal(w.uploads.length, 2, 'blocked photos use up the day\'s uploads');
+
+  w.photoFilter('down');
+  const down = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+  assert.equal(down?.status, 502);
+  assert.equal(w.stored.size, 1, 'nothing is saved when the filter is not answering');
+
+  // A JPEG bigger than the filter takes (1600 x 1200 in its SOF0 header) is refused before the check.
+  w.photoFilter('ok');
+  const n = w.checked.length;
+  const big = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x04, 0xb0, 0x06, 0x40, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+  const tooBig = await w.call(ALICE, 'POST', 'junk/photos', { image: 'data:image/jpeg;base64,' + big.toString('base64') });
+  assert.equal(tooBig?.status, 400);
+  assert.equal(w.checked.length, n);
+});
+
 test('rejects photos that are not JPEGs and photos from other people', async () => {
   const w = world();
   assert.equal((await w.call(ALICE, 'POST', 'junk/photos', { image: 'data:image/png;base64,iVBORw0KGgo=' }))?.status, 400);
@@ -312,14 +413,36 @@ test('only the owner can edit, mark taken, or delete; deleting removes photos', 
 test('three reports hide a listing', async () => {
   const w = world();
   const item = await w.post(ALICE);
+  w.usePhone('b0b0b0b0-0000-4000-8000-000000000001');
   await w.call(BOB, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' });
   await w.call(BOB, 'POST', `junk/items/${item.id}/report`, { reason: 'spam again' });
   assert.equal(w.items.get(item.id)!.status, 'available', 'one person counts once');
+  w.usePhone('ca7ca7ca-0000-4000-8000-000000000002');
   await w.call(CARL, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' });
   const dave = '44444444-4444-4444-8444-444444444444';
+  w.usePhone('da7eda7e-0000-4000-8000-000000000003');
   await w.call(dave, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' });
   assert.equal(w.items.get(item.id)!.status, 'hidden');
   assert.equal((await w.call(BOB, 'GET', `junk/items/${item.id}`))?.status, 404);
+});
+
+test('throwaway accounts on one phone, or with no Curbsy phone, cannot report a listing down', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const fakes = ['55555555-5555-4555-8555-555555555551', '55555555-5555-4555-8555-555555555552', '55555555-5555-4555-8555-555555555553'];
+  // A script calling the API with no phone id: saved for review, never counted.
+  w.usePhone(null);
+  for (const f of fakes) assert.equal((await w.call(f, 'POST', `junk/items/${item.id}/report`, { reason: 'spam' }))?.status, 200);
+  assert.equal(w.items.get(item.id)!.status, 'available');
+  assert.equal(w.items.get(item.id)!.reports, 0);
+  // Three accounts taking turns on one phone: only the first counts.
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  w2.usePhone('f00df00d-0000-4000-8000-000000000009');
+  for (const f of fakes) await w2.call(f, 'POST', `junk/items/${item2.id}/report`, { reason: 'spam' });
+  assert.equal(w2.items.get(item2.id)!.status, 'available');
+  assert.equal(w2.items.get(item2.id)!.reports, 1);
+  assert.equal((await w2.call(BOB, 'POST', 'junk/items/not-an-id/report', { reason: 'spam' }))?.status, 404);
 });
 
 test('messages: ask the owner, owner answers, inbox counts unread, blocking hides', async () => {
@@ -442,6 +565,13 @@ test('driving toward it: closer and closer, then arrive and tap Got it', async (
   const w = world();
   const item = await w.post(ALICE);
   await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(8));
+  // Before Bob gets any closer, the poster must not be told he's getting closer.
+  const before = (await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { claim?: ClaimOut; claims?: ClaimOut[] };
+  const seen = before.claim ?? before.claims?.[0];
+  assert.equal(seen?.trend, 'not_started');
+  w.tick(MIN);
+  const still = (await w.call(BOB, 'POST', 'junk/claim/ping', north(8)))?.body as { claim: ClaimOut };
+  assert.equal(still.claim.trend, 'not_started');
   for (const km of [7, 5.5, 4, 2.5, 1]) {
     w.tick(2 * MIN);
     const r = (await w.call(BOB, 'POST', 'junk/claim/ping', north(km)))?.body as { claim: ClaimOut; tracking: boolean };
@@ -736,7 +866,7 @@ test('the pickup address stays private until someone is coming, and addresses ca
   const w = world();
   let res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Lamp', pickup: 'At 1234 Maple St, side door', photos: [], ...HOME });
   assert.equal(res?.status, 400);
-  assert.match(String(res?.body), /Exact spot/);
+  assert.match(String(res?.body), /pickup pin/);
   res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Lamp', description: 'Text me 612-555-1234', photos: [], ...HOME });
   assert.equal(res?.status, 400);
 
@@ -766,6 +896,76 @@ test('the pickup address stays private until someone is coming, and addresses ca
   assert.equal((await look(CARL)).spot, '1234 Maple St, side door');
 });
 
+test('the pickup pin is only directions for whoever is on the way, and goes away after pickup', async () => {
+  const w = world();
+  const CURB = { lat: 44.977812, lng: -93.265047 };
+  const item = await w.post(ALICE, { pin: CURB, spot: 'Left of the driveway' });
+  const look = async (who: string | null) => (await w.call(who, 'GET', `junk/items/${item.id}`))?.body as Record<string, unknown>;
+  const raw = (o: unknown) => JSON.stringify(o);
+  // The poster sees their own exact pin.
+  assert.deepEqual((await look(ALICE)).pin, CURB);
+  // Before a claim: only the distance, no point at all, in the list or on the listing.
+  const before = await look(BOB);
+  assert.equal(before.lat, undefined);
+  assert.equal(before.pin, undefined);
+  assert.equal(before.hasSpot, true);
+  assert.equal(typeof (await w.call(BOB, 'GET', `junk/items/${item.id}`, undefined, NORTH))?.body, 'object');
+  const list = await w.call(null, 'GET', 'junk/items', undefined, { ...HOME, km: 5 });
+  assert.equal(raw(list).includes('44.977812'), false);
+  assert.equal(raw(list).includes('"lat"'), false);
+  assert.equal(raw(await look(BOB)).includes('44.977812'), false);
+  // On the way: the exact pin, for directions.
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(2)))?.status, 200);
+  const going = await look(BOB);
+  assert.equal(going.lat, CURB.lat);
+  assert.equal(going.lng, CURB.lng);
+  assert.equal(going.pinned, true);
+  assert.equal(going.spot, 'Left of the driveway');
+  // Cancel: gone again.
+  await w.call(BOB, 'POST', 'junk/claim/cancel');
+  assert.equal((await look(BOB)).lat, undefined);
+  // Carl claims and picks it up: hidden again afterwards, even for someone the poster wrote to.
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' });
+  await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}`, { body: 'Yes' });
+  assert.equal((await look(BOB)).lat, CURB.lat);
+  await w.call(CARL, 'POST', `junk/items/${item.id}/claim`, north(1));
+  w.tick(2 * MIN);
+  await w.call(CARL, 'POST', 'junk/claim/ping', north(0.1));
+  assert.equal(((await w.call(CARL, 'POST', 'junk/claim/done'))?.body as { claim: ClaimOut }).claim.state, 'picked_up');
+  for (const who of [BOB, CARL]) {
+    const after = await look(who);
+    assert.equal(after.lat, undefined, who);
+    assert.equal(after.spot, undefined, who);
+  }
+  assert.deepEqual((await look(ALICE)).pin, CURB);
+});
+
+test('meet somewhere public: the place and its pin, never the poster\'s home', async () => {
+  const w = world();
+  const PARK = { lat: 44.99, lng: -93.27 };
+  let res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Bike', photos: [], ...HOME, placeName: 'Loring Park lot' });
+  assert.equal(res?.status, 400);
+  assert.match(String(res?.body), /public spot/);
+  res = await w.call(ALICE, 'POST', 'junk/items', { title: 'Bike', photos: [], ...HOME, pin: { lat: 46.5, lng: -93.27 } });
+  assert.equal(res?.status, 400, 'too far away');
+  const item = await w.post(ALICE, { pin: PARK, placeName: 'Loring Park lot', handoff: 'porch' });
+  const stored = w.items.get(item.id)!;
+  assert.equal(stored.handoff, 'meet');
+  // Distances are from the park, not home.
+  assert.equal(stored.lat, 44.99);
+  const look = async (who: string) => (await w.call(who, 'GET', `junk/items/${item.id}`))?.body as Record<string, unknown>;
+  const bob = await look(BOB);
+  assert.equal(bob.publicSpot, true);
+  assert.equal(bob.placeName, undefined);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(2));
+  const going = await look(BOB);
+  assert.equal(going.placeName, 'Loring Park lot');
+  assert.equal(going.lat, PARK.lat);
+  // Switching back to porch pickup drops the public place.
+  await w.call(ALICE, 'POST', `junk/items/${item.id}`, { handoff: 'porch' });
+  assert.equal(w.items.get(item.id)!.placeName, '');
+});
+
 test('brand-new accounts get tighter limits, and listings show a member card', async () => {
   const w = world();
   w.joined.set(BOB, w.now());
@@ -791,6 +991,11 @@ test('chat refuses money asks and flags phone numbers', async () => {
   res = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Text me at 612-555-1234' });
   assert.equal(res?.status, 200);
   assert.equal((res?.body as { offApp?: boolean }).offApp, true);
+  res = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'send nudes' });
+  assert.equal(res?.status, 400);
+  assert.match(String(res?.body), /Adult or sexual/);
+  res = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Are the nude heels a size 8?' });
+  assert.equal(res?.status, 200);
 });
 
 test('a banned phone stays banned for new accounts, and a crowded phone gets new-account limits', async () => {
@@ -879,6 +1084,21 @@ test('Curbsy Plus from a promo code (no account tag) goes to the signed-in accou
   assert.equal((res?.body as { tips: number }).tips, 0);
 });
 
+test('free (comp) Curbsy Plus given by Curbsy counts as Plus, never runs out, and is marked comp', async () => {
+  const w = world();
+  w.plusRows.push({ userId: BOB, originalTransactionId: 'comp', productId: 'comp', expiresAt: '9999-12-31T00:00:00.000Z', environment: 'Comp', updatedAt: w.now() });
+  let res = await w.call(BOB, 'GET', 'junk/plus');
+  const s = res?.body as { plus: boolean; comp: boolean; expiresAt: string | null; maxMiles: number; savedSearches: number };
+  assert.deepEqual([s.plus, s.comp, s.expiresAt, s.maxMiles, s.savedSearches], [true, true, null, 100, 10]);
+  res = await w.call(CARL, 'GET', 'junk/plus');
+  assert.deepEqual([(res?.body as { plus: boolean }).plus, (res?.body as { comp: boolean }).comp], [false, false]);
+  // A comp with an end date stops then.
+  w.plusRows.length = 0;
+  w.plusRows.push({ userId: BOB, originalTransactionId: 'comp', productId: 'comp', expiresAt: '2026-01-01T00:00:00.000Z', environment: 'Comp', updatedAt: w.now() });
+  res = await w.call(BOB, 'GET', 'junk/plus');
+  assert.deepEqual([(res?.body as { plus: boolean }).plus, (res?.body as { comp: boolean }).comp], [false, false]);
+});
+
 test('tips are recorded once each', async () => {
   const w = world();
   const tip = signed({ bundleId: 'com.hoodleague.junk', productId: 'com.hoodleague.junk.tip.small', transactionId: 'tip1', appAccountToken: BOB });
@@ -947,6 +1167,70 @@ test('saved searches: 1 free, 10 with Plus; new matches are counted, and Plus me
 
   await w.call(BOB, 'DELETE', `junk/searches/${list[0].id}`);
   assert.equal(((await w.call(BOB, 'GET', 'junk/searches'))?.body as unknown[]).length, 1);
+});
+
+test('free first alert: one alert ever for free accounts, after the early look, for the first new match', async () => {
+  const w = world();
+  // Bob (free) taps "Notify me" on an empty area; Carl (free) saves one but has notifications off.
+  const saved = (await w.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME, miles: 10 }))?.body as { freeAlert: boolean };
+  assert.equal(saved.freeAlert, true);
+  await w.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await w.call(CARL, 'POST', 'junk/searches', { anything: true, ...HOME, miles: 10 });
+
+  // Nothing at post time (Plus members' early look), nothing on a tick inside those 30 minutes.
+  const first = await w.post(ALICE, { title: 'Oak dresser', fresh: true });
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 0);
+  w.tick(31 * MIN);
+  const second = await w.post(ALICE, { title: 'Pine table', fresh: true });
+  const tick = await w.call(null, 'POST', 'junk/tick');
+  assert.deepEqual(tick?.body, { freeAlerts: 1 });
+  assert.deepEqual(w.pushed, [{
+    tokens: ['b'.repeat(64)], title: 'Free: Oak dresser',
+    body: 'Right nearby · the first new post near you. This was your free alert. Curbsy Plus alerts you every time.',
+    path: `/junk/item/${first.id}`,
+  }]);
+  assert.equal(w.freeAlerts.get(BOB), first.id);
+  assert.equal(w.freeAlerts.has(CARL), false, 'no phone to send to: Carl keeps his free alert');
+
+  // Only ever once: later listings and repeated ticks send nothing more to Bob.
+  w.tick(31 * MIN);
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 1);
+  assert.equal(((await w.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME }))?.body as { freeAlert: boolean }).freeAlert, false);
+
+  // Carl turns notifications on: he gets his one alert for the next new match (the earliest still unseen).
+  await w.call(CARL, 'POST', 'junk/push', { token: 'c'.repeat(64) });
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.pushed.length, 2);
+  assert.equal(w.pushed[1].path, `/junk/item/${first.id}`);
+  void second;
+
+  // Plus members never use up the free one (they hear right away instead); old listings past 6 hours don't count.
+  const x = world();
+  await x.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME });
+  await x.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await x.call(BOB, 'POST', 'junk/purchases', { transactions: [plusFor(BOB)] });
+  await x.post(ALICE, { fresh: true });
+  assert.equal(x.pushed.length, 1, 'the Plus alert at post time');
+  x.tick(31 * MIN);
+  await x.call(null, 'POST', 'junk/tick');
+  assert.equal(x.pushed.length, 1);
+  assert.equal(x.freeAlerts.size, 0);
+  const y = world();
+  await y.call(BOB, 'POST', 'junk/searches', { anything: true, ...HOME });
+  await y.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await y.post(ALICE, { fresh: true });
+  y.tick(7 * 60 * MIN);
+  await y.call(null, 'POST', 'junk/tick');
+  assert.equal(y.pushed.length, 0);
+  // Searches saved after a listing went up, or ones already opened since, don't alert about it.
+  await y.post(ALICE, { fresh: true, title: 'Lamp' });
+  const id = ((await y.call(BOB, 'GET', 'junk/searches'))?.body as { id: string }[])[0].id;
+  y.tick(31 * MIN);
+  await y.call(BOB, 'POST', `junk/searches/${id}/seen`);
+  await y.call(null, 'POST', 'junk/tick');
+  assert.equal(y.pushed.length, 0);
 });
 
 test('haulers and sponsors: shown by area, taps are logged, and Plus members skip sponsor cards', async () => {
@@ -1047,6 +1331,63 @@ test('"Looking for" posts: ask, neighbors see it, posting one tells the asker, a
   assert.equal(((await w.call(null, 'GET', 'junk/wants', undefined, NORTH))?.body as unknown[]).length, 0);
 });
 
+test('"Looking for": 2 open requests free, 5 with Plus; closing one frees a spot', async () => {
+  const w = world();
+  const ask = (who: string, title: string) => w.call(who, 'POST', 'junk/wants', { title, ...HOME });
+  assert.equal((await ask(BOB, 'Crib'))?.status, 200);
+  assert.equal((await ask(BOB, 'Boxes'))?.status, 200);
+  const third = await ask(BOB, 'Lamp');
+  assert.equal(third?.status, 409);
+  assert.match(String(third?.body), /Curbsy Plus/);
+  const mine = (await w.call(BOB, 'GET', 'junk/wants/mine'))?.body as { limit: number; plus: boolean; wants: { id: string; title: string }[] };
+  assert.equal(mine.limit, 2);
+  assert.equal(mine.plus, false);
+  assert.deepEqual(mine.wants.map((x) => x.title), ['Boxes', 'Crib']);
+  assert.equal((await w.call(BOB, 'POST', `junk/wants/${mine.wants[0].id}/close`, {}))?.status, 200);
+  assert.equal((await ask(BOB, 'Lamp'))?.status, 200, 'closing one frees a spot');
+  // Requests older than 30 days closed on their own and don't count.
+  w.tick(31 * 86_400_000);
+  assert.equal(((await w.call(BOB, 'GET', 'junk/wants/mine'))?.body as { wants: unknown[] }).wants.length, 0);
+  assert.equal((await w.call(null, 'GET', 'junk/wants/mine'))?.status, 401);
+
+  const p = world();
+  await p.call(BOB, 'POST', 'junk/purchases', { transactions: [plusFor(BOB)] });
+  assert.equal(((await p.call(BOB, 'GET', 'junk/wants/mine'))?.body as { limit: number }).limit, 5);
+  for (const t of ['Desk', 'Chair', 'Rug', 'Bike', 'Sled']) assert.equal((await p.call(BOB, 'POST', 'junk/wants', { title: t, ...HOME }))?.status, 200, t);
+  p.tick(86_400_000 + 1000);
+  const sixth = await p.call(BOB, 'POST', 'junk/wants', { title: 'Tent', ...HOME });
+  assert.equal(sixth?.status, 409, 'Plus tops out at 5 open');
+  assert.doesNotMatch(String(sixth?.body), /get Curbsy Plus/);
+});
+
+test('"I have this": offer one of your listings to a request, which starts a chat the asker can answer', async () => {
+  const w = world();
+  const want = (await w.call(BOB, 'POST', 'junk/wants', { title: 'Dresser', ...HOME }))?.body as { id: string };
+  const dresser = await w.post(ALICE, { title: 'Oak dresser' });
+  const carls = await w.post(CARL, { title: 'Lamp' });
+  const offer = (who: string, itemId: string, note?: string) => w.call(who, 'POST', `junk/wants/${want.id}/offer`, { itemId, ...(note ? { note } : {}) });
+  assert.equal((await offer(ALICE, carls.id))?.status, 400, 'only your own listing');
+  assert.equal((await offer(BOB, dresser.id))?.status, 400, 'not your own request');
+  const res = await offer(ALICE, dresser.id, 'Pick up any evening.');
+  assert.equal(res?.status, 200, String(res?.body));
+  assert.deepEqual(res?.body, { itemId: dresser.id, otherId: BOB });
+  const msg = w.messages.find((m) => m.itemId === dresser.id && m.toId === BOB);
+  assert.ok(msg);
+  assert.match(msg!.body, /looking for dresser\. I have this oak dresser if you want it\. Pick up any evening\./);
+  assert.equal((await offer(ALICE, dresser.id))?.status, 409, 'once per listing');
+  assert.equal(((await w.call(ALICE, 'GET', `junk/chat/${dresser.id}/${BOB}`))?.body as { otherName: string }).otherName, 'Bob', 'the chat shows who asked');
+  // The asker can answer in that chat, and then the poster can reply.
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${dresser.id}/${ALICE}`, { body: 'Yes please!' }))?.status, 200);
+  assert.equal((await w.call(ALICE, 'POST', `junk/chat/${dresser.id}/${BOB}`, { body: 'Great' }))?.status, 200);
+  // Blocked people can't offer, and closed requests can't take offers.
+  const lamp2 = await w.post(CARL, { title: 'Dresser too' });
+  await w.call(BOB, 'POST', 'junk/block', { userId: CARL });
+  assert.equal((await offer(CARL, lamp2.id))?.status, 403);
+  await w.call(BOB, 'POST', `junk/wants/${want.id}/close`, {});
+  const other = await w.post(ALICE, { title: 'Second dresser' });
+  assert.equal((await offer(ALICE, other.id))?.status, 404);
+});
+
 test('contact messages come back with their replies', async () => {
   const w = world();
   await w.call(ALICE, 'POST', 'junk/contact', { body: 'How do I edit a post?' });
@@ -1055,6 +1396,32 @@ test('contact messages come back with their replies', async () => {
 });
 
 // ---- Stars after a pickup ----
+
+test('Me > Rate your recent pickups: lists the last two weeks, and a skipped pickup can still be rated once', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(0.1));
+  await w.call(BOB, 'POST', 'junk/claim/done');
+  const claimId = w.claims[0].id;
+  type Recent = { recent: { claimId: string; role: string; otherName: string; stars: number | null }[] };
+  const recent = async (who: string) => ((await w.call(who, 'GET', 'junk/reviews/recent'))?.body as Recent).recent;
+  assert.deepEqual((await recent(ALICE)).map((p) => [p.claimId, p.role, p.otherName, p.stars]), [[claimId, 'gave', 'Bob', null]]);
+  assert.deepEqual(await recent(CARL), []);
+  // Skipped from the pop-up, then rated later from the Me tab.
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, skip: true }))?.status, 200);
+  assert.equal((await recent(ALICE))[0].stars, 0);
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, skip: true }))?.status, 409);
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, stars: 5 }))?.status, 200);
+  assert.equal((await recent(ALICE))[0].stars, 5);
+  // A real rating is final.
+  assert.equal((await w.call(ALICE, 'POST', 'junk/reviews', { claimId, stars: 1 }))?.status, 409);
+  const bobCard = ((await w.call(BOB, 'GET', 'junk/member'))?.body as { card: Record<string, unknown> }).card;
+  assert.deepEqual([bobCard.rating, bobCard.ratings], [5, 1]);
+  assert.equal(w.reviews.length, 1);
+  // Gone from the list after two weeks.
+  w.tick(15 * 86_400_000);
+  assert.deepEqual(await recent(ALICE), []);
+});
 
 test('after a pickup both sides can rate each other once, and cards show stars, pickups and badges', async () => {
   const w = world();
@@ -1130,38 +1497,40 @@ test('phone check: code by text earns Verified, one number per account, caps and
   w.providers.set(CARL, 'google');
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '12345' }))?.status, 400);
   assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '+44 20 7946 0958' }))?.status, 400, 'US/Canada only');
-  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(715) 832-4671' }))?.status, 200);
-  assert.equal(w.texted[0].to, '+17158324671');
-  assert.equal((await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: '000000' }))?.status, 400);
-  const done = await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7158324671', code: w.texted[0].code });
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(876) 555-0199' }))?.status, 400, 'Jamaica (+1 876) is international');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/start', { phone: '(715) 555-0171' }))?.status, 200);
+  assert.equal(w.texted[0].to, '+17155550171');
+  assert.equal((await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7155550171', code: '000000' }))?.status, 400);
+  const done = await w.call(BOB, 'POST', 'junk/phone/check', { phone: '7155550171', code: w.texted[0].code });
   assert.equal(done?.status, 200, String(done?.body));
   assert.equal((done?.body as { card: { accountVerified: boolean } }).card.accountVerified, true);
   const member = (await w.call(BOB, 'GET', 'junk/member'))?.body as { phone: string; card: { phoneVerified: boolean } };
-  assert.equal(member.phone, '4671');
+  assert.equal(member.phone, '0171');
   assert.equal(member.card.phoneVerified, true);
   // Only a hash is stored, never the number.
-  assert.ok(!JSON.stringify([...w.members.values()]).includes('7158324671'));
+  assert.ok(!JSON.stringify([...w.members.values()]).includes('7155550171'));
 
   // Same number on another account: refused.
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 832 4671' }))?.status, 409);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 555 0171' }))?.status, 409);
   // A banned account's number can't be reused.
   w.members.get(BOB)!.bannedAt = w.now();
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 832 4671' }))?.status, 403);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '715 555 0171' }))?.status, 403);
 
   // Three texts a day per account.
-  for (const n of ['7158320001', '7158320002']) assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: n }))?.status, 200);
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320003' }))?.status, 200);
-  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7158320004' }))?.status, 429);
+  for (const n of ['7155550201', '7155550202']) assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: n }))?.status, 200);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7155550203' }))?.status, 200);
+  assert.equal((await w.call(CARL, 'POST', 'junk/phone/start', { phone: '7155550204' }))?.status, 429);
 });
 
 // Anti-faking: pickups, stars and Trusted neighbor only count with real, separate, Verified people.
 const D1 = 'aaaaaaaa-0000-4000-8000-000000000001';
 const D2 = 'aaaaaaaa-0000-4000-8000-000000000002';
-const pickup = async (w: ReturnType<typeof world>, giver: string, taker: string, giverPhone: string | null, takerPhone: string | null, stars = 5) => {
+const pickup = async (w: ReturnType<typeof world>, giver: string, taker: string, giverPhone: string | null, takerPhone: string | null, stars = 5, fromKm = 0.1) => {
   w.usePhone(giverPhone);
   const item = await w.post(giver, { title: `Thing ${Math.random()}` });
   w.usePhone(takerPhone);
-  assert.equal((await w.call(taker, 'POST', `junk/items/${item.id}/claim`, north(0.1)))?.status, 200);
+  assert.equal((await w.call(taker, 'POST', `junk/items/${item.id}/claim`, north(fromKm)))?.status, 200);
+  if (fromKm > 0.5) { w.tick(2 * MIN); await w.call(taker, 'POST', 'junk/claim/ping', north(0.05)); }
   assert.equal((await w.call(taker, 'POST', 'junk/claim/done'))?.status, 200);
   const claimId = w.claims[w.claims.length - 1].id;
   assert.equal((await w.call(taker, 'POST', 'junk/reviews', { claimId, stars }))?.status, 200);
@@ -1334,7 +1703,33 @@ test('hold it for me: nothing is judged during the hold, then 5 minutes to get g
   assert.equal((await w2.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(1)))?.status, 200);
 });
 
-test('need more time: holds can be added up to an hour in all, and "Leaving now" ends one', async () => {
+test('a listing the poster marked Pending for someone on the way goes back up when that trip ends', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
+  w.tick(MIN);
+  assert.equal((await w.call(ALICE, 'POST', `junk/items/${item.id}`, { status: 'pending' }))?.status, 200);
+  w.tick(7 * MIN);
+  // Bob never headed over: the first look at the feed releases him and shows the listing up for grabs again.
+  const feed = (await w.call(CARL, 'GET', 'junk/items', undefined, { ...NORTH, km: 10 }))?.body as { id: string; status: string }[];
+  assert.equal(feed.find((i) => i.id === item.id)?.status, 'available');
+  assert.equal(((await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { status: string }).status, 'available');
+
+  // Cancelling the trip does the same.
+  const item2 = await w.post(ALICE);
+  w.tick(60 * MIN);
+  await w.call(CARL, 'POST', `junk/items/${item2.id}/claim`, north(3));
+  await w.call(ALICE, 'POST', `junk/items/${item2.id}`, { status: 'pending' });
+  await w.call(CARL, 'POST', 'junk/claim/cancel');
+  assert.equal(((await w.call(ALICE, 'GET', `junk/items/${item2.id}`))?.body as { status: string }).status, 'available');
+
+  // Pending set before anyone was on the way (held for a friend) stays pending.
+  const item3 = await w.post(ALICE);
+  await w.call(ALICE, 'POST', `junk/items/${item3.id}`, { status: 'pending' });
+  assert.equal(((await w.call(ALICE, 'GET', `junk/items/${item3.id}`))?.body as { status: string }).status, 'pending');
+});
+
+test('need more time: holds can be added up to 30 minutes in all, and "Leaving now" ends one', async () => {
   const w = world();
   const item = await w.post(ALICE);
   await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, north(3));
@@ -1345,11 +1740,11 @@ test('need more time: holds can be added up to an hour in all, and "Leaving now"
   let c = (r?.body as { claim: HoldOut }).claim;
   assert.equal(c.held, true);
   assert.match(w.messages.at(-1)!.body, /more time/);
-  // And more, stacked on the hold, but never past an hour after the claim.
+  // And more, stacked on the hold, but never past 30 minutes after the claim (longer needs the poster's OK).
   r = await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 60 });
   c = (r?.body as { claim: HoldOut }).claim;
   const claimedAt = Date.parse(w.claims[0].createdAt);
-  assert.equal(Date.parse(c.heldUntil!) - claimedAt, 60 * MIN);
+  assert.equal(Date.parse(c.heldUntil!) - claimedAt, 30 * MIN);
   assert.equal(c.canHold, false);
   assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: 15 }))?.status, 400, 'that is the longest');
   assert.equal((await w.call(BOB, 'POST', 'junk/claim/hold', { holdMin: -3 }))?.status, 400);
@@ -1370,6 +1765,75 @@ test('need more time: holds can be added up to an hour in all, and "Leaving now"
   w.tick(3 * MIN);
   await w.call(BOB, 'POST', 'junk/claim/ping', north(0.1));
   assert.equal(((await w.call(BOB, 'POST', 'junk/claim/done'))?.body as { claim: ClaimOut }).claim.state, 'picked_up');
+});
+
+test('ask for more time: the poster says yes (hold runs longer) or no (usual rules)', async () => {
+  type AskOut = HoldOut & { askMin: number; canAsk?: boolean };
+  const w = world();
+  const item = await w.post(ALICE);
+  // Old apps asking to hold an hour get 30 minutes.
+  let r = await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, { ...north(3), holdMin: 60 });
+  let c = (r?.body as { claim: AskOut }).claim;
+  assert.equal(Date.parse(c.heldUntil!) - Date.parse(w.claims[0].createdAt), 30 * MIN);
+  assert.equal(c.canAsk, true);
+  assert.equal(c.askMin, 0);
+  // Odd amounts aren't asked; 2 hours is.
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/ask', { min: 1000 }))?.status, 400);
+  r = await w.call(BOB, 'POST', 'junk/claim/ask', { min: 120 });
+  assert.equal(r?.status, 200);
+  c = (r?.body as { claim: AskOut }).claim;
+  assert.equal(c.askMin, 120);
+  assert.equal(c.canAsk, false, 'one request at a time');
+  assert.match(w.messages.at(-1)!.body, /about 2 hours longer/);
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/ask', { min: 60 }))?.status, 400);
+  // The poster sees the request; others don't.
+  const owner = (await w.call(ALICE, 'GET', `junk/items/${item.id}`))?.body as { claim: AskOut };
+  assert.equal(owner.claim.askMin, 120);
+  const other = (await w.call(CARL, 'GET', `junk/items/${item.id}`))?.body as { claim: AskOut };
+  assert.equal(other.claim.askMin, undefined);
+  // Only the poster answers.
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/more-time`, { yes: true }))?.status, 403);
+  // Yes: held 2 hours past the end of the 30-minute hold, and nothing is judged until then.
+  w.tick(10 * MIN);
+  const ans = (await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { claimId: w.claims[0].id, yes: true }))?.body as { claim: AskOut };
+  assert.equal(ans.claim.askMin, 0);
+  assert.equal(Date.parse(ans.claim.heldUntil!) - Date.parse(w.claims[0].createdAt), 150 * MIN);
+  assert.match(w.messages.at(-1)!.body, /hold it about 2 hours longer/);
+  assert.equal(w.messages.at(-1)!.toId, BOB);
+  assert.equal((await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { yes: true }))?.status, 409, 'already answered');
+  w.tick(130 * MIN);
+  let mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: AskOut };
+  assert.equal(mine.claim.state, 'active');
+  assert.equal(mine.claim.held, true);
+  // He can ask once more (up to 4 hours extra in all), then no more.
+  r = await w.call(BOB, 'POST', 'junk/claim/ask', { min: 240 });
+  assert.equal((r?.body as { claim: AskOut }).claim.askMin, 120, 'capped at what is left');
+  await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { yes: true });
+  assert.equal((await w.call(BOB, 'POST', 'junk/claim/ask', { min: 60 }))?.status, 400, 'that is the most extra time');
+  mine = (await w.call(BOB, 'GET', 'junk/claim'))?.body as { claim: AskOut };
+  assert.equal(Date.parse(mine.claim.heldUntil!) - Date.parse(w.claims[0].createdAt), 270 * MIN);
+
+  // No: the claim carries on under the usual rules and the hold ends on time.
+  const w2 = world();
+  const item2 = await w2.post(ALICE);
+  await w2.call(BOB, 'POST', `junk/items/${item2.id}/claim`, { ...north(3), askMin: 60 });
+  assert.match(w2.messages.at(-1)!.body, /I can't make it right away. Could you hold it for me about 1 hour longer\?/);
+  assert.equal(w2.claims[0].askMin, 60);
+  assert.ok(w2.claims[0].holdUntil, 'held 30 minutes while the poster decides');
+  await w2.call(ALICE, 'POST', `junk/items/${item2.id}/more-time`, { yes: false });
+  assert.match(w2.messages.at(-1)!.body, /can't hold it that long/);
+  assert.equal(w2.claims[0].askMin, null);
+  w2.tick(37 * MIN);
+  mine = (await w2.call(BOB, 'GET', 'junk/claim'))?.body as { claim: AskOut };
+  assert.equal(mine.claim.state, 'released');
+
+  // On the way already: nothing to ask for.
+  const w3 = world();
+  const item3 = await w3.post(ALICE);
+  await w3.call(BOB, 'POST', `junk/items/${item3.id}/claim`, north(3));
+  w3.tick(MIN);
+  await w3.call(BOB, 'POST', 'junk/claim/ping', north(2.5));
+  assert.equal((await w3.call(BOB, 'POST', 'junk/claim/ask', { min: 60 }))?.status, 400);
 });
 
 test('holds: arriving early during a hold is fine, cancel and re-claim gets no fresh hold', async () => {
@@ -1452,4 +1916,308 @@ test('free accounts learn how many brand-new posts nearby are in the Plus early 
   w.tick(31 * MIN);
   assert.equal(((await w.call(BOB, 'GET', 'junk/items/early', undefined, { ...HOME, km: 10 }))?.body as { count: number }).count, 0);
   assert.equal(((await w.call(BOB, 'GET', 'junk/items', undefined, { ...HOME, km: 10 }))?.body as unknown[]).length, 1);
+});
+
+test('messages: edit within 15 minutes, unsend within 2, originals kept privately', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const sent = (await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' }))?.body as { id: string; canEdit?: boolean };
+  assert.equal(sent.canEdit, true);
+  const url = `junk/chat/${item.id}/${ALICE}/${sent.id}`;
+  // Only the sender.
+  assert.equal((await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}/${sent.id}`, { body: 'Hacked' }))?.status, 403);
+  const edited = await w.call(BOB, 'POST', url, { body: 'Still there? I can come at 5.' });
+  assert.equal(edited?.status, 200, String(edited?.body));
+  assert.ok((edited!.body as { editedAt?: string }).editedAt);
+  assert.equal((await w.call(BOB, 'POST', url, { body: 'Still there? I can come at 5.' }))?.status, 400, 'no change');
+  // The other person sees the new text marked edited, never the original.
+  const chat = (await w.call(ALICE, 'GET', `junk/chat/${item.id}/${BOB}`))?.body as { messages: { body: string; editedAt?: string; canEdit?: boolean }[] };
+  assert.equal(chat.messages[0].body, 'Still there? I can come at 5.');
+  assert.ok(chat.messages[0].editedAt);
+  assert.equal(chat.messages[0].canEdit, undefined);
+  assert.deepEqual(w.chatKept.map((r) => [r.app, r.kind, r.original.body, r.userId]), [['curbsy', 'edited', 'Still there?', BOB]]);
+  // Past 2 minutes: no unsend. Past 15: no edit.
+  const late = await w.call(BOB, 'POST', url, { unsend: true });
+  assert.equal(late?.status, 400);
+  assert.match(String(late?.body), /2 minutes/);
+  w.tick(15 * 60_000);
+  const lateEdit = await w.call(BOB, 'POST', url, { body: 'changed my mind' });
+  assert.equal(lateEdit?.status, 400);
+  assert.match(String(lateEdit?.body), /15 minutes/);
+
+  // Unsend a fresh one: everyone sees "Message unsent", the inbox too.
+  const second = (await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'oops wrong chat' }))?.body as { id: string };
+  const gone = await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}/${second.id}`, { unsend: true });
+  assert.equal(gone?.status, 200, String(gone?.body));
+  assert.deepEqual(gone!.body, { id: second.id, body: 'Message unsent', mine: true, createdAt: (gone!.body as { createdAt: string }).createdAt, unsent: true });
+  const after = (await w.call(ALICE, 'GET', `junk/chat/${item.id}/${BOB}`))?.body as { messages: { body: string; unsent?: boolean }[] };
+  assert.deepEqual(after.messages.at(-1), { ...after.messages.at(-1), body: 'Message unsent', unsent: true });
+  assert.equal(JSON.stringify(after).includes('oops wrong chat'), false);
+  const inbox = (await w.call(ALICE, 'GET', 'junk/inbox'))?.body as { last: { body: string } }[];
+  assert.equal(inbox[0].last.body, 'Message unsent');
+  assert.equal(w.chatKept.at(-1)!.original.body, 'oops wrong chat');
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}/${second.id}`, { body: 'again' }))?.status, 400, 'unsent can\'t be edited');
+});
+
+test('messages: rude edits are refused and Curbsy trip messages can only be unsent', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const sent = (await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'hi' }))?.body as { id: string };
+  const url = `junk/chat/${item.id}/${ALICE}/${sent.id}`;
+  assert.equal((await w.call(BOB, 'POST', url, { body: 'hi (sent by Curbsy)' }))?.status, 400);
+  const id = '00000000-0000-4000-8000-00000000abcd';
+  w.messages.push({ id, itemId: item.id, fromId: BOB, toId: ALICE, fromName: 'Bob', body: "I'm on my way to pick up this, about 5 min out. (sent by Curbsy)", createdAt: w.now(), readAt: null });
+  const auto = `junk/chat/${item.id}/${ALICE}/${id}`;
+  assert.equal((await w.call(BOB, 'POST', auto, { body: 'I am a robot' }))?.status, 400);
+  assert.equal((await w.call(BOB, 'POST', auto, { unsend: true }))?.status, 200);
+});
+
+test('Terms: agreeing to the older Terms asks once more; Report this person says who and which chat', async () => {
+  const w = world();
+  w.members.set(BOB, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 1, bannedAt: null });
+  assert.equal((await w.call(BOB, 'GET', 'junk/member'))?.body && ((await w.call(BOB, 'GET', 'junk/member'))!.body as { terms: boolean }).terms, false);
+  const item = await w.post(ALICE);
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' }))?.status, 428);
+  assert.equal((await w.call(BOB, 'POST', 'junk/terms', { agree: true }))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Still there?' }))?.status, 200);
+
+  assert.equal((await w.call(ALICE, 'POST', 'junk/contact', { body: 'He asked me for a gift card', aboutId: BOB, itemId: item.id }))?.status, 200);
+  const f = w.feedback.at(-1)!;
+  assert.equal(f.kind, 'person');
+  assert.equal(f.aboutId, BOB);
+  assert.equal(f.itemId, item.id);
+  // A plain Contact message stays a contact message.
+  await w.call(ALICE, 'POST', 'junk/contact', { body: 'How do I change my name?' });
+  assert.equal(w.feedback.at(-1)!.kind, 'contact');
+  assert.equal(w.feedback.at(-1)!.aboutId, null);
+});
+
+test('Terms v2: older App Store builds aren\'t stuck on screens that can\'t show the Terms sheet', async () => {
+  const w = world();
+  w.members.set(BOB, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 1, bannedAt: null });
+  const member = (await w.call(BOB, 'GET', 'junk/member'))?.body as { terms: boolean; termsUpdated?: boolean };
+  assert.equal(member.terms, false);
+  assert.equal(member.termsUpdated, true, 'the app pops up the updated Terms');
+  const want = { title: 'Free dresser', category: 'furniture', ...HOME };
+  // Old build: "Ask neighbors" works on the older agreement; posting still asks (its sheet shows there).
+  assert.equal((await w.call(BOB, 'POST', 'junk/wants', want))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', 'junk/items', { title: 'Lamp', category: 'furniture', ...HOME }))?.status, 428);
+  // New build says it can show the sheet anywhere, so the newest Terms are needed everywhere.
+  w.newApp(true);
+  const res = await w.call(BOB, 'POST', 'junk/wants', want);
+  assert.equal(res?.status, 428);
+  assert.match(String(res?.body), /tap I agree/);
+  assert.equal((await w.call(BOB, 'POST', 'junk/terms', { agree: true }))?.status, 200);
+  assert.equal((await w.call(BOB, 'POST', 'junk/wants', want))?.status, 200);
+  assert.equal(((await w.call(BOB, 'GET', 'junk/member'))?.body as { termsUpdated?: boolean }).termsUpdated, undefined);
+  // Never agreed: asked everywhere, old build or new.
+  w.newApp(false);
+  assert.equal((await w.call(CARL, 'POST', 'junk/terms', { agree: true }))?.status, 200);
+  w.members.delete(CARL);
+  assert.equal((await w.call(CARL, 'POST', 'junk/wants', want))?.status, 428);
+});
+
+test('badges: first 50 posters are Founders (numbered once), giver levels come from real giveaways', async () => {
+  const w = world();
+  const first = await w.call(ALICE, 'POST', 'junk/items', { title: 'x' }); // bad post (no photo): no badge
+  assert.notEqual(first?.status, 200);
+  const alice = await w.call(ALICE, 'POST', 'junk/items', await (async () => {
+    const up = await w.call(ALICE, 'POST', 'junk/photos', { image: JPEG });
+    return { title: 'Lamp', photos: [(up?.body as { path: string }).path], ...HOME };
+  })());
+  assert.equal((alice?.body as { newFounder: number | null }).newFounder, 1);
+  await w.post(ALICE, { title: 'Second' });
+  assert.equal((w.members.get(ALICE) as { founderNo?: number }).founderNo, 1, 'still #1, not a new number');
+  await w.post(BOB, { title: 'Chair' });
+  let card = await cardOf(w, ALICE);
+  assert.deepEqual([card.founderNo, card.giverLevel], [1, 0]);
+  assert.equal((await cardOf(w, BOB)).founderNo, 2);
+  // Giveaways with a real partner who actually travelled count toward Giver (same-phone pickups never count, tested
+  // above). A "pickup" by someone already at the giver's place counts as a pickup but not toward badges.
+  await pickup(w, ALICE, BOB, D1, D2, 5, 0.1);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.given, card.badgeGiven, card.giverLevel], [1, 0, 0]);
+  // One person counts at most 3 times.
+  for (let k = 0; k < 4; k++) await pickup(w, ALICE, BOB, D1, D2, 5, 2);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.given, card.badgeGiven, card.giverLevel], [5, 3, 0]);
+  w.members.set(CARL, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null } as never);
+  await pickup(w, ALICE, CARL, D1, 'aaaaaaaa-0000-4000-8000-000000000003', 5, 2);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.badgeGiven, card.giverLevel], [4, 0]);
+  await pickup(w, ALICE, CARL, D1, 'aaaaaaaa-0000-4000-8000-000000000003', 5, 2);
+  card = await cardOf(w, ALICE);
+  assert.deepEqual([card.badgeGiven, card.giverLevel], [5, 1]);
+  // Takers don't earn giver badges.
+  assert.equal((await cardOf(w, BOB)).giverLevel, 0);
+  // Curbsy Plus: "+" badge only while it's on.
+  assert.equal(card.plus, false);
+  w.plusRows.push({ userId: ALICE, productId: 'comp', expiresAt: '2099-01-01T00:00:00Z' } as never);
+  assert.equal((await cardOf(w, ALICE)).plus, true);
+  // Banned: no Founder badge shown.
+  w.members.get(ALICE)!.bannedAt = w.now();
+  assert.equal((await cardOf(w, BOB)).founderNo, 2);
+});
+
+test('badges: Founder numbers stop at 50', async () => {
+  const w = world();
+  const ids = Array.from({ length: 51 }, (_, k) => `66666666-0000-4000-8000-${String(k).padStart(12, '0')}`);
+  ids.forEach((id) => w.members.set(id, { termsAt: '2026-11-01T00:00:00Z', termsVersion: 2, bannedAt: null } as never));
+  for (const [k, id] of ids.entries()) {
+    w.usePhone(`cccccccc-0000-4000-8000-${String(k).padStart(12, '0')}`);
+    await w.post(id, { title: `Thing ${k}` });
+  }
+  w.usePhone(null);
+  const nos = ids.map((id) => (w.members.get(id) as { founderNo?: number }).founderNo ?? null);
+  assert.equal(nos[0], 1);
+  assert.equal(nos[49], 50);
+  assert.equal(nos[50], null);
+});
+
+/** An hourly forecast in Central time: `wet` maps hours from now to a chance of rain. */
+const hourly = (wet: Record<number, number>, words = 'Rain Likely') => (nowMs: number) => {
+  const first = Math.floor(nowMs / 3_600_000) * 3_600_000;
+  return { properties: { periods: Array.from({ length: 48 }, (_, h) => ({
+    startTime: `${new Date(first + (h - 6) * 3_600_000).toISOString().slice(0, 19)}-06:00`,
+    probabilityOfPrecipitation: { value: wet[h] ?? 0 }, shortForecast: wet[h] ? words : 'Sunny',
+  })) } };
+};
+
+test('rain forecast: next wet hour on the local clock, snow, already raining, and when alerts go out', () => {
+  const now = Date.parse('2026-11-08T18:20:00Z'); // 12:20 PM Central
+  let f = readForecast(hourly({ 2: 60 })(now), now)!;
+  assert.deepEqual(f, { hour: 12, wetNow: false, wet: { at: '2026-11-08T20:00:00.000Z', clock: '2 PM', kind: 'rain' } });
+  assert.equal(alertDue(f, now), true);
+  f = readForecast(hourly({ 6: 90 }, 'Heavy Snow Showers')(now), now)!;
+  assert.equal(f.wet!.kind, 'snow');
+  assert.equal(readForecast(hourly({ 6: 90 }, 'Rain And Snow Likely')(now), now)!.wet!.kind, 'rain');
+  assert.equal(alertDue(f, now), false, 'too far off at noon');
+  assert.equal(readForecast(hourly({ 3: 40 })(now), now)!.wet, null, 'a small chance is not rain');
+  assert.equal(readForecast(hourly({ 30: 90 })(now), now)!.wet, null, 'tomorrow night is too far off');
+  f = readForecast(hourly({ 0: 90, 1: 90 })(now), now)!;
+  assert.equal(f.wetNow, true);
+  assert.equal(alertDue(f, now), false, 'too late');
+  // 7 PM looks through the night; 2 AM never wakes anyone.
+  const evening = Date.parse('2026-11-09T01:10:00Z');
+  assert.equal(alertDue(readForecast(hourly({ 8: 80 })(evening), evening)!, evening), true);
+  const night = Date.parse('2026-11-09T08:10:00Z');
+  assert.equal(alertDue(readForecast(hourly({ 1: 80 })(night), night)!, night), false);
+  assert.equal(readForecast({ title: 'Not Found' }, now), null);
+  const base = { handoff: 'porch' as const, placeName: '', pickup: '' };
+  assert.equal(isOutside({ ...base, outside: null, pickup: 'On the curb, any time' }), true);
+  assert.equal(isOutside({ ...base, outside: null }), false);
+  assert.equal(isOutside({ ...base, outside: false, pickup: 'On the curb' }), false);
+  assert.equal(isOutside({ ...base, outside: true, handoff: 'meet' }), false);
+});
+
+test('rain alerts: the poster and neighbors who want it each hear once; indoor stuff and people on the way stay quiet', async () => {
+  const w = world();
+  for (const [who, c] of [[ALICE, 'a'], [BOB, 'b'], [CARL, 'c']]) await w.call(who, 'POST', 'junk/push', { token: c.repeat(64) });
+  await w.call(BOB, 'POST', 'junk/searches', { q: 'dresser', ...HOME, miles: 10 });
+  await w.call(CARL, 'POST', 'junk/searches', { q: 'piano', ...HOME, miles: 10 });
+  w.freeAlerts.set(BOB, 'x');
+  const dresser = await w.post(ALICE, { outside: true });
+  const chair = await w.post(ALICE, { title: 'Desk chair', tags: [], description: '', outside: true });
+  await w.post(ALICE, { title: 'Oak dresser two', outside: false });
+  w.tick(3 * 3_600_000); // noon Central
+  w.pushed.length = 0;
+  w.weather(hourly({ 2: 70 }));
+  const res = await w.call(null, 'POST', 'junk/tick');
+  assert.deepEqual((res?.body as { rain: unknown }).rain, { checked: 1, owners: 1, neighbors: 1 });
+  assert.equal(w.lookups.length, 2, 'one spot, one lookup for everything in it');
+  assert.match(w.lookups[0], /points\/44\.98,-93\.2[67]$/);
+  const bob = w.pushed.find((p) => p.tokens[0].startsWith('b'))!;
+  assert.equal(bob.title, 'Grab it before the rain: Oak dresser');
+  assert.equal(bob.path, `/junk/item/${dresser.id}`);
+  const alice = w.pushed.find((p) => p.tokens[0].startsWith('a'))!;
+  assert.match(alice.title, /^Rain expected around 2 PM$/);
+  assert.equal(alice.body, '2 things you posted are still outside. Cover them up or bring them in.');
+  assert.equal(w.pushed.length, 2, 'Carl wants a piano');
+
+  // Browse and the listing show it; indoor listings don't.
+  const list = (await w.call(null, 'GET', 'junk/items', undefined, { ...HOME, km: 10 }))?.body as { title: string; wet: { clock: string } | null }[];
+  assert.deepEqual(list.map((i) => `${i.title}: ${i.wet?.clock ?? 'dry'}`).sort(), ['Desk chair: 2 PM', 'Oak dresser two: dry', 'Oak dresser: 2 PM']);
+  assert.equal(((await w.call(null, 'GET', `junk/items/${chair.id}`))?.body as { wet: { kind: string } }).wet.kind, 'rain');
+
+  // Checked again only after an hour, and nobody is told twice.
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.lookups.length, 2);
+  w.tick(60 * MIN);
+  await w.call(null, 'POST', 'junk/tick');
+  assert.equal(w.lookups.length, 3);
+  assert.equal(w.pushed.length, 2);
+  // Someone is already on the way: neighbors aren't sent after it.
+  const y = world();
+  await y.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await y.call(BOB, 'POST', 'junk/searches', { q: 'dresser', ...HOME, miles: 10 });
+  y.freeAlerts.set(BOB, 'x');
+  const taken = await y.post(ALICE, { outside: true });
+  y.tick(3 * 3_600_000);
+  await y.call(CARL, 'POST', `junk/items/${taken.id}/claim`, { ...NORTH });
+  y.weather(hourly({ 2: 70 }));
+  y.pushed.length = 0;
+  await y.call(null, 'POST', 'junk/tick');
+  assert.equal(y.claims.length, 1);
+  assert.equal(y.pushed.length, 0);
+
+  // An outage keeps the last answer and never breaks the tick.
+  w.weather('down');
+  w.tick(20 * MIN);
+  w.tick(40 * MIN);
+  assert.equal((await w.call(null, 'POST', 'junk/tick'))?.status, 200);
+});
+
+test('message alerts: both people hear about new messages, with alerts on, and never your own', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'Is this still available?' });
+  assert.equal(w.pushed.length, 0, 'alerts off: nothing sent, the message still saves');
+  assert.equal(w.messages.length, 1);
+
+  await w.call(ALICE, 'POST', 'junk/push', { token: 'a'.repeat(64) });
+  await w.call(BOB, 'POST', 'junk/push', { token: 'b'.repeat(64) });
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: `Hello\n\n${'x'.repeat(400)}` });
+  assert.equal(w.pushed.length, 1);
+  assert.deepEqual([w.pushed[0].tokens, w.pushed[0].title, w.pushed[0].path], [['a'.repeat(64)], 'Bob · Oak dresser', `/junk/chat/${item.id}/${BOB}`]);
+  assert.equal([...w.pushed[0].body].length, 160);
+  assert.match(w.pushed[0].body, /^Hello x+…$/);
+
+  await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}`, { body: 'Yes, come by!' });
+  assert.deepEqual(w.pushed[1], { tokens: ['b'.repeat(64)], title: 'Alice · Oak dresser', body: 'Yes, come by!', path: `/junk/chat/${item.id}/${ALICE}` });
+
+  // Blocked people can't reach you, and a signed-out phone hears nothing more (only that account's own token goes).
+  await w.call(BOB, 'POST', 'junk/push/off', { token: 'a'.repeat(64) });
+  assert.equal(w.tokens.length, 2);
+  await w.call(ALICE, 'POST', 'junk/push/off', { token: 'a'.repeat(64) });
+  await w.call(BOB, 'POST', `junk/chat/${item.id}/${ALICE}`, { body: 'On Tuesday?' });
+  assert.equal(w.pushed.length, 2);
+  await w.call(BOB, 'POST', 'junk/block', { userId: ALICE });
+  assert.equal((await w.call(ALICE, 'POST', `junk/chat/${item.id}/${BOB}`, { body: 'Hi' }))?.status, 403);
+  assert.equal(w.pushed.length, 2);
+});
+
+test('trip alerts: the poster hears when someone is on the way, holds, asks for time, leaves or cancels', async () => {
+  const w = world();
+  const item = await w.post(ALICE);
+  const path = `/junk/item/${item.id}`;
+  await w.call(ALICE, 'POST', 'junk/push', { token: 'a'.repeat(64) });
+  const near = { lat: HOME.lat + 0.05, lng: HOME.lng };
+  assert.equal((await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, near))?.status, 200);
+  assert.deepEqual(w.pushed, [{ tokens: ['a'.repeat(64)], title: 'Bob is on the way', body: 'About 10 min out, picking up: Oak dresser', path }]);
+  await w.call(BOB, 'POST', `junk/items/${item.id}/claim`, near);
+  await w.call(BOB, 'POST', 'junk/claim/ping', near);
+  assert.equal(w.pushed.length, 1, 'tapping again or a position update sends nothing');
+  await w.call(BOB, 'POST', 'junk/claim/cancel');
+  assert.deepEqual([w.pushed[1].title, w.pushed[1].body], ['Bob isn\'t coming after all', 'They cancelled their trip for: Oak dresser']);
+
+  assert.equal((await w.call(CARL, 'POST', `junk/items/${item.id}/claim`, { ...near, holdMin: 15 }))?.status, 200);
+  assert.deepEqual([w.pushed[2].title, w.pushed[2].body], ['Carl is coming in a bit', 'They\'ll head over in about 15 min for: Oak dresser']);
+  await w.call(CARL, 'POST', 'junk/claim/ask', { min: 60 });
+  assert.deepEqual([w.pushed[3].title, w.pushed[3].body], ['Carl asked for more time', 'Can you hold your Oak dresser about 1 hour longer? Tap to say yes or no.']);
+  await w.call(CARL, 'POST', 'junk/push', { token: 'c'.repeat(64) });
+  await w.call(ALICE, 'POST', `junk/items/${item.id}/more-time`, { yes: true });
+  assert.deepEqual(w.pushed[4], { tokens: ['c'.repeat(64)], title: 'Alice · Oak dresser', body: 'Sure, I\'ll hold it about 1 hour longer for you.', path: `/junk/chat/${item.id}/${ALICE}` });
+  await w.call(CARL, 'POST', 'junk/claim/hold', { holdMin: 0 });
+  assert.deepEqual(w.pushed[5], { tokens: ['a'.repeat(64)], title: 'Carl is on the way', body: 'About 10 min out, picking up: Oak dresser', path });
+  assert.equal(w.pushed.length, 6);
 });

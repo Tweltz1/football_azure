@@ -58,7 +58,7 @@ const say = [
 (async () => {
   const L = await call(OWNER, OWNER_NAME, 'POST', '', { name: `DEMO: ${SEASON}-${String(SEASON + 1).slice(2)} playoffs replay (15 teams)`, season: SEASON });
   const id = L.id;
-  await call(OWNER, OWNER_NAME, 'POST', `${id}/join`, { name: 'Weltzin Warriors' });
+  await call(OWNER, OWNER_NAME, 'POST', `${id}/join`, { name: 'Lambeau Leapers' });
   const ids = FRIENDS.map((_, i) => `demo-${id}-${i + 1}`);
   for (const [i, [name, team]] of FRIENDS.entries()) await call(ids[i], name, 'POST', `${id}/join`, { name: team });
 
@@ -67,7 +67,7 @@ const say = [
   if (!race) throw new Error(`No NFL standings for ${SEASON}: ${nflRace.lastError || ''}`);
   const field = projectedField(race);
   console.log('field', field.map((t) => `${t.conf}${t.seed} ${t.team}`).join(', '));
-  await call(OWNER, OWNER_NAME, 'POST', `${id}/settings`, { playoffTeams: field, pickSeconds: 90, buyIn: 20, venmo: 'Tyler-Weltzin' });
+  await call(OWNER, OWNER_NAME, 'POST', `${id}/settings`, { playoffTeams: field, pickSeconds: 90, buyIn: 20, venmo: '' });
 
   // Bowl games: ESPN's list, random draw, then draft order by bowl scores.
   let order = 'random';

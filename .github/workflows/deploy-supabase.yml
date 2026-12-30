@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run API tests
-        run: node --test supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts
+        run: node --test supabase/tests/appData.test.ts supabase/tests/handlers.test.ts supabase/tests/dnd.test.ts supabase/tests/cards.test.ts supabase/tests/junk.test.ts supabase/tests/appleJws.test.ts supabase/tests/footballAsk.test.ts supabase/tests/shop.test.ts supabase/tests/shopPlans.test.ts supabase/tests/shopHowTo.test.ts supabase/tests/nhtsa.test.ts supabase/tests/shopAccount.test.ts supabase/tests/shopStaff.test.ts supabase/tests/shopSms.test.ts supabase/tests/smsFit.test.ts supabase/tests/smsTopicModel.test.ts supabase/tests/learnTexts.test.ts supabase/tests/playoff.test.ts supabase/tests/photoVerdict.test.ts supabase/tests/rateLimit.test.ts supabase/tests/playoffFeedback.test.ts supabase/tests/totetrackPro.test.ts
 
   deploy:
     name: Deploy database and API
@@ -62,22 +62,57 @@ jobs:
       - name: Apply database changes
         if: steps.secrets.outputs.ready == 'true'
         run: supabase db push --password "$SUPABASE_DB_PASSWORD"
-      # Fantasy Playoff Showdown chat: GIFs (GIPHY) and the photo check (Google Cloud Vision). Copied into the
-      # function's secrets when set in GitHub; the buttons stay hidden until then.
+      # Fantasy Playoff Showdown chat: GIFs (GIPHY). Copied into the function's secrets when set in GitHub; the GIF
+      # button stays hidden until then. Photos are checked by our own free filter (photo-check function), no key.
       - name: Chat media keys
         if: steps.secrets.outputs.ready == 'true'
         env:
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
-          GOOGLE_VISION_API_KEY: ${{ secrets.GOOGLE_VISION_API_KEY }}
+          # Showdown "Send feedback" emails support from showdown@weltzcraft.com with this key.
+          WELTZCRAFT_RESEND_API_KEY: ${{ secrets.WELTZCRAFT_RESEND_API_KEY }}
           PHOTO_CAP: ${{ vars.PLAYOFF_PHOTO_CHECKS_PER_MONTH }}
         run: |
           set -euo pipefail
           f="$RUNNER_TEMP/media.env"; : > "$f"
           [ -n "${GIPHY_API_KEY:-}" ] && echo "GIPHY_API_KEY=$GIPHY_API_KEY" >> "$f" && echo "GIF key: set"
-          [ -n "${GOOGLE_VISION_API_KEY:-}" ] && echo "GOOGLE_VISION_API_KEY=$GOOGLE_VISION_API_KEY" >> "$f" && echo "Photo check key: set"
+          [ -n "${WELTZCRAFT_RESEND_API_KEY:-}" ] && echo "WELTZCRAFT_RESEND_API_KEY=$WELTZCRAFT_RESEND_API_KEY" >> "$f" && echo "Feedback email key: set"
           [ -n "${PHOTO_CAP:-}" ] && echo "PLAYOFF_PHOTO_CHECKS_PER_MONTH=$PHOTO_CAP" >> "$f" && echo "Photo checks per month: $PHOTO_CAP"
           if [ -s "$f" ]; then supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$f" > /dev/null; else echo "No chat media keys yet."; fi
           rm -f "$f"
+          # The old Google Cloud Vision photo check is gone (Tyler 2026-12-11: free filter instead of linking billing).
+          supabase secrets unset --project-ref "$SUPABASE_PROJECT_ID" GOOGLE_VISION_API_KEY > /dev/null 2>&1 || true
+      # Phone alerts (Showdown, Hood League, Curbsy) go straight to Apple with one APNs key (.p8) from
+      # developer.apple.com > Keys. Copied into the function's secrets when set in GitHub; without it no alert is sent.
+      - name: Apple push key
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_PRIVATE_KEY: ${{ secrets.APNS_PRIVATE_KEY }}
+          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID || secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APNS_KEY_ID:-}" ] || [ -z "${APNS_PRIVATE_KEY:-}" ] || [ -z "${APNS_TEAM_ID:-}" ]; then
+            echo "::warning::No APNs key in GitHub secrets (APNS_KEY_ID + APNS_PRIVATE_KEY): phone alerts are off."; exit 0
+          fi
+          # The .p8 text on one line (header, footer and line breaks dropped); the function reads it either way.
+          body=$(printf '%s' "$APNS_PRIVATE_KEY" | sed -e 's/-----[^-]*-----//g' | tr -d ' \r\n\t')
+          f="$RUNNER_TEMP/apns.env"
+          printf 'APNS_KEY_ID=%s\nAPNS_TEAM_ID=%s\nAPNS_PRIVATE_KEY=%s\n' "$APNS_KEY_ID" "$APNS_TEAM_ID" "$body" > "$f"
+          supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" --env-file "$f" > /dev/null
+          rm -f "$f"
+          echo "APNs key: set"
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: "22"
+      # The chat photo filter's npm libraries are bundled into one small vendor.mjs first (deploying them as npm:
+      # imports makes a 77 MB function; Supabase's limit is 20 MB).
+      - name: Deploy photo check function
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          (cd supabase/functions/photo-check/vendor && npm ci --no-audit --no-fund > /dev/null && node build.mjs)
+          supabase functions deploy photo-check --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
       - name: Deploy API function
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy api --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
@@ -128,6 +163,26 @@ jobs:
           fi
           curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$body" \
             | jq '{external_github_enabled, external_google_enabled, external_apple_enabled, apple_ids: ((.external_apple_client_id // "") | split(",") | length), external_email_enabled, mailer_autoconfirm, custom_smtp_on: (.smtp_host != null and .smtp_host != "")}'
+
+      # Sign-in request limits (Supabase Auth). Only ever tightens: a value already lower is left alone.
+      # email_sent is for the whole project per hour (Resend's free plan is 100 emails a day for every app);
+      # the others are per network address per 5 minutes. Prints numbers only.
+      - name: Sign-in rate limits
+        if: steps.secrets.outputs.ready == 'true' && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID"
+          auth=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json")
+          current=$(curl -fsS "${auth[@]}" "$api/config/auth")
+          want='{"rate_limit_email_sent":20,"rate_limit_otp":20,"rate_limit_verify":30,"rate_limit_token_refresh":150,"rate_limit_anonymous_users":30}'
+          body=$(jq -n --argjson cur "$current" --argjson want "$want" \
+            '$want | with_entries(select(($cur[.key] // 1e9) > .value))')
+          echo "Sign-in limits now: $(echo "$current" | jq -c '{rate_limit_email_sent, rate_limit_otp, rate_limit_verify, rate_limit_token_refresh, rate_limit_anonymous_users, rate_limit_sms_sent, captcha: .security_captcha_enabled}')"
+          if [ "$body" != "{}" ]; then
+            curl -fsS "${auth[@]}" -X PATCH "$api/config/auth" -d "$body" > /dev/null && echo "Tightened: $body"
+          else
+            echo "Already at or below the wanted limits."
+          fi
 
       # Sign-up, sign-in code and password emails for every hobby app (one shared Supabase project, so one sender).
       # Sender: Weltzcraft Studios <accounts@weltzcraft.com> (weltzcraft.com is verified in Resend).

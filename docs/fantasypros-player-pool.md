@@ -15,7 +15,7 @@ The weekly workflow uses Sleeper by default. Sleeper does not require an API key
 - Positions: `QB`, `RB`, `WR`, `TE`, `K`, `DST`
 - Ranking method: local sort by Sleeper `search_rank`, depth chart order, position, and name
 
-Sleeper gives us a strong free player universe, but it does not provide expert consensus draft rankings. The updater filters to active players with current NFL teams, requires non-DST players to appear on a Sleeper depth chart, adds DST team rows, and fills bye weeks from ESPN `teamsOnBye` schedule data.
+Sleeper gives us a strong free player universe, but it does not provide expert consensus draft rankings. The updater filters to active players with current NFL teams, keeps players on injured reserve (marked by their status, on top of the limit, never offered in a new league's draft), requires non-DST players to appear on a Sleeper depth chart, adds DST team rows, and fills bye weeks from ESPN `teamsOnBye` schedule data.
 
 ## Optional Source: FantasyPros
 

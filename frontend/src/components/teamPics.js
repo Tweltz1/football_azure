@@ -1,5 +1,8 @@
 // About 30 funny team pictures, drawn flat on the team's color (original art, no logos, people or hands).
 // Each is SVG markup on a 48x48 grid. The API only accepts these keys (TEAM_BADGES in playoff.ts).
+import { PACK_PICS } from './extras/packPics';
+import './extras/extras.css';
+
 const K = '#1b1b1f'; // outline / ink
 const W = '#ffffff';
 const o = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
@@ -43,11 +46,14 @@ export const TEAM_PICS = {
 };
 export const TEAM_PIC_KEYS = Object.keys(TEAM_PICS);
 
+/** A team picture's drawing (free or from a team pack), or ''. */
+export const picSvg = (name) => (TEAM_PICS[name] || PACK_PICS[name])?.svg || '';
+
 /** A funny team picture, sized to fit inside the team's round badge. */
 export function TeamPic({ name, size = 24 }) {
-  const p = TEAM_PICS[name];
-  if (!p) return null;
+  const svg = picSvg(name);
+  if (!svg) return null;
   // Static art from this file, never user input.
   // eslint-disable-next-line react/no-danger
-  return <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.svg }} />;
+  return <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
 }

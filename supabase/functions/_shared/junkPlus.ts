@@ -11,11 +11,15 @@
 // running Curbsy adds in Supabase.
 
 import type { Ctx, Res } from './handlers.ts';
-import type { PushSender } from './applePush.ts';
+import type { PushResult, PushSender } from './applePush.ts';
 import { asCategory, distanceKm, searchWords, type JunkCategory, type JunkItem, type JunkSearch } from './junk.ts';
 
 export const BUNDLE_ID = 'com.hoodleague.junk';
 export const PLUS_PRODUCT = 'com.hoodleague.junk.plus.monthly';
+/** productId of a free Plus the person running Curbsy gave (junk_plus_comps), not an Apple purchase. */
+export const COMP_PRODUCT = 'comp';
+/** What a comp with no end date says it runs until. */
+export const COMP_FOREVER = '9999-12-31T00:00:00.000Z';
 export const TIP_PRODUCTS = ['com.hoodleague.junk.tip.small', 'com.hoodleague.junk.tip.medium', 'com.hoodleague.junk.tip.large'];
 export const MI = 1.609344;
 export const FREE_MAX_MILES = 25;
@@ -26,6 +30,12 @@ export const PLUS_SAVED_SEARCHES = 10;
 export const EARLY_MINUTES = 30;
 /** Most people one new listing alerts. */
 export const MAX_ALERTS = 200;
+/**
+ * Free accounts get ONE alert, ever: the first new listing that matches their saved search (often the "Notify me"
+ * on an empty area). It goes out once the listing is past Plus members' early look, and only for listings
+ * posted within this many hours, so nobody hears about something long gone.
+ */
+export const FREE_ALERT_HOURS = 6;
 export const PARTNER_KINDS = ['hauler', 'sponsor'] as const;
 export type PartnerKind = typeof PARTNER_KINDS[number];
 
@@ -65,7 +75,7 @@ export interface JunkPartner {
 }
 
 export interface PlusStore {
-  /** The person's subscriptions (one per Apple subscription they bought). */
+  /** The person's subscriptions (one per Apple subscription they bought), plus a free comp row (productId COMP_PRODUCT) if they have one. */
   plusRows(userId: string): Promise<JunkPlus[]>;
   /** Saves a subscription; 'taken' when that Apple subscription already belongs to another Curbsy account. */
   savePlus(row: JunkPlus): Promise<'ok' | 'taken'>;
@@ -81,6 +91,10 @@ export interface PlusStore {
   savePushToken(userId: string, token: string, sandbox: boolean, at: string): Promise<void>;
   pushTokens(userIds: string[]): Promise<{ userId: string; token: string; sandbox: boolean }[]>;
   dropPushTokens(tokens: string[]): Promise<void>;
+  /** Signing out: this phone stops getting that account's alerts. */
+  removePushToken(userId: string, token: string): Promise<void>;
+  /** Keeps what Apple answered for a message or trip alert (30 days), so "I didn't get an alert" can be checked. */
+  logAlert?(userId: string, kind: string, phones: number, results: PushResult[]): Promise<void>;
   /** Active partners of this kind whose area might include this spot (checked exactly afterwards). */
   partnersNear(kind: PartnerKind, lat: number, lng: number): Promise<JunkPartner[]>;
   getPartner(id: string): Promise<JunkPartner | null>;
@@ -88,6 +102,12 @@ export interface PlusStore {
   /** Items search (the same one Browse uses), for "new matches" on saved searches. */
   search(q: JunkSearch): Promise<(JunkItem & { km: number })[]>;
   blocked(userId: string): Promise<string[]>;
+  /** Available listings posted from `from` up to `to`, oldest first (for the free first alert). */
+  itemsPostedBetween(from: string, to: string): Promise<JunkItem[]>;
+  /** Which of these people already got their one free alert. */
+  usedFreeAlerts(userIds: string[]): Promise<string[]>;
+  /** Marks the person's free alert as used; false when it already was (so two runs can't both send it). */
+  claimFreeAlert(userId: string, itemId: string, at: string): Promise<boolean>;
 }
 
 export interface PlusDeps {
@@ -111,6 +131,12 @@ export async function plusUntil(store: PlusStore, userId: string | null, now: Da
   const rows = await store.plusRows(userId);
   const best = rows.map((r) => r.expiresAt).sort().pop() ?? null;
   return best && Date.parse(best) > now.getTime() ? best : null;
+}
+
+/** True when the person's Plus right now is a free comp (no Apple subscription to manage). */
+export async function plusIsComp(store: PlusStore, userId: string | null, now: Date): Promise<boolean> {
+  if (!userId) return false;
+  return (await store.plusRows(userId)).some((r) => r.productId === COMP_PRODUCT && Date.parse(r.expiresAt) > now.getTime());
 }
 
 export const maxKmFor = (plus: boolean) => (plus ? PLUS_MAX_MILES : FREE_MAX_MILES) * MI + 0.1;
@@ -158,8 +184,7 @@ export async function alertSavedSearches(ctx: Ctx, deps: PlusDeps, item: JunkIte
     const s = wanted.get(userId)!;
     const mine = tokens.filter((t) => t.userId === userId);
     if (!mine.length) continue;
-    const km = distanceKm(s.lat, s.lng, item.lat, item.lng);
-    const dist = km / MI < 0.2 ? 'Right nearby' : `${(km / MI).toFixed(km / MI < 10 ? 1 : 0)} mi away`;
+    const dist = distLabel(distanceKm(s.lat, s.lng, item.lat, item.lng));
     const dead = await push.send(mine.map((t) => ({ token: t.token, sandbox: t.sandbox })), {
       title: `Free: ${item.title}`,
       body: s.q || s.category ? `${dist} · matches your “${savedLabel(s)}” search` : `${dist} · new near you`,
@@ -167,6 +192,62 @@ export async function alertSavedSearches(ctx: Ctx, deps: PlusDeps, item: JunkIte
     });
     if (dead.length) await store.dropPushTokens(dead);
     sent += 1;
+  }
+  return sent;
+}
+
+const distLabel = (km: number) => (km / MI < 0.2 ? 'Right nearby' : `${(km / MI).toFixed(km / MI < 10 ? 1 : 0)} mi away`);
+
+/**
+ * Run every few minutes (the database's cron calls POST junk/tick): free accounts whose saved search matches a
+ * listing that just came out of Plus members' early look get their one free alert. Each person gets it once,
+ * for the first such listing; Plus members are skipped (they already heard about it when it was posted).
+ */
+export async function sendFreeFirstAlerts(ctx: Ctx, deps: PlusDeps): Promise<number> {
+  const { store, push } = deps;
+  if (!push) return 0;
+  const now = ctx.now();
+  const to = new Date(now.getTime() - EARLY_MINUTES * 60_000).toISOString();
+  const from = new Date(now.getTime() - FREE_ALERT_HOURS * 3_600_000).toISOString();
+  const done = new Set<string>();
+  let sent = 0;
+  for (const item of await store.itemsPostedBetween(from, to)) {
+    if (item.status !== 'available') continue;
+    const wanted = new Map<string, JunkSaved>();
+    for (const s of await store.savedSearchesNear(item.lat, item.lng)) {
+      if (done.has(s.userId) || wanted.has(s.userId)) continue;
+      // Only listings posted after they started watching, and not ones they already looked at in the app.
+      if (item.createdAt <= s.createdAt || item.createdAt <= s.seenAt) continue;
+      if (savedSearchWants(s, item)) wanted.set(s.userId, s);
+    }
+    if (!wanted.size) continue;
+    const used = new Set(await store.usedFreeAlerts([...wanted.keys()]));
+    const ownerBlocked = new Set(await store.blocked(item.ownerId));
+    const users: string[] = [];
+    for (const userId of wanted.keys()) {
+      if (used.has(userId) || ownerBlocked.has(userId)) continue;
+      if (await plusUntil(store, userId, now)) continue;
+      if ((await store.blocked(userId)).includes(item.ownerId)) continue;
+      users.push(userId);
+    }
+    if (!users.length) continue;
+    const tokens = await store.pushTokens(users);
+    for (const userId of users) {
+      const mine = tokens.filter((t) => t.userId === userId);
+      // No phone to send to (alerts off): keep their free alert for later.
+      if (!mine.length) continue;
+      if (!(await store.claimFreeAlert(userId, item.id, now.toISOString()))) { done.add(userId); continue; }
+      done.add(userId);
+      const s = wanted.get(userId)!;
+      const dist = distLabel(distanceKm(s.lat, s.lng, item.lat, item.lng));
+      const dead = await push.send(mine.map((t) => ({ token: t.token, sandbox: t.sandbox })), {
+        title: `Free: ${item.title}`,
+        body: `${dist} · ${s.q || s.category ? `first match for your “${savedLabel(s)}” search` : 'the first new post near you'}. This was your free alert. Curbsy Plus alerts you every time.`,
+        path: `/junk/item/${item.id}`,
+      });
+      if (dead.length) await store.dropPushTokens(dead);
+      sent += 1;
+    }
   }
   return sent;
 }
@@ -181,7 +262,7 @@ export async function junkPlusRoute(
   ctx: Ctx, deps: PlusDeps, method: string, parts: string[], data: unknown, params?: URLSearchParams,
 ): Promise<Res | null> {
   const [, section, a, b] = parts;
-  if (!['plus', 'purchases', 'searches', 'push', 'partners'].includes(section)) return null;
+  if (!['plus', 'purchases', 'searches', 'push', 'partners', 'tick'].includes(section)) return null;
   const { store } = deps;
   const me = ctx.userId;
   const body = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
@@ -190,9 +271,12 @@ export async function junkPlusRoute(
 
   const status = async () => {
     const until = await plusUntil(store, me, now);
+    const comp = !!until && await plusIsComp(store, me, now);
     return {
       plus: !!until,
-      expiresAt: until,
+      // comp: free Plus given by Curbsy (nothing renews, no subscription to manage). expiresAt is null when it never ends.
+      comp,
+      expiresAt: comp && until === COMP_FOREVER ? null : until,
       products: { plus: PLUS_PRODUCT, tips: TIP_PRODUCTS },
       maxMiles: until ? PLUS_MAX_MILES : FREE_MAX_MILES,
       savedSearches: until ? PLUS_SAVED_SEARCHES : FREE_SAVED_SEARCHES,
@@ -200,6 +284,9 @@ export async function junkPlusRoute(
       tips: me ? await store.countTips(me) : 0,
     };
   };
+
+  // ---- The database's cron, every few minutes: free first alerts that are due (each sent once, so extra calls do nothing) ----
+  if (section === 'tick' && !a && method === 'POST') return ok({ freeAlerts: await sendFreeFirstAlerts(ctx, deps) });
 
   // ---- Partners: work signed out ----
   if (section === 'partners' && !a && method === 'GET') {
@@ -277,12 +364,14 @@ export async function junkPlusRoute(
     const list = await store.savedSearches(me);
     const hidden = new Set(await store.blocked(me));
     const plus = !!(await plusUntil(store, me, now));
+    // freeAlert: their one free alert (first new match) hasn't gone out yet.
+    const freeAlert = !plus && list.length > 0 && !(await store.usedFreeAlerts([me])).length;
     const out = await Promise.all(list.map(async (s) => {
       const rows = await store.search({
         lat: s.lat, lng: s.lng, km: s.km, words: searchWords(s.q), category: s.category, sort: 'new', limit: 40, since: s.seenAt,
       });
       const fresh = rows.filter((r) => r.createdAt > s.seenAt && r.ownerId !== me && !hidden.has(r.ownerId) && (plus || !isEarly(r.createdAt, now)));
-      return { id: s.id, q: s.q, category: s.category, miles: Math.round(s.km / MI), createdAt: s.createdAt, newCount: fresh.length };
+      return { id: s.id, q: s.q, category: s.category, miles: Math.round(s.km / MI), createdAt: s.createdAt, newCount: fresh.length, freeAlert };
     }));
     return ok(out);
   }
@@ -296,9 +385,11 @@ export async function junkPlusRoute(
     if (!isLat(lat) || !isLng(lng)) return bad('Location needed.');
     const plus = !!(await plusUntil(store, me, now));
     const limit = plus ? PLUS_SAVED_SEARCHES : FREE_SAVED_SEARCHES;
+    // freeAlert: not Plus, and their one free alert is still unused (the app asks to turn on notifications for it).
+    const freeAlert = !plus && !(await store.usedFreeAlerts([me])).length;
     const mine = await store.savedSearches(me);
     const dup = mine.find((s) => s.q.toLowerCase() === q.toLowerCase() && s.category === category);
-    if (dup) return ok({ id: dup.id, saved: true });
+    if (dup) return ok({ id: dup.id, saved: true, freeAlert });
     if (mine.length >= limit) {
       return { status: 402, body: plus ? `You can save up to ${limit} searches. Delete one to add another.` : 'Free accounts can save 1 search. Curbsy Plus saves up to 10, with instant alerts.' };
     }
@@ -308,7 +399,7 @@ export async function junkPlusRoute(
       km: miles * MI, createdAt: nowIso, seenAt: nowIso,
     };
     await store.addSavedSearch(s);
-    return ok({ id: s.id, saved: true });
+    return ok({ id: s.id, saved: true, freeAlert });
   }
   if (section === 'searches' && a && !b && method === 'DELETE') {
     if (!UUID.test(a)) return { status: 404, body: 'Not found.' };
@@ -327,6 +418,13 @@ export async function junkPlusRoute(
     if (!/^[0-9a-f]{32,200}$/i.test(token)) return bad('Bad token.');
     await store.savePushToken(me, token.toLowerCase(), body.sandbox === true, nowIso);
     return ok({ saved: true });
+  }
+  // Signing out on this phone: the next person to use it shouldn't see this account's messages.
+  if (section === 'push' && a === 'off' && method === 'POST') {
+    const token = str(body.token, 200);
+    if (!/^[0-9a-f]{32,200}$/i.test(token)) return bad('Bad token.');
+    await store.removePushToken(me, token.toLowerCase());
+    return ok({ removed: true });
   }
 
   return { status: 405, body: 'Not allowed.' };

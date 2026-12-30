@@ -292,7 +292,7 @@ const Profile = () => {
                         <button type="submit" className="create-button">Save Profile</button>
                     </div>
                 </form>
-                {user && !user.offline && <DeleteAccount className="profile-delete-account" />}
+                {user && !user.offline && <DeleteAccount app="hoodleague" className="profile-delete-account" />}
             </section>
 
             {unavailableFavoriteIds.length > 0 && (

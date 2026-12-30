@@ -61,8 +61,11 @@ test('APNs token is an ES256 JWT for the key and team, and sends go to the right
     return new Response(u.includes('aaaa') ? '{"reason":"BadDeviceToken"}' : '', { status: u.includes('aaaa') ? 400 : 200 });
   }) as unknown as typeof fetch;
   const sender = applePushSender({ keyId: 'K', teamId: 'T', privateKey: fx.leafKey, topic: 'com.hoodleague.junk' }, fake, { warn() {} })!;
-  const dead = await sender.send([{ token: 'a'.repeat(64), sandbox: false }, { token: 'b'.repeat(64), sandbox: true }], { title: 'Free: Chair', body: 'Near', path: '/junk/item/1' });
+  const heard: { token: string; status: number; reason?: string }[] = [];
+  const dead = await sender.send([{ token: 'a'.repeat(64), sandbox: false }, { token: 'b'.repeat(64), sandbox: true }], { title: 'Free: Chair', body: 'Near', path: '/junk/item/1' }, (r) => heard.push(r));
   assert.deepEqual(dead, ['a'.repeat(64)]);
+  // Apple's answer per phone, for the delivery record.
+  assert.deepEqual(heard.sort((x, y) => x.token.localeCompare(y.token)), [{ token: 'a'.repeat(64), status: 400, reason: '{"reason":"BadDeviceToken"}' }, { token: 'b'.repeat(64), status: 200 }]);
   assert.match(calls[0].url, /^https:\/\/api\.push\.apple\.com\/3\/device\/a+$/);
   assert.match(calls[1].url, /^https:\/\/api\.sandbox\.push\.apple\.com\//);
   assert.equal(calls[0].headers['apns-topic'], 'com.hoodleague.junk');

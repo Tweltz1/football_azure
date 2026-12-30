@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { signOut, useAuth } from '../AuthContext';
-import { deleteAccount } from '../junk/junkApi';
+import { deleteAccount, deleteAppData } from '../junk/junkApi';
+import { APP_DATA_NOTE, otherAppNames } from '../sharedApps';
 import { supabase } from '../supabaseClient';
 import { usePlayoffTheme } from '../components/playoffTheme';
 import { APP_NAME, alertStatus, alertsSaved, cardReasonText, haptic, inPlayoffApp, sendTestAlert, showSampleDraftCard, turnOffDraftAlerts, turnOnDraftAlerts } from './native';
 import { SITE } from './PlayoffWelcome';
+import { canBuy, restore } from '../components/extras/store';
 import { BellIcon, ChevronLeft, ChevronRight } from './icons';
 
 const PROVIDERS = { apple: 'Apple', google: 'Google', email: 'Email' };
@@ -59,6 +61,17 @@ export default function PlayoffAccount() {
     setCardNote(r.started ? 'Sample card is on. Lock your iPhone to see it on the Lock Screen. It goes away in 2 minutes.' : cardReasonText(r.reason));
   };
 
+  const [buyNote, setBuyNote] = useState('');
+  const bringBack = async () => {
+    haptic('select');
+    setBuyNote('Checking the App Store...');
+    try {
+      const r = await restore();
+      const packs = r?.packs?.length || 0;
+      setBuyNote(!r || (!packs && !r.unusedPasses) ? r?.note || "This Apple ID has nothing to restore. A League Pass is always with its league already." : `Restored. You have ${packs} team pack${packs === 1 ? '' : 's'}${r.unusedPasses ? ` and ${r.unusedPasses} unused League Pass${r.unusedPasses === 1 ? '' : 'es'}` : ''}.`);
+    } catch (e) { setBuyNote(e.message); }
+  };
+
   const startName = () => { haptic('select'); setNameDraft(user?.displayName || ''); setNameNote(''); setEditingName(true); };
   const saveName = async (event) => {
     event.preventDefault();
@@ -72,12 +85,14 @@ export default function PlayoffAccount() {
     setEditingName(false);
   };
 
-  const remove = async () => {
-    setBusy(true);
+  // everything: every app's data and the shared sign-in. Otherwise only this app's data; the sign-in stays for the others.
+  const remove = async (everything) => {
+    setBusy(everything ? 'all' : 'app');
     setError('');
     try {
       await turnOffDraftAlerts();
-      await deleteAccount();
+      if (everything) await deleteAccount();
+      else await deleteAppData('playoffs');
       await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       window.location.assign('/playoffs');
     } catch (err) {
@@ -114,7 +129,7 @@ export default function PlayoffAccount() {
         {alerts !== 'none' && (
         <div className="pa-row">
           <span className="pa-row-icon"><BellIcon size={20} /></span>
-          <span className="pa-row-main"><strong>Alerts</strong><small>Draft start, your pick, @mentions, chat and round results</small></span>
+          <span className="pa-row-main"><strong>Alerts</strong><small>Bowl games, playoff clinches, draft start, your pick, @mentions, chat and round results</small></span>
           {alerts === 'none' ? <small className="pa-muted">iPhone app only</small> : (
             <button type="button" role="switch" aria-checked={alerts === 'on'} aria-label="Alerts" className={`pa-switch${alerts === 'on' ? ' is-on' : ''}`} disabled={alerts === null} onClick={flipAlerts}><span /></button>
           )}
@@ -144,6 +159,8 @@ export default function PlayoffAccount() {
 
       <h2 className="pa-group-title">Help</h2>
       <section className="pa-group">
+        {canBuy() && <button type="button" className="pa-row pa-row-link" onClick={bringBack}><span className="pa-row-main"><strong>Restore purchases</strong><small>Team packs you already bought</small></span></button>}
+        {buyNote && <p className="pa-row-note">{buyNote}</p>}
         <a className="pa-row pa-row-link" href="https://weltzcraft.com/support/hood-league/"><span className="pa-row-main"><strong>Support</strong></span><ChevronRight size={18} /></a>
         <a className="pa-row pa-row-link" href={`${SITE}/privacy.html`}><span className="pa-row-main"><strong>Privacy</strong></span><ChevronRight size={18} /></a>
         <a className="pa-row pa-row-link" href={`${SITE}/terms.html`}><span className="pa-row-main"><strong>Terms</strong></span><ChevronRight size={18} /></a>
@@ -156,11 +173,14 @@ export default function PlayoffAccount() {
         ) : (
           <div className="pa-row pa-delete">
             <strong>Delete your account?</strong>
-            <p>Your sign-in is deleted for good. Teams you drafted stay in their leagues under their team name, so the standings still add up. {APP_NAME} shares one sign-in with Hood League, Weltzcraft Games and Curbsy, so it's removed from those too. This can't be undone.</p>
+            <p>{APP_NAME} shares one sign-in with {otherAppNames('playoffs')}. You can delete only your Showdown data and keep using the others.</p>
+            <p>{APP_DATA_NOTE.playoffs}</p>
+            <p>Delete everything removes your sign-in and your data in every app. Either way, this can't be undone.</p>
             {error && <p className="pa-error" role="alert">{error}</p>}
             <div className="pa-delete-actions">
-              <button type="button" className="pa-btn pa-btn-danger" disabled={busy} onClick={remove}>{busy ? 'Deleting…' : 'Delete everything'}</button>
-              <button type="button" className="pa-btn pa-btn-plain" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
+              <button type="button" className="pa-btn pa-btn-danger-outline pa-delete-wide" disabled={!!busy} onClick={() => remove(false)}>{busy === 'app' ? 'Deleting…' : 'Delete my Showdown data'}</button>
+              <button type="button" className="pa-btn pa-btn-danger" disabled={!!busy} onClick={() => remove(true)}>{busy === 'all' ? 'Deleting…' : 'Delete everything'}</button>
+              <button type="button" className="pa-btn pa-btn-plain" disabled={!!busy} onClick={() => setConfirm(false)}>Cancel</button>
             </div>
           </div>
         )}

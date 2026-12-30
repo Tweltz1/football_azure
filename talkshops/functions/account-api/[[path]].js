@@ -1,5 +1,9 @@
+import { limit } from "../_limit.js";
+
 // Forward account requests to the fixed Supabase project without storing credentials.
 export async function onRequest({ request, env }) {
+  const limited = limit("account", request);
+  if (limited) return limited;
   const incoming = new URL(request.url);
   const path = incoming.pathname.slice("/account-api/".length);
   if (!/^[a-zA-Z0-9_/-]+$/.test(path) || path.includes("..")) {

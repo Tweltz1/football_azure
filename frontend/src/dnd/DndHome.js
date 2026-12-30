@@ -19,7 +19,7 @@ export default function DndHome() {
     document.title = 'Hood Quest';
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Fredoka:wght@500;700&display=swap';
+    link.href = `${process.env.PUBLIC_URL || ''}/fonts/quest.css`;
     document.head.appendChild(link);
     currentUser().then((u) => { setUser(u); setChecked(true); });
     return () => link.remove();

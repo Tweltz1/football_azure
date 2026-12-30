@@ -5357,6 +5357,38 @@ async function getMarketValues(fetchJson, now, settings) {
   return value;
 }
 
+// ../supabase/functions/_shared/chatEdits.ts
+var UNSEND_MS = 2 * 6e4;
+var EDIT_MS = 15 * 6e4;
+var UNSENT_TEXT = "Message unsent";
+function unsendBlock(sentAt, nowMs) {
+  const t = Date.parse(sentAt);
+  if (!Number.isFinite(t) || nowMs - t > UNSEND_MS)
+    return "You can unsend a message for 2 minutes after sending it.";
+  return "";
+}
+function editBlock(sentAt, nowMs, opts = {}) {
+  if (opts.unsent)
+    return "That message was unsent.";
+  if (opts.media)
+    return "GIFs and photos can be unsent, not edited.";
+  const t = Date.parse(sentAt);
+  if (!Number.isFinite(t) || nowMs - t > EDIT_MS)
+    return "You can edit a message for 15 minutes after sending it.";
+  return "";
+}
+async function keepOriginal(history, row) {
+  if (!history)
+    return "Editing messages is not available here.";
+  try {
+    await history.save(row);
+    return "";
+  } catch (e) {
+    return "Could not change that message right now. Try again in a minute.";
+  }
+}
+var draftChatSigned = (m) => JSON.stringify([m.id, m.leagueId, m.userId, m.sentAt, m.message]);
+
 // ../supabase/functions/_shared/handlers.ts
 var ok2 = (body) => ({ status: 200, body });
 var bad2 = (message) => ({ status: 400, body: message });
@@ -5519,7 +5551,7 @@ function buildPlayerPool(ctx, rosterSettings) {
   };
   return pool.filter((player) => {
     var _a;
-    if (!isKnownTeam(player.team))
+    if (player.ir || !isKnownTeam(player.team))
       return false;
     const limit = positionAllowed[((_a = player.position) != null ? _a : "").toUpperCase()];
     return limit === void 0 ? true : limit > 0;
@@ -5866,6 +5898,39 @@ async function leaveLeague(ctx, leagueId) {
     return null;
   });
   return done(result, "You left the league.");
+}
+async function forgetLeagueUser(ctx, userId) {
+  let changed = 0;
+  for (const stored of await ctx.leagues.listForMember(userId)) {
+    let alone = false;
+    const result = await updateLeague(ctx, stored.league.id, (league) => {
+      var _a;
+      const others = league.members.filter((id) => id !== userId);
+      if (league.adminId === userId) {
+        const next = league.cohostId && others.includes(league.cohostId) ? league.cohostId : others[0];
+        if (!next) {
+          alone = true;
+          return { status: 204, body: null };
+        }
+        league.adminId = next;
+        if (league.cohostId === next)
+          league.cohostId = null;
+      }
+      const status = str(league.status).toLowerCase();
+      if (!status || status === "created" || status === "lobby")
+        league.teams = league.teams.filter((t) => t.ownerId !== userId);
+      league.members = others;
+      league.readyMembers = ((_a = league.readyMembers) != null ? _a : []).filter((id) => id !== userId);
+      if (league.cohostId === userId)
+        league.cohostId = null;
+      return null;
+    });
+    if (alone)
+      await ctx.leagues.delete(stored.league.id);
+    if (alone || result !== "conflict" && !isRes(result))
+      changed++;
+  }
+  return changed;
 }
 var BOARD_REVIEW = "boardreview";
 var newTimer = (ctx, seconds) => ({ endTime: secondsFromNow(ctx.now(), seconds), isPaused: false, timeRemainingOnPause: 0 });
@@ -6778,8 +6843,55 @@ async function sendChat(ctx, leagueId, data) {
     message,
     sentAt: ctx.now().toISOString()
   };
+  if (ctx.chatSign) {
+    chatMessage.id = ctx.newId();
+    chatMessage.sig = await ctx.chatSign(draftChatSigned(chatMessage));
+  }
   await ctx.broadcaster.send(leagueId, "draftChatMessage", chatMessage);
   return ok2(chatMessage);
+}
+async function editChat(ctx, leagueId, data) {
+  if (!ctx.chatSign || !ctx.chatHistory)
+    return bad2("Editing messages is not available here.");
+  const m = {
+    id: str(data.id),
+    leagueId,
+    userId: str(data.userId),
+    sentAt: str(data.sentAt),
+    message: str(data.original)
+  };
+  if (!m.id || !m.sentAt || m.userId !== ctx.userId)
+    return { status: 403, body: "You can only change your own messages." };
+  if (str(data.sig) !== await ctx.chatSign(draftChatSigned(m)))
+    return { status: 403, body: "You can only change your own messages." };
+  const nowMs = ctx.now().getTime();
+  const unsend = data.unsend === true;
+  const next = unsend ? "" : str(data.message).trim();
+  if (!unsend && !next)
+    return bad2("Type a message.");
+  if (next.length > 240)
+    return bad2("Messages must be 240 characters or fewer.");
+  if (!unsend && next === m.message)
+    return bad2("That message did not change.");
+  const why = unsend ? unsendBlock(m.sentAt, nowMs) : editBlock(m.sentAt, nowMs);
+  if (why)
+    return bad2(why);
+  const kept = await keepOriginal(ctx.chatHistory, {
+    app: "hoodleague",
+    room: leagueId,
+    messageId: m.id,
+    userId: m.userId,
+    kind: unsend ? "unsent" : "edited",
+    original: { text: m.message, sentAt: m.sentAt, teamName: str(data.teamName) },
+    at: ctx.now().toISOString()
+  });
+  if (kept)
+    return { status: 502, body: kept };
+  const update = unsend ? { id: m.id, unsent: true, message: UNSENT_TEXT } : { id: m.id, message: next, editedAt: ctx.now().toISOString() };
+  if (!unsend)
+    update.sig = await ctx.chatSign(draftChatSigned(__spreadProps(__spreadValues({}, m), { message: next })));
+  await ctx.broadcaster.send(leagueId, "draftChatUpdate", update);
+  return ok2(update);
 }
 async function budgetReview(ctx, leagueId) {
   var _a;
@@ -7313,6 +7425,7 @@ var LEAGUE_POSTS = {
   "beer-bitch": assignBeerDuty,
   "request-beer": requestBeer,
   chat: sendChat,
+  "chat-edit": editChat,
   "budget-review": (ctx, id) => budgetReview(ctx, id),
   favorites: updateFavorites,
   "offline-copy": (ctx, id) => offlineCopy(ctx, id),
@@ -7393,5 +7506,6 @@ async function handle(ctx, method, path, query, body) {
 }
 export {
   clearSnapshotTimes,
+  forgetLeagueUser,
   handle
 };

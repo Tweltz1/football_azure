@@ -110,6 +110,7 @@ html.pa-html button, html.pa-html input { font-family: inherit; }
 html.pa-html:has(.pa-welcome), html.pa-html:has(.pa-welcome) body { background: #0e1630; }
 .pa-btn-gold { background: linear-gradient(180deg, var(--pa-gold-2), var(--pa-gold)); color: var(--pa-gold-ink); }
 .pa-btn-danger { background: var(--pa-red); color: #fff; }
+.pa-btn-danger-outline { background: transparent; color: var(--pa-red); border: 1px solid var(--pa-red); }
 .pa-btn-plain { background: var(--pa-card-strong); color: var(--pa-text); border: 1px solid var(--pa-line); }
 .pa-text-btn { background: none; border: none; box-shadow: none; color: var(--pa-gold); font-weight: 600; font-size: 0.98rem; padding: 8px 4px; min-height: 40px; }
 .pa-welcome .pa-text-btn { color: rgba(235, 240, 255, 0.85) !important; }
@@ -210,6 +211,7 @@ html.pa-html.playoff-light .pa-league, html.pa-html.playoff-light .pa-action, ht
   border-bottom: 1px solid var(--pa-line);
 }
 .pa-back { display: inline-flex; align-items: center; gap: 0; margin-left: -6px; color: var(--pa-gold); text-decoration: none; font-size: 1.02rem; font-weight: 500; min-height: 44px; }
+.pa-navbar > button.pa-back { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; width: auto; font-family: inherit; color: var(--pa-yellow-text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pa-navbar-title { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 70px; }
 
 /* Grouped lists (Account) */
@@ -233,7 +235,8 @@ html.pa-html.playoff-light .pa-league, html.pa-html.playoff-light .pa-action, ht
 .pa-me-avatar { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; color: var(--pa-gold-ink); background: linear-gradient(140deg, var(--pa-gold-2), var(--pa-gold)); }
 .pa-switch { flex: none; position: relative; width: 51px; height: 31px; min-height: 0; padding: 0; border-radius: 16px; border: none; background: rgba(120, 120, 128, 0.32); box-shadow: none; transition: background 0.2s ease; }
 .pa-switch span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transition: transform 0.2s ease; }
-.pa-switch.is-on { background: #34c759; }
+.pa-switch:hover:not(:disabled) { background: rgba(120, 120, 128, 0.32); }
+.pa-switch.is-on, .pa-switch.is-on:hover:not(:disabled) { background: #34c759; }
 .pa-switch.is-on span { transform: translateX(20px); }
 .pa-segment { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(120, 120, 128, 0.2); }
 .pa-segment button { min-height: 30px; padding: 0 14px; border: none; border-radius: 7px; background: none; color: var(--pa-text); font-size: 0.86rem; font-weight: 600; box-shadow: none; }
@@ -242,6 +245,7 @@ html.pa-html:not(.playoff-light) .pa-segment button.is-on { background: #636366;
 .pa-delete { display: grid; gap: 8px; align-items: start; }
 .pa-delete p { margin: 0; color: var(--pa-muted); font-size: 0.88rem; line-height: 1.4; }
 .pa-delete-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pa-delete-wide { grid-column: 1 / -1; }
 .pa-footer { text-align: center; color: var(--pa-muted); font-size: 0.76rem; margin: 4px 0 0; }
 
 /* ---- The league page inside the app ------------------------------------------- */
@@ -396,6 +400,7 @@ html .pa-welcome .email-signin-switch button { color: var(--pa-yellow-text) !imp
 .pa-chips button { flex: none; width: auto !important; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 9px; border: none; box-shadow: none; background: var(--pa-card-strong); color: var(--pa-muted); font-size: 0.85rem; font-weight: 600; }
 .pa-chips button.is-on { background: var(--pa-text) !important; color: var(--pa-bg) !important; }
 .pa-chips .team-mark-badge { border-radius: 2px; }
+.pa-chips.pa-chips-wrap { flex-wrap: wrap; overflow-x: visible; margin: 8px 0; padding: 0; }
 
 /* Position colors: solid tags with white text, and the draft board filled in like the real sticker board */
 .pa-app .playoff-pos, .pa-app .slot-badge { color: #fff; }
@@ -588,8 +593,9 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .playoff-setup-list .pa-row { cursor: pointer; }
 .playoff-setup-list .pa-row svg { flex: none; color: var(--pa-muted); }
 .playoff-setup-list .pa-row.is-danger strong { color: #e5484d; }
-.playoff-setup-back { display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; margin: 0 0 -4px -4px; font-size: 1rem; font-weight: 600; text-decoration: none; }
 .playoff-name-row { grid-template-columns: 1fr minmax(0, 0.9fr) auto !important; }
+/* Owner, then its links (Share invite link, Remove team) each on their own line so nothing squeezes. */
+.playoff-name-row .playoff-owner { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .playoff-score-row { grid-template-columns: 1fr 76px 76px !important; }
 .playoff-score-team { display: grid; min-width: 0; }
 .playoff-score-team strong, .playoff-score-team small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -623,7 +629,22 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .pa-live-dot { font-size: 0.85rem; font-weight: 700; color: #e03131; display: inline-flex; align-items: center; gap: 6px; }
 .pa-live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #e03131; }
 .pa-live-board { list-style: none; margin: 4px 0 0; padding: 0; }
-.pa-live-board li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.pa-live-sub { margin: 2px 0 6px; font-size: 0.85rem; }
+.pa-live-board li { padding: 0; }
+.pa-live-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; width: 100%; min-height: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.pa-live-row:hover:not(:disabled), button.pa-live-row:active, button.pa-live-row:focus { background: none; box-shadow: none; }
+.pa-live-row:focus-visible { outline: 2px solid var(--pa-yellow, #ffd60a); outline-offset: 2px; }
+.pa-live-detail { padding: 2px 0 10px 58px; font-size: 0.9rem; }
+.pa-live-detail p { margin: 6px 0 0; display: flex; align-items: center; gap: 8px; }
+.pa-live-detail p > span { flex: 1 1 auto; min-width: 0; }
+.pa-live-detail small { color: var(--muted); }
+.pa-live-detail b { font-weight: 800; flex: none; }
+.pa-live-detail i { width: 8px; height: 8px; border-radius: 2px; background: var(--pos-def); flex: none; }
+.pa-live-detail i.pos-qb { background: var(--pos-qb); } .pa-live-detail i.pos-rb { background: var(--pos-rb); } .pa-live-detail i.pos-wr { background: var(--pos-wr); }
+.pa-live-detail i.pos-te { background: var(--pos-te); } .pa-live-detail i.pos-k { background: var(--pos-k); }
+.pa-live-total { padding-top: 6px; color: var(--muted); }
+.pa-live-total span { color: var(--muted); }
+.pa-live-total b { color: var(--text, inherit); }
 .pa-live-board li.mine .pa-live-name strong, .pa-live-board li.mine .pa-live-pts { color: var(--pa-yellow-text); }
 .pa-live-place { width: 20px; text-align: right; font-weight: 700; color: var(--muted); flex: none; }
 .pa-live-name { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
@@ -641,3 +662,24 @@ html.pa-html.playoff-light .pr-post { stroke: #e0b400; }
 .pa-live-players i.pos-qb { background: var(--pos-qb); } .pa-live-players i.pos-rb { background: var(--pos-rb); } .pa-live-players i.pos-wr { background: var(--pos-wr); }
 .pa-live-players i.pos-te { background: var(--pos-te); } .pa-live-players i.pos-k { background: var(--pos-k); }
 .pa-live-players b { font-weight: 800; }
+
+/* Leagues screen: turn on alerts */
+.pa-alerts-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; margin: 0 16px 14px; padding: 12px 14px; border-radius: 14px; background: var(--pa-card, #151c33); }
+.pa-alerts-row span { display: grid; gap: 2px; min-width: 0; }
+.pa-alerts-row small { color: var(--pa-muted, #9aa3bd); font-size: 0.82rem; }
+.pa-alerts-row .pa-btn { width: auto; min-height: 36px; padding: 0 16px; }
+.pa-alerts-later { grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 4px 0 0; min-height: 0; color: var(--pa-muted, #9aa3bd); font-size: 0.85rem; text-decoration: underline; }
+
+/* Send feedback (Leagues screen) */
+.pa-row-plain { cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.pa-feedback-kind { display: flex; width: 100%; box-sizing: border-box; }
+.pa-feedback-kind button { flex: 1; min-height: 36px; }
+.pa-feedback textarea, .pa-feedback select {
+  width: 100%; box-sizing: border-box; border: none; border-radius: 14px; background: var(--pa-card-strong); color: var(--pa-text);
+  font: inherit; font-size: 1rem;
+}
+.pa-feedback textarea { min-height: 128px; padding: 12px 14px; line-height: 1.4; resize: vertical; }
+.pa-feedback select { min-height: 48px; padding: 0 14px; -webkit-appearance: none; appearance: none; }
+.pa-feedback textarea::placeholder { color: var(--pa-muted); }
+.pa-feedback-thanks { margin: 4px 0 6px; font-size: 1rem; line-height: 1.45; }
+html.pa-html.playoff-light .pa-feedback textarea, html.pa-html.playoff-light .pa-feedback select { background: #f0f0f3; }

@@ -3,13 +3,15 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SignInPrompt, useJunk } from './JunkApp';
 import { createItem, getItem, getMember, updateItem, uploadPhoto } from './junkApi';
 import { TermsSheet, checkPhoto } from './Safety';
-import { CATEGORIES, CONDITIONS, inJunkApp, photoToJpeg } from './device';
+import { CATEGORIES, CONDITIONS, NO_SPOT_START, inJunkApp, photoToJpeg } from './device';
 import { appleDetect, hasAppleDetection } from './appleLabels';
 import { BackButton } from './ItemPage';
 import PieceThumb from './PieceThumb';
 import PostPreview from './PostPreview';
+import { PinPickerSheet, pickOnPhone } from './PinPicker';
 import { namesToTeach, rememberNames, sendFixes } from './learning';
 import { IconCamera, IconClose, IconPin, IconSparkle } from './icons';
+import { lastSpot, rememberSpot } from './lastSpot';
 
 const MAX_PHOTOS = 6;
 // Item detection runs on the phone with Apple Vision (free, no limit; Tyler's choice 2026-11-09).
@@ -17,7 +19,8 @@ const MAX_PHOTOS = 6;
 // Set to true to also ask Gemini when Apple isn't sure what the photo shows.
 const GEMINI_BACKUP = false;
 
-const EMPTY = { title: '', description: '', category: '', condition: 'good', tags: [], pickup: '', spot: '', handoff: 'porch', firstCome: false };
+// handoff here is 'porch', 'meet' or 'public' (sent as 'meet' plus placeName). pin: null = where you are when posting.
+const EMPTY = { title: '', description: '', category: '', condition: 'good', tags: [], pickup: '', spot: '', handoff: 'porch', outside: true, firstCome: false, pin: null, placeName: '' };
 const MAX_PIECES = 12;
 let pieceSeq = 0;
 const newPiece = (fields = {}) => ({ key: `n${++pieceSeq}`, title: '', category: '', box: null, photo: 0, gone: false, guess: null, ...fields });
@@ -35,15 +38,17 @@ export default function PostItem() {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
-  const { me, authLoading, spot, refreshSpot, locating, spotError } = useJunk();
+  const { me, authLoading, spot, askLocation, locating } = useJunk();
   const [photos, setPhotos] = useState([]); // { key, path?, url?, preview, uploading, error }
   // Posting for a neighbor's "Looking for" (from "I have one" in Browse): ?want=<id>&title=…&category=…&who=…
-  const { search } = useLocation();
+  const { search, state: navState } = useLocation();
   const [answering] = useState(() => {
     const q = new URLSearchParams(search);
     return !editing && q.get('want') ? { id: q.get('want'), title: q.get('title') || '', category: q.get('category') || '', who: q.get('who') || 'A neighbor' } : null;
   });
-  const [form, setForm] = useState(() => (answering ? { ...EMPTY, title: answering.title.slice(0, 60), category: CATEGORIES.some(([key]) => key === answering.category) ? answering.category : '' } : EMPTY));
+  // "Post another from the same spot" (the card after posting): start with the last post's pickup details.
+  const [sameSpot] = useState(() => (!editing && navState?.sameSpot ? lastSpot() : null));
+  const [form, setForm] = useState(() => (sameSpot ? { ...EMPTY, ...sameSpot } : answering ? { ...EMPTY, title: answering.title.slice(0, 60), category: CATEGORIES.some(([key]) => key === answering.category) ? answering.category : '' } : EMPTY));
   const [touched, setTouched] = useState({});
   const [detecting, setDetecting] = useState(false);
   const [detected, setDetected] = useState(false);
@@ -51,6 +56,10 @@ export default function PostItem() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(!editing);
+  // The browser's pin picker (the iPhone app uses Apple Maps instead).
+  const [picking, setPicking] = useState(null);
+  const savedPin = useRef(null);
+  const savedPlace = useRef('');
   // A new post is shown the way neighbors will see it before it goes live.
   const [previewing, setPreviewing] = useState(false);
   // Curbsy rules: agreed once before the first post (the server asks again if it hasn't been).
@@ -73,14 +82,19 @@ export default function PostItem() {
 
   useEffect(() => {
     if (!me || editing) return;
-    getMember().then((m) => { if (m && !m.terms) setAskTerms(true); }).catch(() => {});
+    getMember().then((m) => { if (m && !m.terms) setAskTerms(m.termsUpdated ? 'updated' : true); }).catch(() => {});
   }, [me, editing]);
 
   useEffect(() => {
     if (!editing || !me) return;
     getItem(id).then((item) => {
       if (!item.mine) { navigate(`/junk/item/${id}`, { replace: true }); return; }
-      setForm({ title: item.title, description: item.description, category: item.category, condition: item.condition, tags: item.tags, pickup: item.pickup, spot: item.spot || '', handoff: item.handoff || 'porch', firstCome: !!item.firstCome });
+      setForm({
+        title: item.title, description: item.description, category: item.category, condition: item.condition, tags: item.tags, pickup: item.pickup, spot: item.spot || '',
+        handoff: item.placeName ? 'public' : item.handoff || 'porch', outside: item.outside !== false, firstCome: !!item.firstCome, pin: item.pin || null, placeName: item.placeName || '',
+      });
+      savedPin.current = item.pin || null;
+      savedPlace.current = item.placeName || '';
       setPieces((item.pieces || []).map((p) => ({ ...newPiece(), ...p, key: p.id })));
       setPhotos(item.photos.map((url) => ({ key: url, url, preview: url, path: decodeURIComponent(url.split('/junk-photos/')[1] || '') })));
       setDetected(item.aiDetected);
@@ -213,12 +227,40 @@ export default function PostItem() {
 
   const removePhoto = (key) => setPhotos((list) => list.filter((p) => p.key !== key));
 
+  // The exact pickup pin (or public meeting spot): Apple Maps in the iPhone app, a map sheet on the web.
+  const applyPicked = (mode, r) => {
+    if (!r) return;
+    setForm((f) => ({ ...f, pin: { lat: r.lat, lng: r.lng }, ...(mode === 'public' ? { handoff: 'public', placeName: r.name } : {}) }));
+  };
+  const openPicker = async (mode) => {
+    // Location off: the map starts zoomed out and they search their address or town (NO_SPOT_START).
+    const start = form.pin || spot || (editing && savedPin.current) || NO_SPOT_START;
+    const near = mode === 'public' && form.handoff !== 'public' && spot ? spot : start;
+    const picked = await pickOnPhone({ start: near, mode, placeName: mode === 'public' ? form.placeName : '' });
+    if (picked === 'web') setPicking({ mode, start: near });
+    else applyPicked(mode, picked);
+  };
+  // "Meet in public" opens the place picker straight away when no place is picked yet.
+  // Leaving "Meet in public": the pin goes back to home (where you are now), never the store lot.
+  const setHandoff = (h) => {
+    setForm((f) => (f.handoff === 'public' && h !== 'public'
+      ? { ...f, handoff: h, placeName: '', pin: savedPlace.current ? null : (savedPin.current || null) }
+      : { ...f, handoff: h }));
+  };
+  const choosePublic = () => {
+    set('handoff', 'public');
+    if (!form.placeName) openPicker('public');
+  };
+
   // What's wrong with the form, or '' when it's ready to post.
   const problem = () => {
     if (photos.some((p) => p.uploading)) return 'Hang on, photos are still uploading.';
     if (multi && named.length < 2) return 'Name at least two things, or remove the extra rows.';
     if (!multi && !form.title.trim()) return 'Give it a name, like "Wood dresser".';
-    if (!editing && !spot) return 'Turn on location so people nearby can find it.';
+    // With location off (or only an area picked on the map), the poster drops the pin themselves.
+    if (!editing && (!spot || spot.picked) && !form.pin) return 'Tap Drop a pin and put the pin where the item is, or turn on location.';
+    if (form.handoff === 'public' && (!form.pin || !form.placeName)) return 'Pick the public spot where you\'ll meet.';
+    if (editing && savedPlace.current && form.handoff !== 'public' && !form.pin && (!spot || spot.picked)) return 'Turn on location or drop a pickup pin.';
     return '';
   };
 
@@ -244,8 +286,16 @@ export default function PostItem() {
     if (wrong) return;
     setSaving(true);
     try {
+      const { pin, placeName, ...rest } = form;
+      // A new post drops its pin where the poster is now unless they moved it; an edit only sends a moved pin.
+      // Switching an old "Meet in public" post back to home pickup needs a new home pin too.
+      const pinOut = pin || ((!editing || (savedPlace.current && form.handoff !== 'public')) && spot && !spot.picked ? { lat: spot.lat, lng: spot.lng } : null);
       const fields = {
-        ...form,
+        ...rest,
+        handoff: form.handoff === 'public' ? 'meet' : form.handoff,
+        placeName: form.handoff === 'public' ? placeName : '',
+        outside: form.handoff === 'porch' && form.outside,
+        ...(pinOut && pinOut !== savedPin.current ? { pin: pinOut } : {}),
         title: form.title.trim() || (multi ? bundleTitle(named) : ''),
         category: multi ? (named[0].category || 'other') : form.category || 'other',
         pieces: multi ? named.map((p) => ({ id: p.id, title: p.title.trim(), category: p.category || 'other', box: p.box, photo: p.photo, gone: !!p.gone })) : [],
@@ -253,14 +303,15 @@ export default function PostItem() {
         aiDetected: detected,
         labels: photoLabels.current,
       };
-      const item = editing ? await updateItem(id, fields) : await createItem({ ...fields, lat: spot.lat, lng: spot.lng, ...(answering ? { wantId: answering.id } : {}) });
+      const item = editing ? await updateItem(id, fields) : await createItem({ ...fields, lat: (spot && !spot.picked ? spot : pinOut).lat, lng: (spot && !spot.picked ? spot : pinOut).lng, ...(answering ? { wantId: answering.id } : {}) });
       if (!editing && guessPhoto.current) {
         const finished = multi ? named : [{ guess: guessRef.current, title: form.title, category: form.category }];
         rememberNames(finished);
         const fixes = namesToTeach(finished);
         if (fixes.length) sendFixes(fixes, guessPhoto.current);
       }
-      navigate(`/junk/item/${item.id}`, { replace: true, state: editing ? undefined : { justPosted: true } });
+      if (!editing && pinOut) rememberSpot({ pin: pinOut, handoff: form.handoff, placeName: form.handoff === 'public' ? placeName : '', spot: form.spot, pickup: form.pickup });
+      navigate(`/junk/item/${item.id}`, { replace: true, state: editing ? undefined : { justPosted: true, newFounder: item.newFounder || null } });
     } catch (err) {
       setSaving(false);
       if (err.status === 428) {
@@ -276,6 +327,7 @@ export default function PostItem() {
 
   const terms = askTerms && (
     <TermsSheet
+      updated={askTerms === 'updated'}
       onDone={() => {
         setAskTerms(false);
         const retry = retryAfterTerms.current;
@@ -309,7 +361,7 @@ export default function PostItem() {
   return (
     <main className="jk-page jk-post">
       <div className="jk-topbar">
-        <BackButton to={editing ? `/junk/item/${id}` : '/junk'} />
+        <BackButton to={editing ? `/junk/item/${id}` : answering ? '/junk/requests' : '/junk'} />
         <h1>{editing ? 'Edit listing' : 'Give something away'}</h1>
       </div>
       {answering && <p className="jk-notice jk-answering" role="status">{answering.who} is looking for <b>{answering.title}</b>. Post yours and we'll message them.</p>}
@@ -327,7 +379,7 @@ export default function PostItem() {
             {photos.length < MAX_PHOTOS && (
               <button type="button" className={`jk-add-photo${photos.length ? '' : ' is-big'}`} onClick={() => fileRef.current?.click()}>
                 <IconCamera size={photos.length ? 24 : 34} />
-                <span>{photos.length ? 'Add' : 'Snap or pick a photo'}</span>
+                <span>{photos.length ? 'Add angle' : 'Snap or pick photos'}</span>
                 {!photos.length && <small>We'll figure out what it is for you</small>}
               </button>
             )}
@@ -340,6 +392,9 @@ export default function PostItem() {
             hidden
             onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
           />
+          {photos.length > 0 && photos.length < MAX_PHOTOS && (
+            <p className="jk-hint">Add more angles so people can see every side (up to {MAX_PHOTOS} photos). The first one is the cover.</p>
+          )}
           {detecting && <p className="jk-ai-status is-working"><IconSparkle size={16} /> Figuring out what this is…</p>}
           {!detecting && aiNote && <p className="jk-ai-status"><IconSparkle size={16} /> {aiNote}. Edit anything below.</p>}
         </section>
@@ -410,19 +465,49 @@ export default function PostItem() {
         <div className="jk-field">
           <span>How does pickup work?</span>
           <div className="jk-seg jk-seg-wide" role="group" aria-label="Pickup style">
-            <button type="button" className={form.handoff !== 'meet' ? 'is-on' : ''} onClick={() => set('handoff', 'porch')}>Porch / curb (no contact)</button>
-            <button type="button" className={form.handoff === 'meet' ? 'is-on' : ''} onClick={() => set('handoff', 'meet')}>Meet in person</button>
+            <button type="button" className={form.handoff === 'porch' ? 'is-on' : ''} onClick={() => setHandoff('porch')}>Curb or porch</button>
+            <button type="button" className={form.handoff === 'meet' ? 'is-on' : ''} onClick={() => setHandoff('meet')}>Meet in person</button>
+            <button type="button" className={form.handoff === 'public' ? 'is-on' : ''} onClick={() => choosePublic()}>Meet in public</button>
           </div>
           <small className="jk-muted">
-            {form.handoff === 'meet' ? 'Safest in a public place in daylight, like a store parking lot.' : 'Safest: leave it out and nobody has to meet.'}
+            {form.handoff === 'public' ? 'You meet at a busy public place, so your home is never part of it.'
+              : form.handoff === 'meet' ? 'Safest in a public place in daylight. Tap "Meet in public" to pick one.'
+                : 'Safest: leave it out and nobody has to meet.'}
           </small>
         </div>
 
+        {form.handoff === 'porch' && (
+          <label className="jk-toggle">
+            <input type="checkbox" checked={form.outside} onChange={(e) => set('outside', e.target.checked)} />
+            <span>
+              <strong>It's outside, not covered</strong>
+              <small>We'll show neighbors when rain or snow is coming, and warn you before it gets wet.</small>
+            </span>
+          </label>
+        )}
+
+        {sameSpot && <p className="jk-muted jk-same-spot">Same pickup spot as your last post. Change anything below if this one is different.</p>}
+        <div className="jk-field jk-pin-field">
+          <span>{form.handoff === 'public' ? 'Meeting spot' : 'Pickup pin'} <em>private</em></span>
+          <div className="jk-pin-row">
+            <IconPin size={18} />
+            <p>
+              {form.handoff === 'public'
+                ? (form.placeName ? <strong>{form.placeName}</strong> : 'No spot picked yet')
+                : form.pin ? 'Pin set on the map' : editing || !spot || spot.picked ? 'No pin yet' : 'Pin at where you are now'}
+            </p>
+            <button type="button" className="jk-link" onClick={() => openPicker(form.handoff === 'public' ? 'public' : 'home')}>
+              {form.handoff === 'public' ? (form.placeName ? 'Change' : 'Pick a spot') : form.pin ? 'Move pin' : editing || !spot || spot.picked ? 'Drop a pin' : 'Move pin'}
+            </button>
+          </div>
+          <small className="jk-muted">Nobody sees your address. Only the person on the way gets directions to this pin, and only until pickup.</small>
+        </div>
+
         <label className="jk-field">
-          <span>Exact spot <em>private</em></span>
+          <span>Pickup note <em>private, optional</em></span>
           <textarea value={form.spot} onChange={(e) => set('spot', e.target.value)} rows={2} maxLength={300}
-            placeholder="Street address, which door or side of the house" />
-          <small className="jk-muted">Only shown to someone on their way to get it, or someone you've written back to. Everyone else sees the distance.</small>
+            placeholder={form.handoff === 'public' ? 'By the cart return, I drive a blue van' : 'Left side of the driveway, by the mailbox'} />
+          <small className="jk-muted">Shown with the directions. No need to type your street address.</small>
         </label>
 
         <label className="jk-toggle">
@@ -437,10 +522,10 @@ export default function PostItem() {
           <div className="jk-location-note">
             <IconPin size={18} />
             <p>
-              {spot ? 'Listed at your current spot. Others only see how far away it is, never your address.'
-                : locating ? 'Finding your location…' : spotError || 'Location is needed so neighbors can find it.'}
+              {(spot && !spot.picked) || form.pin ? 'Others only see how far away it is, never your address or a map pin.'
+                : locating ? 'Finding your location…' : 'Location is off for Curbsy. Tap Drop a pin and search your address, or turn location on.'}
             </p>
-            {!spot && !locating && <button type="button" className="jk-link" onClick={refreshSpot}>Try again</button>}
+            {(!spot || spot.picked) && !locating && <button type="button" className="jk-link" onClick={askLocation}>Turn on</button>}
           </div>
         )}
 
@@ -452,6 +537,11 @@ export default function PostItem() {
         </div>
       </form>
 
+      {picking && (
+        <PinPickerSheet start={picking.start} mode={picking.mode} placeName={picking.mode === 'public' ? form.placeName : ''}
+          onCancel={() => setPicking(null)}
+          onDone={(r) => { applyPicked(picking.mode, r); setPicking(null); }} />
+      )}
       {terms}
     </main>
   );

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BadgeIcons, badgeNames } from './badges';
 import { agreeToTerms, appealCurbsy, contactCurbsy, rateMember } from './junkApi';
 import { setSharesCrops } from './learning';
 import { IconClose, IconPin } from './icons';
@@ -45,7 +46,7 @@ export async function checkPhoto(jpegDataUrl) {
  * One-time "I agree" before posting or messaging. It also asks, as a separate choice with two equal buttons,
  * whether item pictures may be shared to teach item recognition (the Me tab switch changes it later).
  */
-export function TermsSheet({ onDone, onCancel }) {
+export function TermsSheet({ onDone, onCancel, updated = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const agree = async (share) => {
@@ -64,13 +65,16 @@ export function TermsSheet({ onDone, onCancel }) {
     <div className="jk-sheet-backdrop" role="presentation" onClick={onCancel}>
       <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Curbsy rules" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onCancel} aria-label="Close"><IconClose /></button>
-        <h2>Curbsy rules</h2>
-        <p className="jk-muted">Listings are public, so before you post or message, please agree to keep it safe:</p>
+        <h2>{updated ? 'We updated the Curbsy rules' : 'Curbsy rules'}</h2>
+        <p className="jk-muted">{updated
+          ? 'The rules now say pickups are at your own risk. Please read them and tap I agree to keep posting, asking and messaging:'
+          : 'Listings are public, so before you post or message, please agree to keep it safe:'}</p>
         <ul className="jk-rules">
           <li>You're 18 or older. Curbsy is for adults only, since pickups mean meeting people you don't know.</li>
           <li>Only free stuff. No weapons, drugs, alcohol, tobacco, medicine, adult items, recalled or hazardous goods, or animals.</li>
           <li>No hateful, sexual, violent or abusive posts or messages. There's zero tolerance.</li>
           <li>Report anything that breaks the rules. Reported listings are reviewed within 24 hours, and people who break the rules are removed.</li>
+          <li>Pickups are at your own risk. Curbsy only connects neighbors. It doesn't check people or items, and isn't part of any pickup, so meet safely and check things before you take them.</li>
         </ul>
         <div className="jk-learn-ask">
           <strong>Help Curbsy learn what things are?</strong>
@@ -85,7 +89,7 @@ export function TermsSheet({ onDone, onCancel }) {
         <button type="button" className="jk-btn jk-full jk-terms-only" disabled={busy} onClick={() => agree(false)}>
           I agree, without sharing pictures
         </button>
-        <p className="jk-legal">Read the full <a href="https://weltzcraft.com/curbsy/terms">Terms of Use</a> and <a href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>.</p>
+        <p className="jk-legal">Tapping I agree means you agree to the <a href="https://weltzcraft.com/curbsy/terms">Terms of Use</a> and <a href="https://weltzcraft.com/curbsy/privacy">Privacy Policy</a>, including the limits on Curbsy's liability for pickups.</p>
       </div>
     </div>
   );
@@ -93,7 +97,8 @@ export function TermsSheet({ onDone, onCancel }) {
 
 /** "Contact Curbsy": questions, complaints and problem reports go to the person running the app. */
 /** appeal: true for "Appeal" (a ban, a strike, or with itemId a hidden listing). */
-export function ContactSheet({ onClose, appeal = false, itemId = null, business = false }) {
+/** about: { userId, itemId, name } for "Report this person" in a chat. */
+export function ContactSheet({ onClose, appeal = false, itemId = null, business = false, about = null }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -105,7 +110,7 @@ export function ContactSheet({ onClose, appeal = false, itemId = null, business 
     setError('');
     try {
       if (appeal) await appealCurbsy(text.trim(), itemId);
-      else await contactCurbsy(business ? `[Advertise or partner] ${text.trim()}` : text.trim());
+      else await contactCurbsy(business ? `[Advertise or partner] ${text.trim()}` : text.trim(), about);
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -117,7 +122,7 @@ export function ContactSheet({ onClose, appeal = false, itemId = null, business 
     <div className="jk-sheet-backdrop" role="presentation" onClick={onClose}>
       <form className="jk-sheet" role="dialog" aria-modal="true" aria-label="Contact Curbsy" onClick={(e) => e.stopPropagation()} onSubmit={send}>
         <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onClose} aria-label="Close"><IconClose /></button>
-        <h2>{appeal ? 'Appeal' : business ? 'Advertise on Curbsy' : 'Contact Curbsy'}</h2>
+        <h2>{appeal ? 'Appeal' : business ? 'Advertise on Curbsy' : about ? `Report ${about.name || 'this person'}` : 'Contact Curbsy'}</h2>
         {sent ? (
           <>
             <p className="jk-muted">
@@ -131,6 +136,7 @@ export function ContactSheet({ onClose, appeal = false, itemId = null, business 
               {appeal
                 ? 'Think this was a mistake? Tell us what happened. A person reads every appeal.'
                 : business ? 'Run a junk hauling, moving, thrift or donation business? Tell us your business name, area, and the best way to reach you.'
+                : about ? 'What did they do? A person at Curbsy reads this with your conversation within 24 hours. If you feel unsafe, block them too, and call 911 in an emergency.'
                 : 'Report a person or a problem, or ask a question. To report a listing, you can also use the flag on its page.'}
             </p>
             <textarea className="jk-input jk-contact-text" value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={2000} placeholder={appeal ? 'What happened?' : 'What\'s going on?'} aria-label="Message" />
@@ -161,7 +167,7 @@ export function SafetyTipsSheet({ handoff, onDone, onCancel }) {
         <button type="button" className="jk-icon-btn jk-sheet-close" onClick={onCancel} aria-label="Close"><IconClose /></button>
         <h2>Before you head over</h2>
         <ul className="jk-rules">
-          {handoff === 'meet'
+          {handoff === 'meet' || handoff === 'public'
             ? <li>This one is handed over in person. Meet somewhere public in daylight, like a store parking lot.</li>
             : <li>This is a porch or curb pickup. Grab it from where it's left, and don't go inside anyone's home.</li>}
           <li>Tell a friend where you're going. "Share my trip" sends them the spot and your arrival time.</li>
@@ -175,20 +181,46 @@ export function SafetyTipsSheet({ handoff, onDone, onCancel }) {
   );
 }
 
-/** The private pickup spot, or where it will show up. */
+/** Turn-by-turn directions to a point in Apple Maps. No street address is written out in Curbsy itself. */
+export const directionsUrl = (lat, lng) => `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`;
+
+/** The private pickup spot (directions only, never a written address), or when it will show up. */
 export function SpotCard({ item }) {
-  if (item.spotOk && (item.spot || typeof item.lat === 'number')) {
-    const map = typeof item.lat === 'number' ? `https://maps.apple.com/?ll=${item.lat},${item.lng}&q=${encodeURIComponent(item.title)}` : null;
+  if (item.spotOk && (item.spot || item.placeName || typeof item.lat === 'number')) {
+    const pinned = typeof item.lat === 'number';
+    if (item.mine) {
+      return (
+        <div className="jk-pickup jk-spot">
+          <span className="jk-fact-label">{item.placeName ? 'Public meeting spot' : 'Pickup spot'} (private)</span>
+          {item.placeName && <p>{item.placeName}</p>}
+          {item.spot && <p>{item.spot}</p>}
+          <p className="jk-muted">
+            {item.pin || item.placeName ? 'Only someone on the way gets directions to your pin, and only until pickup.'
+              : 'Only someone on the way gets directions, and only until pickup. Edit the post to drop a pickup pin.'}
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="jk-pickup jk-spot">
-        <span className="jk-fact-label">Exact spot {item.mine ? '(private)' : '(shared with you)'}</span>
-        {item.spot ? <p>{item.spot}</p> : <p className="jk-muted">No exact spot added.</p>}
-        {map && !item.mine && <a className="jk-link" href={map} target="_blank" rel="noreferrer"><IconPin size={16} /> Open in Maps</a>}
+        <span className="jk-fact-label">{item.placeName ? 'Meet here' : 'Pickup spot'}</span>
+        {item.placeName && <p><strong>{item.placeName}</strong></p>}
+        {item.spot && <p>{item.spot}</p>}
+        {pinned && (
+          <a className="jk-btn jk-btn-primary jk-full jk-directions" href={directionsUrl(item.lat, item.lng)} target="_blank" rel="noreferrer">
+            <IconPin size={18} /> Directions
+          </a>
+        )}
+        <p className="jk-muted">{item.pinned === false && pinned ? 'Gets you within about a block. ' : ''}Shared with you while you're on the way. It goes away after pickup.</p>
       </div>
     );
   }
-  if (item.hasSpot) {
-    return <p className="jk-muted jk-spot-note">The exact spot is shared once you tap "I'm on my way" or the poster messages you back.</p>;
+  if (item.hasSpot || item.publicSpot) {
+    return (
+      <p className="jk-muted jk-spot-note">
+        {item.publicSpot ? 'The meeting spot and directions' : 'Directions to the pickup spot'} show up once you tap "I'm on my way". Until then you only see how far away it is.
+      </p>
+    );
   }
   return null;
 }
@@ -220,10 +252,11 @@ export function MemberCard({ name, owner }) {
     <div className="jk-member">
       <div className="jk-avatar jk-avatar-sm" aria-hidden="true">{(name || '?').slice(0, 1).toUpperCase()}</div>
       <div>
-        <strong>{name}</strong>
+        <strong>{name}</strong><BadgeIcons card={owner} />
         <MemberBadges card={owner} />
         <p className="jk-muted">
           {[
+            ...badgeNames(owner),
             hasPickups ? starsLabel(owner) : null,
             hasPickups ? pickupsLabel(owner.pickups) : null,
             `${owner.given} given away`,
@@ -241,7 +274,7 @@ export function TrustLine({ card }) {
   if (!card) return null;
   return (
     <span className="jk-trust-line">
-      {starsLabel(card)} · {pickupsLabel(card.pickups || 0)}
+      <BadgeIcons card={card} size={14} />{starsLabel(card)} · {pickupsLabel(card.pickups || 0)}
       {card.accountVerified ? ' · ✓ Verified' : ''}{card.isNew && !card.verified ? ' · New member' : ''}
     </span>
   );
@@ -289,7 +322,8 @@ export function RateSheet({ pickup, onDone }) {
 export async function shareTrip(item, claim) {
   const map = typeof item.lat === 'number' ? ` https://maps.apple.com/?ll=${item.lat},${item.lng}` : '';
   const eta = claim && claim.etaMin ? `, about ${claim.etaMin} min away` : '';
-  const text = `I'm picking up "${item.title}" through Curbsy${eta}.${item.spot ? ` Spot: ${item.spot}.` : ''}${map}`;
+  const where = [item.placeName, item.spot].filter(Boolean).join(', ');
+  const text = `I'm picking up "${item.title}" through Curbsy${eta}.${where ? ` Spot: ${where}.` : ''}${map}`;
   try {
     if (navigator.share) { await navigator.share({ text }); return; }
   } catch (error) {

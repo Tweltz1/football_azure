@@ -9,6 +9,8 @@ export interface PhoneVerifier {
   check(e164: string, code: string): Promise<boolean>;
 }
 
+const NON_US_AREA = new Set(['242','246','264','268','284','345','441','473','649','658','664','721','758','767','784','809','829','849','868','869','876']);
+
 /** US and Canada numbers only (texts abroad cost much more and are the usual target of SMS-pumping fraud). */
 export function usPhone(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -17,6 +19,8 @@ export function usPhone(raw: unknown): string | null {
   if (d.length !== 10) return null;
   // Area code and exchange can't start with 0 or 1; 555-01xx are fake numbers.
   if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(d)) return null;
+  // +1 also covers Caribbean countries and Bermuda, which bill as international and are SMS-pumping favorites.
+  if (NON_US_AREA.has(d.slice(0, 3))) return null;
   return `+1${d}`;
 }
 

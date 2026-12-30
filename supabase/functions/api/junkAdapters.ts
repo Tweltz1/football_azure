@@ -3,47 +3,54 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4';
 import type { JunkItem, JunkMessage, JunkPhotos, JunkStore, JunkWant } from '../_shared/junk.ts';
 import { distanceKm } from '../_shared/junk.ts';
-import type { JunkPartner, JunkPlus, JunkSaved } from '../_shared/junkPlus.ts';
+import { COMP_FOREVER, COMP_PRODUCT, type JunkPartner, type JunkPlus, type JunkSaved } from '../_shared/junkPlus.ts';
+import type { JunkRain, RainStore } from '../_shared/junkRain.ts';
 import type { JunkClaim } from '../_shared/junkClaims.ts';
 
 interface ClaimDb {
   id: string; item_id: string; owner_id: string; claimer_id: string; claimer_name: string; shared: boolean; piece_ids?: string[]; status: string; reason: string;
   start_km: number; best_km: number; best_at: string; last_km: number; last_ping_at: string; created_at: string;
-  deadline_at: string; hold_until?: string | null; arrived_at: string | null; ended_at: string | null;
+  deadline_at: string; hold_until?: string | null; extra_min?: number; ask_min?: number | null; asked_at?: string | null; arrived_at: string | null; ended_at: string | null;
 }
 const claimRow = (r: ClaimDb): JunkClaim => ({
   id: r.id, itemId: r.item_id, ownerId: r.owner_id, claimerId: r.claimer_id, claimerName: r.claimer_name, shared: !!r.shared, pieceIds: r.piece_ids ?? [],
   status: r.status as JunkClaim['status'], reason: r.reason, startKm: r.start_km, bestKm: r.best_km, bestAt: r.best_at,
   lastKm: r.last_km, lastPingAt: r.last_ping_at, createdAt: r.created_at, deadlineAt: r.deadline_at, holdUntil: r.hold_until ?? null,
+  extraMin: r.extra_min ?? 0, askMin: r.ask_min ?? null, askedAt: r.asked_at ?? null,
   arrivedAt: r.arrived_at, endedAt: r.ended_at,
 });
 const claimDb = (c: JunkClaim): ClaimDb => ({
   id: c.id, item_id: c.itemId, owner_id: c.ownerId, claimer_id: c.claimerId, claimer_name: c.claimerName, shared: c.shared, piece_ids: c.pieceIds, status: c.status,
   reason: c.reason, start_km: c.startKm, best_km: c.bestKm, best_at: c.bestAt, last_km: c.lastKm, last_ping_at: c.lastPingAt,
-  created_at: c.createdAt, deadline_at: c.deadlineAt, hold_until: c.holdUntil ?? null, arrived_at: c.arrivedAt, ended_at: c.endedAt,
+  created_at: c.createdAt, deadline_at: c.deadlineAt, hold_until: c.holdUntil ?? null,
+  extra_min: c.extraMin ?? 0, ask_min: c.askMin ?? null, asked_at: c.askedAt ?? null, arrived_at: c.arrivedAt, ended_at: c.endedAt,
 });
 const OPEN = ['active', 'arrived'];
 
 interface ItemDb {
   id: string; owner_id: string; owner_name: string; title: string; description: string; category: string; tags: string[];
   condition: string; pickup: string; photos: string[]; lat: number; lng: number; status: string; ai_detected: boolean; first_come?: boolean; pieces?: JunkItem['pieces']; private_spot?: string; handoff?: string;
+  pin_lat?: number | null; pin_lng?: number | null; place_name?: string; outside?: boolean | null;
   reports: number; search_text: string; created_at: string; updated_at: string;
 }
-interface MessageDb { id: string; item_id: string; from_id: string; to_id: string; from_name: string; body: string; created_at: string; read_at: string | null }
+interface MessageDb { id: string; item_id: string; from_id: string; to_id: string; from_name: string; body: string; created_at: string; read_at: string | null; edited_at?: string | null; unsent_at?: string | null }
 
 const itemRow = (r: ItemDb): JunkItem => ({
   id: r.id, ownerId: r.owner_id, ownerName: r.owner_name, title: r.title, description: r.description,
   category: r.category as JunkItem['category'], tags: r.tags ?? [], condition: r.condition as JunkItem['condition'],
   pickup: r.pickup, photos: r.photos ?? [], lat: r.lat, lng: r.lng, status: r.status as JunkItem['status'],
-  aiDetected: r.ai_detected, firstCome: !!r.first_come, pieces: Array.isArray(r.pieces) ? r.pieces : [], spot: r.private_spot ?? '', handoff: r.handoff === 'meet' ? 'meet' : 'porch', reports: r.reports, searchText: r.search_text, createdAt: r.created_at, updatedAt: r.updated_at,
+  aiDetected: r.ai_detected, firstCome: !!r.first_come, pieces: Array.isArray(r.pieces) ? r.pieces : [], spot: r.private_spot ?? '', handoff: r.handoff === 'meet' ? 'meet' : 'porch',
+  pinLat: r.pin_lat ?? null, pinLng: r.pin_lng ?? null, placeName: r.place_name ?? '', outside: r.outside ?? null, reports: r.reports, searchText: r.search_text, createdAt: r.created_at, updatedAt: r.updated_at,
 });
 const itemDb = (i: JunkItem): ItemDb => ({
   id: i.id, owner_id: i.ownerId, owner_name: i.ownerName, title: i.title, description: i.description, category: i.category,
   tags: i.tags, condition: i.condition, pickup: i.pickup, photos: i.photos, lat: i.lat, lng: i.lng, status: i.status,
-  ai_detected: i.aiDetected, first_come: !!i.firstCome, pieces: i.pieces, private_spot: i.spot ?? '', handoff: i.handoff ?? 'porch', reports: i.reports, search_text: i.searchText, created_at: i.createdAt, updated_at: i.updatedAt,
+  ai_detected: i.aiDetected, first_come: !!i.firstCome, pieces: i.pieces, private_spot: i.spot ?? '', handoff: i.handoff ?? 'porch',
+  pin_lat: i.pinLat ?? null, pin_lng: i.pinLng ?? null, place_name: i.placeName ?? '', outside: i.outside ?? null, reports: i.reports, search_text: i.searchText, created_at: i.createdAt, updated_at: i.updatedAt,
 });
 const messageRow = (r: MessageDb): JunkMessage => ({
   id: r.id, itemId: r.item_id, fromId: r.from_id, toId: r.to_id, fromName: r.from_name, body: r.body, createdAt: r.created_at, readAt: r.read_at,
+  editedAt: r.edited_at ?? null, unsentAt: r.unsent_at ?? null,
 });
 
 interface PlusDb { original_transaction_id: string; user_id: string; product_id: string; expires_at: string; environment: string; updated_at: string }
@@ -101,6 +108,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       if (error) throw error;
       return true;
     },
+    async reportersOf(itemId) {
+      const data = must(await db.from('junk_reports').select('reporter_id').eq('item_id', itemId).limit(100)) as { reporter_id: string }[] | null;
+      return (data ?? []).map((r) => r.reporter_id);
+    },
+    async countReportsSince(reporterId, since) {
+      const { count, error } = await db.from('junk_reports').select('id', { count: 'exact', head: true }).eq('reporter_id', reporterId).gte('created_at', since);
+      if (error) throw error;
+      return count ?? 0;
+    },
     async block(userId, blockedId, at) {
       must(await db.from('junk_blocks').upsert({ user_id: userId, blocked_id: blockedId, created_at: at }));
     },
@@ -112,6 +128,9 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       must(await db.from('junk_messages').insert({
         id: m.id, item_id: m.itemId, from_id: m.fromId, to_id: m.toId, from_name: m.fromName, body: m.body, created_at: m.createdAt, read_at: m.readAt,
       }));
+    },
+    async updateMessage(m) {
+      must(await db.from('junk_messages').update({ body: m.body, edited_at: m.editedAt ?? null, unsent_at: m.unsentAt ?? null }).eq('id', m.id).eq('from_id', m.fromId));
     },
     async messagesFor(userId, limit) {
       const data = must(await db.from('junk_messages').select('*').or(`from_id.eq.${userId},to_id.eq.${userId}`)
@@ -163,6 +182,7 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       const paths = [...new Set([...(uploads ?? []).map((r) => r.path), ...(items ?? []).flatMap((r) => r.photos ?? [])])];
       must(await db.from('junk_items').delete().eq('owner_id', userId));
       must(await db.from('junk_messages').delete().or(`from_id.eq.${userId},to_id.eq.${userId}`));
+      // Private copies of their edited/unsent chat messages are shared by every app, so "Delete everything" clears them.
       must(await db.from('junk_reports').delete().eq('reporter_id', userId));
       must(await db.from('junk_blocks').delete().or(`user_id.eq.${userId},blocked_id.eq.${userId}`));
       must(await db.from('junk_uploads').delete().eq('user_id', userId));
@@ -173,6 +193,9 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       must(await db.from('junk_label_fixes').delete().eq('user_id', userId));
       must(await db.from('junk_saved_searches').delete().eq('user_id', userId));
       must(await db.from('junk_push_tokens').delete().eq('user_id', userId));
+      must(await db.from('push_log').delete().eq('app', 'curbsy').contains('user_ids', [userId]));
+      must(await db.from('junk_free_alerts').delete().eq('user_id', userId));
+      must(await db.from('junk_rain_told').delete().eq('user_id', userId));
       // Purchase records and sponsor/hauler taps go too (the privacy policy says so; Apple keeps its own billing record).
       must(await db.from('junk_plus').delete().eq('user_id', userId));
       must(await db.from('junk_tips').delete().eq('user_id', userId));
@@ -186,12 +209,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       return paths;
     },
     async member(userId) {
-      const r = must(await db.from('junk_members').select('terms_at, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at').eq('user_id', userId).maybeSingle()) as
-        { terms_at: string | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null } | null;
+      const r = must(await db.from('junk_members').select('terms_at, terms_version, banned_at, joined_at, provider, strikes, ban_reason, name, phone_hash, phone_tail, phone_at, founder_no').eq('user_id', userId).maybeSingle()) as
+        { terms_at: string | null; terms_version: number | null; banned_at: string | null; joined_at: string | null; provider: string | null; strikes: number | null; ban_reason: string | null; name: string | null; phone_hash: string | null; phone_tail: string | null; phone_at: string | null; founder_no: number | null } | null;
       return r ? {
-        termsAt: r.terms_at, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '',
-        phoneHash: r.phone_hash, phoneTail: r.phone_tail ?? '', phoneAt: r.phone_at,
+        termsAt: r.terms_at, termsVersion: r.terms_version ?? 1, bannedAt: r.banned_at, joinedAt: r.joined_at, provider: r.provider, strikes: r.strikes ?? 0, banReason: r.ban_reason ?? '', name: r.name ?? '',
+        phoneHash: r.phone_hash, phoneTail: r.phone_tail ?? '', phoneAt: r.phone_at, founderNo: r.founder_no,
       } : null;
+    },
+    async claimFounder(userId, slots) {
+      return (must(await db.rpc('junk_claim_founder', { p_user: userId, p_slots: slots })) as number | null) ?? null;
     },
     async countPhoneSendsSince(q, since) {
       let query = db.from('junk_phone_sends').select('id', { count: 'exact', head: true }).gte('created_at', since);
@@ -238,6 +264,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
       const data = must(await db.from('junk_reviews').select('claim_id').eq('reviewer_id', reviewerId).limit(1000)) as { claim_id: string }[] | null;
       return (data ?? []).map((r) => r.claim_id);
     },
+    async reviewsBy(reviewerId) {
+      const data = must(await db.from('junk_reviews').select('claim_id, stars').eq('reviewer_id', reviewerId).limit(1000)) as { claim_id: string; stars: number }[] | null;
+      return (data ?? []).map((r) => ({ claimId: r.claim_id, stars: r.stars }));
+    },
+    async rateSkipped(claimId, reviewerId, stars, at) {
+      const data = must(await db.from('junk_reviews').update({ stars, created_at: at })
+        .eq('claim_id', claimId).eq('reviewer_id', reviewerId).eq('stars', 0).select('id')) as { id: string }[] | null;
+      return (data ?? []).length > 0;
+    },
     async reviewsAbout(subjectId) {
       const data = must(await db.from('junk_reviews').select('reviewer_id, stars').eq('subject_id', subjectId).gt('stars', 0)
         .order('created_at', { ascending: false }).limit(2000)) as { reviewer_id: string; stars: number }[] | null;
@@ -253,13 +288,14 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     async setName(userId, name) {
       must(await db.from('junk_members').upsert({ user_id: userId, name }, { onConflict: 'user_id' }));
     },
-    async acceptTerms(userId, at) {
-      // Keeps any ban: only terms_at is written on a conflict.
-      must(await db.from('junk_members').upsert({ user_id: userId, terms_at: at }, { onConflict: 'user_id' }));
+    async acceptTerms(userId, at, version) {
+      // Keeps any ban: only terms_at and terms_version are written on a conflict.
+      must(await db.from('junk_members').upsert({ user_id: userId, terms_at: at, terms_version: version }, { onConflict: 'user_id' }));
     },
     async addFeedback(f) {
       must(await db.from('junk_feedback').insert({
         id: f.id, user_id: f.userId, user_name: f.userName, body: f.body, created_at: f.createdAt, kind: f.kind ?? 'contact', item_id: f.itemId ?? null,
+        ...(f.aboutId ? { about_id: f.aboutId } : {}),
       }));
     },
     async myFeedback(userId) {
@@ -290,6 +326,11 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     async closeWant(id, at) {
       must(await db.from('junk_wants').update({ status: 'closed', closed_at: at }).eq('id', id));
     },
+    async openWantsOf(ownerId, since) {
+      const rows = must(await db.from('junk_wants').select('*').eq('owner_id', ownerId).eq('status', 'open').gte('created_at', since)
+        .order('created_at', { ascending: false }).limit(20)) as WantDb[] | null;
+      return (rows ?? []).map(wantRow);
+    },
     async countWantsSince(ownerId, since) {
       const { count, error } = await db.from('junk_wants').select('id', { count: 'exact', head: true }).eq('owner_id', ownerId).gte('created_at', since);
       if (error) throw error;
@@ -314,10 +355,19 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     // ---- Curbsy Plus, tips, saved searches, notifications, partners (junkPlus.ts) ----
     async plusRows(userId) {
       const data = must(await db.from('junk_plus').select('*').eq('user_id', userId)) as PlusDb[] | null;
-      return (data ?? []).map((r) => ({
+      const rows: JunkPlus[] = (data ?? []).map((r) => ({
         userId: r.user_id, originalTransactionId: r.original_transaction_id, productId: r.product_id,
         expiresAt: r.expires_at, environment: r.environment, updatedAt: r.updated_at,
       }));
+      // Free Plus given by Curbsy (junk_plus_comps); no expiry means it never runs out.
+      const comp = must(await db.from('junk_plus_comps').select('expires_at, granted_at').eq('user_id', userId).maybeSingle()) as { expires_at: string | null; granted_at: string } | null;
+      if (comp) {
+        rows.push({
+          userId, originalTransactionId: COMP_PRODUCT, productId: COMP_PRODUCT,
+          expiresAt: comp.expires_at ? new Date(comp.expires_at).toISOString() : COMP_FOREVER, environment: 'Comp', updatedAt: comp.granted_at,
+        });
+      }
+      return rows;
     },
     async savePlus(p: JunkPlus) {
       const prev = must(await db.from('junk_plus').select('user_id').eq('original_transaction_id', p.originalTransactionId).maybeSingle()) as { user_id: string } | null;
@@ -374,6 +424,15 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     async dropPushTokens(tokens) {
       if (tokens.length) must(await db.from('junk_push_tokens').delete().in('token', tokens));
     },
+    async removePushToken(userId, token) {
+      must(await db.from('junk_push_tokens').delete().eq('user_id', userId).eq('token', token));
+    },
+    async logAlert(userId, kind, phones, results) {
+      must(await db.from('push_log').insert({
+        app: 'curbsy', user_ids: [userId], title: kind, phones, accepted: results.filter((r) => r.status === 200).length,
+        results: results.map((r) => ({ tail: r.token.slice(-6), status: r.status, ...(r.reason ? { reason: r.reason } : {}) })),
+      }));
+    },
     async partnersNear(kind, lat, lng) {
       const data = must(await db.from('junk_partners').select('*').eq('kind', kind).eq('active', true).limit(500)) as PartnerDb[] | null;
       void lat; void lng; // few rows; the caller checks each one's area
@@ -385,6 +444,65 @@ export function createJunkStore(db: SupabaseClient): JunkStore {
     },
     async logPartnerTap(t) {
       must(await db.from('junk_partner_taps').insert({ id: t.id, partner_id: t.partnerId, user_id: t.userId, item_id: t.itemId, created_at: t.createdAt }));
+    },
+    async itemsPostedBetween(from, to) {
+      const data = must(await db.from('junk_items').select('*').eq('status', 'available')
+        .gte('created_at', from).lt('created_at', to).order('created_at').limit(200)) as ItemDb[] | null;
+      return (data ?? []).map(itemRow);
+    },
+    async usedFreeAlerts(userIds) {
+      if (!userIds.length) return [];
+      const data = must(await db.from('junk_free_alerts').select('user_id').in('user_id', userIds)) as { user_id: string }[] | null;
+      return (data ?? []).map((r) => r.user_id);
+    },
+    async claimFreeAlert(userId, itemId, at) {
+      const { error } = await db.from('junk_free_alerts').insert({ user_id: userId, item_id: itemId, sent_at: at });
+      if (error && (error as { code?: string }).code === '23505') return false;
+      if (error) throw error;
+      return true;
+    },
+  };
+}
+
+interface RainDb { item_id: string; checked_at: string; wet_at: string | null; wet_clock: string; kind: string }
+
+export function createRainStore(db: SupabaseClient): RainStore {
+  return {
+    async outdoorItems(since) {
+      const data = must(await db.from('junk_items').select('*').in('status', ['available', 'pending']).neq('handoff', 'meet')
+        .or('outside.is.null,outside.eq.true').gte('updated_at', since).order('created_at', { ascending: false }).limit(500)) as ItemDb[] | null;
+      return (data ?? []).map(itemRow);
+    },
+    async rainFor(itemIds) {
+      const out: JunkRain[] = [];
+      // In batches, so the address of the request stays short.
+      for (let i = 0; i < itemIds.length; i += 100) {
+        const data = must(await db.from('junk_rain').select('item_id, checked_at, wet_at, wet_clock, kind').in('item_id', itemIds.slice(i, i + 100))) as RainDb[] | null;
+        for (const r of data ?? []) {
+          out.push({ itemId: r.item_id, checkedAt: r.checked_at, wet: r.wet_at ? { at: r.wet_at, clock: r.wet_clock, kind: r.kind === 'snow' ? 'snow' : 'rain' } : null });
+        }
+      }
+      return out;
+    },
+    async saveRain(rows) {
+      if (!rows.length) return;
+      must(await db.from('junk_rain').upsert(rows.map((r) => ({
+        item_id: r.itemId, checked_at: r.checkedAt, wet_at: r.wet?.at ?? null, wet_clock: r.wet?.clock ?? '', kind: r.wet?.kind ?? 'rain',
+      }))));
+    },
+    async claimRainAlert(itemId, who, at, before) {
+      const col = who === 'owner' ? 'owner_told_at' : 'neighbors_told_at';
+      const data = must(await db.from('junk_rain').update({ [col]: at }).eq('item_id', itemId)
+        .or(`${col}.is.null,${col}.lt.${before}`).select('item_id')) as unknown[] | null;
+      return !!data?.length;
+    },
+    async claimRainTold(userId, at, before) {
+      const data = must(await db.from('junk_rain_told').update({ told_at: at }).eq('user_id', userId).lt('told_at', before).select('user_id')) as unknown[] | null;
+      if (data?.length) return true;
+      const { error } = await db.from('junk_rain_told').insert({ user_id: userId, told_at: at });
+      if (error && (error as { code?: string }).code === '23505') return false;
+      if (error) throw error;
+      return true;
     },
   };
 }

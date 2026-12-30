@@ -1,0 +1,67 @@
+# Read-only privacy check of both Supabase projects. Prints only table, view, function and bucket NAMES
+# with their access settings, never any row contents (this repo is public).
+name: privacy-live-check
+on:
+  push:
+    branches: [claude/project-thread-jboj0t]
+    paths: [.github/workflows/privacy-live-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Who can read what
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
+          TS: ${{ secrets.TALKSHOPS_SUPABASE_PROJECT_ID }}
+        run: |
+          q() {
+            jq -n --arg q "$2" '{query:$q}' | curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              -X POST "https://api.supabase.com/v1/projects/$1/database/query" -d @- | jq -r '.[]? | [.[]|tostring] | join(" | ")' 
+          }
+          for p in "hobby:$HOBBY" "talkshops:$TS"; do
+            name=${p%%:*}; ref=${p#*:}
+            echo "################ $name"
+            echo "== tables with RLS OFF that anon/authenticated can touch"
+            q "$ref" "select n.nspname||'.'||c.relname, c.relrowsecurity, has_table_privilege('anon', c.oid, 'select'), has_table_privilege('authenticated', c.oid, 'select') from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p') and n.nspname in ('public','storage') and not c.relrowsecurity and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select'))"
+            echo "== tables with RLS on that have SELECT policies for anon/authenticated/public"
+            q "$ref" "select schemaname||'.'||tablename, policyname, array_to_string(roles, ','), cmd, left(coalesce(qual,''), 160) from pg_policies where schemaname in ('public','storage') and cmd in ('SELECT','ALL') order by 1"
+            echo "== tables anon or authenticated hold SELECT grant on (RLS on)"
+            q "$ref" "select n.nspname||'.'||c.relname, has_table_privilege('anon', c.oid, 'select') as anon, has_table_privilege('authenticated', c.oid, 'select') as authd, (select count(*) from pg_policies p where p.schemaname=n.nspname and p.tablename=c.relname) as policies from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p') and n.nspname='public' and c.relrowsecurity and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select')) order by 1"
+            echo "== views/materialized views anon/authenticated can read (views skip RLS unless security_invoker)"
+            q "$ref" "select n.nspname||'.'||c.relname, c.relkind, coalesce(array_to_string(c.reloptions, ','), ''), has_table_privilege('anon', c.oid, 'select'), has_table_privilege('authenticated', c.oid, 'select') from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('v','m') and n.nspname='public' and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select'))"
+            echo "== security definer functions anon/authenticated can call"
+            q "$ref" "select p.proname, pg_get_function_identity_arguments(p.oid), has_function_privilege('anon', p.oid, 'execute'), has_function_privilege('authenticated', p.oid, 'execute') from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')) order by 1"
+            echo "== storage buckets (public = anyone with the file path can download)"
+            q "$ref" "select id, public, coalesce(file_size_limit::text,''), (select count(*) from storage.objects o where o.bucket_id=b.id) as files from storage.buckets b order by 1"
+          done
+      - name: What a stranger sees on the demo playoff league (field names and yes/no only)
+        env:
+          HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          body=$(curl -sS "https://$HOBBY.supabase.co/functions/v1/api/playoff/rcd9bwnzbd28" -H 'Origin: https://hood-league.com')
+          echo "$body" | jq -r '"guest view: \(.guest)", "top-level fields: \(keys|join(","))",
+            "venmo set: \((.venmo // "") != "")", "venmo has Weltzin: \((.venmo // "")|test("eltzin"))",
+            "joinCode shown: \((.joinCode // "") != "")",
+            "organizer name set: \((.commissionerName // "") != ""), has Weltzin: \((.commissionerName // "")|test("eltzin"))",
+            "teams: \(.teams|length), with owner names: \([.teams[]|select((.ownerName // "") != "")]|length), names with a space (first+last?): \([.teams[]|select((.ownerName // "")|test(" "))]|length), owner names with Weltzin: \([.teams[]|select((.ownerName // "")|test("eltzin"))]|length), team names with Weltzin: \([.teams[]|select(.name|test("eltzin"))]|length)",
+            "chat lines: \(.chat|length), distinct chat names: \([.chat[].name]|unique|length), chat names with a space: \([.chat[].name|select(test(" "))]|unique|length)",
+            "any @ anywhere: \(tostring|test("[A-Za-z0-9._-]+@[A-Za-z0-9-]+\\."))"'
+      - name: Do public photos carry GPS location or camera details? (counts only)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          HOBBY: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          sudo apt-get install -y -qq libimage-exiftool-perl > /dev/null
+          jq -n '{query:"select o.bucket_id, o.name from storage.objects o join storage.buckets b on b.id=o.bucket_id where b.public"}' \
+            | curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              -X POST "https://api.supabase.com/v1/projects/$HOBBY/database/query" -d @- > /tmp/objs.json
+          echo "public files listed: $(jq 'if type=="array" then length else "error: \(tostring|.[0:120])" end' /tmp/objs.json)"
+          jq -r '.[] | "\(.bucket_id)\t\(.name)"' /tmp/objs.json | while IFS=$'\t' read -r b n; do
+            f=/tmp/p.bin; curl -sS -o $f "https://$HOBBY.supabase.co/storage/v1/object/public/$b/$n"
+            gps=$(exiftool -s -s -s -GPSLatitude $f 2>/dev/null); cam=$(exiftool -s -s -s -Model $f 2>/dev/null)
+            echo "$b gps=$([ -n "$gps" ] && echo yes || echo no) camera=$([ -n "$cam" ] && echo yes || echo no)"
+          done | sort | uniq -c

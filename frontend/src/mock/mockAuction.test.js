@@ -48,3 +48,10 @@ test('next season values: young players climb, older running backs fade, no age 
   expect(d.pool.map((p) => p.rank)).toEqual([1, 2, 3]);
   expect(d.pool[0].id).toBe('a');
 });
+
+test('players on injured reserve are only up for next season\'s draft', () => {
+  const players = initialPlayerList.map((p, i) => (i === 0 ? { ...p, status: 'Inactive', injuryStatus: 'IR' } : p));
+  const has = (d) => d.pool.some((p) => p.id === players[0].id);
+  expect(has(newDraft(players, 1))).toBe(false);
+  expect(has(newDraft(players, 1, { nextSeason: true }))).toBe(true);
+});

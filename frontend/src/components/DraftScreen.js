@@ -5,6 +5,7 @@ import { roomWords } from './roomWords';
 import { useAuth } from '../AuthContext';
 import { createDraftConnection } from '../realtime';
 import { API_BASE_URL } from '../api';
+import DraftChatMessages from './DraftChatMessages';
 import { isOfflineLeague } from '../offline/storage';
 import WhiteboardPad from '../whiteboard/WhiteboardPad';
 import { BoardAwardPanel, BoardGrid, BoardSketch, pickLabel, reviewLabel } from '../whiteboard/BoardViews';
@@ -1140,17 +1141,7 @@ const ManualParticipantView = ({ league, user, leagueId, draftProfile, chatMessa
             <section className="manual-participant-card manual-participant-chat">
                 <p className="section-kicker">Draft Chat</p>
                 <div className="draft-chat-log" aria-live="polite">
-                    {chatMessages.length === 0 ? (
-                        <p className="draft-muted">No messages yet.</p>
-                    ) : chatMessages.map((message, index) => (
-                        <div className="draft-chat-message" key={`${message.sentAt || index}-${index}`}>
-                            <div className="draft-chat-meta">
-                                <strong>{message.teamName || message.displayName || 'Team'}</strong>
-                                <span>{formatDraftChatTime(message.sentAt)}</span>
-                            </div>
-                            <p>{message.message}</p>
-                        </div>
-                    ))}
+                    <DraftChatMessages leagueId={leagueId} userId={user?.userId} messages={chatMessages} empty="No messages yet." formatTime={formatDraftChatTime} />
                 </div>
                 <form className="draft-chat-form" onSubmit={handleSendChat}>
                     <input

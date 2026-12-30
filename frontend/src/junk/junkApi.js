@@ -54,8 +54,13 @@ const deviceCheckToken = () => {
   return dcPromise;
 };
 
-const call = async (method, path, body) => {
-  const headers = {};
+// The Terms sheet, shown by the app shell from any screen when the server answers 428 (the Terms are new or
+// changed). It resolves true once they tap I agree, then the call is sent again.
+let termsPrompt = null;
+export const setTermsPrompt = (fn) => { termsPrompt = fn; };
+
+const call = async (method, path, body, retried = false) => {
+  const headers = { 'X-Curbsy-Terms': '2' };
   const t = await token();
   if (t) headers.Authorization = `Bearer ${t}`;
   const device = await deviceId();
@@ -65,13 +70,19 @@ const call = async (method, path, body) => {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(`${API_BASE}/junk/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${API_BASE}/${path.startsWith('/') ? path.slice(1) : `junk/${path}`}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (error) {
     throw new Error('No connection. Check your internet and try again.');
   }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (error) { data = text; }
+  if (res.status === 428 && path !== 'terms' && !retried && termsPrompt) {
+    if (await termsPrompt()) return call(method, path, body, true);
+    const err = new Error('Agree to the Curbsy Terms to do that.');
+    err.needsTerms = true;
+    throw err;
+  }
   if (!res.ok) {
     const err = new Error(typeof data === 'string' && data ? data : `Something went wrong (${res.status}).`);
     err.status = res.status;
@@ -96,13 +107,27 @@ export const blockUser = (userId) => call('POST', 'block', { userId });
 export const inbox = () => call('GET', 'inbox');
 export const getChat = (itemId, otherId) => call('GET', `chat/${encodeURIComponent(itemId)}/${encodeURIComponent(otherId)}`);
 export const sendMessage = (itemId, otherId, body) => call('POST', `chat/${encodeURIComponent(itemId)}/${encodeURIComponent(otherId)}`, { body });
-export const deleteAccount = () => call('DELETE', 'account');
+// Your own messages: edit for 15 minutes, unsend for 2 (the server checks; it keeps the original privately for 30 days).
+const msgPath = (itemId, otherId, id) => `chat/${encodeURIComponent(itemId)}/${encodeURIComponent(otherId)}/${encodeURIComponent(id)}`;
+export const editMessage = (itemId, otherId, id, body) => call('POST', msgPath(itemId, otherId, id), { body });
+export const unsendMessage = (itemId, otherId, id) => call('POST', msgPath(itemId, otherId, id), { unsend: true });
+export const MESSAGE_UNSEND_MS = 2 * 60_000;
+export const MESSAGE_EDIT_MS = 15 * 60_000;
+// The sign-in is shared by Hood League, Weltzcraft Games, Curbsy, Fantasy Playoff Showdown and Stork View.
+// deleteAppData clears one app's data and keeps the sign-in; deleteAccount clears every app's data and the sign-in.
+export const deleteAccount = () => call('DELETE', '/me/account');
+export const deleteAppData = (app) => call('DELETE', `/me/apps/${encodeURIComponent(app)}`);
 // "I'm on my way" claims (see trip.js).
 // pieces: on a multi-item post, the ids of the things you're coming for (leave out to take all that's left).
 // holdMin: "Hold it for me" minutes before heading over (leave out for leaving now).
-export const claimItem = (id, here, pieces, holdMin) => call('POST', `items/${encodeURIComponent(id)}/claim`, {
-  lat: here.lat, lng: here.lng, ...(pieces ? { pieces } : {}), ...(holdMin ? { holdMin } : {}),
+// askMin: "Longer? Ask the poster": held 30 minutes, and the poster is asked to hold it this much longer.
+export const claimItem = (id, here, pieces, holdMin, askMin) => call('POST', `items/${encodeURIComponent(id)}/claim`, {
+  lat: here.lat, lng: here.lng, ...(pieces ? { pieces } : {}), ...(holdMin ? { holdMin } : {}), ...(askMin ? { askMin } : {}),
 });
+// "Ask for more time": ask the poster to hold it this many more minutes (they say yes or no).
+export const askMoreTime = (min) => call('POST', 'claim/ask', { min });
+// The poster's answer to that.
+export const answerMoreTime = (id, claimId, yes) => call('POST', `items/${encodeURIComponent(id)}/more-time`, { claimId, yes });
 // "Need more time?" (minutes more) or "Leaving now" (0) on my open claim.
 export const holdClaim = (holdMin) => call('POST', 'claim/hold', { holdMin });
 // claimId: one person's trip; leave out to release everyone's.
@@ -113,10 +138,17 @@ export const cancelClaim = () => call('POST', 'claim/cancel', {});
 export const finishClaim = () => call('POST', 'claim/done', {});
 // Stars after a pickup: the finished pickups you haven't rated yet, and rating (or skipping) one.
 export const pendingReviews = () => call('GET', 'reviews');
+export const recentPickups = () => call('GET', 'reviews/recent');
 export const rateMember = (claimId, stars) => call('POST', 'reviews', stars ? { claimId, stars } : { claimId, skip: true });
 
 /** Signs out on this phone and stays in the Junk App (Hood League's sign-out goes to its own front page). */
 export const junkSignOut = async () => {
+  // This phone stops getting this account's alerts (they can show messages) before the sign-in goes.
+  const token = localStorage.getItem(ALERT_TOKEN_KEY);
+  if (token) {
+    await Promise.race([removePushToken(token).catch(() => {}), new Promise((resolve) => { window.setTimeout(resolve, 2000); })]);
+    localStorage.removeItem(ALERT_TOKEN_KEY);
+  }
   try {
     await Promise.race([
       supabase.auth.signOut({ scope: 'local' }),
@@ -127,6 +159,7 @@ export const junkSignOut = async () => {
 };
 
 // Safety (App Store guideline 1.2): Terms agreement, bans, and "Contact Curbsy".
+export const ALERT_TOKEN_KEY = 'junk.alertToken';
 export const getMember = () => call('GET', 'member');
 export const agreeToTerms = () => call('POST', 'terms', { agree: true });
 // The name neighbors see ('' goes back to the sign-in first name).
@@ -134,7 +167,8 @@ export const setCurbsyName = (name) => call('POST', 'name', { name });
 // Phone check: text a code to a US/Canada number, then confirm it (earns ✓ Verified). Off until texting is set up.
 export const sendPhoneCode = (phone) => call('POST', 'phone/start', { phone });
 export const checkPhoneCode = (phone, code) => call('POST', 'phone/check', { phone, code });
-export const contactCurbsy = (body) => call('POST', 'contact', { body });
+/** `about`: { userId, itemId } for "Report this person" in a chat, so Curbsy knows who and which conversation. */
+export const contactCurbsy = (body, about) => call('POST', 'contact', about ? { body, aboutId: about.userId, itemId: about.itemId } : { body });
 // Appeal a ban, a strike, or (with itemId) a listing hidden after reports.
 export const appealCurbsy = (body, itemId) => call('POST', 'appeal', itemId ? { body, itemId } : { body });
 export const sendLabelFix = (fix) => call('POST', 'labels', fix);
@@ -143,6 +177,9 @@ export const myContactMessages = () => call('GET', 'contact');
 // "Looking for" posts near a spot; ask for something; close your own.
 export const nearbyWants = (here) => call('GET', `wants?${qs({ lat: here.lat, lng: here.lng })}`);
 export const askForItem = (fields) => call('POST', 'wants', fields);
+export const myWants = () => call('GET', 'wants/mine');
+// "I have this": offer one of your listings to a request; answers { itemId, otherId } for the chat it starts.
+export const offerForWant = (id, itemId, note) => call('POST', `wants/${encodeURIComponent(id)}/offer`, note ? { itemId, note } : { itemId });
 export const closeWant = (id) => call('POST', `wants/${encodeURIComponent(id)}/close`, {});
 
 // Curbsy Plus, tips, saved searches and partners (supabase/functions/_shared/junkPlus.ts).
@@ -155,6 +192,7 @@ export const saveSearch = (s) => call('POST', 'searches', s);
 export const deleteSavedSearch = (id) => call('DELETE', `searches/${encodeURIComponent(id)}`);
 export const seeSavedSearch = (id) => call('POST', `searches/${encodeURIComponent(id)}/seen`, {});
 export const savePushToken = (token, sandbox) => call('POST', 'push', { token, sandbox });
+export const removePushToken = (token) => call('POST', 'push/off', { token });
 // kind: 'hauler' or 'sponsor'
 export const getPartners = (kind, here) => call('GET', `partners?${qs({ kind, lat: here.lat, lng: here.lng })}`);
 export const tapPartner = (id, itemId) => call('POST', `partners/${encodeURIComponent(id)}/tap`, itemId ? { itemId } : {});

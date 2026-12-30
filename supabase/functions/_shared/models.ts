@@ -13,6 +13,8 @@ export interface Player {
   bye: number;
   isDrafted: boolean;
   price: number;
+  /** On injured reserve when the player list was built. */
+  ir?: boolean;
 }
 
 export interface Bid {

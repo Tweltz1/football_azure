@@ -238,7 +238,16 @@ test('upgrading goes through Stripe Checkout and only a signed webhook marks the
   assert.equal((await stripeWebhook(w.deps, raw, await signed(raw, 'whsec_test', t - 3600), w.now(), log)).status, 400, 'old signatures are refused');
   assert.equal(w.shops.get(shopId)!.plan!.plan, 'trial');
 
+  const mails: { to: string; subject: string; text: string }[] = [];
+  w.deps.email = { async send(to, subject, text) { mails.push({ to, subject, text }); return { delivery: 'sent' }; } };
+  w.subs.get('sub_1').items.data[0].price.unit_amount = 89000;
   assert.equal((await stripeWebhook(w.deps, raw, await signed(raw, 'whsec_test', t), w.now(), log)).status, 200);
+  assert.equal((await stripeWebhook(w.deps, raw, await signed(raw, 'whsec_test', t), w.now(), log)).status, 200, 'a resent event');
+  assert.equal(mails.length, 1, 'one plan confirmation email, even when Stripe resends the event');
+  assert.equal(mails[0].to, 'dan@ridgeline.test');
+  assert.match(mails[0].text, /renews automatically every year at \$890\.00/);
+  assert.match(mails[0].text, /Cancel any time on the Plan tab/);
+  assert.match(f['custom_text[submit][message]'], /renews automatically every year at \$890 until you cancel/);
   const p = w.shops.get(shopId)!.plan!;
   assert.equal(p.plan, 'starter');
   assert.equal(p.status, 'active');
@@ -266,4 +275,32 @@ test('checkout skips the trial carry-over when less than two days remain', () =>
   const f = checkoutFields({ shopId: 's', plan: 'pro', interval: 'month', siteUrl: 'https://talkshops.app', trialEndsAt: '2026-11-09T00:00:00Z', now });
   assert.equal(f['subscription_data[trial_end]'], undefined);
   assert.equal(f['line_items[0][price_data][unit_amount]'], '14900');
+});
+
+test('paid plans include their monthly texts (Starter 1,000, Pro 3,000), counted by month', () => {
+  const now = new Date('2026-12-19T12:00:00Z');
+  const paid = (plan: 'starter' | 'pro'): PlanState => ({ plan, status: 'active', trialEndsAt: null, textsUsed: 0, textsPeriod: '', carsCreated: 0 });
+  assert.equal(access(paid('starter'), now, DEFAULT_TRIAL).textLimit, 1000);
+  assert.equal(access(paid('pro'), now, DEFAULT_TRIAL).textLimit, 3000);
+  assert.equal(access(paid('pro'), now, DEFAULT_TRIAL).period, '2026-12');
+  assert.equal(access({ ...paid('starter'), status: 'past_due' }, now, DEFAULT_TRIAL).textLimit, 1000);
+});
+
+test('a paid shop past its monthly texts gets a clear note, and texts again next month', async () => {
+  const w = world();
+  const dan = w.as('dan');
+  const setup = await dan('POST', 'shop/me', { name: 'Ridgeline' });
+  const shopId = (setup?.body as { shop: { id: string } }).shop.id;
+  const month = w.now().toISOString().slice(0, 7);
+  Object.assign(w.shops.get(shopId)!.plan!, { plan: 'starter', status: 'active', textsUsed: 1000, textsPeriod: month });
+  assert.equal((await dan('POST', 'shop/jobs', car))?.status, 200);
+  assert.equal(w.texts.length, 0, 'no text past the monthly limit');
+  const sms = (await w.deps.store.listJobs(shopId))[0].data.messages.find((m) => m.channel === 'sms');
+  assert.equal(sms?.delivery, 'not_sent');
+  assert.match(sms?.note ?? '', /used all 1,000 texts included this month/);
+  assert.match(sms?.note ?? '', /Switch to Pro/);
+
+  w.tick(25 * DAY);
+  await dan('POST', 'shop/jobs', car);
+  assert.equal(w.texts.length, 1, 'a new month starts a new count');
 });

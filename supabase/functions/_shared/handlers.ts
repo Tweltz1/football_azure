@@ -23,6 +23,7 @@ import { getSleeperTeams, isValidSleeperUsername, SleeperUserNotFound } from './
 import { getLeagueSeason, isValidLeagueId, SleeperLeagueNotFound } from './sleeperLeague.ts';
 import { getMarketValues, marketSettingsFrom } from './market.ts';
 import { hideEmail } from './privacy.ts';
+import { type ChatHistory, draftChatSigned, editBlock, keepOriginal, UNSENT_TEXT, unsendBlock } from './chatEdits.ts';
 import {
   applyTurn, GAMES, isGameKind, replaySkillGame, TICKS_PER_SECOND, turnFor, validInputs, type GameKind,
 } from './miniGames.ts';
@@ -60,8 +61,14 @@ export interface Ctx {
   deviceId?: string | null;
   /** Apple DeviceCheck token from the Curbsy iPhone app (X-Curbsy-DC header). */
   deviceToken?: string | null;
+  /** The Curbsy app can show the Terms sheet from any screen (X-Curbsy-Terms: 2). Older App Store builds can't. */
+  termsReady?: boolean;
   /** Hood League iPhone alerts to these members (no-op without the app or Apple's keys). */
   notify?: (userIds: string[], note: { title: string; body: string; path?: string }) => Promise<void>;
+  /** Private copies of chat messages before an edit or unsend (chatEdits.ts); missing on the offline device copy. */
+  chatHistory?: ChatHistory;
+  /** Signs Hood League draft chat messages so edits and unsends can be checked; missing on the offline device copy. */
+  chatSign?: (data: string) => Promise<string>;
 }
 
 export interface Res {
@@ -254,7 +261,7 @@ async function checkLeagueName(ctx: Ctx, query: URLSearchParams): Promise<Res> {
   return ok({ isUnique: existing == null });
 }
 
-/** A fresh copy of the master player list, minus positions the league doesn't roster. */
+/** A fresh copy of the master player list, minus positions the league doesn't roster and players on injured reserve. */
 function buildPlayerPool(ctx: Ctx, rosterSettings: RosterSettings): Player[] {
   const pool = ctx.playerPool();
   applyByesToPlayers(pool);
@@ -264,7 +271,7 @@ function buildPlayerPool(ctx: Ctx, rosterSettings: RosterSettings): Player[] {
     K: rosterSettings.k, DST: rosterSettings.def, DEF: rosterSettings.def,
   };
   return pool.filter((player) => {
-    if (!isKnownTeam(player.team)) return false;
+    if (player.ir || !isKnownTeam(player.team)) return false;
     const limit = positionAllowed[(player.position ?? '').toUpperCase()];
     return limit === undefined ? true : limit > 0;
   });
@@ -603,6 +610,37 @@ async function leaveLeague(ctx: Ctx, leagueId: string): Promise<Res> {
     return null;
   });
   return done(result, 'You left the league.');
+}
+
+/**
+ * "Delete my Hood League data" (and the first step of deleting the whole account). The shared sign-in stays.
+ * Before a draft starts the person's team goes, like Leave. After it starts the team stays so the league still adds up,
+ * but the person is no longer a member, so the commissioner can hand the team to someone else. A league they run passes
+ * to the co-host or the next member; a league nobody else is in is deleted. Returns how many leagues were changed.
+ */
+export async function forgetLeagueUser(ctx: Ctx, userId: string): Promise<number> {
+  let changed = 0;
+  for (const stored of await ctx.leagues.listForMember(userId)) {
+    let alone = false;
+    const result = await updateLeague(ctx, stored.league.id, (league) => {
+      const others = league.members.filter((id) => id !== userId);
+      if (league.adminId === userId) {
+        const next = league.cohostId && others.includes(league.cohostId) ? league.cohostId : others[0];
+        if (!next) { alone = true; return { status: 204, body: null }; }
+        league.adminId = next;
+        if (league.cohostId === next) league.cohostId = null;
+      }
+      const status = str(league.status).toLowerCase();
+      if (!status || status === 'created' || status === 'lobby') league.teams = league.teams.filter((t) => t.ownerId !== userId);
+      league.members = others;
+      league.readyMembers = (league.readyMembers ?? []).filter((id) => id !== userId);
+      if (league.cohostId === userId) league.cohostId = null;
+      return null;
+    });
+    if (alone) await ctx.leagues.delete(stored.league.id);
+    if (alone || (result !== 'conflict' && !isRes(result))) changed++;
+  }
+  return changed;
 }
 
 // ---- Auction draft --------------------------------------------------------------
@@ -1501,7 +1539,7 @@ async function sendChat(ctx: Ctx, leagueId: string, data: Body): Promise<Res> {
   }
   teamName = hideEmail(teamName, 'Spectator');
 
-  const chatMessage = {
+  const chatMessage: Record<string, unknown> = {
     leagueId: league.id,
     userId: ctx.userId,
     teamId: senderTeam?.id ?? null,
@@ -1509,8 +1547,45 @@ async function sendChat(ctx: Ctx, leagueId: string, data: Body): Promise<Res> {
     message,
     sentAt: ctx.now().toISOString(),
   };
+  // The signature lets the sender edit or unsend it later (draft chat is never stored on the server).
+  if (ctx.chatSign) {
+    chatMessage.id = ctx.newId();
+    chatMessage.sig = await ctx.chatSign(draftChatSigned(chatMessage as never));
+  }
   await ctx.broadcaster.send(leagueId, 'draftChatMessage', chatMessage);
   return ok(chatMessage);
+}
+
+/**
+ * Edit (`message` set) or unsend (`unsend: true`) your own draft chat message. The phone sends the message back as it
+ * got it; the signature proves who sent it, when and what it said. Everyone in the room gets `draftChatUpdate`.
+ */
+async function editChat(ctx: Ctx, leagueId: string, data: Body): Promise<Res> {
+  if (!ctx.chatSign || !ctx.chatHistory) return bad('Editing messages is not available here.');
+  const m = {
+    id: str(data.id), leagueId, userId: str(data.userId), sentAt: str(data.sentAt), message: str(data.original),
+  };
+  if (!m.id || !m.sentAt || m.userId !== ctx.userId) return { status: 403, body: 'You can only change your own messages.' };
+  if (str(data.sig) !== await ctx.chatSign(draftChatSigned(m))) return { status: 403, body: 'You can only change your own messages.' };
+  const nowMs = ctx.now().getTime();
+  const unsend = data.unsend === true;
+  const next = unsend ? '' : str(data.message).trim();
+  if (!unsend && !next) return bad('Type a message.');
+  if (next.length > 240) return bad('Messages must be 240 characters or fewer.');
+  if (!unsend && next === m.message) return bad('That message did not change.');
+  const why = unsend ? unsendBlock(m.sentAt, nowMs) : editBlock(m.sentAt, nowMs);
+  if (why) return bad(why);
+  const kept = await keepOriginal(ctx.chatHistory, {
+    app: 'hoodleague', room: leagueId, messageId: m.id, userId: m.userId, kind: unsend ? 'unsent' : 'edited',
+    original: { text: m.message, sentAt: m.sentAt, teamName: str(data.teamName) }, at: ctx.now().toISOString(),
+  });
+  if (kept) return { status: 502, body: kept };
+  const update: Record<string, unknown> = unsend
+    ? { id: m.id, unsent: true, message: UNSENT_TEXT }
+    : { id: m.id, message: next, editedAt: ctx.now().toISOString() };
+  if (!unsend) update.sig = await ctx.chatSign(draftChatSigned({ ...m, message: next }));
+  await ctx.broadcaster.send(leagueId, 'draftChatUpdate', update);
+  return ok(update);
 }
 
 async function budgetReview(ctx: Ctx, leagueId: string): Promise<Res> {
@@ -2020,6 +2095,7 @@ const LEAGUE_POSTS: Record<string, LeagueAction> = {
   'beer-bitch': assignBeerDuty,
   'request-beer': requestBeer,
   chat: sendChat,
+  'chat-edit': editChat,
   'budget-review': (ctx, id) => budgetReview(ctx, id),
   favorites: updateFavorites,
   'offline-copy': (ctx, id) => offlineCopy(ctx, id),

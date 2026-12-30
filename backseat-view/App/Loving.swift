@@ -86,7 +86,7 @@ struct LovingPromptModifier: ViewModifier {
                 Button("Leave a review") { LovingPrompt.shared.review() }
                 Button("Close", role: .cancel) {}
             } message: {
-                Text("A quick review helps other parents find the app.")
+                Text("We're Weltzcraft Studios, a brand-new little studio, and a quick review really helps other parents find Stork View.")
             }
     }
 }

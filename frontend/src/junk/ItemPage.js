@@ -1,24 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { shareListing } from './share';
 import { useJunk } from './JunkApp';
 import {
-  blockUser, cancelClaim, claimItem, deleteItem, finishClaim, getItem, holdClaim, releaseClaim, reportItem, updateItem,
+  answerMoreTime, askMoreTime, blockUser, cancelClaim, claimItem, deleteItem, finishClaim, getItem, holdClaim, releaseClaim, reportItem, updateItem,
 } from './junkApi';
-import { categoryIcon, categoryLabel, clockTime, conditionLabel, distanceLabel, locate, timeAgo } from './device';
+import { categoryIcon, categoryLabel, clockTime, conditionLabel, distanceLabel, handoffLabel, locate, timeAgo } from './device';
 import PieceThumb from './PieceThumb';
 import { ContactSheet, MemberCard, SafetyTipsSheet, SpotCard, TrustLine, shareTrip, tipsSeen } from './Safety';
-import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, IconShare, IconSparkle, IconTrash } from './icons';
+import { IconBack, IconBox, IconCar, IconChat, IconCheck, IconEdit, IconFlag, IconShare, IconSparkle, IconSprout, IconTrash } from './icons';
+import { FOUNDER_SLOTS } from './badges';
 import { HaulerCard } from './Plus';
+import { alertStatus, turnOnAlerts } from './store';
+import { dryFor, wetLabel } from './rain';
 
-const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away' };
+const TREND = { closer: 'getting closer', steady: 'not much closer yet', away: 'heading away', not_started: 'hasn\'t headed out yet' };
 /** Close enough to the item to tap "Got it" (the server agrees at 0.6 km). */
 const NEAR_KM = 0.6;
-/** "Hold it for me" choices, in minutes (the server allows up to an hour after the claim in all). */
-const HOLDS = [[15, '15 min'], [30, '30 min'], [60, '1 hour']];
+/** "Hold it for me" choices, in minutes (on your own, up to 30 minutes after the claim in all). */
+const HOLDS = [[15, '15 min'], [30, '30 min']];
+/** Longer than that: "Ask for more time", which the poster says yes or no to. */
+const ASKS = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours']];
+const hoursLabel = (min) => (min < 60 ? `${min} min` : min === 60 ? '1 hour' : `${Math.round(min / 30) / 2} hours`);
 
 /** What's going on with an "I'm on my way" claim, for whoever is looking. */
-function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
+function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow, onAnswer }) {
   if (!claim) return null;
   if (claim.mine && !claim.open) {
     if (claim.state === 'picked_up' || claim.state === 'cancelled') return null;
@@ -41,9 +47,10 @@ function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
             <strong>Held for you until {clockTime(claim.heldUntil)}</strong>
             <span>Head over by then. {item ? item.ownerName : 'The poster'} knows you're coming a bit later.</span>
             <small>After that you have 5 minutes to get going, or it goes back up for grabs.</small>
+            {claim.askMin > 0 && <small>You asked to hold it about {hoursLabel(claim.askMin)} longer. Waiting for {item ? item.ownerName : 'the poster'} to answer.</small>}
             <div className="jk-trip-actions">
               <button type="button" className="jk-link-btn" disabled={busy} onClick={onLeaveNow}>Leaving now</button>
-              {claim.canHold && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
+              {(claim.canHold || claim.canAsk) && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
             </div>
           </>
         ) : (
@@ -54,7 +61,7 @@ function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
               ? <small>Start heading over by {clockTime(claim.startBy)}, or it goes back up for grabs. Keep location on for Curbsy.</small>
               : <small>Keep location on for Curbsy. If you stop heading here, the claim is released so someone else can grab it.</small>}
             <div className="jk-trip-actions">
-              {claim.startBy && claim.canHold && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
+              {claim.startBy && (claim.canHold || claim.canAsk) && <button type="button" className="jk-link-btn" disabled={busy} onClick={onMoreTime}>Need more time?</button>}
               {item && <button type="button" className="jk-link jk-share-trip" onClick={() => shareTrip(item, claim)}>Share my trip with a friend</button>}
             </div>
           </>
@@ -72,6 +79,15 @@ function TripCard({ claim, onRelease, busy, item, onMoreTime, onLeaveNow }) {
             ? <><strong>{claim.claimerName} is coming a bit later</strong><span>Heading over around {clockTime(claim.heldUntil)}. If they don't, it goes back up for grabs.</span></>
             : <><strong>{claim.claimerName} is on the way</strong><span>About {claim.etaMin} min · {TREND[claim.trend] || 'on the way'}</span></>}
         <TrustLine card={claim.card} />
+        {claim.askMin > 0 && (
+          <div className="jk-trip-ask">
+            <span>{claim.claimerName} asked you to hold it about {hoursLabel(claim.askMin)} longer.</span>
+            <div className="jk-trip-actions">
+              <button type="button" className="jk-btn jk-btn-primary" disabled={busy} onClick={() => onAnswer(claim.id, true)}>Hold it</button>
+              <button type="button" className="jk-btn" disabled={busy} onClick={() => onAnswer(claim.id, false)}>Say no</button>
+            </div>
+          </div>
+        )}
         <button type="button" className="jk-link-btn" disabled={busy} onClick={onRelease}>Cancel their claim</button>
       </div>
     );
@@ -139,6 +155,44 @@ function PieceList({ item, myIds, pick, onPick, onToggleTaken, busy }) {
   );
 }
 
+/** Rain or snow on the way for something left outside. */
+function RainCard({ item }) {
+  const up = item.status === 'available' || item.status === 'pending';
+  const label = up ? wetLabel(item.wet) : '';
+  if (!label) return null;
+  return (
+    <div className="jk-rain" role="status">
+      <p><strong>{label}</strong>{dryFor(item.wet) ? `. ${dryFor(item.wet)}.` : '.'}</p>
+      {item.mine && <p className="jk-muted">Cover it up or bring it in if you can.</p>}
+    </div>
+  );
+}
+
+/** On your own listing: turn on phone alerts for messages, pickups and (left outside) rain. Gone once they're on. */
+function PickupAlertsCard({ item }) {
+  const [alerts, setAlerts] = useState('none');
+  const [note, setNote] = useState('');
+  const offer = item.mine && (item.status === 'available' || item.status === 'pending');
+  useEffect(() => { if (offer) alertStatus().then(setAlerts); }, [offer]);
+  const what = item.outside ? 'someone messages you or is on the way, or rain is coming' : 'someone messages you or is on the way';
+  if (!note && !(offer && (alerts === 'ask' || alerts === 'denied'))) return null;
+  const turnOn = async () => {
+    const r = await turnOnAlerts();
+    setNote(r.ok ? `Done. We'll tell you when ${what}.` : r.reason);
+    if (r.ok) setAlerts('granted');
+  };
+  return (
+    <div className="jk-rain" role="status">
+      {note ? <p className="jk-muted">{note}</p> : (
+        <>
+          <p><strong>Know when someone's coming.</strong> Get an alert when {what}.</p>
+          <button type="button" className="jk-link" onClick={turnOn}>Turn on alerts</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 const REPORT_REASONS = ['Not free / asking for money', 'Spam or scam', 'Offensive or unsafe', 'Not allowed (weapons, drugs, animals…)', 'Already gone'];
 
 export function BackButton({ to = '/junk' }) {
@@ -157,26 +211,33 @@ export default function ItemPage() {
   const [item, setItem] = useState(null);
   const [error, setError] = useState('');
   const [photo, setPhoto] = useState(0);
+  const track = useRef(null);
+  // Arrows for computers (no swipe): scroll the photo strip one photo over.
+  const goPhoto = (n) => { const el = track.current; if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' }); };
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(null); // 'report' | 'confirm-delete' | 'claim' | 'hold'
   const [notice, setNotice] = useState('');
   // The status before the poster's last Taken / Pending tap, so the notice can offer Undo.
   const [undo, setUndo] = useState(null);
   // Right after posting: offer to share it (every shared listing is an ad for Curbsy).
-  const justPosted = Boolean(useLocation().state?.justPosted);
+  const location = useLocation();
+  const justPosted = Boolean(location.state?.justPosted);
+  const newFounder = location.state?.newFounder || null;
   const share = async () => {
     const how = await shareListing(item);
     if (how === 'copied') setNotice('Link copied. Paste it in a text or a Facebook group.');
   };
   const [pick, setPick] = useState(() => new Set()); // things picked on a multi-item post
 
+  // Loaded again on signing in (or out), so what's yours and your own trip show up.
+  const meId = me ? me.userId : null;
   useEffect(() => {
     let live = true;
     getItem(id, spot).then((it) => { if (live) setItem(it); }).catch((err) => { if (live) setError(err.message); });
     return () => { live = false; };
     // The distance only needs the first spot we had.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, meId]);
 
   // My own trip to this item (kept live by the app shell), else whatever claim the item came with.
   const myTrip = item && trip && trip.claim && trip.claim.itemId === item.id ? trip.claim : null;
@@ -204,18 +265,20 @@ export default function ItemPage() {
   // The first time, safety tips come before the trip starts.
   const [tipsFor, setTipsFor] = useState(null);
   const [appealing, setAppealing] = useState(false);
-  const startClaim = async (which, holdMin) => {
-    if (!tipsSeen()) { setMenu(null); setTipsFor({ which, holdMin }); return; }
+  const startClaim = async (which, holdMin, askMin) => {
+    if (!tipsSeen()) { setMenu(null); setTipsFor({ which, holdMin, askMin }); return; }
     setMenu(null);
     setBusy(true);
     setNotice('');
     try {
       const here = await locate();
-      const res = await claimItem(item.id, here, which, holdMin);
+      const res = await claimItem(item.id, here, which, holdMin, askMin);
       setItem({ ...item, claim: res.claim });
       setTrip({ claim: res.claim, item });
       setPick(new Set());
-      setNotice(res.claim && res.claim.held
+      setNotice(res.claim && res.claim.askMin
+        ? `Held for you until ${clockTime(res.claim.heldUntil)}. We asked ${item.ownerName} if they can hold it longer.`
+        : res.claim && res.claim.held
         ? `Held for you until ${clockTime(res.claim.heldUntil)}. We asked ${item.ownerName} to hold it.`
         : 'Claimed! We let the poster know you\'re coming. Drive safe.');
       reload();
@@ -234,6 +297,35 @@ export default function ItemPage() {
       const res = await holdClaim(holdMin);
       setTrip({ claim: res.claim, item });
       setNotice(res.claim.held ? `Held for you until ${clockTime(res.claim.heldUntil)}. We let ${item.ownerName} know.` : 'Drive safe!');
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // "Ask for more time": the poster says yes or no.
+  const askTime = async (min) => {
+    setMenu(null);
+    setBusy(true);
+    try {
+      const res = await askMoreTime(min);
+      setTrip({ claim: res.claim, item });
+      setNotice(`We asked ${item.ownerName} to hold it about ${hoursLabel(min)} longer. We'll let you know what they say.`);
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The poster's answer to that.
+  const answerAsk = async (claimId, yes) => {
+    setBusy(true);
+    try {
+      const next = await answerMoreTime(item.id, claimId, yes);
+      setItem((prev) => ({ ...prev, ...next }));
+      setNotice(yes ? 'Done. We let them know you\'ll hold it.' : 'Okay. We let them know.');
     } catch (err) {
       setNotice(err.message);
     } finally {
@@ -379,7 +471,7 @@ export default function ItemPage() {
   return (
     <main className="jk-page jk-item">
       <div className="jk-gallery">
-        <div className="jk-gallery-track" onScroll={(e) => setPhoto(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+        <div className="jk-gallery-track" ref={track} onScroll={(e) => setPhoto(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {photos.map((src, i) => (
             <div className="jk-gallery-slide" key={src || i}>
               {src ? <img src={src} alt={i === 0 ? item.title : ''} /> : <div className="jk-card-nophoto"><IconBox size={48} /></div>}
@@ -387,7 +479,11 @@ export default function ItemPage() {
           ))}
         </div>
         {photos.length > 1 && (
-          <div className="jk-dots" aria-hidden="true">{photos.map((_, i) => <span key={i} className={i === photo ? 'is-on' : ''} />)}</div>
+          <>
+            <div className="jk-dots" aria-hidden="true">{photos.map((_, i) => <span key={i} className={i === photo ? 'is-on' : ''} />)}</div>
+            {photo > 0 && <button type="button" className="jk-gallery-arrow is-prev" onClick={() => goPhoto(photo - 1)} aria-label="Previous photo"><IconBack size={20} /></button>}
+            {photo < photos.length - 1 && <button type="button" className="jk-gallery-arrow is-next" onClick={() => goPhoto(photo + 1)} aria-label="Next photo"><IconBack size={20} /></button>}
+          </>
         )}
         <div className="jk-gallery-bar">
           <BackButton />
@@ -397,7 +493,7 @@ export default function ItemPage() {
             </button>
           )}
           {!item.mine && (
-            <button type="button" className="jk-icon-btn" onClick={() => (me ? setMenu('report') : askSignIn('Sign in to report a listing.'))} aria-label="Report or block">
+            <button type="button" className="jk-icon-btn" onClick={() => (me ? setMenu('report') : askSignIn('Sign in to report a listing.', () => setMenu('report')))} aria-label="Report or block">
               <IconFlag />
             </button>
           )}
@@ -413,7 +509,7 @@ export default function ItemPage() {
           {item.firstCome && <span className="jk-pill jk-pill-fcfs">First come, first served</span>}
           {shared && othersOnTheWay > 0 && <span className="jk-pill jk-pill-warn">{othersOnTheWay} on the way</span>}
           {item.aiDetected && <span className="jk-pill jk-pill-ai"><IconSparkle size={14} /> Auto-detected</span>}
-          <span className="jk-pill">{item.handoff === 'meet' ? 'Meet in person' : 'Porch pickup (no contact)'}</span>
+          <span className="jk-pill">{handoffLabel(item)}</span>
         </div>
         {item.mine && item.status === 'hidden' && (
           <div className="jk-standing" role="status">
@@ -424,9 +520,11 @@ export default function ItemPage() {
         )}
         {justPosted && item.mine && item.status === 'available' && (
           <div className="jk-share-card">
+            {newFounder && <p className="jk-founder-note"><IconSprout size={18} /> You're Founder #{newFounder}, one of the first {FOUNDER_SLOTS} people to post on Curbsy. The badge shows next to your name.</p>}
             <strong>It's live! Share it to find a taker faster.</strong>
             <p>Post it in a neighborhood Facebook group or text it to a friend. The link shows the photo and what it is, never your address.</p>
             <button type="button" className="jk-btn jk-full" onClick={share}><IconShare size={18} /> Share this listing</button>
+            <button type="button" className="jk-link jk-post-another" onClick={() => navigate('/junk/post', { state: { sameSpot: true } })}>Post another from the same spot</button>
           </div>
         )}
         <h1>{item.title}</h1>
@@ -435,6 +533,9 @@ export default function ItemPage() {
           <span>Posted {timeAgo(item.createdAt)}</span>
           <span>by {item.mine ? 'you' : item.ownerName}</span>
         </p>
+
+        <PickupAlertsCard item={item} />
+        <RainCard item={item} />
 
         <div className="jk-facts">
           {!multiItem && <div><span className="jk-fact-label">Category</span><span>{categoryIcon(item.category)} {categoryLabel(item.category)}</span></div>}
@@ -452,7 +553,7 @@ export default function ItemPage() {
 
         {item.mine && shared
           ? <ClaimersCard claimers={item.claimers} pieces={pieces} busy={busy} onRelease={release} />
-          : <TripCard claim={claim} busy={busy} onRelease={release} item={item} onMoreTime={() => setMenu('hold')} onLeaveNow={() => changeHold(0)} />}
+          : <TripCard claim={claim} busy={busy} onRelease={release} item={item} onMoreTime={() => setMenu('hold')} onLeaveNow={() => changeHold(0)} onAnswer={answerAsk} />}
         {!item.mine && shared && othersOnTheWay > 0 && !(claimOpen && claim.mine) && (
           <p className="jk-muted jk-fcfs-note">
             {othersOnTheWay === 1 ? '1 person is' : `${othersOnTheWay} people are`} heading over{item.firstCome ? '. First come, first served, so it may go before you get there.' : ' for some of this.'}
@@ -471,7 +572,7 @@ export default function ItemPage() {
         {!item.mine && item.owner && <MemberCard name={item.ownerName} owner={item.owner} />}
         {item.tags.length > 0 && <p className="jk-taglist">{item.tags.map((t) => <span key={t}>#{t}</span>)}</p>}
         <p className="jk-safety">
-          {item.handoff === 'meet' ? 'Meet in a public place in daylight, like a store parking lot. ' : ''}
+          {item.handoff === 'meet' && !item.publicSpot ? 'Meet in a public place in daylight, like a store parking lot. ' : ''}
           Bring a friend for big items, tell someone where you're going, and never send money for free stuff.
         </p>
         {notice && (
@@ -507,7 +608,7 @@ export default function ItemPage() {
               className="jk-btn jk-btn-icon"
               aria-label="Message the poster"
               disabled={item.status === 'gone'}
-              onClick={() => (me ? navigate(`/junk/chat/${item.id}/${item.ownerId}`) : askSignIn('Sign in to message the person giving this away.'))}
+              onClick={() => (me ? navigate(`/junk/chat/${item.id}/${item.ownerId}`) : askSignIn('Sign in to message the person giving this away.', (meId) => { if (meId !== item.ownerId) navigate(`/junk/chat/${item.id}/${item.ownerId}`); }))}
             >
               <IconChat />
             </button>
@@ -528,7 +629,7 @@ export default function ItemPage() {
                 type="button"
                 className="jk-btn jk-btn-primary jk-grow"
                 disabled={busy || item.status !== 'available' || (shared ? multiItem && !freePieces.length : claimOpen)}
-                onClick={() => (me ? setMenu('claim') : askSignIn('Sign in to claim it and let the poster know you\'re coming.'))}
+                onClick={() => (me ? setMenu('claim') : askSignIn('Sign in to claim it and let the poster know you\'re coming.', (meId) => { if (meId !== item.ownerId) setMenu('claim'); }))}
               >
                 <IconCar /> {item.status === 'gone' ? 'Already taken' : item.status === 'pending' ? 'On hold'
                   : multiItem ? (!freePieces.length ? 'All spoken for' : pick.size ? `I'm coming for ${pick.size}` : 'I\'m on my way')
@@ -543,7 +644,7 @@ export default function ItemPage() {
       {tipsFor && (
         <SafetyTipsSheet
           handoff={item.handoff}
-          onDone={() => { const { which, holdMin } = tipsFor; setTipsFor(null); startClaim(which, holdMin); }}
+          onDone={() => { const { which, holdMin, askMin } = tipsFor; setTipsFor(null); startClaim(which, holdMin, askMin); }}
           onCancel={() => setTipsFor(null)}
         />
       )}
@@ -592,6 +693,16 @@ export default function ItemPage() {
                   <button type="button" key={m} className="jk-btn" disabled={busy || (multiItem && !freePieces.length)} onClick={() => startClaim(multiItem && pick.size ? [...pick] : undefined, m)}>{label}</button>
                 ))}
               </div>
+              {!shared && (
+                <>
+                  <p className="jk-muted">Need longer? We'll hold it 30 minutes and ask {item.ownerName} to hold it</p>
+                  <div className="jk-hold-row">
+                    {ASKS.map(([m, label]) => (
+                      <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => startClaim(undefined, 0, m)}>+{label}</button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
             <button type="button" className="jk-btn jk-full" onClick={() => setMenu(null)}>Not yet</button>
           </div>
@@ -601,12 +712,26 @@ export default function ItemPage() {
         <div className="jk-sheet-backdrop" role="presentation" onClick={() => setMenu(null)}>
           <div className="jk-sheet" role="dialog" aria-modal="true" aria-label="Need more time?" onClick={(e) => e.stopPropagation()}>
             <h2>Need more time?</h2>
-            <p className="jk-muted">We'll keep holding it and let {item.ownerName} know. You can hold it for up to an hour after you claimed it.</p>
-            <div className="jk-hold-row">
-              {HOLDS.map(([m, label]) => (
-                <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => changeHold(m)}>+{label}</button>
-              ))}
-            </div>
+            {claim.canHold && (
+              <>
+                <p className="jk-muted">We'll keep holding it and let {item.ownerName} know. You can hold it for up to 30 minutes after you claimed it.</p>
+                <div className="jk-hold-row">
+                  {HOLDS.map(([m, label]) => (
+                    <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => changeHold(m)}>+{label}</button>
+                  ))}
+                </div>
+              </>
+            )}
+            {claim.canAsk ? (
+              <>
+                <p className="jk-muted">{claim.canHold ? 'Need longer than that? ' : ''}Ask {item.ownerName} to hold it longer. If they say no, your claim carries on as it is.</p>
+                <div className="jk-hold-row">
+                  {ASKS.map(([m, label]) => (
+                    <button type="button" key={m} className="jk-btn" disabled={busy} onClick={() => askTime(m)}>+{label}</button>
+                  ))}
+                </div>
+              </>
+            ) : claim.askMin > 0 && <p className="jk-muted">You asked {item.ownerName} to hold it about {hoursLabel(claim.askMin)} longer. Waiting for an answer.</p>}
             <button type="button" className="jk-btn jk-full" onClick={() => setMenu(null)}>Never mind</button>
           </div>
         </div>

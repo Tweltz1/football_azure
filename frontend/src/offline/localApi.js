@@ -72,7 +72,7 @@ const profiles = {
 let poolPromise = null;
 const loadPool = () => {
   if (!poolPromise) {
-    poolPromise = import('../data/playerData').then(({ initialPlayerList }) => initialPlayerList.map((player) => ({
+    poolPromise = import('../data/playerData').then(({ initialPlayerList }) => initialPlayerList.filter((player) => player.status !== 'Inactive').map((player) => ({
       id: player.id, rank: player.rank, name: player.name, team: player.team, position: player.position,
       bye: player.bye, isDrafted: false, price: 0,
     })));

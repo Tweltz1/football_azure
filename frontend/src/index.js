@@ -11,6 +11,8 @@ import ErrorBoundary from './ErrorBoundary';
 import { finishWebSignIn } from './native/googleSignIn';
 // iPhone apps: "Update available" pop-up (does nothing on the website).
 import AppUpdatePrompt from './native/appUpdate';
+// Hood League and Weltzcraft Games iPhone apps: "Loving ...?" review pop-up (does nothing on the website).
+import HoodLovingPrompt from './native/loving';
 // iPhone app: nearby-phones drafts (does nothing on the website).
 import './offline/nearbyDraft';
 // iPhone app: download the latest player list each day (does nothing on the website).
@@ -24,6 +26,7 @@ finishWebSignIn().catch(() => {}).finally(() => {
         <AuthProvider>
           <App />
           <AppUpdatePrompt />
+          <HoodLovingPrompt />
         </AuthProvider>
       </ErrorBoundary>
     </React.StrictMode>,

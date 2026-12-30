@@ -1,4 +1,4 @@
-import { savePushToken, sendPurchases } from './junkApi';
+import { ALERT_TOKEN_KEY, savePushToken, sendPurchases } from './junkApi';
 
 // In-app purchases (Curbsy Plus and tips) and notifications, through the iPhone app's StorePlugin and
 // PushPlugin (ios-junk-app/ios/App/App/HoodViewController.swift). Not available on the website or in builds
@@ -109,6 +109,7 @@ export async function turnOnAlerts() {
     const r = await p.register();
     if (!r || !r.granted) return { ok: false, reason: 'Notifications are off for Curbsy. Turn them on in Settings > Notifications > Curbsy.' };
     await savePushToken(r.token, !!r.sandbox);
+    localStorage.setItem(ALERT_TOKEN_KEY, r.token);
     return { ok: true };
   } catch (error) {
     return { ok: false, reason: error.message || 'Couldn\'t turn on alerts.' };
@@ -120,5 +121,5 @@ export async function refreshAlerts() {
   if ((await alertStatus()) === 'granted') await turnOnAlerts();
 }
 
-/** A tapped notification: `go(path)` opens the listing. */
+/** A tapped notification: `go(path)` opens the listing or chat. */
 export const onAlertOpen = (go) => listen(Push(), 'open', ({ path }) => { if (path && path.startsWith('/junk')) go(path); });

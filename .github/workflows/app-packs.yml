@@ -1,0 +1,34 @@
+# Creates or updates the one-time purchases in store-listings/<bundle>/packs.json in App Store Connect.
+# It never submits anything to App Review.
+name: App Store packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundles:
+        description: 'Bundle IDs, comma separated'
+        default: com.weltzcraft.burplerun,com.weltzcraft.burplesplat
+  push:
+    branches: [claude/project-thread-u23eho]
+    paths: ['store-listings/*/packs.*', 'scripts/ios/app-packs.js', '.github/workflows/app-packs.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-packs
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/ios/app-packs.js
+        env:
+          BUNDLES: ${{ inputs.bundles || 'com.weltzcraft.burplerun,com.weltzcraft.burplesplat' }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY }}

@@ -19,6 +19,10 @@ const SEND = env('SEND') === 'true';
 const TEST_TO = env('TEST_TO').trim();
 const FROM = 'Hood League <hoodleague@weltzcraft.com>';
 const REPLY_TO = 'hoodgames@weltzcraft.com';
+// CAN-SPAM: a promotional email (the August "run it back" one) must show a postal address. Set MAIL_ADDRESS
+// (one line, e.g. "Weltzcraft Studios, PO Box 1, Eau Claire, WI 54701") once there is one; until then that
+// email is not sent (phone alerts still go out). The weekly start/sit email shows it too when it's set.
+const MAIL_ADDRESS = env('MAIL_ADDRESS').trim();
 
 async function sql<T = Record<string, unknown>>(query: string): Promise<T[]> {
   const r = await fetch(`https://api.supabase.com/v1/projects/${PROJECT}/database/query`, {
@@ -88,7 +92,7 @@ function render(row: Row, week: number, start: LineupLine[], sit: LineupLine[], 
     'START', ...start.map(line), '', 'SIT', ...(sit.length ? sit.map(line) : ['Nobody: every player starts.']), '',
     warn.length ? `Heads up: ${warn.map((p) => `${p.name} (${p.note})`).join(', ')}. Check for a replacement.\n` : '',
     'Ask about any matchup in the Start/Sit chat: https://hood-league.com/start-sit', '',
-    `Don't want these weekly emails? Unsubscribe: ${unsub}`, 'Hood League by Weltzcraft Studios',
+    `Don't want these weekly emails? Unsubscribe: ${unsub}`, 'Hood League by Weltzcraft Studios', ...(MAIL_ADDRESS ? [MAIL_ADDRESS] : []),
   ].join('\n');
   const rowHtml = (p: LineupLine) => `<tr><td style="padding:6px 8px;color:#8f9bd0;font-size:12px">${esc(p.slot || '')}</td><td style="padding:6px 8px">${esc(p.name)} <span style="color:#7a809b">${esc(p.position)} · ${esc(p.team)}${p.opponent ? ` vs ${esc(p.opponent)}` : ''}</span>${p.note ? ` <b style="color:#d9534f">${esc(p.note)}</b>` : ''}</td><td style="padding:6px 8px;text-align:right;font-weight:700">${p.points.toFixed(1)}</td></tr>`;
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;color:#1b1f3a">
@@ -98,7 +102,7 @@ function render(row: Row, week: number, start: LineupLine[], sit: LineupLine[], 
 <h2 style="font-size:15px;margin:16px 0 4px">Start</h2><table style="width:100%;border-collapse:collapse">${start.map(rowHtml).join('')}</table>
 <h2 style="font-size:15px;margin:16px 0 4px">Sit</h2><table style="width:100%;border-collapse:collapse">${sit.length ? sit.map(rowHtml).join('') : '<tr><td style="padding:6px 8px">Nobody: every player starts.</td></tr>'}</table>
 <p style="margin:18px 0"><a href="https://hood-league.com/start-sit" style="background:#4f6bff;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">Ask about a matchup</a></p>
-<p style="font-size:12px;color:#7a809b">You get this because you have a team in a Hood League league. <a href="${esc(unsub)}" style="color:#7a809b">Unsubscribe</a> · Hood League by Weltzcraft Studios</p>
+<p style="font-size:12px;color:#7a809b">You get this because you have a team in a Hood League league. <a href="${esc(unsub)}" style="color:#7a809b">Unsubscribe</a> · Hood League by Weltzcraft Studios${MAIL_ADDRESS ? ` · ${esc(MAIL_ADDRESS)}` : ''}</p>
 </div>`;
   return { subject, text, html };
 }
@@ -136,10 +140,14 @@ async function comeback() {
     where coalesce(l.data->>'status', '') = 'completed' and l.updated_at > now() - interval '400 days'`);
   const members = [...new Set(leagues.flatMap((l) => l.members))];
   if (!members.length) { console.log('LEAGUE_COMEBACK_JSON {"leagues":0}'); return; }
-  const people = await sql<{ id: string; email: string; off: boolean | null }>(`
-    select u.id::text as id, u.email, p.weekly_off as off from auth.users u
+  const ids = members.map((m) => `'${m.replace(/[^0-9a-f-]/gi, '')}'`).join(',');
+  await sql(`insert into public.league_email_prefs (user_id) select u.id::text from auth.users u where u.id::text in (${ids}) on conflict (user_id) do nothing`);
+  const people = await sql<{ id: string; email: string; off: boolean | null; token: string | null }>(`
+    select u.id::text as id, u.email, p.weekly_off as off, p.token from auth.users u
     left join public.league_email_prefs p on p.user_id = u.id::text
-    where u.id::text in (${members.map((m) => `'${m.replace(/[^0-9a-f-]/gi, '')}'`).join(',')})`);
+    where u.id::text in (${ids})`);
+  if (!MAIL_ADDRESS) console.log('No MAIL_ADDRESS (postal address) set: sending phone alerts only, no comeback emails (CAN-SPAM).');
+  const base = `https://${PROJECT}.supabase.co/functions/v1/api/league/email-off`;
   const byId = new Map(people.map((p) => [p.id, p]));
   const notes: PushNote[] = [];
   let sent = 0, failed = 0;
@@ -148,13 +156,15 @@ async function comeback() {
     notes.push({ userIds: league.members, title: `${league.name}: draft season is back`, body: `Run it back? ${line}`, path: '/leagues' });
     for (const id of league.members) {
       const person = byId.get(id);
-      if (!person?.email || person.off || (!SEND && !TEST_TO)) continue;
-      const text = `Draft season is back for ${league.name}.\n\n${line}\n\nSay you're in and get your league drafting: https://hood-league.com/leagues\n\nHood League by Weltzcraft Studios`;
-      const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;color:#1b1f3a"><p style="font-size:13px;color:#7a809b;margin:0">Hood League</p><h1 style="font-size:22px;margin:4px 0 12px">Run it back: ${esc(league.name)}</h1><p>Draft season is back. ${esc(line)}</p><p style="margin:18px 0"><a href="https://hood-league.com/leagues" style="background:#4f6bff;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">I'm in</a></p><p style="font-size:12px;color:#7a809b">You get this because you were in a Hood League league last season. Hood League by Weltzcraft Studios</p></div>`;
+      if (!person?.email || person.off || !person.token || !MAIL_ADDRESS || (!SEND && !TEST_TO)) continue;
+      const unsub = `${base}?u=${encodeURIComponent(id)}&t=${encodeURIComponent(person.token)}`;
+      const text = `Draft season is back for ${league.name}.\n\n${line}\n\nSay you're in and get your league drafting: https://hood-league.com/leagues\n\nDon't want Hood League emails? Unsubscribe: ${unsub}\nHood League by Weltzcraft Studios\n${MAIL_ADDRESS}`;
+      const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;color:#1b1f3a"><p style="font-size:13px;color:#7a809b;margin:0">Hood League</p><h1 style="font-size:22px;margin:4px 0 12px">Run it back: ${esc(league.name)}</h1><p>Draft season is back. ${esc(line)}</p><p style="margin:18px 0"><a href="https://hood-league.com/leagues" style="background:#4f6bff;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">I'm in</a></p><p style="font-size:12px;color:#7a809b">You get this because you were in a Hood League league last season. <a href="${esc(unsub)}" style="color:#7a809b">Unsubscribe</a> · Hood League by Weltzcraft Studios · ${esc(MAIL_ADDRESS)}</p></div>`;
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: FROM, to: [TEST_TO || person.email], reply_to: REPLY_TO, subject: `Run it back? ${league.name} drafts again soon`, text, html }),
+        body: JSON.stringify({ from: FROM, to: [TEST_TO || person.email], reply_to: REPLY_TO, subject: `Run it back? ${league.name} drafts again soon`, text, html,
+          headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }),
       });
       if (r.ok) sent += 1; else { failed += 1; console.log(`send failed: ${r.status}`); }
       if (TEST_TO && sent >= 3) break;

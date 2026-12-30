@@ -86,6 +86,32 @@ function serveBuild() {
       if (r.loneCard) problems.push(`${where}: a front door card sits alone on its row`);
       await page.close();
     }
+    // Local markup only. Exercise the actual styles with full queue and chat labels.
+    const room = await ctx.newPage();
+    await room.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><main class="pa-app playoff-main"><div class="playoff-page playoff-league"><div class="playoff-segment-mobile rank-segmented" aria-label="Draft room">' +
+      ['Players','Queue (99)','Rosters','Board','Chat (999)'].map(label => '<button>' + label + '</button>').join('') +
+      '</div><div class="playoff-draft-grid is-done" data-panel="board"><section class="playoff-card playoff-pane-board"><div class="playoff-board-wrap"><table class="playoff-board"><tr>' +
+      '<th>Example</th>'.repeat(15) + '</tr></table></div></section></div></div></main>');
+    for (const file of ['App.css','components/Playoffs.css','playoffapp/PlayoffApp.css']) {
+      await room.addStyleTag({path: path.join(__dirname, '..', 'src', file)});
+    }
+    for (const light of [true, false]) {
+      const issues = await room.evaluate((day) => {
+        document.documentElement.classList.toggle('playoff-light', day);
+        const root = document.documentElement;
+        const failures = [];
+        if (root.scrollWidth > root.clientWidth + 1) failures.push('page overflow');
+        if (root.clientWidth <= 640) {
+          const buttons = [...document.querySelectorAll('.playoff-segment-mobile button')];
+          if (buttons.some(b => b.offsetHeight < 44 || b.scrollWidth > b.clientWidth + 1)) failures.push('draft targets');
+          const board = document.querySelector('.playoff-board-wrap');
+          if (!board.clientWidth || board.scrollWidth <= board.clientWidth) failures.push('board does not scroll internally');
+        }
+        return failures;
+      }, light);
+      for (const issue of issues) problems.push('Draft fixture (' + size + ', ' + (light ? 'light' : 'dark') + '): ' + issue);
+    }
+    await room.close();
     await ctx.close();
   }
   await browser.close();

@@ -28,3 +28,9 @@ test('lists each thing in a multi-item post', () => {
   expect(el.textContent).toContain('Lamp');
   expect(el.textContent).toContain('Post 2 things');
 });
+
+test('a public meeting spot is named only as what the person on the way gets', () => {
+  const el = render({ ...base, handoff: 'public', placeName: 'Target lot', photos: [photo], pieces: [] });
+  expect(el.textContent).toContain('Meet at a public spot');
+  expect(el.textContent).toContain('directions');
+});

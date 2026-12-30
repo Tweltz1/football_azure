@@ -2,10 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import DeleteAccount from './DeleteAccount';
-import { deleteAccount } from '../junk/junkApi';
+import { deleteAccount, deleteAppData } from '../junk/junkApi';
 import { supabase } from '../supabaseClient';
 
-jest.mock('../junk/junkApi', () => ({ deleteAccount: jest.fn() }));
+jest.mock('../junk/junkApi', () => ({ deleteAccount: jest.fn(), deleteAppData: jest.fn() }));
 jest.mock('../supabaseClient', () => ({ supabase: { auth: { signOut: jest.fn(() => Promise.resolve()) } } }));
 
 beforeEach(() => { supabase.auth.signOut.mockImplementation(() => Promise.resolve()); });
@@ -49,4 +49,18 @@ test('shows the error and stays signed in when the server refuses', async () => 
   expect(el.querySelector('[role="alert"]').textContent).toBe('Server said no.');
   expect(onDeleted).not.toHaveBeenCalled();
   expect(supabase.auth.signOut).not.toHaveBeenCalled();
+});
+
+test('deletes only this app\'s data and keeps the shared sign-in for the other apps', async () => {
+  deleteAppData.mockResolvedValue({ deleted: 'games', signInKept: true });
+  deleteAccount.mockClear();
+  const onDeleted = jest.fn();
+  const el = render({ app: 'games', onDeleted });
+  await click(button(el, 'Delete account'));
+  expect(el.textContent).toContain('Weltzcraft Games shares one sign-in with Hood League, Curbsy, Fantasy Playoff Showdown and Stork View');
+  await click(button(el, 'Delete my Weltzcraft Games data'));
+  expect(deleteAppData).toHaveBeenCalledWith('games');
+  expect(deleteAccount).not.toHaveBeenCalled();
+  expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  expect(onDeleted).toHaveBeenCalled();
 });

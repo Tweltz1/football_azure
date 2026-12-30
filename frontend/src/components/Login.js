@@ -82,7 +82,7 @@ const Login = () => {
           <button type="button" className="crew-intro-replay" onClick={() => setShowIntro(true)}>Meet the crew</button>
           <p className="login-legal">
             {inGamesApp() && <><a href={HOOD_GAMES_PATH}>← Back to Weltzcraft Games</a> · </>}
-            By signing in you agree to the <a href="/terms.html">Terms of Service</a> and <a href="/privacy.html">Privacy Policy</a>.
+            By signing in you confirm you are 13 or older and agree to the <a href="/terms.html">Terms of Service</a> and <a href="/privacy.html">Privacy Policy</a>.
           </p>
           {savedUser && (
             <div className="login-offline">

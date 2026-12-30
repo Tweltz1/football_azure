@@ -1042,3 +1042,8 @@
   font-size: 48px;
   text-align: center;
 }
+
+.games-page .practice-shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:0 0 16px; }
+.games-page .practice-shortcuts button { min-height:44px; width:auto; }
+.games-page .practice-shortcuts span { color:var(--muted); font-size:.9rem; }
+.games-page .practice-shortcuts button:not(:first-child) { color:inherit; background:none; padding:4px; border:none; text-decoration:underline; text-underline-offset:4px; }
