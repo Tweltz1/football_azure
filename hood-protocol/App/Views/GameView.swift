@@ -37,6 +37,7 @@ struct GameView: View {
                                     .foregroundStyle(Theme.warning)
                             }
                             BoardView(view: view)
+                            if table.guided { CoachCard(view: view) }
                             ActionPanel(view: view) { table.perform($0) }
                             AbilityBar(view: view) { table.perform($0) }
                             NotebookView(view: view, notes: $notes)

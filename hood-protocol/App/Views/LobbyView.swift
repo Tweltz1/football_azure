@@ -46,6 +46,9 @@ struct LobbyView: View {
                     .font(.system(size: 48, weight: .black, design: .monospaced))
                     .textSelection(.enabled)
             }
+            if host?.mode == .online {
+                InviteCard(room: lobby.room).padding(.vertical, 6)
+            }
             Text(host == nil ? "Waiting for the host to start." :
                     host?.mode == .online ? "Friends tap Join online and enter this code." :
                     "Friends nearby tap Join nearby. Keep this phone unlocked.")
