@@ -1094,6 +1094,7 @@ body.jk-body::before { background: #f5f3ee; }
 .jk-card-meta .jk-wet { color: var(--jk-ink); font-weight: 700; }
 .jk-rain { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--jk-accent-soft); }
 .jk-rain p { margin: 0; line-height: 1.4; }
+.jk-rain .jk-btn { margin-top: 10px; }
 
 /* Brand-new posts only Plus can see yet (Browse, when the feed is empty). */
 .jk-early-note { display: grid; gap: 2px; margin: 0 0 14px; padding: 14px; border-radius: 14px; background: var(--jk-surface); box-shadow: var(--jk-shadow); }
