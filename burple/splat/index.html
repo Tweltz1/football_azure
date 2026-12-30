@@ -141,7 +141,7 @@ body{-webkit-touch-callout:none}
 <section id="title" class="scr on"><div><h1>Burple<br>Splat</h1><p class="tag">He eats colors. Then he burps them.</p></div><div><button class="go" id="play">Play</button><div class="pair"><button class="plain" id="mapt">Map</button><button class="plain" id="dress">Dress up</button><button class="plain" id="badt">Badges</button><button class="plain" id="bookt">Friends</button></div></div></section>
 <section id="intro" class="scr"><div><canvas id="ic" width="600" height="340"></canvas><h2 id="ih"></h2><p id="ip"></p><button class="go" id="igo">Got it</button></div></section>
 <section id="hunt" class="scr"><div><canvas id="hc" width="600" height="340"></canvas><h2 id="hh"></h2><p id="hp"></p><button class="go" id="hgo">Take a photo</button><button class="big" id="hbuy"></button><button class="plain" id="hx">Look around first</button><p style="font-size:.85em">The photo is never saved or sent.</p></div></section>
-<section id="pause" class="scr"><div><h2>Paused</h2><button class="go" id="pzgo">Keep going</button><button class="big" id="pzhome">Home</button><div class="pair"><button class="plain" id="pzre">Start over</button><button class="plain" id="mapb">Map</button><button class="plain" id="bookb">Friends</button></div></div></section>
+<section id="pause" class="scr"><div><h2>Paused</h2><button class="go" id="pzgo">Keep going</button><button class="big" id="pzhome">Home</button><div class="pair"><button class="plain" id="pzre">Start over</button><button class="plain" id="mapb">Map</button><button class="plain" id="bookb">Friends</button></div><button class="plain" id="pct"></button></div></section>
 <section id="win" class="scr"><div><div id="stars"></div><h2 id="wh"></h2><div id="pals"></div><b id="coins"></b><div id="got"></div><p id="wp"></p><button id="rescue" hidden></button><button class="go" id="next">Next street</button><div class="pair"><button class="plain" id="winhome">Home</button><button class="plain" id="winmap">Map</button><button class="plain" id="shopw">Shop</button></div></div></section>
 <section id="ptip" class="scr"><div><h2>Photo snack</h2><p>Take a photo of something colorful. Burple eats the color and burps it back. You get one on each street, and he won’t eat the same color twice in a row.</p><p>The photo is never saved or sent.</p><button class="go" id="ptgo">Take a photo</button><button class="plain" id="ptno">Not now</button></div></section>
 <i id="foot"></i>
@@ -154,6 +154,7 @@ body{-webkit-touch-callout:none}
 <script type="module">
 import * as A from './art3d.js';
 import {packs} from './packs.js';
+import {playCounts,askCard,countButton} from './count.js';
 const T=A.T;
 {
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),W=390,INK='#2b1b45',TAU=Math.PI*2;
@@ -535,6 +536,7 @@ function after(g){
   if(y&&up.length&&(g.yn=(g.yn||0)+1)%2===0){const c=up[up.length-1];c.awake=0;c.part=0;c.hop=.6;y.hop=.8;g.streak=0;if(c.kind==='roof'){const h=g.houses[c.h];h.rev=0;h.col=0}say('Yaaawn! '+SP[c.sp][0]+' dozed off again.',2.4);tone(420,160,.7,'sine',.2)}
 }
 function finish(){
+  PC.round();if(!store.stars[G.lv]&&[3,5,10,20,30,40,50,75,100,150,200].includes(G.lv))PC.reached(G.lv);
   G.done=.01;snd.win();if(isPk(G.lv))store.pk=Math.max(store.pk||1,G.lv-PK+1);else if(isRx(G.lv))store.rl=Math.max(store.rl||1,G.lv-RM+1);else if(!isDay(G.lv))store.lv=Math.max(store.lv,G.lv+1);if(G.rush)bump('rush');if(isDay(G.lv)&&!store.stars[G.lv])bump('day');if(G.lv>LAST&&G.lv<RM)bump('end');
   store.town.push(G.houses.map(h=>h.col||HUES[Math.floor(Math.random()*6)]));if(store.town.length>60)store.town.shift();save();
 }
@@ -790,14 +792,14 @@ function book(){
   $('book').classList.add('on');$('book').scrollTop=0;
 }
 $('igo').onclick=()=>{audio();$('intro').classList.remove('on');mode='play';tops();begin()};
-function pause(){if(mode!=='play'||G.done||G.out)return;aim=from=null;mode='pause';$('tops').hidden=true;$('pause').classList.add('on')}
+function pause(){if(mode!=='play'||G.done||G.out)return;aim=from=null;mode='pause';$('tops').hidden=true;drawCt();$('pause').classList.add('on')}
 function goHome(){say('',0);sayT=.01;aim=from=null;for(const i of['pause','hunt','intro','win','map','book','shop','badges'])$(i).classList.remove('on');G=build(onward());G.bloom=1;mode='title';$('top').hidden=$('tray').hidden=$('tops').hidden=true;$('title').classList.add('on')}
-$('pz').onclick=()=>{audio();pause()};$('pzgo').onclick=()=>{audio();$('pause').classList.remove('on');mode='play';tops()};$('pzhome').onclick=$('winhome').onclick=()=>{audio();goHome()};$('pzre').onclick=()=>{audio();start(G.lv)};
+$('pz').onclick=()=>{audio();pause()};$('pzgo').onclick=()=>{audio();$('pause').classList.remove('on');mode='play';tops()};$('pzhome').onclick=()=>{audio();goHome()};$('winhome').onclick=()=>{audio();PC.ask(goHome)};$('pzre').onclick=()=>{audio();start(G.lv)};
 document.addEventListener('visibilitychange',()=>document.hidden&&pause());
 $('shopk').onclick=()=>{audio();Packs.open()};$('shopm').onclick=$('shopw').onclick=()=>{audio();shop();$('shop').scrollTop=0};$('shopx').onclick=()=>{mode=sback;$('shop').classList.remove('on');rescue();tops()};
 const onward=()=>store.lv<=LAST?store.lv:(store.rl||1)<=LAST?RM+(store.rl||1):store.lv;
 $('badt').onclick=()=>{audio();badges()};$('badx').onclick=()=>{mode=back;$('badges').classList.remove('on');tops()};$('dress').onclick=()=>{audio();shop('hat');$('shop').scrollTop=0};
-$('play').onclick=()=>{audio();start(onward())};$('next').onclick=()=>{audio();start(G.out?G.lv:isDay(G.lv)||G.lv===PK+PKN?onward():G.lv===LAST?RM+Math.min(LAST,store.rl||1):G.lv===RM+LAST?Math.max(LAST+1,store.lv):G.lv+1)};$('mapb').onclick=$('mapt').onclick=$('winmap').onclick=openMap;$('mapx').onclick=()=>{mode=back;$('map').classList.remove('on');tops()};
+$('play').onclick=()=>{audio();const go=()=>start(onward());store.lv>1?PC.ask(go):go()};$('next').onclick=()=>{audio();PC.ask(()=>start(G.out?G.lv:isDay(G.lv)||G.lv===PK+PKN?onward():G.lv===LAST?RM+Math.min(LAST,store.rl||1):G.lv===RM+LAST?Math.max(LAST+1,store.lv):G.lv+1))};$('mapb').onclick=$('mapt').onclick=$('winmap').onclick=openMap;$('mapx').onclick=()=>{mode=back;$('map').classList.remove('on');tops()};
 $('bookb').onclick=$('bookt').onclick=book;$('close').onclick=()=>{mode=back;$('book').classList.remove('on');tops()};
 [1,2,4,8].forEach((b,i)=>$('s'+i).addEventListener('pointerdown',e=>{e.preventDefault();feed(b)}));
 [1,2,4,8].forEach((b,i)=>$('s'+i).addEventListener('click',e=>{if(e.detail===0)feed(b)}));
@@ -838,7 +840,9 @@ $('cam').onchange=async e=>{G.wait=0;const f=e.target.files[0];e.target.value=''
     const px=y.getImageData(0,0,96,96).data;let c=colorOf(px);if(!c&&G.lv>10){let m=0;for(let i=0;i<px.length;i+=4)m+=Math.min(px[i],px[i+1],px[i+2]);if(m/(px.length/4)>165)c=8}if(G.hunt&&!G.out){if(c&G.hunt){const b=G.hunt;G.photo=1;store.ate=c;bump('photo');found();snd.mega();say(`You found ${NAME[b]}! Yum!`,2.6)}else{const m=c?`That looks ${NAME[c]}. Keep looking for ${NAME[G.hunt]}!`:'Bleh, too plain! Try something brighter.';if($('hunt').classList.contains('on'))$('hp').textContent=m;else say(m,2.6)}}else if(c&&G.out){if(c&G.why){G.photo=1;store.ate=c;bump('photo');save();for(const b of[1,2,4])if(c&b)G.stock[b]++;resume();say('Yum! One more for the bowl.')}else $('wp').textContent=`That looks ${NAME[c]}. Look for something ${NAME[G.why]}.`}else if(c&&c===store.ate)say(`He just had ${NAME[c]}! Find a new color.`,2.6);else if(c){const n=G.feed.length;feed(c,k);if(G.feed.length>n){G.photo=1;store.ate=c;bump('photo');save();tops()}}else say('Bleh, too plain! Find something colorful.',2.600)};
   im.onerror=()=>say('That one didn’t work. Try another photo.',2.600);im.src=u};
 const Packs=packs({game:'splat',title:'Burple Splat',world:'40 new streets with dinos and volcanoes to stand on, and eggs to crack. Comes with the Dino hood.',store,save,audio,say,changed(){},close(){if(mode==='shop')shop();else if(mode==='map'){const q=back;mode='';openMap();back=q}}});
-function boot(d){if(d&&d.lv)Object.assign(store,d);store.top={soda:2,pepper:2,ghost:2,air:1,bag:1,...store.top};store.coins??=30;store.hats??=[];store.hat??=0;store.n??={};store.medals??={};store.rl??=1;store.fit??={hat:store.hat||0};store.own??={hat:[...(store.hats||[])]};ready=true;size();drawMute();
+// Anonymous play counts, only after a yes. See count.js.
+let PC,drawCt;
+function boot(d){if(d&&d.lv)Object.assign(store,d);PC=playCounts({game:'splat',played:store.lv>1,card:askCard});drawCt=countButton($('pct'),PC);store.top={soda:2,pepper:2,ghost:2,air:1,bag:1,...store.top};store.coins??=30;store.hats??=[];store.hat??=0;store.n??={};store.medals??={};store.rl??=1;store.fit??={hat:store.hat||0};store.own??={hat:[...(store.hats||[])]};ready=true;size();drawMute();
   setTimeout(()=>{[1,2,4,8].forEach((b,i)=>$('s'+i).append(shot('t'+b,()=>A.snack(b),{size:200,w:1.45,ry:b===2?0:.4,rx:.15})));G=build(store.lv);G.bloom=1;render();for(const k in TREATS)shot('t'+k,()=>A.treat(k),{size:160,w:1.6});$('load').remove();Packs.sync();requestAnimationFrame(n=>{last=n;frame(n)})},30)}
 addEventListener('resize',()=>{size();const g=G;if(g)place(g)});
 window.burple={PK,isPk,failed(n,k=1){failLv=n;fails=k},get drawCard(){return drawCard},found,huntCard,isHunt,CARD,intro,eat,TREATS,get g(){return G},get mode(){return mode},store,build,solve,make,fly,step,place,launch,feed,render,mouth,get t(){return t},set t(v){t=v},get aim(){return aim},power,GR,start,colorOf,missing,shop,after,burst,place,award,badges,openMap,showWin,finish,RM,PRIZES};

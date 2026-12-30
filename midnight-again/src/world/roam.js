@@ -81,7 +81,7 @@ export class Roam {
   on(name, d) {
     if (name === 'flag') this.showFlags(); if (name === 'text') this.queue.push(() => { say(d, 7); }); if (name === 'timer') { this.timer = { left: d, all: d }; }
     if (name === 'midnight') this.queue.push(() => (d === 'last' ? this.finale() : this.midnight(true)));
-    if (name === 'done') { this.queue.push(() => this.reward(d)); if (d.chime) { this.ground.setChimes(this.w.chimes.length); } }
+    if (name === 'done') { this.queue.push(() => this.reward(d)); if (d.chime) { this.ground.setChimes(this.w.chimes.length); this.api.counts.reached(this.w.chimes.length); } this.queue.push(() => this.api.askCounts()); }
     if (name === 'quest' || name === 'step' || name === 'done') { this.stale = true; if (name === 'step') sfx('page'); }
   }
   flush() { if (this.talking || UI.card || this.film || this.game) return; const f = this.queue.shift(); if (f) f(); }

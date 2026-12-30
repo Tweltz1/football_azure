@@ -5,6 +5,7 @@ An online time-loop puzzle game at a fair that is stuck on its last twenty secon
 - Each night lasts about 20 seconds, then starts over. What you did stays behind as an echo that plays along.
 - Violet plates only work for somebody who isn't you. A stranger's echo (left on another night) or a friend in your room can hold them.
 - No accounts, no chat, no typed names, nothing personal stored. Strangers never meet live.
+- Anonymous play counts, only after a yes: `../burple/shared/count.js` (shared with the Burpaloo games).
 
 `src/levels.js` maps of the eight rides · `src/sim.js` the rules (no graphics) · `src/ride.js`, `build.js`, `textures.js` the fair, all made in code · `src/people.js` the characters · `src/stage.js` camera, wet ground, glow · `src/net.js` strangers and rooms · `src/audio.js` music and sounds.
 

@@ -72,6 +72,23 @@ jobs:
             '$ARGS.named')
           echo "DAILY_STATS_JSON $out"
 
+      - name: How people play the games
+        # Burpaloo Run, Burpaloo Splat and Midnight Again (app and website): anonymous totals from players who said yes
+        # to being counted. Yesterday (Central), and the last 7 full days. minutes_each = per player per day.
+        run: |
+          q="with d as (select (now() at time zone 'America/Chicago')::date - 1 as y),
+            g(game) as (values ('run'), ('splat'), ('midnight'), ('midnight-web')),
+            t as (select g.game, w.span, p.what, sum(p.n) as n from g cross join (values ('yesterday', 0), ('last_7_days', 6)) w(span, back) cross join d
+              left join public.game_plays p on p.game = g.game and p.day between d.y - w.back and d.y group by 1, 2, 3)
+            select game, span, coalesce(max(n) filter (where what = 'players'), 0) as player_days, coalesce(max(n) filter (where what = 'new'), 0) as new_players,
+              coalesce(max(n) filter (where what = 'rounds'), 0) as rounds_finished,
+              round(max(n) filter (where what = 'seconds') / 60.0 / nullif(max(n) filter (where what = 'players'), 0), 1) as minutes_each,
+              coalesce(jsonb_object_agg(substr(what, 9), n order by substr(what, 9)::int) filter (where what like 'reached:%'), '{}') as reached
+            from t group by 1, 2 order by 1, 2 desc"
+          r=$(curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg q "$q" '{query: $q}')" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_ID/database/query" || echo null)
+          echo "GAME_PLAYS_JSON $(echo "$r" | jq -c '. // null')"
+
       - name: Where new accounts signed up
         # For accounts made in the last 3 days: how they signed in and which app tables hold rows for them.
         # Table names and counts only: no names, emails or ids (this repo's logs are public).

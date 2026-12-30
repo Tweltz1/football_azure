@@ -17,6 +17,7 @@ import { Roam } from './world/roam.js';
 import { fresh } from './world/engine.js';
 import { DOORS } from './world/map.js';
 import { CAN, canOf } from './world/masks.js';
+import { playCounts, ASK } from '../../burple/shared/count.js';
 
 const Q = new URLSearchParams(location.search), TEST = Q.has('test'), IN_APP = location.protocol === 'capacitor:';
 const AMBER = new THREE.Color(1, 0.62, 0.24), VIOLET = new THREE.Color(0.62, 0.42, 1), PEERS = ['#7fe0d0', '#ff9a8a', '#ffd76a', '#b7a0ff'];
@@ -24,6 +25,11 @@ const save = { done: 0, mask: 0, word: Math.floor(Math.random() * WORDS.length),
 // The open fair's save. Anybody who played before it opened keeps the rides they've escaped.
 save.w = { ...fresh(MASKS[save.mask]?.id || 'fox'), ...(save.w || { rides: LEVELS.map((_, i) => i).filter((i) => i < save.done) }) };
 const keep = () => { try { localStorage.setItem('ma-save', JSON.stringify(save)); } catch (e) { console.warn('save', e?.message); } acct?.touch(); }; let acct; keep();
+
+// Anonymous play counts, only after a yes (see count.js). Its answer lives on this phone, never in the account's save.
+const counts = playCounts({ game: IN_APP ? 'midnight' : 'midnight-web', played: save.w.met.length > 0 || save.done > 0, card: (yes, no) => card(h('h2', {}, ASK.title), h('p', {}, ASK.text), h('p', { class: 'soft' }, 'You can change this any time from the menu.'), h('div', { class: 'go' }, btn(ASK.yes, 'ticket', () => { closeCard(); yes(); }), btn(ASK.no, 'ticket', () => { closeCard(); no(); }))) });
+// Never in the middle of playing with friends, and never in the tests.
+const askCounts = (then) => ((TEST && !Q.has('counts')) || G.room ? then?.() : counts.ask(then));
 
 const G = { mode: 'load', echoes: [], peers: new Map(), night: 0, input: { x: 0, z: 0 }, vel: { x: 0, z: 0 }, room: null, t: 0, k: 0 };
 if (TEST) window.__ma = G;
@@ -94,7 +100,7 @@ const addPerson = (mask, echo) => { const p = new Person(mask, { echo }); stage.
 function title() {
   leaveRoom(); if (G.mode === 'roam') G.roam.leave(); clearHud(); closeCard(); G.mode = 'title'; build(0); place('square'); G.pos = { x: 0, z: G.sim.start.z - 3 }; G.me.place(G.pos.x, G.pos.z); G.swoop = 0; G.me.yaw = 0.25;
   G.news = h('p', {}, save.w.flags.includes('dawn') ? 'It\'s a brand new night at the fair.' : save.w.met.length ? `${save.w.chimes.length} of 12 chimes are home. The fair is waiting.` : 'A fair stuck on its last night. You\'re the only one who remembers.');
-  acct.sync(); G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => enterFair()), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), canSignIn() ? btn('Account', 'link', account) : null, IN_APP ? null : h('a', { class: 'link', href: 'https://apps.apple.com/app/id6850986165', rel: 'noopener' }, 'iPhone app'), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
+  acct.sync(); G.screen = h('div', { class: 'title' }, h('h1', {}, 'Midnight', h('br'), 'Again'), G.news, h('div', { class: 'menu' }, btn(save.w.met.length ? 'Keep going' : 'Go in', 'ticket', () => (save.w.met.length ? askCounts(() => enterFair()) : enterFair())), btn('Bring a friend', 'ticket red', friends), btn(`You are ${nameOf(save.word, save.mask)}`, 'link', masks, { id: 'who' }), h('div', { class: 'foot' }, soundButton(), canSignIn() ? btn('Account', 'link', account) : null, IN_APP ? null : h('a', { class: 'link', href: 'https://apps.apple.com/app/id6850986165', rel: 'noopener' }, 'iPhone app'), h('a', { class: 'link', href: './privacy.html' }, 'Privacy and parents'))));
   ui.append(G.screen);
 }
 const soundButton = () => { const b = btn(soundOn() ? 'Sound is on' : 'Sound is off', 'link', () => { setSound(!soundOn()); b.textContent = soundOn() ? 'Sound is on' : 'Sound is off'; }); return b; };
@@ -105,7 +111,7 @@ function masks() {
 }
 
 // ---- The open fair ----
-const api = { save, keep, dress, look: outfit, home: () => title(), friends: () => friends(), rest: () => rest(), keys: () => keyed().x, ride(n) {
+const api = { save, keep, counts, askCounts, dress, look: outfit, home: () => title(), friends: () => friends(), rest: () => rest(), keys: () => keyed().x, ride(n) {
   if (G.room && G.room.others().length) { if (G.room.host) hostStart(n); else { G.room.send('ask', { l: n }); say(`Calling everybody to ${LEVELS[n].name}.`, 4); } return; }
   if (save.w.rideTold || save.w.rides?.length) return begin(n);
   card(h('h2', {}, 'How rides work'), h('dl', { class: 'how' }, h('dt', {}, 'Get to the Way Out before midnight'), h('dd', {}, 'You only have a few seconds. That\'s not enough on your own.'), h('dt', {}, 'Then the night starts again'), h('dd', {}, 'But the last you stays behind and does the same things over. That\'s your echo.'), h('dt', {}, 'So help yourself'), h('dd', {}, 'Stand on a plate this time to hold a gate open. Next time, walk through it.')), h('div', { class: 'go' }, btn('Go in', 'ticket', () => { save.w.rideTold = true; keep(); closeCard(); begin(n); })));
@@ -168,7 +174,7 @@ function addEcho(e) {
 }
 
 function won(by = null) {
-  if (G.mode !== 'play') return; G.mode = 'won'; G.wonT = 0; say(''); sfx('win'); if (G.room && !by) G.room.send('win');
+  if (G.mode !== 'play') return; G.mode = 'won'; counts.round(); G.wonT = 0; say(''); sfx('win'); if (G.room && !by) G.room.send('win');
   save.done = Math.max(save.done, G.n + 1); if (!save.w.rides?.includes(G.n)) (save.w.rides ||= []).push(G.n); G.roam?.story.event('ride', { n: G.n }); keep();
   if (G.guest && !G.guest.keeper) usedEcho(G.guest.id, false);
   setTimeout(() => {
