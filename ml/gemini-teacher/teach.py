@@ -59,6 +59,8 @@ PER_BROAD = 4000      # candidate boxes kept per broad kind
 BATCH = 20            # pictures per Gemini request (the free key allows ~20 requests a day per model)
 # Flash-Lite first: on the paid training key it names ~35,000 photos for about $2; Flash only if it's out.
 MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest']
+CALLS = [0]  # every call made to Gemini, retries included (Tyler asked for an exact count on the paid key)
+DECLINED = 'declined'
 SIZE = 299
 
 
@@ -211,9 +213,18 @@ def ask(key, system, jpegs, hints):
             f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
             data=body, headers={'content-type': 'application/json', 'x-goog-api-key': key})
         try:
+            CALLS[0] += 1
             with urllib.request.urlopen(req, timeout=180) as r:
                 out = json.load(r)
-            text = out['candidates'][0]['content']['parts'][0]['text']
+            # A 200 reply with no text means Gemini declined the batch (a blocked photo, say); asking again gets
+            # the same answer, so don't retry. Before Dec 30 this was a KeyError retried 6 times a day, forever.
+            cand = (out.get('candidates') or [{}])[0]
+            text = ''.join(x.get('text', '') for x in (cand.get('content') or {}).get('parts') or []
+                           if not x.get('thought'))
+            if not text:
+                why = (out.get('promptFeedback') or {}).get('blockReason') or cand.get('finishReason') or 'no text'
+                log(f'  Gemini {model} gave no answer ({why}): skipping these photos for good')
+                return DECLINED
             return json.loads(text).get('photos', [])
         except urllib.error.HTTPError as e:
             full = e.read().decode('utf-8', 'replace')
@@ -294,6 +305,12 @@ def main():
                     sent = a.requests
                     break
                 sent += 1
+                if answers == DECLINED:
+                    # Remember them as asked (not sure), so the next run moves on instead of sending them again.
+                    for b, row, _ in batch:
+                        asked.append({'id': rid(row), 'image': row[0], 'box': row[1:], 'broad': b, 'name': '',
+                                      'category': BROAD.get(b, 'other'), 'sure': False, 'declined': True})
+                    continue
                 if not answers:
                     continue
                 by_n = {x.get('n'): x for x in answers}
@@ -320,6 +337,7 @@ def main():
     for r in asked:
         if r['sure']:
             names[r['name']] += 1
+    log(f'Gemini calls this run (retries included): {CALLS[0]}')
     log(f'This run: {sent} requests, {new} answers, {sure_new} sure. Set now: {len(asked)} asked, '
         f'{sum(names.values())} sure photos, {len(names)} names.')
     log('Most common names: ' + ', '.join(f'{n} {c}' for n, c in sorted(names.items(), key=lambda kv: -kv[1])[:60]))
