@@ -39,7 +39,7 @@ import WalkupEffect from './extras/WalkupEffect';
 import TeamDrawPad from './TeamDrawPad';
 import ChampionGear, { gearShop } from './ChampionGear';
 import PackLabel from './extras/PackLabel';
-import { usePromo } from './extras/promos';
+import { CloseX, usePromo } from './extras/promos';
 import { RoastTease, RoastTeaseEnd, tellOrganizer } from './extras/RoastTease';
 import { readAccountPref, savePref } from '../playoffapp/syncedPrefs';
 
@@ -560,6 +560,24 @@ function draftOrderState(league) {
   return { manual, order, played, settled: league.draft.status !== 'setup' || manual || allPlayed };
 }
 
+// Tells organizers who had a league before the 2026-12-30 scoring options about them. Closing it or opening Scoring
+// hides it for good, for every league they run. Nobody sees it once playoff points are in or if they already use one.
+const NEW_SCORING = ['pass_td_40p', 'rush_td_40p', 'rec_td_40p', 'bonus_rec_te', 'fum', 'def_4_and_stop'];
+function ScoringNews({ league, go }) {
+  const [closed, close] = usePromo('scoring-options-2026');
+  const inUse = NEW_SCORING.some((k) => league.settings.scoringCustom?.[k]);
+  if (closed || !league.isCommissioner || league.guest || league.draft.status === 'live' || league.createdAt >= '2026-12-31'
+    || inUse || league.seasonOver || Object.keys(league.points || {}).length) return null;
+  return (
+    <section className="playoff-card sdx-lookrow">
+      <h2>New scoring options</h2>
+      <CloseX label="Close new scoring options" onClick={close} />
+      <p className="playoff-muted">You can now give points for touchdowns of 40 yards or more, tight end catches, any fumble and 4th down stops. Your league scores the same unless you change them.</p>
+      <button type="button" onClick={() => { close(); go('scoring'); }}>See scoring</button>
+    </section>
+  );
+}
+
 // The draft order the bowl scores set so far (or the organizer's order), with each team's bowl total.
 // The organizer can change it right here: move teams up or down, or go back to bowl-score order.
 function DraftOrderCard({ league, go, act }) {
@@ -852,6 +870,8 @@ function Overview({ league, act, teamName, go }) {
           </ol>
         </section>
       )}
+
+      <ScoringNews league={league} go={go} />
 
       {status === 'setup' && !league.isCommissioner && (
         <section className="playoff-card">
