@@ -192,6 +192,7 @@ export const STUDIO_URL = 'https://weltzcraft.com';
 // Support email (arrives in the studio inbox, replies go out from the same address) and privacy page.
 export const SUPPORT_EMAIL = 'shopstride@weltzcraft.com';
 export const PRIVACY_URL = 'https://weltzcraft.com/shopstride/privacy';
+export const TERMS_URL = 'https://weltzcraft.com/shopstride/terms';
 
 export function StudioCredit({ style }: { style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
@@ -214,6 +215,10 @@ export function StudioCredit({ style }: { style?: StyleProp<ViewStyle> }) {
         {'  ·  '}
         <Text style={{ fontWeight: '600' }} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
           Privacy
+        </Text>
+        {'  ·  '}
+        <Text style={{ fontWeight: '600' }} accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)}>
+          Terms
         </Text>
       </Text>
     </View>

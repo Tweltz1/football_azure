@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
-import { Button } from './ui';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { Button, PRIVACY_URL, TERMS_URL } from './ui';
 import { useAuth } from '../lib/auth';
 import { cloudConfigured } from '../lib/supabase';
 import { radius, useTheme } from '../lib/theme';
@@ -140,6 +140,17 @@ export function SignInButtons() {
           />
         </View>
       )}
+      <Text style={{ color: t.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 17 }}>
+        By continuing you agree to the{' '}
+        <Text style={{ fontWeight: '600' }} accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)}>
+          Terms
+        </Text>{' '}
+        and{' '}
+        <Text style={{ fontWeight: '600' }} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
+          Privacy Policy
+        </Text>
+        .
+      </Text>
     </View>
   );
 }

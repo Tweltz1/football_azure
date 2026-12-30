@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { RecipePicture } from '../components/RecipePicture';
 import { SignInButtons } from '../components/SignInButtons';
-import { Button, Card, Chip, SectionTitle } from '../components/ui';
+import { Button, Card, Chip, SectionTitle, TERMS_URL } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { CATEGORIES, Category, shareRecipe } from '../lib/community';
 import { useData } from '../lib/store';
@@ -118,7 +118,12 @@ export default function ShareScreen() {
         <Text style={{ color: t.text, fontWeight: '700' }}>Community rules</Text>
         <Text style={{ color: t.textMuted, lineHeight: 20 }}>
           Share real recipes only. No offensive, hateful, sexual or spammy content, and no personal information. Recipes
-          that break these rules are removed, and people who post them can be blocked from sharing.
+          that break these rules are removed, and people who post them can be blocked from sharing. By sharing you agree
+          to the{' '}
+          <Text style={{ color: t.text, fontWeight: '600' }} accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)}>
+            Terms
+          </Text>
+          .
         </Text>
       </Card>
 
