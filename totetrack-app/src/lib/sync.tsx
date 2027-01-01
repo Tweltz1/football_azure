@@ -332,9 +332,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [uid, space, store.ready, lists.ready, run]);
 
-  // After a failed sync (no signal, say), try again in a little while.
+  // After a failed sync (no signal, say), or while iCloud Keychain is still bringing the tote key, try again in a little while.
   useEffect(() => {
-    if (status !== 'error' || !uid) return;
+    if ((status !== 'error' && status !== 'needKey') || !uid) return;
     const t = setTimeout(run, 30000);
     return () => clearTimeout(t);
   }, [status, uid, run]);

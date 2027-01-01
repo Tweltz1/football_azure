@@ -39,7 +39,8 @@ export type LockState = { state: 'open' } | { state: 'locked'; box: Box } | { st
  */
 export async function findLock(space: string, mine: boolean): Promise<LockState> {
   const { data, error } = await supabase.rpc('totetrack_key_info', { space });
-  const saved = ((await ToteNative?.secretList?.()) ?? []).filter((n) => n.startsWith(`${space}.`));
+  // Keychain trouble here must not stop totes that were never locked from backing up.
+  const saved = ((await ToteNative?.secretList?.().catch(() => [])) ?? []).filter((n) => n.startsWith(`${space}.`));
   if (error) {
     // A server without locking; but once this phone has a key, never fall back to saving readable totes.
     if (!saved.length && /could not find the function|does not exist/i.test(error.message)) return { state: 'open' };

@@ -3,6 +3,7 @@
 // Supabase project with throwaway accounts, deleted at the end. It never touches anyone else's rows.
 // Run: node tools/lock_check.mjs
 import { createHash, randomBytes, randomUUID, webcrypto } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { base64ToText, cleanKey, isLocked, isLockedPhoto, keyId, lockOldRows, makeBox, newKey, showKey, textToBase64 } from '../src/lib/lockbox.ts';
 
 let fails = 0;
@@ -118,7 +119,7 @@ if (SB_URL && SB_SERVICE) {
 
     const mine = (await totes(owner.c, s)).data;
     const r1 = mine.find((r) => r.id === t1.id);
-    ok(JSON.stringify((await bx.open('tote', t1.id, r1.data)).items) === JSON.stringify(t1.items) && (await bx.openPhoto('cover', t1.id, r1.photo)) === jpg, 'the owner opens the tote and its photo with the key');
+    ok(isDeepStrictEqual(await bx.open('tote', t1.id, r1.data), t1) && (await bx.openPhoto('cover', t1.id, r1.photo)) === jpg, 'the owner opens the tote and its photo with the key');
 
     // The same account on a phone that hasn't updated.
     const oldRows = (await totes(owner.old, s)).data;
