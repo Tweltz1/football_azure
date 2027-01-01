@@ -1,7 +1,7 @@
 """Finds openly licensed food photos for Shop Stride's suggested recipes (Openverse and Wikimedia Commons, no API key).
 
 Only CC0 / public domain / CC BY / CC BY-SA photos, which allow use in a paid app. For each recipe it
-saves up to 14 candidates plus candidates.json with creator, license and source page, so a person picks the
+saves up to 14 candidates plus candidates-N.json with creator, license and source page, so a person picks the
 best one. Run by .github/workflows/stride-recipe-photos.yml ([stride-photos]).
 
 Usage: python fetch_recipe_photos.py OUT_DIR [id=query|other%query ...]   (only those recipes, with those searches)
@@ -23,6 +23,7 @@ QUERIES = {
     'macncheese': 'baked macaroni and cheese', 'blackbean': 'vegetarian tacos', 'pestopasta': 'pesto pasta tomatoes',
     'veggiechili': 'vegetarian bean chili', 'quinoabowls': 'quinoa bowl roasted vegetables', 'minestrone': 'minestrone soup',
 }
+PART, PARTS = int(os.environ.get('PART', 0)), int(os.environ.get('PARTS', 1))  # the workflow splits the recipes
 UA = {'User-Agent': 'recipe-photo-picker/1.2 python-urllib'}
 
 
@@ -85,7 +86,7 @@ def main(out, only=None, per=14):
     """Saves small candidates (640 px) to choose from; finish() then fetches the chosen ones in full size."""
     os.makedirs(out, exist_ok=True)
     found = {}
-    for rid, qs in (only or QUERIES).items():
+    for rid, qs in list((only or QUERIES).items())[PART::PARTS]:
         lists = []
         for q in qs.split('|'):
             for search in (openverse_search, commons_search):
@@ -118,14 +119,14 @@ def main(out, only=None, per=14):
             time.sleep(0.3)
         print(f'{rid}: {len(picks)} candidates')
         found[rid] = picks
-    with open(os.path.join(out, 'candidates.json'), 'w') as f:
+    with open(os.path.join(out, f'candidates-{PART}.json'), 'w') as f:
         json.dump(found, f, indent=1)
 
 
 def finish(out, picks_file):
     """Fetches the chosen photos (a JSON of id -> candidate) in large size."""
     os.makedirs(out, exist_ok=True)
-    for rid, res in json.load(open(picks_file)).items():
+    for rid, res in list(json.load(open(picks_file)).items())[PART::PARTS]:
         try:
             img = Image.open(io.BytesIO(get(res['url']))).convert('RGB')
             img.thumbnail((2000, 2000))
