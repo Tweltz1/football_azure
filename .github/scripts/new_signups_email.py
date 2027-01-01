@@ -5,7 +5,6 @@ It prints one NEW_SIGNUPS_EMAIL_JSON line with counts only. The names go only in
 """
 import html
 import json
-import re
 import os
 import sys
 import urllib.request
@@ -134,13 +133,15 @@ def apps(a):
 
 who = lambda a: mask(a["name"]) if "***@" not in a["name"] else a["name"]
 how = lambda a: a["sign_in"] + ("" if a["confirmed"] else " (email not confirmed)")
-# Every ToteTrack tote saved to the cloud, with the person's name the same way as above. The row comes back whole
-# (to_jsonb) so this keeps working whatever the app's columns are called.
+# ToteTrack use per person: counts only. What is in people's totes is private, so this never reads tote names, items or
+# photos (Tyler, 2027-01-01). It also keeps working once the app locks that data on the phone.
 TOTES = """
 select coalesce(nullif(u.raw_user_meta_data->>'display_name', ''), nullif(u.raw_user_meta_data->>'full_name', ''), nullif(u.raw_user_meta_data->>'name', ''),
     case when u.email is null then 'no name' else left(u.email, 2) || '***@' || split_part(u.email, '@', 2) end) as owner,
-  to_jsonb(t) as tote
-from public.totetrack_totes t join auth.users u on u.id = t.user_id limit 300
+  count(*) as totes,
+  count(t.photo) + (select count(*) from public.totetrack_photos p where p.user_id = u.id) as photos,
+  max(t.updated_at) as last_saved
+from public.totetrack_totes t join auth.users u on u.id = t.user_id where not t.deleted group by u.id limit 300
 """
 
 
@@ -169,74 +170,21 @@ def households_block():
     return block, {"households": len(cells), "people_per_household": sorted(c[2] for c in cells), "open_invites": sum(1 for c in cells if c[4] == "yes")}
 
 
-PHOTO_FILE = re.compile(r'[\w-]+\.(?:jpg|jpeg|png|heic)', re.I)
-
-
-def find_items(node, depth=0):
-    """The longest list of things inside a tote (its items), wherever the app keeps it."""
-    best = []
-    if depth > 4:
-        return best
-    if isinstance(node, str) and node[:1] in "[{":
-        try:
-            node = json.loads(node)
-        except ValueError:
-            return best
-    if isinstance(node, list):
-        files = all(isinstance(x, str) and x.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "heic") for x in node)
-        if node and not files and all(isinstance(x, (dict, str)) for x in node):
-            best = node
-        for x in node:
-            inner = find_items(x, depth + 1) if isinstance(x, (dict, list)) else []
-            best = inner if len(inner) > len(best) else best
-    elif isinstance(node, dict):
-        for key, value in node.items():
-            if key.lower() in ("photos", "photo", "images", "tags", "labels"):
-                continue
-            inner = find_items(value, depth + 1)
-            best = inner if len(inner) > len(best) else best
-    return best
-
-
-def label(thing):
-    if isinstance(thing, str):
-        return thing
-    for key in ("name", "title", "label", "text", "item"):
-        if isinstance(thing.get(key), str) and thing[key].strip():
-            return thing[key].strip()
-    return "(no name)"
-
-
 def totes_block():
     rows = query(TOTES)
     if not isinstance(rows, list) or not rows:
         return "", {"totes": 0}
-    cells, shape = [], set()
+    cells = []
     for r in rows:
-        tote = r.get("tote") or {}
-        if isinstance(tote, str):
-            tote = json.loads(tote)
-        shape.update(tote.keys())
-        body = tote.get("data") if isinstance(tote.get("data"), (dict, str)) else tote
-        if isinstance(body, str):
-            try:
-                body = json.loads(body)
-            except ValueError:
-                body = tote
-        items = find_items(body)
-        name = label(body) if isinstance(body, dict) else "(no name)"
-        stamp = tote.get("updated_at")
-        try:  # the app saves the time as seconds since 1970
-            made = datetime.fromtimestamp(float(stamp), ZoneInfo("America/Chicago")).strftime("%b %-d, %-I:%M %p")
-        except (TypeError, ValueError):
-            made = str(stamp or "")[:10]
-        photos = len(PHOTO_FILE.findall(json.dumps(body)))
-        cells.append([mask(r.get("owner")), name, len(items), photos, ", ".join(label(i) for i in items[:15]) + (" ..." if len(items) > 15 else ""), made])
-    cells.sort(key=lambda c: (c[0], c[1]))
-    block = f"<h3>ToteTrack totes saved to the cloud ({len(cells)})</h3>{table(['Person', 'Tote', 'Items', 'Photos', 'What is in it', 'Last saved (Central)'], cells)}"
-    # Column names only (no values) go to the log, to check the app's layout.
-    return block, {"totes": len(cells), "with_items": sum(1 for c in cells if c[2]), "items": sum(c[2] for c in cells),
-                   "items_photos_per_tote": sorted([c[2], c[3]] for c in cells), "columns": sorted(shape)}
+        try:  # the app saves the time as milliseconds since 1970
+            saved = datetime.fromtimestamp(float(r["last_saved"]) / 1000, ZoneInfo("America/Chicago")).strftime("%b %-d, %-I:%M %p")
+        except (TypeError, ValueError, OverflowError):
+            saved = ""
+        cells.append([mask(r.get("owner")), r["totes"], r["photos"], saved])
+    cells.sort(key=lambda c: (-c[1], c[0]))
+    total = sum(c[1] for c in cells)
+    block = f"<h3>ToteTrack totes saved to the cloud ({total})</h3>{table(['Person', 'Totes', 'Photos', 'Last saved (Central)'], cells)}"
+    return block, {"totes": total, "people": len(cells), "photos": sum(c[2] for c in cells)}
 
 
 def downloads_block():

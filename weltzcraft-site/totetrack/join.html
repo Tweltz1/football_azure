@@ -41,6 +41,15 @@ main{max-width:520px;margin:0 auto;padding:28px 16px 56px}article{background:var
 </ol>
 <p class="muted" style="margin-top:14px">Codes work for 7 days. If it has run out, ask for a new invite.</p>
 </div>
+<div id="key-only" hidden>
+<p>This link unlocks the totes you share on this iPhone.</p>
+<a class="btn" id="open-key" href="totetrack://join">Open in ToteTrack</a>
+</div>
+<div id="has-key" hidden>
+<p class="muted" style="margin:14px 0 2px">If ToteTrack asks for a tote key, type this one:</p>
+<p style="font-weight:700;letter-spacing:1px" id="key"></p>
+<p class="muted">Only share this page with people in your household.</p>
+</div>
 <div id="no-code" hidden>
 <p>This invite link is missing its code. Ask the person who sent it for a new invite.</p>
 <a class="btn ghost" href="/totetrack/">About ToteTrack</a>
@@ -52,10 +61,23 @@ main{max-width:520px;margin:0 auto;padding:28px 16px 56px}article{background:var
 (function () {
   var raw = new URLSearchParams(location.search).get('code') || '';
   var code = raw.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 8);
+  // The tote key unlocks the household's totes. It sits after the # so browsers never send it to our server.
+  var key = (new URLSearchParams(location.hash.slice(1)).get('k') || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+  if (key.length !== 24) key = '';
+  var q = [];
+  if (code.length >= 6) q.push('code=' + encodeURIComponent(code));
+  if (key) q.push('k=' + encodeURIComponent(key));
+  if (key) {
+    document.getElementById('key').textContent = key.match(/.{4}/g).join('-');
+    document.getElementById('has-key').hidden = false;
+  }
   if (code.length >= 6) {
     document.getElementById('code').textContent = code;
-    document.getElementById('open').href = 'totetrack://join?code=' + encodeURIComponent(code);
+    document.getElementById('open').href = 'totetrack://join?' + q.join('&');
     document.getElementById('has-code').hidden = false;
+  } else if (key) {
+    document.getElementById('open-key').href = 'totetrack://join?' + q.join('&');
+    document.getElementById('key-only').hidden = false;
   } else {
     document.getElementById('no-code').hidden = false;
   }
