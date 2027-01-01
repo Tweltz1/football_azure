@@ -1,6 +1,6 @@
-"""Finds openly licensed food photos for Shop Stride's suggested recipes (Openverse and Wikimedia Commons, no API key).
+"""Finds openly licensed food photos for Shop Stride's suggested recipes (Pexels when PEXELS_API_KEY is set, else Openverse and Wikimedia Commons).
 
-Only CC0 / public domain / CC BY / CC BY-SA photos, which allow use in a paid app. For each recipe it
+Only Pexels, CC0 / public domain / CC BY / CC BY-SA photos, which allow use in a paid app. For each recipe it
 saves up to 12 candidates plus candidates-N.json with creator, license and source page, so a person picks the
 best one. Run by .github/workflows/stride-recipe-photos.yml ([stride-photos]).
 
@@ -82,6 +82,16 @@ def openverse_search(q):
     return out
 
 
+def pexels_search(q):
+    """Pexels (free key in PEXELS_API_KEY; free to use in apps, we still credit the photographer)."""
+    params = urllib.parse.urlencode({'query': q, 'per_page': 12, 'orientation': 'landscape'})
+    req = urllib.request.Request(f'https://api.pexels.com/v1/search?{params}', headers={**UA, 'Authorization': os.environ['PEXELS_API_KEY']})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        photos = json.load(r).get('photos', [])
+    return [{'url': f"{x['src']['original']}?auto=compress&cs=tinysrgb&w=2000", 'title': x.get('alt'), 'creator': x['photographer'][:80],
+             'license': 'Pexels', 'source': x['url'], 'provider': 'pexels'} for x in photos]
+
+
 def main(out, only=None, per=12):
     """Saves small candidates (640 px) to choose from; finish() then fetches the chosen ones in full size."""
     os.makedirs(out, exist_ok=True)
@@ -89,7 +99,7 @@ def main(out, only=None, per=12):
     for rid, qs in list((only or QUERIES).items())[PART::PARTS]:
         lists = []
         for q in qs.split('|'):
-            for search in (openverse_search, commons_search):
+            for search in ((pexels_search,) if os.environ.get('PEXELS_API_KEY') else (openverse_search, commons_search)):
                 if search is openverse_search and limited >= 2:
                     continue  # it told us to slow down: leave it alone for the rest of this run
                 try:
