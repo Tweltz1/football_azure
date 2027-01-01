@@ -36,6 +36,10 @@ appId: com.tweltz1.totetrack
 - tapOn:
     text: "Cancel"
     optional: true
+# Nothing recognized leaves the Snap screen up.
+- tapOn:
+    text: "Close"
+    optional: true
 - takeScreenshot: 18-after-snap
 - tapOn: "Back"
 

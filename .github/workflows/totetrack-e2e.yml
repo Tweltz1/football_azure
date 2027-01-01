@@ -98,10 +98,11 @@ jobs:
         if: inputs.app_run == ''
         run: |
           set -o pipefail
+          # Signed for this Mac only ("-"): without a signature the simulator has no Keychain, where tote keys live.
           npx expo prebuild --platform ios --clean > "$RUNNER_TEMP/prebuild.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/prebuild.log"; exit 1; }
           xcodebuild -workspace ios/ToteTrack.xcworkspace -scheme ToteTrack -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES build > "$RUNNER_TEMP/build.log" 2>&1 \
             || { grep -E "error:" -A4 "$RUNNER_TEMP/build.log" | head -n 120; tail -n 30 "$RUNNER_TEMP/build.log"; exit 1; }
           APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/ToteTrack.app"
           echo "APP=$APP" >> "$GITHUB_ENV"
