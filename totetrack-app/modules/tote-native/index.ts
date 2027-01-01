@@ -53,6 +53,11 @@ type ToteNativeModule = {
   scheduleReminders(reminders: ScheduledReminder[]): Promise<void>;
   /** False when there is no usable camera (simulator, Screen Time). Older builds lack it. */
   cameraAvailable?(): boolean;
+  /** Tote keys in the Keychain, shared with the person's other iPhones by iCloud Keychain. Older builds lack these. */
+  secretSet?(name: string, value: string): Promise<boolean>;
+  secretGet?(name: string): Promise<string | null>;
+  secretList?(): Promise<string[]>;
+  secretDelete?(name: string): Promise<boolean>;
   nfcAvailable(): boolean;
   /** True when written, null if the person cancelled. */
   writeNfc(url: string): Promise<boolean | null>;

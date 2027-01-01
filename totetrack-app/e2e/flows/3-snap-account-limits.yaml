@@ -36,6 +36,10 @@ appId: com.tweltz1.totetrack
 - tapOn:
     text: "Cancel"
     optional: true
+# Nothing recognized leaves the Snap screen up.
+- tapOn:
+    text: "Close"
+    optional: true
 - takeScreenshot: 18-after-snap
 - tapOn: "Back"
 
@@ -57,7 +61,7 @@ appId: com.tweltz1.totetrack
 - tapOn: "Account and backup"
 - assertVisible: "Back up your totes"
 - assertVisible: ".*Continue with Google.*|Sign-in isn.t set up in this build.*"
-- assertVisible: ".*of 10 free totes used.*"
+- assertVisible: ".*of 5 free totes used.*"
 - takeScreenshot: 20-account
 - tapOn: ".*Get ToteTrack Pro.*"
 - extendedWaitUntil:

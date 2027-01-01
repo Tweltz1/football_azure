@@ -1,4 +1,4 @@
-# Free limit: 10 totes, then setting up another tote (scan or New tote) asks for Pro.
+# Free limit: 5 totes, then setting up another tote (scan or New tote) asks for Pro.
 # Earlier flows already made some totes, so keep scanning blank labels until the limit shows.
 appId: com.tweltz1.totetrack
 ---
@@ -34,7 +34,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-1
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -69,7 +69,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-2
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -104,7 +104,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-3
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -139,7 +139,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-4
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -174,7 +174,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-5
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -209,7 +209,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-6
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -244,7 +244,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-7
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -279,7 +279,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-8
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -314,7 +314,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-9
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd
@@ -349,7 +349,7 @@ appId: com.tweltz1.totetrack
     when:
       visible: "ToteTrack Pro"
     commands:
-      - assertVisible: ".*used your 10 free totes.*"
+      - assertVisible: ".*used your 5 free totes.*"
       - takeScreenshot: 22-limit-from-scan-10
       - tapOn: "Cancel|Close"
       - waitForAnimationToEnd

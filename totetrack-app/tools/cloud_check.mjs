@@ -71,6 +71,8 @@ try {
   ok((an ?? []).length === 0, 'signed-out visitors read nothing');
 
   // Household: invite, wrong code, join, shared editing.
+  // Sharing is part of Pro (since 2026-12-19), so the owner gets a test subscription; it goes with the account.
+  await admin.from('totetrack_pro').insert({ original_transaction_id: `${tag}-owner`, user_id: owner.id, product_id: 'com.tweltz1.totetrack.pro.yearly', expires_at: new Date(Date.now() + 86400000).toISOString(), environment: 'Test' });
   const { data: code, error: invErr } = await owner.c.rpc('totetrack_household_invite');
   ok(!invErr && /^[A-Z2-9]{6,8}$/.test(String(code)), 'owner makes an invite code', invErr?.message);
   const { data: own1 } = await owner.c.rpc('totetrack_household_join_v2', { invite: code });

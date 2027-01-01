@@ -43,6 +43,15 @@ $$;
 revoke all on function public.totetrack_can_use(uuid) from public, anon;
 grant execute on function public.totetrack_can_use(uuid) to authenticated;
 
+-- Locked rows (see LOCK_SQL below) are only shown to app versions that can open them; they say so with a header.
+-- Older versions simply don't see those rows, so they can't trip over them.
+create or replace function public.totetrack_opens_locks() returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(nullif(current_setting('request.headers', true), '')::json->>'x-totetrack-lock', '') = '1';
+$$;
+revoke all on function public.totetrack_opens_locks() from public, anon;
+grant execute on function public.totetrack_opens_locks() to authenticated;
+
 create table if not exists public.totetrack_totes (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   id text not null,
@@ -56,7 +65,7 @@ alter table public.totetrack_totes enable row level security;
 drop policy if exists "totetrack own totes" on public.totetrack_totes;
 create policy "totetrack own totes" on public.totetrack_totes
   for all to authenticated
-  using ((select public.totetrack_can_use(user_id)))
+  using ((select public.totetrack_can_use(user_id)) and (coalesce(data ? 'c', false) is false or (select public.totetrack_opens_locks())))
   with check ((select public.totetrack_can_use(user_id)));
 grant select, insert, update, delete on public.totetrack_totes to authenticated;
 
@@ -71,7 +80,7 @@ alter table public.totetrack_photos enable row level security;
 drop policy if exists "totetrack own photos" on public.totetrack_photos;
 create policy "totetrack own photos" on public.totetrack_photos
   for all to authenticated
-  using ((select public.totetrack_can_use(user_id)))
+  using ((select public.totetrack_can_use(user_id)) and (coalesce(data like 'tt1.%', false) is false or (select public.totetrack_opens_locks())))
   with check ((select public.totetrack_can_use(user_id)));
 grant select, insert, update, delete on public.totetrack_photos to authenticated;
 
@@ -84,7 +93,7 @@ alter table public.totetrack_lists enable row level security;
 drop policy if exists "totetrack own lists" on public.totetrack_lists;
 create policy "totetrack own lists" on public.totetrack_lists
   for all to authenticated
-  using ((select public.totetrack_can_use(user_id)))
+  using ((select public.totetrack_can_use(user_id)) and (coalesce(data ? 'c', false) is false or (select public.totetrack_opens_locks())))
   with check ((select public.totetrack_can_use(user_id)));
 grant select, insert, update, delete on public.totetrack_lists to authenticated;
 """
@@ -145,6 +154,9 @@ begin
     raise exception 'Not signed in';
   end if;
   delete from public.totetrack_totes where user_id = uid;
+  if to_regclass('public.totetrack_keys') is not null then
+    execute 'delete from public.totetrack_keys where space = $1' using uid;
+  end if;
   if to_regclass('public.totetrack_household') is not null then
     -- Leaves the household this person joined; people who joined theirs go back to their own totes.
     execute 'delete from public.totetrack_household where member_id = $1 or owner_id = $1' using uid;
@@ -459,3 +471,137 @@ grant execute on function public.totetrack_keep_choose(text[]) to authenticated;
 """
 call("POST", "/database/query", {"query": KEEP_SQL})
 print("kept totes functions: ready")
+
+# Locked totes (Tyler, 2027-01-01): the app encrypts totes, photos and packing lists on the phone with a "tote key"
+# the server never gets (src/lib/lockbox.ts), so nobody with the database can read them. The server only keeps each
+# account's key id (a fingerprint that doesn't reveal the key) and, once an account has one, refuses readable rows.
+# Nobody is locked until the switch says so: totetrack_lock_testers lists single accounts, and
+# totetrack_lock_switch.everyone turns it on for all (only after the app version that can do this is required).
+LOCK_SQL = """
+create table if not exists public.totetrack_keys (
+  space uuid primary key references auth.users (id) on delete cascade,
+  key_id text not null check (key_id ~ '^[0-9a-f]{16}$'),
+  since timestamptz not null default now()
+);
+create table if not exists public.totetrack_lock_switch (
+  one boolean primary key default true check (one),
+  everyone boolean not null default false
+);
+insert into public.totetrack_lock_switch (one) values (true) on conflict do nothing;
+create table if not exists public.totetrack_lock_testers (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table public.totetrack_keys enable row level security;
+alter table public.totetrack_lock_switch enable row level security;
+alter table public.totetrack_lock_testers enable row level security;
+revoke all on public.totetrack_keys, public.totetrack_lock_switch, public.totetrack_lock_testers from anon, authenticated;
+
+-- Which key an account's totes are locked with (null: not locked), and whether it's time to make one.
+create or replace function public.totetrack_key_info(space uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or not public.totetrack_can_use(totetrack_key_info.space) then raise exception 'Not your totes'; end if;
+  return jsonb_build_object(
+    'id', (select k.key_id from public.totetrack_keys k where k.space = totetrack_key_info.space),
+    'on', coalesce((select s.everyone from public.totetrack_lock_switch s), false)
+      or exists (select 1 from public.totetrack_lock_testers t where t.user_id = totetrack_key_info.space)
+  );
+end;
+$$;
+
+-- The owner's phone made a key. The first one wins when two phones do this at once; returns the one in use.
+create or replace function public.totetrack_key_set(key_id text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  insert into public.totetrack_keys (space, key_id) values (auth.uid(), totetrack_key_set.key_id) on conflict (space) do nothing;
+  return (select k.key_id from public.totetrack_keys k where k.space = auth.uid());
+end;
+$$;
+
+-- The key is lost everywhere: the owner drops the backup nobody can open and carries on with a new key.
+create or replace function public.totetrack_key_reset(key_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  update public.totetrack_keys k set key_id = totetrack_key_reset.key_id, since = now() where k.space = auth.uid();
+  if not found then raise exception 'Your totes aren''t locked.'; end if;
+  delete from public.totetrack_totes where user_id = auth.uid();
+  delete from public.totetrack_photos where user_id = auth.uid();
+  delete from public.totetrack_lists where user_id = auth.uid();
+end;
+$$;
+revoke all on function public.totetrack_key_info(uuid) from public, anon;
+revoke all on function public.totetrack_key_set(text) from public, anon;
+revoke all on function public.totetrack_key_reset(text) from public, anon;
+grant execute on function public.totetrack_key_info(uuid) to authenticated;
+grant execute on function public.totetrack_key_set(text) to authenticated;
+grant execute on function public.totetrack_key_reset(text) to authenticated;
+
+-- Once an account has a key, only rows locked with that key are saved. An older app version on another phone gets a
+-- message to update instead of putting readable totes back.
+create or replace function public.totetrack_only_locked() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  kid text;
+  bad boolean := false;
+begin
+  select k.key_id into kid from public.totetrack_keys k where k.space = new.user_id;
+  if kid is null then return new; end if;
+  if tg_table_name = 'totetrack_photos' then
+    bad := new.data is not null and new.data not like 'tt1.' || kid || '.%' and (tg_op = 'INSERT' or new.data is distinct from old.data);
+  else
+    bad := new.data is not null and jsonb_typeof(new.data) <> 'null' and not coalesce(new.data ? 'c' and new.data->>'k' = kid, false)
+      and (tg_op = 'INSERT' or new.data is distinct from old.data);
+    if tg_table_name = 'totetrack_totes' and not bad then
+      bad := new.photo is not null and new.photo not like 'tt1.' || kid || '.%' and (tg_op = 'INSERT' or new.photo is distinct from old.photo);
+    end if;
+  end if;
+  if bad then
+    raise exception using errcode = 'P0001', message = 'Your totes are now locked for privacy. Update ToteTrack from the App Store to keep backing up from this phone.';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.totetrack_only_locked() from public, anon, authenticated;
+do $$
+declare t text;
+begin
+  foreach t in array array['totetrack_totes', 'totetrack_photos', 'totetrack_lists'] loop
+    if not exists (select 1 from pg_trigger where tgname = t || '_only_locked') then
+      execute format('create trigger %I before insert or update on public.%I for each row execute function public.totetrack_only_locked()', t || '_only_locked', t);
+    end if;
+  end loop;
+end $$;
+
+-- Same size limits as supabase/migrations/20261212170000_row_caps.sql (Hood League branch), with room for locked
+-- rows, which are a third bigger for the same contents.
+do $do$
+begin
+  if to_regprocedure('public.totetrack_caps()') is null then return; end if;
+  execute $fn$
+create or replace function public.totetrack_caps() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_table_name = 'totetrack_totes' then
+    if pg_column_size(new.data) > (case when new.data ? 'c' then 27500 else 20000 end) then perform public.row_cap_fail('That tote has too much in it to save.'); end if;
+    if tg_op = 'INSERT' and not exists (select 1 from public.totetrack_totes where user_id = new.user_id and id = new.id)
+       and (select count(*) from public.totetrack_totes where user_id = new.user_id) >= 3000 then
+      perform public.row_cap_fail('That is the most totes one account can sync (3,000).');
+    end if;
+  elsif tg_table_name = 'totetrack_photos' then
+    if octet_length(coalesce(new.data, '')) > 1000000 then perform public.row_cap_fail('That photo is too big to sync.'); end if;
+    if tg_op = 'INSERT' and not exists (select 1 from public.totetrack_photos where user_id = new.user_id and name = new.name)
+       and (select count(*) from public.totetrack_photos where user_id = new.user_id) >= 1500 then
+      perform public.row_cap_fail('That is the most photos one account can sync (1,500).');
+    end if;
+  elsif tg_table_name = 'totetrack_lists' then
+    if pg_column_size(new.data) > (case when jsonb_typeof(new.data) = 'object' then 401000 else 300000 end) then perform public.row_cap_fail('That list is too big to sync.'); end if;
+  end if;
+  return new;
+end $$
+  $fn$;
+end $do$;
+"""
+call("POST", "/database/query", {"query": LOCK_SQL})
+print("locked totes: ready")

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useHousehold } from '../lib/household';
+import { showKey } from '../lib/lockbox';
 import { inviteLink } from '../lib/householdLink';
 import { usePro } from '../lib/pro';
 import { useSync } from '../lib/sync';
@@ -35,7 +36,7 @@ export function HouseholdCard() {
       await pro.sync().catch(() => {});
       const c = await h.invite();
       await Share.share({
-        message: `Join my ToteTrack household so we share the same totes. Tap to join: ${inviteLink(c)}\n\nOr in ToteTrack, open Account, tap "Join a household with a code" and enter ${c}. Works for 7 days.`,
+        message: `Join my ToteTrack household so we share the same totes. Tap to join: ${inviteLink(c, sync.lock?.secret)}\n\nOr in ToteTrack, open Account, tap "Join a household with a code" and enter ${c}. Works for 7 days.${sync.lock?.secret ? ` If it asks for a tote key, enter ${showKey(sync.lock.secret)}.` : ''}`,
       });
     } catch (e) {
       fail(e);

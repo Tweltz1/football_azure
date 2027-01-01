@@ -1,0 +1,52 @@
+# Checks the locking of totes (totetrack-app/tools/lock_check.mjs): keys and tampering, then the live Supabase project
+# with three throwaway accounts that are deleted at the end.
+name: ToteTrack lock check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-e7wcej']
+    paths:
+      - 'totetrack-app/tools/lock_check.mjs'
+      - 'totetrack-app/src/lib/lockbox.ts'
+      - '.github/workflows/totetrack-lock-check.yml'
+
+permissions:
+  contents: read
+
+concurrency: totetrack-lock-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REF: ${{ secrets.SUPABASE_PROJECT_ID || 'nkwedlskhnojseeroezm' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get project keys
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          keys=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
+          anon=$(echo "$keys" | jq -r '[.[] | select(.name=="anon")][0].api_key // ([.[] | select(.type=="publishable")][0].api_key)')
+          service=$(echo "$keys" | jq -r '[.[] | select(.name=="service_role")][0].api_key // ([.[] | select(.type=="secret")][0].api_key)')
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          { echo "SB_URL=https://$REF.supabase.co"; echo "SB_ANON=$anon"; echo "SB_SERVICE=$service"; } >> "$GITHUB_ENV"
+      - name: Make sure the database has the locking rules
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ env.REF }}
+        run: python3 totetrack-app/tools/setup_supabase.py
+      - name: Run the check
+        run: |
+          mkdir -p "$RUNNER_TEMP/cc/tools" "$RUNNER_TEMP/cc/src/lib"
+          cp totetrack-app/tools/lock_check.mjs "$RUNNER_TEMP/cc/tools/" && cp totetrack-app/src/lib/lockbox.ts "$RUNNER_TEMP/cc/src/lib/"
+          cd "$RUNNER_TEMP/cc"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @supabase/supabase-js@2 > /dev/null
+          node tools/lock_check.mjs

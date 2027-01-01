@@ -10,6 +10,9 @@ const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 export const cloudConfigured = anonKey.length > 0;
 
 export const supabase = createClient(url, anonKey || 'missing-anon-key', {
+  // Tells the server this version can open locked totes. Without it, it leaves locked rows out, so older versions never
+  // trip over them (tools/setup_supabase.py).
+  global: { headers: { 'x-totetrack-lock': '1' } },
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,

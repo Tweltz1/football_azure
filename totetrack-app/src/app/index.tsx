@@ -162,6 +162,23 @@ export default function Home() {
         ListHeaderComponent={
           <View>
             <Text style={[styles.pageTitle, { color: t.text }]}>My Totes</Text>
+            {sync.lock && (!sync.lock.secret || (!sync.lock.saved && household.role !== "member")) ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/account")}
+                style={[styles.proHint, { backgroundColor: t.primarySoft }]}
+              >
+                <Ionicons name="key" size={16} color={t.primary} />
+                <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>
+                  {!sync.lock.secret
+                    ? "Your backed-up totes are locked. Enter your tote key to open them here."
+                    : "Your backed-up totes are now locked so only your phones can read them. Save your tote key in case you lose your phone."}
+                </Text>
+                <Text style={{ color: t.primary, fontWeight: "700", fontSize: 14 }}>
+                  {!sync.lock.secret ? "Unlock" : "Save key"}
+                </Text>
+              </Pressable>
+            ) : null}
             {totes.length > 0 ? (
               <View>
                 <View style={styles.stats}>

@@ -106,6 +106,15 @@ if os.path.exists(snap):
 else:
     print('snap.json: missing')
 
+lock = os.path.join(src, 'lock.json')
+if os.path.exists(lock):
+    r = json.load(open(lock))
+    print('Locking on the iPhone:', json.dumps(r))
+    if not all(r.get(k) is True for k in ('readsNode', 'roundTrip', 'refusesOther', 'photo', 'keychain', 'keychainGone')):
+        failed.append('locking')
+else:
+    print('lock.json: missing')
+
 if failed:
     print('FAILED:', ', '.join(failed))
     sys.exit(1)

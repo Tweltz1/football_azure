@@ -132,6 +132,9 @@ appId: com.tweltz1.totetrack
     optional: true
 - eraseText: 20
 - inputText: "garage tent"
+- tapOn:
+    text: "Not Now"
+    optional: true
 - assertVisible: ".*Christmas lights.*"
 - assertVisible: ".*Has: Tent.*"
 - eraseText: 20

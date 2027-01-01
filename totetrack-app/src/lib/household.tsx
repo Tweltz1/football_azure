@@ -26,7 +26,8 @@ type Household = {
   /** False until the first answer from the cloud (the last known answer is used meanwhile). */
   checked: boolean;
   invite: () => Promise<string>;
-  join: (code: string) => Promise<void>;
+  /** Returns whose totes this phone shares from now on. */
+  join: (code: string) => Promise<string>;
   /** Leave the household you joined, or (owner) remove someone. */
   leave: (memberId?: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -101,6 +102,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         const r = data as { ok: boolean; error?: string; info?: Info };
         if (!r?.ok) throw new Error(r?.error || 'That code isn’t valid. Ask for a new one.');
         keep(r.info as Info);
+        return (r.info as Info).space;
       },
       leave: async (memberId) => {
         const { data, error } = await supabase.rpc('totetrack_household_leave', memberId ? { member: memberId } : {});

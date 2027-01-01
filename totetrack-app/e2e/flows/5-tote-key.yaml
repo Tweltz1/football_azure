@@ -1,0 +1,38 @@
+# The tote key card (no account in this build, so a test page shows it) and the iPhone's own locking and Keychain.
+appId: com.tweltz1.totetrack
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 60000
+- openLink: "totetrack://e2e?show=locked"
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Lock test done"
+    timeout: 60000
+- assertVisible: "Your totes are locked"
+- tapOn: "Show key"
+- assertVisible: "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ"
+- takeScreenshot: 30-tote-key
+- tapOn: ".*Save my tote key.*"
+- waitForAnimationToEnd
+- takeScreenshot: 31-save-tote-key
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "My Totes"
+    timeout: 60000
+- openLink: "totetrack://e2e?show=needKey"
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Enter your tote key"
+    timeout: 30000
+- takeScreenshot: 32-enter-tote-key
+- tapOn: "I lost my key"
+- assertVisible: "Start over without the key?"
+- takeScreenshot: 33-lost-key
+- tapOn: "Cancel"

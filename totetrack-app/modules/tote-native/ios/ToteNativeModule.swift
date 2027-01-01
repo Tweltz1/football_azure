@@ -70,6 +70,25 @@ public class ToteNativeModule: Module {
       }
     }
 
+    // Tote keys (ToteSecrets.swift).
+    AsyncFunction("secretSet") { (name: String, value: String) throws -> Bool in
+      let status = ToteSecrets.set(name, value)
+      if status != errSecSuccess { throw ToteSecrets.Failure(status: status) }
+      return true
+    }
+
+    AsyncFunction("secretGet") { (name: String) throws -> String? in
+      try ToteSecrets.get(name)
+    }
+
+    AsyncFunction("secretList") { () throws -> [String] in
+      try ToteSecrets.list()
+    }
+
+    AsyncFunction("secretDelete") { (name: String) -> Bool in
+      ToteSecrets.delete(name)
+    }
+
     Function("cameraAvailable") { () -> Bool in
       UIImagePickerController.isSourceTypeAvailable(.camera)
     }
