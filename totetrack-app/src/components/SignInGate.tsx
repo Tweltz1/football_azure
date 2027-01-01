@@ -36,7 +36,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
       <SignInButtons />
       <View style={{ gap: 10, marginTop: 28 }}>
         <Point icon="cloud-offline-outline" text="Works without signal once you’re signed in, and catches up when you’re back online." />
-        <Point icon="lock-closed-outline" text="Only you can see your totes. Signing out removes them from this phone." />
+        <Point icon="lock-closed-outline" text="In the app, only you and your household can open your totes. Signing out removes them from this phone." />
       </View>
       <Text onPress={() => Linking.openURL(PRIVACY_URL)} style={[styles.link, { color: t.primary }]}>
         Privacy Policy

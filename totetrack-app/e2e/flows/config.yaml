@@ -7,3 +7,4 @@ executionOrder:
     - 2-labels-print
     - 3-snap-account-limits
     - 4-free-limit
+    - 5-tote-key

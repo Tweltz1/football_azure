@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'Accelerate', 'Vision', 'CoreML', 'CoreSpotlight', 'UserNotifications', 'UniformTypeIdentifiers', 'CoreNFC', 'StoreKit'
+  s.frameworks = 'Accelerate', 'Vision', 'CoreML', 'CoreSpotlight', 'UserNotifications', 'UniformTypeIdentifiers', 'CoreNFC', 'StoreKit', 'Security'
 
   s.source_files = "**/*.{h,m,swift}"
   # On-device object detector, downloaded and compiled by .github/workflows/totetrack-app.yml (not in git).

@@ -1,6 +1,6 @@
 # ToteTrack Privacy Policy
 
-_Last updated: November 12, 2026_
+_Last updated: January 1, 2027_
 
 ToteTrack helps you keep track of what's in your storage totes. This policy explains what the app
 stores and where.
@@ -15,8 +15,9 @@ there on any phone you sign in on.
   enter), packing lists, and the tote photos and photos of what's inside that you add.
 - **Why:** only to keep your totes in your account and bring them back when you sign in on another
   phone.
-- **Where:** in our cloud database (Supabase). Each person can only read their own data, unless
-  they choose to share it through Household sharing (below). Your
+- **Where:** in our cloud database (Supabase). In the app, only you and anyone in your household
+  (below) can open your totes. Weltzcraft Studios runs the database, so we have technical access to
+  what is stored there. Your
   iPhone also keeps a working copy so the app works without signal; signing out removes it from the
   phone.
 - **What we don't do:** no ads, no analytics, no tracking, and we never sell or share your data.

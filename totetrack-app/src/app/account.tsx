@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FeedbackCard } from '../components/FeedbackCard';
 import { HouseholdCard } from '../components/HouseholdCard';
+import { ToteKeyCard } from '../components/ToteKeyCard';
 import { SignInButtons } from '../components/SignInButtons';
 import { Button, Card, IconButton, StudioCredit } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -108,11 +109,14 @@ export default function Account() {
               <SyncBadge />
             </Card>
             <Text style={[styles.note, { color: t.textMuted }]}>
-              {sync.status === 'error'
+              {sync.status === 'needKey'
+                ? 'Your backed-up totes are locked. Enter your tote key below to open them on this phone.'
+                : sync.status === 'error'
                 ? `Your ${totes.length} totes and ${items} items are saved on this phone. The last backup didn’t go through, so ToteTrack will keep trying.`
                 : `Your ${totes.length} totes and ${items} items are backed up. Sign in with the same account on a new phone and they come right back.`}
               {' '}Packing lists are backed up too.
             </Text>
+            <ToteKeyCard />
             <HouseholdCard />
             <FeedbackCard />
             <Button title="Sync now" icon="sync" variant="secondary" onPress={sync.syncNow} style={{ marginTop: 16 }} />
@@ -150,6 +154,7 @@ export function SyncBadge() {
     off: { icon: 'cloud-offline-outline', text: 'Not backed up', color: t.textMuted },
     syncing: { icon: 'sync', text: 'Syncing…', color: t.primary },
     synced: { icon: 'cloud-done-outline', text: lastSynced ? `Backed up ${timeAgo(lastSynced)}` : 'Backed up', color: t.success },
+    needKey: { icon: 'lock-closed-outline', text: 'Tote key needed', color: t.danger },
     error: { icon: 'alert-circle-outline', text: 'Sync problem, will retry', color: t.danger },
   } as const;
   const m = map[status];
