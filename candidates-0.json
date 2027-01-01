@@ -1,0 +1,1253 @@
+{
+ "tacos": [
+  {
+   "file": "tacos-1.jpg",
+   "size": [
+    1024,
+    768
+   ],
+   "url": "https://live.staticflickr.com/65535/52105596773_3164e144c0_b.jpg",
+   "title": "Hard Shell Beef Taco",
+   "creator": "sarahstierch",
+   "license": "CC BY 2.0",
+   "source": "https://www.flickr.com/photos/7633518@N08/52105596773",
+   "provider": "flickr"
+  },
+  {
+   "file": "tacos-2.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Tito%27s_Tacos%27_cheese%2C_lettuce_and_beef_tacos.jpg/1280px-Tito%27s_Tacos%27_cheese%2C_lettuce_and_beef_tacos.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Tito's Tacos' cheese, lettuce and beef tacos.jpg",
+   "creator": "tbiley from Outer Heaven, CA, United States",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Tito%27s_Tacos%27_cheese,_lettuce_and_beef_tacos.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-3.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Tacos_Americanos_Duros.jpg/1280px-Tacos_Americanos_Duros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Tacos Americanos Duros.jpg",
+   "creator": "PapiPijuan",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Tacos_Americanos_Duros.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-4.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Mexican_tacos_%289055162205%29.jpg/1280px-Mexican_tacos_%289055162205%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Mexican tacos (9055162205).jpg",
+   "creator": "Luca Nebuloni",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Mexican_tacos_(9055162205).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-5.jpg",
+   "size": [
+    1280,
+    948
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/NCI_Visuals_Food_Taco.jpg/1280px-NCI_Visuals_Food_Taco.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:NCI Visuals Food Taco.jpg",
+   "creator": "Renee Comet (photographer)",
+   "license": "Public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:NCI_Visuals_Food_Taco.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-6.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Taco_Bell_Doritos_Locos_Fiery_Taco_%2821958719501%29.jpg/1280px-Taco_Bell_Doritos_Locos_Fiery_Taco_%2821958719501%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Taco Bell Doritos Locos Fiery Taco (21958719501).jpg",
+   "creator": "Willis Lam",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Taco_Bell_Doritos_Locos_Fiery_Taco_(21958719501).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-7.jpg",
+   "size": [
+    1280,
+    1086
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Taco_dinner.jpg/1280px-Taco_dinner.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Taco dinner.jpg",
+   "creator": "Mark Miller",
+   "license": "CC BY 3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Taco_dinner.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-8.jpg",
+   "size": [
+    1280,
+    1058
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Taco_dinner_2.jpg/1280px-Taco_dinner_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Taco dinner 2.jpg",
+   "creator": "Mark Miller",
+   "license": "CC BY 3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Taco_dinner_2.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-9.jpg",
+   "size": [
+    1280,
+    826
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Traditional_American_taco_-_Evan_Swigart.jpg/1280px-Traditional_American_taco_-_Evan_Swigart.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Traditional American taco - Evan Swigart.jpg",
+   "creator": "Evan Swigart from Chicago, USA",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Traditional_American_taco_-_Evan_Swigart.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-10.jpg",
+   "size": [
+    1280,
+    1707
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Los_Gallitos_-_March_2024_-_Sarah_Stierch_03.jpg/1280px-Los_Gallitos_-_March_2024_-_Sarah_Stierch_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Los Gallitos - March 2024 - Sarah Stierch 03.jpg",
+   "creator": "Missvain",
+   "license": "CC BY 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Los_Gallitos_-_March_2024_-_Sarah_Stierch_03.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-11.jpg",
+   "size": [
+    1280,
+    976
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Javiers_-_Feb_2019_-_Stierch_2.jpg/1280px-Javiers_-_Feb_2019_-_Stierch_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Javiers - Feb 2019 - Stierch 2.jpg",
+   "creator": "Missvain",
+   "license": "CC BY 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Javiers_-_Feb_2019_-_Stierch_2.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tacos-12.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/EPSN3132_%2887439051%29.jpg/1280px-EPSN3132_%2887439051%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:EPSN3132 (87439051).jpg",
+   "creator": "Helen Penjam",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:EPSN3132_(87439051).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "stirfry": [
+  {
+   "file": "stirfry-1.jpg",
+   "size": [
+    1023,
+    681
+   ],
+   "url": "https://live.staticflickr.com/65535/54129208270_c5a9b6e6fc_b.jpg",
+   "title": "DSC_5772: a person cooking food on a grill with tongs",
+   "creator": "PattayaPatrol",
+   "license": "CC BY-SA 2.0",
+   "source": "https://www.flickr.com/photos/194424926@N05/54129208270",
+   "provider": "flickr"
+  },
+  {
+   "file": "stirfry-2.jpg",
+   "size": [
+    1280,
+    848
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Noodle_stir_fry_with_chicken%2C_shrimp%2C_and_broccoli_%2818471621051%29.jpg/1280px-Noodle_stir_fry_with_chicken%2C_shrimp%2C_and_broccoli_%2818471621051%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Noodle stir fry with chicken, shrimp, and broccoli (18471621051).jpg",
+   "creator": "jeffreyw",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Noodle_stir_fry_with_chicken,_shrimp,_and_broccoli_(18471621051).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "stirfry-3.jpg",
+   "size": [
+    1022,
+    1024
+   ],
+   "url": "https://live.staticflickr.com/65535/54474500281_8403d3eba8_b.jpg",
+   "title": "Stir Fry",
+   "creator": "David Jackmanson",
+   "license": "CC BY 2.0",
+   "source": "https://www.flickr.com/photos/58301516@N00/54474500281",
+   "provider": "flickr"
+  },
+  {
+   "file": "stirfry-4.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Panda_Express_%285332488770%29.jpg/1280px-Panda_Express_%285332488770%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Panda Express (5332488770).jpg",
+   "creator": "Michael Ocampo from United States",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Panda_Express_(5332488770).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "spaghetti": [
+  {
+   "file": "spaghetti-1.jpg",
+   "size": [
+    1024,
+    768
+   ],
+   "url": "https://live.staticflickr.com/65535/52624091172_931286963e_b.jpg",
+   "title": "Spaghetti With Meat Sauce",
+   "creator": "waynewalterberry",
+   "license": "CC BY-SA 2.0",
+   "source": "https://www.flickr.com/photos/33509969@N08/52624091172",
+   "provider": "flickr"
+  }
+ ],
+ "sheetpan": [
+  {
+   "file": "sheetpan-1.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Chicken_and_andouille_sausage_jambalaya.jpg/1280px-Chicken_and_andouille_sausage_jambalaya.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chicken and andouille sausage jambalaya.jpg",
+   "creator": "Jessica Rossi",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_and_andouille_sausage_jambalaya.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "sheetpan-2.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Garlic_Longganisa.jpg/1280px-Garlic_Longganisa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Garlic Longganisa.jpg",
+   "creator": "Dos Padayon",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Garlic_Longganisa.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "sheetpan-3.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/House_special_fried_rice_%28516570766%29.jpg/1280px-House_special_fried_rice_%28516570766%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:House special fried rice (516570766).jpg",
+   "creator": "rovingI",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:House_special_fried_rice_(516570766).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "sheetpan-4.jpg",
+   "size": [
+    1280,
+    1874
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Jochos_-_Tamaulipas%2C_Mexico.jpg/1280px-Jochos_-_Tamaulipas%2C_Mexico.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Jochos - Tamaulipas, Mexico.jpg",
+   "creator": "MX",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Jochos_-_Tamaulipas,_Mexico.jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "salmon": [
+  {
+   "file": "salmon-1.jpg",
+   "size": [
+    1024,
+    683
+   ],
+   "url": "https://live.staticflickr.com/65535/51340328553_571d011fe4_b.jpg",
+   "title": "Fillet of salmon with asparagus",
+   "creator": "f097653195017",
+   "license": "CC BY-SA 2.0",
+   "source": "https://www.flickr.com/photos/193562395@N02/51340328553",
+   "provider": "flickr"
+  },
+  {
+   "file": "salmon-2.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Good_Food_Display_-_NCI_Visuals_Online.jpg/1280px-Good_Food_Display_-_NCI_Visuals_Online.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Good Food Display - NCI Visuals Online.jpg",
+   "creator": "Unknown authorUnknown author",
+   "license": "Public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Good_Food_Display_-_NCI_Visuals_Online.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "salmon-3.jpg",
+   "size": [
+    1024,
+    597
+   ],
+   "url": "https://live.staticflickr.com/65535/54584706726_71db424c71_b.jpg",
+   "title": "Oven-Roasted Salmong",
+   "creator": "Thank You (25 Millions ) views",
+   "license": "CC BY 2.0",
+   "source": "https://www.flickr.com/photos/34128007@N04/54584706726",
+   "provider": "flickr"
+  }
+ ],
+ "quesadillas": [],
+ "curry": [
+  {
+   "file": "curry-1.jpg",
+   "size": [
+    1280,
+    1281
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Chickpea_curry_on_rotini%2C_with_corn%2C_hot_mixed_Indian_pickles%2C_peanuts%2C_curry_powder%2C_and_black_pepper_-_Massachusetts.jpg/1280px-Chickpea_curry_on_rotini%2C_with_corn%2C_hot_mixed_Indian_pickles%2C_peanuts%2C_curry_powder%2C_and_black_pepper_-_Massachusetts.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chickpea curry on rotini, with corn, hot mixed Indian pickles, peanuts, curry powder, and black pepper - Massachusetts.jpg",
+   "creator": "Daderot",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chickpea_curry_on_rotini,_with_corn,_hot_mixed_Indian_pickles,_peanuts,_curry_powder,_and_black_pepper_-_Massachusetts.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-2.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Spinach-Chickpea_Curry_%283117324894%29.jpg/1280px-Spinach-Chickpea_Curry_%283117324894%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Spinach-Chickpea Curry (3117324894).jpg",
+   "creator": "Kari Sullivan from Austin, TX",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Spinach-Chickpea_Curry_(3117324894).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-3.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Chickpea_Cake_Curry_-_Dum_Dum_-_Kolkata_2012-04-22_2093.JPG/1280px-Chickpea_Cake_Curry_-_Dum_Dum_-_Kolkata_2012-04-22_2093.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chickpea Cake Curry - Dum Dum - Kolkata 2012-04-22 2093.JPG",
+   "creator": "Biswarup Ganguly",
+   "license": "CC BY 3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chickpea_Cake_Curry_-_Dum_Dum_-_Kolkata_2012-04-22_2093.JPG",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-4.jpg",
+   "size": [
+    1280,
+    850
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Chickpea_Curry_-_Kolkata_2011-03-05_1910.JPG/1280px-Chickpea_Curry_-_Kolkata_2011-03-05_1910.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chickpea Curry - Kolkata 2011-03-05 1910.JPG",
+   "creator": "Biswarup Ganguly",
+   "license": "CC BY 3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chickpea_Curry_-_Kolkata_2011-03-05_1910.JPG",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-5.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Curry-sprouted-green_gram-chickpea.JPG/1280px-Curry-sprouted-green_gram-chickpea.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Curry-sprouted-green gram-chickpea.JPG",
+   "creator": "Navaneeth Krishnan S",
+   "license": "CC BY-SA 3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Curry-sprouted-green_gram-chickpea.JPG",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-6.jpg",
+   "size": [
+    1280,
+    1707
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Chana_Masala_in_Paul%C3%ADnia%2C_2023-10-16.jpg/1280px-Chana_Masala_in_Paul%C3%ADnia%2C_2023-10-16.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chana Masala in Paul\u00ednia, 2023-10-16.jpg",
+   "creator": "Parzeus",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chana_Masala_in_Paul%C3%ADnia,_2023-10-16.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-7.jpg",
+   "size": [
+    1280,
+    1522
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Curry_in_a_Hurry_Chickpea_Bowl_%2851383382685%29.jpg/1280px-Curry_in_a_Hurry_Chickpea_Bowl_%2851383382685%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Curry in a Hurry Chickpea Bowl (51383382685).jpg",
+   "creator": "Compassionate Action for Animals from Minneapolis, MN, USA",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Curry_in_a_Hurry_Chickpea_Bowl_(51383382685).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-8.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Chickpeas_curry_%288563900925%29.jpg/1280px-Chickpeas_curry_%288563900925%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chickpeas curry (8563900925).jpg",
+   "creator": "pelican from Tokyo, Japan",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chickpeas_curry_(8563900925).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-9.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Puris_over_yellow_rice_with_chickpea_curry_and_vegetables%2C_June_2026.jpg/1280px-Puris_over_yellow_rice_with_chickpea_curry_and_vegetables%2C_June_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Puris over yellow rice with chickpea curry and vegetables, June 2026.jpg",
+   "creator": "Gautam Kumar Maurya",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Puris_over_yellow_rice_with_chickpea_curry_and_vegetables,_June_2026.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-10.jpg",
+   "size": [
+    1280,
+    1707
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Suji_halwa%2C_chickpea_curry%2C_and_puris_plate%2C_India%2C_August_2025.jpg/1280px-Suji_halwa%2C_chickpea_curry%2C_and_puris_plate%2C_India%2C_August_2025.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Suji halwa, chickpea curry, and puris plate, India, August 2025.jpg",
+   "creator": "Gautam Kumar Maurya",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Suji_halwa,_chickpea_curry,_and_puris_plate,_India,_August_2025.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-11.jpg",
+   "size": [
+    1280,
+    1075
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/A_Complete_thali_offering_delicacy_of_Chole_%28Chickpea_curry%29%2C_served_alongside_Puri_%26_Steamed_rice_02.jpg/1280px-A_Complete_thali_offering_delicacy_of_Chole_%28Chickpea_curry%29%2C_served_alongside_Puri_%26_Steamed_rice_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:A Complete thali offering delicacy of Chole (Chickpea curry), served alongside Puri & Steamed rice 02.jpg",
+   "creator": "ShouTripath2907",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:A_Complete_thali_offering_delicacy_of_Chole_(Chickpea_curry),_served_alongside_Puri_%26_Steamed_rice_02.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "curry-12.jpg",
+   "size": [
+    1280,
+    857
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Butter_Chicken%2C_Lamb_Korma%2C_Chickpea_Curry_-_Little_India_AUD10.20_2_meat%2C_1_veg_%284570354815%29.jpg/1280px-Butter_Chicken%2C_Lamb_Korma%2C_Chickpea_Curry_-_Little_India_AUD10.20_2_meat%2C_1_veg_%284570354815%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Butter Chicken, Lamb Korma, Chickpea Curry - Little India AUD10.20 2 meat, 1 veg (4570354815).jpg",
+   "creator": "Alpha from Melbourne, Australia",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Butter_Chicken,_Lamb_Korma,_Chickpea_Curry_-_Little_India_AUD10.20_2_meat,_1_veg_(4570354815).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "caesar": [
+  {
+   "file": "caesar-1.jpg",
+   "size": [
+    1280,
+    873
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Crispy_Chick%27n_Caesar_Wrap.jpg/1280px-Crispy_Chick%27n_Caesar_Wrap.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Crispy Chick'n Caesar Wrap.jpg",
+   "creator": "Mx. Granger",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Crispy_Chick%27n_Caesar_Wrap.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-2.jpg",
+   "size": [
+    1280,
+    1280
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Caesar_salad_with_chicken%2C_homemade_-_Massachusetts.jpg/1280px-Caesar_salad_with_chicken%2C_homemade_-_Massachusetts.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Caesar salad with chicken, homemade - Massachusetts.jpg",
+   "creator": "Daderot",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Caesar_salad_with_chicken,_homemade_-_Massachusetts.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-3.jpg",
+   "size": [
+    1280,
+    1280
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Chicken_Caesar_salad_-_Auckland%2C_New_Zealand.jpg/1280px-Chicken_Caesar_salad_-_Auckland%2C_New_Zealand.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chicken Caesar salad - Auckland, New Zealand.jpg",
+   "creator": "Daderot",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_Caesar_salad_-_Auckland,_New_Zealand.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-4.jpg",
+   "size": [
+    1280,
+    1280
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Caesar_salad_with_iceberg_lettuce%2C_chicken%2C_broiled_eel%2C_cheddar_cheese%2C_and_black_pepper_-_Massachusetts.jpg/1280px-Caesar_salad_with_iceberg_lettuce%2C_chicken%2C_broiled_eel%2C_cheddar_cheese%2C_and_black_pepper_-_Massachusetts.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Caesar salad with iceberg lettuce, chicken, broiled eel, cheddar cheese, and black pepper - Massachusetts.jpg",
+   "creator": "Daderot",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Caesar_salad_with_iceberg_lettuce,_chicken,_broiled_eel,_cheddar_cheese,_and_black_pepper_-_Massachusetts.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-5.jpg",
+   "size": [
+    1280,
+    1267
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Chicken_fettuccine_alfredo.JPG/1280px-Chicken_fettuccine_alfredo.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chicken fettuccine alfredo.JPG",
+   "creator": "Dllu",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_fettuccine_alfredo.JPG",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-6.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Chicken_Caesar_salad_at_the_office.jpg/1280px-Chicken_Caesar_salad_at_the_office.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chicken Caesar salad at the office.jpg",
+   "creator": "JIP",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_Caesar_salad_at_the_office.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-7.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Chicken_Caesar_Salad_%2815950600202%29.jpg/1280px-Chicken_Caesar_Salad_%2815950600202%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chicken Caesar Salad (15950600202).jpg",
+   "creator": "Prayitno / Thank you for (12 millions +) view from Los Angeles, USA",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_Caesar_Salad_(15950600202).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-8.jpg",
+   "size": [
+    1280,
+    1295
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Caesar_salad_with_chicken_-_Cambridge%2C_MA.jpg/1280px-Caesar_salad_with_chicken_-_Cambridge%2C_MA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Caesar salad with chicken - Cambridge, MA.jpg",
+   "creator": "Daderot",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Caesar_salad_with_chicken_-_Cambridge,_MA.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-9.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Chicken_caeser_salad_%285959543492%29.jpg/1280px-Chicken_caeser_salad_%285959543492%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Chicken caeser salad (5959543492).jpg",
+   "creator": "Jeremy Keith from Brighton &amp; Hove, United Kingdom",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Chicken_caeser_salad_(5959543492).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-10.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Baguette_and_Caesar_salad_for_lunch_at_the_office.jpg/1280px-Baguette_and_Caesar_salad_for_lunch_at_the_office.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Baguette and Caesar salad for lunch at the office.jpg",
+   "creator": "JIP",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Baguette_and_Caesar_salad_for_lunch_at_the_office.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-11.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Hippie_Kitchen%2C_Jefferson_Highway%2C_Old_Jefferson_Louisiana_Chicken_Caesar.jpg/1280px-Hippie_Kitchen%2C_Jefferson_Highway%2C_Old_Jefferson_Louisiana_Chicken_Caesar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Hippie Kitchen, Jefferson Highway, Old Jefferson Louisiana Chicken Caesar.jpg",
+   "creator": "Infrogmation of New Orleans",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Hippie_Kitchen,_Jefferson_Highway,_Old_Jefferson_Louisiana_Chicken_Caesar.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "caesar-12.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Caesar_salad_%282%29.jpg/1280px-Caesar_salad_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Caesar salad (2).jpg",
+   "creator": "Geoff Peters from Vancouver, BC, Canada",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Caesar_salad_(2).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "potroast": [],
+ "friedrice": [],
+ "pizza": [],
+ "bowls": [],
+ "lentilsoup": [
+  {
+   "file": "lentilsoup-1.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Lentil_soup_in_a_bowl.jpg/1280px-Lentil_soup_in_a_bowl.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Lentil soup in a bowl.jpg",
+   "creator": "Dmitry Bagrov",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lentil_soup_in_a_bowl.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-2.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Amy%27s_lentil_vegetable_soup.jpg/1280px-Amy%27s_lentil_vegetable_soup.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Amy's lentil vegetable soup.jpg",
+   "creator": "Mx. Granger",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Amy%27s_lentil_vegetable_soup.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-3.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Lentil_soup_done.jpg/1280px-Lentil_soup_done.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Lentil soup done.jpg",
+   "creator": "Dmitry Bagrov",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lentil_soup_done.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-4.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Lentil_and_vegetable_soup_with_avocado_%286964882187%29.jpg/1280px-Lentil_and_vegetable_soup_with_avocado_%286964882187%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Lentil and vegetable soup with avocado (6964882187).jpg",
+   "creator": "Jennifer from Vancouver, Canada",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lentil_and_vegetable_soup_with_avocado_(6964882187).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-5.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Lentil_soup_boiling.jpg/1280px-Lentil_soup_boiling.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Lentil soup boiling.jpg",
+   "creator": "Dmitry Bagrov",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lentil_soup_boiling.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-6.jpg",
+   "size": [
+    1280,
+    1143
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Mixed_dal_with_vegetables.jpg/1280px-Mixed_dal_with_vegetables.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Mixed dal with vegetables.jpg",
+   "creator": "Salil Kumar Mukherjee",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Mixed_dal_with_vegetables.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-7.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Lentil_soup_in_a_bowl%2C_top_view.jpg/1280px-Lentil_soup_in_a_bowl%2C_top_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Lentil soup in a bowl, top view.jpg",
+   "creator": "Dmitry Bagrov",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lentil_soup_in_a_bowl,_top_view.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-8.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Rot_dal_sabji_paneer-Coimbatour-Tamilnadu-4.jpg/1280px-Rot_dal_sabji_paneer-Coimbatour-Tamilnadu-4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Rot dal sabji paneer-Coimbatour-Tamilnadu-4.jpg",
+   "creator": "Dr Suryakanta Acharya",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Rot_dal_sabji_paneer-Coimbatour-Tamilnadu-4.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-9.jpg",
+   "size": [
+    1280,
+    911
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Widowed_lentils_soup_with_carrot_and_cavolo_nero_%288424513624%29.jpg/1280px-Widowed_lentils_soup_with_carrot_and_cavolo_nero_%288424513624%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Widowed lentils soup with carrot and cavolo nero (8424513624).jpg",
+   "creator": "Lablascovegmenu from London",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Widowed_lentils_soup_with_carrot_and_cavolo_nero_(8424513624).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-10.jpg",
+   "size": [
+    1280,
+    855
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Linsen-M%C3%B6hren-Orangensuppe_%285417587993%29.jpg/1280px-Linsen-M%C3%B6hren-Orangensuppe_%285417587993%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Linsen-M\u00f6hren-Orangensuppe (5417587993).jpg",
+   "creator": "Katrin Gilger",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Linsen-M%C3%B6hren-Orangensuppe_(5417587993).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-11.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Paratha_with_daal_at_Ambika_Kalna_Chowk_Bazaar.jpg/1280px-Paratha_with_daal_at_Ambika_Kalna_Chowk_Bazaar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Paratha with daal at Ambika Kalna Chowk Bazaar.jpg",
+   "creator": "Sumit Surai",
+   "license": "CC BY-SA 3.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Paratha_with_daal_at_Ambika_Kalna_Chowk_Bazaar.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "lentilsoup-12.jpg",
+   "size": [
+    1280,
+    855
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Linsen-M%C3%B6hren-Orangensuppe_%285417587851%29.jpg/1280px-Linsen-M%C3%B6hren-Orangensuppe_%285417587851%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Linsen-M\u00f6hren-Orangensuppe (5417587851).jpg",
+   "creator": "Katrin Gilger",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Linsen-M%C3%B6hren-Orangensuppe_(5417587851).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "tofu": [
+  {
+   "file": "tofu-1.jpg",
+   "size": [
+    1280,
+    865
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Stir-fry_spinach_with_tofu_-_Golden_white_jade_and_Green_Parrot_%28%E8%8F%A0%E8%8F%9C%E7%82%92%E8%B1%86%E8%85%90_-_%E9%87%91%E9%91%B2%E7%99%BD%E7%8E%89%E6%9D%BF%EF%BC%8C%E7%B4%85%E5%98%B4%E7%B6%A0%E9%B8%9A%E5%93%A5%29%282%29.jpg/1280px-Stir-fry_spinach_with_tofu_-_Golden_white_jade_and_Green_Parrot_%28%E8%8F%A0%E8%8F%9C%E7%82%92%E8%B1%86%E8%85%90_-_%E9%87%91%E9%91%B2%E7%99%BD%E7%8E%89%E6%9D%BF%EF%BC%8C%E7%B4%85%E5%98%B4%E7%B6%A0%E9%B8%9A%E5%93%A5%29%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Stir-fry spinach with tofu - Golden white jade and Green Parrot (\u83e0\u83dc\u7092\u8c46\u8150 - \u91d1\u9472\u767d\u7389\u677f\uff0c\u7d05\u5634\u7da0\u9e1a\u54e5)(2).jpg",
+   "creator": "NeoBatfreak",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Stir-fry_spinach_with_tofu_-_Golden_white_jade_and_Green_Parrot_(%E8%8F%A0%E8%8F%9C%E7%82%92%E8%B1%86%E8%85%90_-_%E9%87%91%E9%91%B2%E7%99%BD%E7%8E%89%E6%9D%BF%EF%BC%8C%E7%B4%85%E5%98%B4%E7%B6%A0%E9%B8%9A%E5%93%A5)(2).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tofu-2.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Crispy_Rice_Cakes_in_Chinese-style_Seafood_Stir-fry_-_Horoki_%28924521466%29.jpg/1280px-Crispy_Rice_Cakes_in_Chinese-style_Seafood_Stir-fry_-_Horoki_%28924521466%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Crispy Rice Cakes in Chinese-style Seafood Stir-fry - Horoki (924521466).jpg",
+   "creator": "Alpha from Melbourne, Australia",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Crispy_Rice_Cakes_in_Chinese-style_Seafood_Stir-fry_-_Horoki_(924521466).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tofu-3.jpg",
+   "size": [
+    1280,
+    851
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Goya_champuru_%28bitter_gourd_stir-flies%29_%28868640691%29.jpg/1280px-Goya_champuru_%28bitter_gourd_stir-flies%29_%28868640691%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Goya champuru (bitter gourd stir-flies) (868640691).jpg",
+   "creator": "pelican from Tokyo, Japan",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Goya_champuru_(bitter_gourd_stir-flies)_(868640691).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tofu-4.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/%E5%B9%B2%E7%85%B8%E7%89%9B%E8%82%89%E4%B8%9D_Crispy_Beef_Strips_-_Sung%27s_Kitchen_%283042618951%29.jpg/1280px-%E5%B9%B2%E7%85%B8%E7%89%9B%E8%82%89%E4%B8%9D_Crispy_Beef_Strips_-_Sung%27s_Kitchen_%283042618951%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:\u5e72\u7178\u725b\u8089\u4e1d Crispy Beef Strips - Sung's Kitchen (3042618951).jpg",
+   "creator": "Alpha from Melbourne, Australia",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%B2%E7%85%B8%E7%89%9B%E8%82%89%E4%B8%9D_Crispy_Beef_Strips_-_Sung%27s_Kitchen_(3042618951).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "tofu-5.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/%E5%AE%A2%E5%AE%B6%E8%8A%8B%E5%A4%B4%E6%89%A3%E8%82%89_Hakka_Taro_Pork_-_Jade_Kingdom.jpg/1280px-%E5%AE%A2%E5%AE%B6%E8%8A%8B%E5%A4%B4%E6%89%A3%E8%82%89_Hakka_Taro_Pork_-_Jade_Kingdom.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:\u5ba2\u5bb6\u828b\u5934\u6263\u8089 Hakka Taro Pork - Jade Kingdom.jpg",
+   "creator": "avlxyz",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:%E5%AE%A2%E5%AE%B6%E8%8A%8B%E5%A4%B4%E6%89%A3%E8%82%89_Hakka_Taro_Pork_-_Jade_Kingdom.jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "steakpotato": [
+  {
+   "file": "steakpotato-1.jpg",
+   "size": [
+    1280,
+    1280
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Hanger_steak%2C_pureed_potato%2C_green_beans%2C_crispy_shallots_-_Cambridge%2C_MA.jpg/1280px-Hanger_steak%2C_pureed_potato%2C_green_beans%2C_crispy_shallots_-_Cambridge%2C_MA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Hanger steak, pureed potato, green beans, crispy shallots - Cambridge, MA.jpg",
+   "creator": "Daderot",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Hanger_steak,_pureed_potato,_green_beans,_crispy_shallots_-_Cambridge,_MA.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-2.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Steack_with_onions%2C_fried_potatoes_and_green_beans%2C_brewery_Kundm%C3%BCller.jpg/1280px-Steack_with_onions%2C_fried_potatoes_and_green_beans%2C_brewery_Kundm%C3%BCller.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Steack with onions, fried potatoes and green beans, brewery Kundm\u00fcller.jpg",
+   "creator": "Nemracc",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Steack_with_onions,_fried_potatoes_and_green_beans,_brewery_Kundm%C3%BCller.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-3.jpg",
+   "size": [
+    1280,
+    967
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Steak_samples%2C_Oberm%C3%BChle%2C_Hennethal.jpg/1280px-Steak_samples%2C_Oberm%C3%BChle%2C_Hennethal.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Steak samples, Oberm\u00fchle, Hennethal.jpg",
+   "creator": "Gerda Arendt",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Steak_samples,_Oberm%C3%BChle,_Hennethal.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-4.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_1.jpg/1280px-%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:\ud504\ub808\ud37c\uc2a4 \ub2e4\uc774\uc5b4\ud2b8 \ud478\ub4dc \uc131\uc2e0\uc5ec\ub300\uc810 \uce58\ud0a8 \ud50c\ub808\uc774\ud2b8 1.jpg",
+   "creator": "\uc7ac\uc5f0",
+   "license": "CC BY 2.0 kr",
+   "source": "https://commons.wikimedia.org/wiki/File:%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_1.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-5.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_3.jpg/1280px-%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:\ud504\ub808\ud37c\uc2a4 \ub2e4\uc774\uc5b4\ud2b8 \ud478\ub4dc \uc131\uc2e0\uc5ec\ub300\uc810 \uce58\ud0a8 \ud50c\ub808\uc774\ud2b8 3.jpg",
+   "creator": "\uc7ac\uc5f0",
+   "license": "CC BY 2.0 kr",
+   "source": "https://commons.wikimedia.org/wiki/File:%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_3.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-6.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_2.jpg/1280px-%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:\ud504\ub808\ud37c\uc2a4 \ub2e4\uc774\uc5b4\ud2b8 \ud478\ub4dc \uc131\uc2e0\uc5ec\ub300\uc810 \uce58\ud0a8 \ud50c\ub808\uc774\ud2b8 2.jpg",
+   "creator": "\uc7ac\uc5f0",
+   "license": "CC BY 2.0 kr",
+   "source": "https://commons.wikimedia.org/wiki/File:%ED%94%84%EB%A0%88%ED%8D%BC%EC%8A%A4_%EB%8B%A4%EC%9D%B4%EC%96%B4%ED%8A%B8_%ED%91%B8%EB%93%9C_%EC%84%B1%EC%8B%A0%EC%97%AC%EB%8C%80%EC%A0%90_%EC%B9%98%ED%82%A8_%ED%94%8C%EB%A0%88%EC%9D%B4%ED%8A%B8_2.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-7.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Dish_based_on_an_AI-generated_cooking_recipe_01.jpg/1280px-Dish_based_on_an_AI-generated_cooking_recipe_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Dish based on an AI-generated cooking recipe 01.jpg",
+   "creator": "Stilfehler",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Dish_based_on_an_AI-generated_cooking_recipe_01.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "steakpotato-8.jpg",
+   "size": [
+    1280,
+    967
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Gfp-country-fried-steak.jpg/1280px-Gfp-country-fried-steak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Gfp-country-fried-steak.jpg",
+   "creator": "Yinan Chen",
+   "license": "Public Domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Gfp-country-fried-steak.jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "greekchicken": [],
+ "turkeychili": [],
+ "pulledpork": [],
+ "chickentacos": [
+  {
+   "file": "chickentacos-1.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/De_Guerreros_Taquer%C3%ADa_Pollo_Tacos.jpg/1280px-De_Guerreros_Taquer%C3%ADa_Pollo_Tacos.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:De Guerreros Taquer\u00eda Pollo Tacos.jpg",
+   "creator": "Matthew Jording",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:De_Guerreros_Taquer%C3%ADa_Pollo_Tacos.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "chickentacos-2.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Mercadito_-_taco_de_pollo.jpg/1280px-Mercadito_-_taco_de_pollo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Mercadito - taco de pollo.jpg",
+   "creator": "opacity",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Mercadito_-_taco_de_pollo.jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "shrimpzoodles": [],
+ "omelet": [
+  {
+   "file": "omelet-1.jpg",
+   "size": [
+    1280,
+    787
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Full_English_breakfast_buffet_with_bacon%2C_sausages%2C_hash_brown%2C_black_pudding%2C_baked_beans%2C_scrambled_eggs_and_orange_juice_at_Leonardo_Hotel_Bradford_%28formerly_Jury%27s_Inn_Bradford%29%2C_Thornton_Road%2C_Bradford%2C_West_Yorkshire%2C_England.jpg/1280px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Full English breakfast buffet with bacon, sausages, hash brown, black pudding, baked beans, scrambled eggs and orange juice at Leonardo Hotel Bradford (formerly Jury's Inn Bradford), Thornton Road, Bradford, West Yorkshire, England.jpg",
+   "creator": "young shanahan",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Full_English_breakfast_buffet_with_bacon,_sausages,_hash_brown,_black_pudding,_baked_beans,_scrambled_eggs_and_orange_juice_at_Leonardo_Hotel_Bradford_(formerly_Jury%27s_Inn_Bradford),_Thornton_Road,_Bradford,_West_Yorkshire,_England.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-2.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/NY_breakfast_03.jpg/1280px-NY_breakfast_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:NY breakfast 03.jpg",
+   "creator": "Kritzolina",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:NY_breakfast_03.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-3.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Cafe_Vettro_-_Country_Fried_Steak_and_Gravy.jpg/1280px-Cafe_Vettro_-_Country_Fried_Steak_and_Gravy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Cafe Vettro - Country Fried Steak and Gravy.jpg",
+   "creator": "Calgary Reviews",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Cafe_Vettro_-_Country_Fried_Steak_and_Gravy.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-4.jpg",
+   "size": [
+    1280,
+    1139
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Windmills_Cafe_-_2021-10-30_-_Sarah_Stierch_03.jpg/1280px-Windmills_Cafe_-_2021-10-30_-_Sarah_Stierch_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Windmills Cafe - 2021-10-30 - Sarah Stierch 03.jpg",
+   "creator": "Missvain",
+   "license": "CC BY 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Windmills_Cafe_-_2021-10-30_-_Sarah_Stierch_03.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-5.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/EXCLUSIVE_-_Waffle_House_grill_cook_cheat_sheet_%28378694469%29.jpg/1280px-EXCLUSIVE_-_Waffle_House_grill_cook_cheat_sheet_%28378694469%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:EXCLUSIVE - Waffle House grill cook cheat sheet (378694469).jpg",
+   "creator": "Nick Gray from New York City, USA",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:EXCLUSIVE_-_Waffle_House_grill_cook_cheat_sheet_(378694469).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-6.jpg",
+   "size": [
+    1280,
+    905
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/VocaDi-Diet%2CEnglishBreakfast.jpeg/1280px-VocaDi-Diet%2CEnglishBreakfast.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:VocaDi-Diet,EnglishBreakfast.jpeg",
+   "creator": "Compiled by chris \u8ad6 (for the individual photographers see the sources section)",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:VocaDi-Diet,EnglishBreakfast.jpeg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-7.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Jack_In_The_Box_Jumbo_Breakfast_Platter_1_%2821118056473%29.jpg/1280px-Jack_In_The_Box_Jumbo_Breakfast_Platter_1_%2821118056473%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Jack In The Box Jumbo Breakfast Platter 1 (21118056473).jpg",
+   "creator": "Willis Lam",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Jack_In_The_Box_Jumbo_Breakfast_Platter_1_(21118056473).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-8.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Jack_In_The_Box_Jumbo_Breakfast_Platter_2_%2821118056623%29.jpg/1280px-Jack_In_The_Box_Jumbo_Breakfast_Platter_2_%2821118056623%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Jack In The Box Jumbo Breakfast Platter 2 (21118056623).jpg",
+   "creator": "Willis Lam",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Jack_In_The_Box_Jumbo_Breakfast_Platter_2_(21118056623).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "omelet-9.jpg",
+   "size": [
+    1280,
+    1461
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Baja_Cafe_%2848032721503%29.jpg/1280px-Baja_Cafe_%2848032721503%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Baja Cafe (48032721503).jpg",
+   "creator": "miheco from California, USA",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Baja_Cafe_(48032721503).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "oats": [],
+ "macncheese": [],
+ "blackbean": [],
+ "pestopasta": [],
+ "veggiechili": [],
+ "quinoabowls": [],
+ "minestrone": [
+  {
+   "file": "minestrone-1.jpg",
+   "size": [
+    1280,
+    856
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/-2022-02-03_Bowl_of_Minestrone_soup%2C_Trimingham%2C_Norfolk.JPG/1280px--2022-02-03_Bowl_of_Minestrone_soup%2C_Trimingham%2C_Norfolk.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:-2022-02-03 Bowl of Minestrone soup, Trimingham, Norfolk.JPG",
+   "creator": "Kolforn (Kolforn)\nI'd appreciate if you could mail me (Kolforn@gmail.com) if you",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:-2022-02-03_Bowl_of_Minestrone_soup,_Trimingham,_Norfolk.JPG",
+   "provider": "wikimedia"
+  }
+ ],
+ "cpancakes": [
+  {
+   "file": "cpancakes-1.jpg",
+   "size": [
+    1280,
+    955
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Blueberry_Pancakes_%2829903206507%29.jpg/1280px-Blueberry_Pancakes_%2829903206507%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Blueberry Pancakes (29903206507).jpg",
+   "creator": "Theo Crazzolara",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Blueberry_Pancakes_(29903206507).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "cpancakes-2.jpg",
+   "size": [
+    1280,
+    720
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Slicing_Pancakes_with_Fork_374819.jpg/1280px-Slicing_Pancakes_with_Fork_374819.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Slicing Pancakes with Fork 374819.jpg",
+   "creator": "Shared Food",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Slicing_Pancakes_with_Fork_374819.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "cpancakes-3.jpg",
+   "size": [
+    1280,
+    853
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Pancakes_with_Berries_%28Unsplash%29.jpg/1280px-Pancakes_with_Berries_%28Unsplash%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Pancakes with Berries (Unsplash).jpg",
+   "creator": "Herson Rodriguez hero",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Pancakes_with_Berries_(Unsplash).jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "cburritos": [],
+ "cwraps": [],
+ "cfajitas": [],
+ "cpotatoes": [],
+ "ccarrots": [],
+ "cqueso": [],
+ "cchex": [],
+ "cbrownie": [
+  {
+   "file": "cbrownie-1.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Ben_and_Jerry%27s_Hot_Fudge_Sundae_%2819384608984%29.jpg/1280px-Ben_and_Jerry%27s_Hot_Fudge_Sundae_%2819384608984%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Ben and Jerry's Hot Fudge Sundae (19384608984).jpg",
+   "creator": "Willis Lam",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Ben_and_Jerry%27s_Hot_Fudge_Sundae_(19384608984).jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "cbrownie-2.jpg",
+   "size": [
+    1280,
+    960
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Sizzling_Brownie_with_Ice_Cream.JPG/1280px-Sizzling_Brownie_with_Ice_Cream.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Sizzling Brownie with Ice Cream.JPG",
+   "creator": "Aalokmjoshi",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Sizzling_Brownie_with_Ice_Cream.JPG",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "cbrownie-3.jpg",
+   "size": [
+    1280,
+    1707
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Polar_Bear_Death_by_Chocolate_ice_cream_sundaes_topped_with_brownies%2C_whipped_cream%2C_and_roasted_nuts_in_Hyderabad%2C_India.jpg/1280px-Polar_Bear_Death_by_Chocolate_ice_cream_sundaes_topped_with_brownies%2C_whipped_cream%2C_and_roasted_nuts_in_Hyderabad%2C_India.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Polar Bear Death by Chocolate ice cream sundaes topped with brownies, whipped cream, and roasted nuts in Hyderabad, India.jpg",
+   "creator": "Dev Jadiya",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Polar_Bear_Death_by_Chocolate_ice_cream_sundaes_topped_with_brownies,_whipped_cream,_and_roasted_nuts_in_Hyderabad,_India.jpg",
+   "provider": "wikimedia"
+  },
+  {
+   "file": "cbrownie-4.jpg",
+   "size": [
+    1280,
+    721
+   ],
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Polar_Bear_Death_by_Chocolate_ice_cream_sundaes_topped_with_brownies%2C_whipped_cream%2C_and_roasted_nuts_in_Hyderabad%2C_India_03.jpg/1280px-Polar_Bear_Death_by_Chocolate_ice_cream_sundaes_topped_with_brownies%2C_whipped_cream%2C_and_roasted_nuts_in_Hyderabad%2C_India_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "File:Polar Bear Death by Chocolate ice cream sundaes topped with brownies, whipped cream, and roasted nuts in Hyderabad, India 03.jpg",
+   "creator": "Dev Jadiya",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Polar_Bear_Death_by_Chocolate_ice_cream_sundaes_topped_with_brownies,_whipped_cream,_and_roasted_nuts_in_Hyderabad,_India_03.jpg",
+   "provider": "wikimedia"
+  }
+ ],
+ "ccheesecake": [],
+ "csmoothie": [],
+ "clemonade": []
+}
