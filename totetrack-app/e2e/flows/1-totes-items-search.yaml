@@ -135,10 +135,12 @@ appId: com.tweltz1.totetrack
 - inputText: "lantern"
 - assertVisible: ".*Has: Lantern.*"
 - assertNotVisible: ".*Christmas lights.*"
+# Apple's rating sheet can open here and take the keyboard away, so tap the search box again after it.
 - takeScreenshot: 06-search-item
 - tapOn:
     text: "Not Now"
     optional: true
+- tapOn: "Search items, totes, rooms or notes"
 - eraseText: 20
 - inputText: "garage tent"
 - tapOn:
@@ -146,6 +148,7 @@ appId: com.tweltz1.totetrack
     optional: true
 - assertVisible: ".*Christmas lights.*"
 - assertVisible: ".*Has: Tent.*"
+- tapOn: "Search items, totes, rooms or notes"
 - eraseText: 20
 - inputText: "snowblower"
 - assertVisible: "Nothing found"

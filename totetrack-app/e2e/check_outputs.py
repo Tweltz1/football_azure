@@ -11,6 +11,7 @@ import sys
 import cv2
 import fitz
 import numpy as np
+import zxingcpp
 
 src = sys.argv[1]
 pngs = sys.argv[2] if len(sys.argv) > 2 else None
@@ -25,7 +26,9 @@ def decode(img, x, y, w, h, dpi):
         data, _, _ = det.detectAndDecode(c)
         if data:
             return data
-    return ''
+    # OpenCV's reader misses some perfectly good codes that phones read; ask a stronger one before calling it bad.
+    found = zxingcpp.read_barcodes(crop.copy())
+    return found[0].text if found else ''
 
 
 for name in sorted(os.listdir(src)):
