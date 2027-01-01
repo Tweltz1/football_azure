@@ -8,6 +8,7 @@ on:
     paths:
       - 'grocery-runner-app/tools/fetch_recipe_photos.py'
       - 'grocery-runner-app/tools/photo_retry.txt'
+      - 'grocery-runner-app/tools/photo_picks.json'
       - '.github/workflows/stride-recipe-photos.yml'
 
 jobs:
@@ -20,7 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pillow
-      - run: python3 grocery-runner-app/tools/fetch_recipe_photos.py "$RUNNER_TEMP/out" $(cat grocery-runner-app/tools/photo_retry.txt 2>/dev/null)
+      # photo_picks.json (the chosen candidates) fetches those in large size; otherwise photo_retry.txt searches.
+      - run: |
+          if [ -f grocery-runner-app/tools/photo_picks.json ]; then
+            python3 -u grocery-runner-app/tools/fetch_recipe_photos.py "$RUNNER_TEMP/out" grocery-runner-app/tools/photo_picks.json
+          else
+            python3 -u grocery-runner-app/tools/fetch_recipe_photos.py "$RUNNER_TEMP/out" $(cat grocery-runner-app/tools/photo_retry.txt 2>/dev/null)
+          fi
       - name: Save candidates to the stride-recipe-photo-candidates branch
         run: |
           cd "$RUNNER_TEMP/out"

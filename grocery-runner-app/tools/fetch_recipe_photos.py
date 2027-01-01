@@ -1,10 +1,11 @@
-"""Finds openly licensed food photos for Shop Stride's suggested recipes (Wikimedia Commons, no API key).
+"""Finds openly licensed food photos for Shop Stride's suggested recipes (Openverse and Wikimedia Commons, no API key).
 
 Only CC0 / public domain / CC BY / CC BY-SA photos, which allow use in a paid app. For each recipe it
-saves up to 8 large candidates (resized JPEGs) plus candidates.json with creator, license and source page,
-so a person picks the best one. Run by .github/workflows/stride-recipe-photos.yml ([stride-photos]).
+saves up to 14 candidates plus candidates.json with creator, license and source page, so a person picks the
+best one. Run by .github/workflows/stride-recipe-photos.yml ([stride-photos]).
 
-Usage: python fetch_recipe_photos.py OUT_DIR [id=query ...]   (only those recipes, with those searches)
+Usage: python fetch_recipe_photos.py OUT_DIR [id=query|other%query ...]   (only those recipes, with those searches)
+       python fetch_recipe_photos.py OUT_DIR picks.json   (the chosen ones in large size)
 """
 import io, json, os, re, sys, time, urllib.parse, urllib.request
 from PIL import Image
@@ -22,7 +23,7 @@ QUERIES = {
     'macncheese': 'baked macaroni and cheese', 'blackbean': 'vegetarian tacos', 'pestopasta': 'pesto pasta tomatoes',
     'veggiechili': 'vegetarian bean chili', 'quinoabowls': 'quinoa bowl roasted vegetables', 'minestrone': 'minestrone soup',
 }
-UA = {'User-Agent': 'ShopStride-photo-picker/1.1 (https://weltzcraft.com; recipe photo search)'}
+UA = {'User-Agent': 'recipe-photo-picker/1.2 python-urllib'}
 
 
 def get(url, tries=3):
@@ -63,37 +64,80 @@ def commons_search(q):
     return out
 
 
-def main(out, only=None):
+OPENVERSE = 'https://api.openverse.org/v1/images/'
+
+
+def openverse_search(q):
+    """Flickr, StockSnap, rawpixel and others through Openverse (no key; it limits how often we may ask)."""
+    params = urllib.parse.urlencode({'q': q, 'license': 'cc0,pdm,by,by-sa', 'page_size': 20, 'extension': 'jpg', 'size': 'large'})
+    time.sleep(4)
+    out = []
+    for it in json.loads(get(f'{OPENVERSE}?{params}')).get('results', []):
+        if it.get('source') == 'wikimedia' or (it.get('width') or 0) < 1000:
+            continue
+        lic = {'cc0': 'CC0', 'pdm': 'Public domain'}.get(it['license'], f"CC {it['license'].upper()} {it.get('license_version') or ''}".strip())
+        out.append({'url': it['url'], 'title': it.get('title'), 'creator': (it.get('creator') or 'Unknown')[:80], 'license': lic,
+                    'source': it.get('foreign_landing_url'), 'provider': it.get('source')})
+    return out
+
+
+def main(out, only=None, per=14):
+    """Saves small candidates (640 px) to choose from; finish() then fetches the chosen ones in full size."""
     os.makedirs(out, exist_ok=True)
     found = {}
-    for rid, q in (only or QUERIES).items():
-        try:
-            results = commons_search(q)
-        except Exception as e:  # noqa: BLE001
-            print(f'{rid}: search failed {e}')
-            continue
+    for rid, qs in (only or QUERIES).items():
+        lists = []
+        for q in qs.split('|'):
+            for search in (openverse_search, commons_search):
+                try:
+                    lists.append(search(q))
+                except Exception as e:  # noqa: BLE001
+                    print(f'{rid}: {search.__name__} "{q}" failed {e}')
+        # Take turns between the searches so every source gets a look.
+        results, seen = [], set()
+        for n in range(40):
+            for got in lists:
+                if n < len(got) and got[n]['source'] not in seen:
+                    seen.add(got[n]['source'])
+                    results.append(got[n])
         picks = []
         for res in results:
             try:
-                img = Image.open(io.BytesIO(get(res.pop('url')))).convert('RGB')
+                img = Image.open(io.BytesIO(get(res['url'], 2))).convert('RGB')
             except Exception:  # noqa: BLE001
                 continue
             w, h = img.size
-            if w / h > 2.0 or h / w > 1.4:
+            if w < 1000 or w / h > 2.0 or h / w > 1.55:
                 continue
-            img.thumbnail((1600, 1600))
+            img.thumbnail((640, 640))
             name = f'{rid}-{len(picks) + 1}.jpg'
-            img.save(os.path.join(out, name), quality=88)
-            picks.append({'file': name, **res})
-            if len(picks) == 8:
+            img.save(os.path.join(out, name), quality=80)
+            picks.append({'file': name, 'size': [w, h], **res})
+            if len(picks) == per:
                 break
             time.sleep(0.3)
         print(f'{rid}: {len(picks)} candidates')
         found[rid] = picks
-        time.sleep(1)
     with open(os.path.join(out, 'candidates.json'), 'w') as f:
         json.dump(found, f, indent=1)
 
 
+def finish(out, picks_file):
+    """Fetches the chosen photos (a JSON of id -> candidate) in large size."""
+    os.makedirs(out, exist_ok=True)
+    for rid, res in json.load(open(picks_file)).items():
+        try:
+            img = Image.open(io.BytesIO(get(res['url']))).convert('RGB')
+            img.thumbnail((2000, 2000))
+            img.save(os.path.join(out, f'{rid}.jpg'), quality=92)
+            print(rid, img.size)
+        except Exception as e:  # noqa: BLE001
+            print(f'::warning::{rid}: {e}')
+        time.sleep(0.5)
+
+
 if __name__ == '__main__':
-    main(sys.argv[1], {k: v.replace('%', ' ') for k, v in (a.split('=', 1) for a in sys.argv[2:])} or None)
+    if len(sys.argv) > 2 and sys.argv[2].endswith('.json'):
+        finish(sys.argv[1], sys.argv[2])
+    else:
+        main(sys.argv[1], {k: v.replace('%', ' ') for k, v in (a.split('=', 1) for a in sys.argv[2:])} or None)
