@@ -41,19 +41,24 @@ appId: com.tweltz1.totetrack
     timeout: 15000
 - takeScreenshot: 02-new-tote
 
+# The simulator does not always keep the keyboard on the box between items, so tap it each time.
 - tapOn: "Add an item.*"
 - inputText: "3 strings of lights"
 - pressKey: Enter
 - waitForAnimationToEnd
+- tapOn: "Add an item.*"
 - inputText: "Extension cord x2"
 - pressKey: Enter
 - waitForAnimationToEnd
+- tapOn: "Add an item.*"
 - inputText: "Timer"
 - pressKey: Enter
 - waitForAnimationToEnd
+- tapOn: "Add an item.*"
 - inputText: "2024 tax papers"
 - pressKey: Enter
 - waitForAnimationToEnd
+- tapOn: "Add an item.*"
 - inputText: "Strings of lights"
 - pressKey: Enter
 - waitForAnimationToEnd
@@ -100,8 +105,10 @@ appId: com.tweltz1.totetrack
 - tapOn: "Add an item.*"
 - inputText: "Tent"
 - pressKey: Enter
+- tapOn: "Add an item.*"
 - inputText: "Lantern"
 - pressKey: Enter
+- tapOn: "Add an item.*"
 - inputText: "AA batteries x12"
 - pressKey: Enter
 - tapOn: "What.s inside"
