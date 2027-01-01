@@ -1,7 +1,7 @@
 """Finds openly licensed food photos for Shop Stride's suggested recipes (Openverse and Wikimedia Commons, no API key).
 
 Only CC0 / public domain / CC BY / CC BY-SA photos, which allow use in a paid app. For each recipe it
-saves up to 14 candidates plus candidates-N.json with creator, license and source page, so a person picks the
+saves up to 12 candidates plus candidates-N.json with creator, license and source page, so a person picks the
 best one. Run by .github/workflows/stride-recipe-photos.yml ([stride-photos]).
 
 Usage: python fetch_recipe_photos.py OUT_DIR [id=query|other%query ...]   (only those recipes, with those searches)
@@ -47,7 +47,7 @@ def commons_search(q):
     params = urllib.parse.urlencode({
         'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 40,
         'gsrsearch': f'{q} filetype:bitmap -drawing -logo -menu -map', 'prop': 'imageinfo',
-        'iiprop': 'url|size|extmetadata|mime', 'iiurlwidth': 1600,
+        'iiprop': 'url|size|extmetadata|mime', 'iiurlwidth': 1280,
     })
     pages = json.loads(get(f'{COMMONS}?{params}')).get('query', {}).get('pages', {})
     out = []
@@ -70,8 +70,8 @@ OPENVERSE = 'https://api.openverse.org/v1/images/'
 
 def openverse_search(q):
     """Flickr, StockSnap, rawpixel and others through Openverse (no key; it limits how often we may ask)."""
-    params = urllib.parse.urlencode({'q': q, 'license': 'cc0,pdm,by,by-sa', 'page_size': 20, 'extension': 'jpg', 'size': 'large'})
-    time.sleep(4)
+    params = urllib.parse.urlencode({'q': q, 'license': 'cc0,pdm,by,by-sa', 'page_size': 20, 'extension': 'jpg', 'category': 'photograph', 'source': 'flickr,stocksnap'})
+    time.sleep(6)  # Openverse allows 20 anonymous searches a minute and 200 a day
     out = []
     for it in json.loads(get(f'{OPENVERSE}?{params}')).get('results', []):
         if it.get('source') == 'wikimedia' or (it.get('width') or 0) < 1000:
@@ -82,17 +82,20 @@ def openverse_search(q):
     return out
 
 
-def main(out, only=None, per=14):
+def main(out, only=None, per=12):
     """Saves small candidates (640 px) to choose from; finish() then fetches the chosen ones in full size."""
     os.makedirs(out, exist_ok=True)
-    found = {}
+    found, limited = {}, 0
     for rid, qs in list((only or QUERIES).items())[PART::PARTS]:
         lists = []
         for q in qs.split('|'):
             for search in (openverse_search, commons_search):
+                if search is openverse_search and limited >= 2:
+                    continue  # it told us to slow down: leave it alone for the rest of this run
                 try:
                     lists.append(search(q))
                 except Exception as e:  # noqa: BLE001
+                    limited += search is openverse_search and '429' in str(e)
                     print(f'{rid}: {search.__name__} "{q}" failed {e}')
         # Take turns between the searches so every source gets a look.
         results, seen = [], set()
@@ -104,8 +107,10 @@ def main(out, only=None, per=14):
         picks = []
         for res in results:
             try:
-                img = Image.open(io.BytesIO(get(res['url'], 2))).convert('RGB')
-            except Exception:  # noqa: BLE001
+                img = Image.open(io.BytesIO(get(res['url'], 1))).convert('RGB')
+            except Exception as e:  # noqa: BLE001
+                print(f"  {rid}: {res['provider']} photo failed {e}")
+                time.sleep(1)
                 continue
             w, h = img.size
             if w < 1000 or w / h > 2.0 or h / w > 1.55:

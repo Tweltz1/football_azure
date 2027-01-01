@@ -12,22 +12,22 @@ on:
       - '.github/workflows/stride-recipe-photos.yml'
 
 jobs:
-  # Five searches side by side; each takes every fifth recipe.
+  # One search at a time: the free photo sites limit how fast we may ask.
   search:
     if: contains(github.event.head_commit.message, '[stride-photos]')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4]
+        part: [0]
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pillow
       # photo_picks.json (the chosen candidates) fetches those in large size; otherwise photo_retry.txt searches.
       - env:
           PART: ${{ matrix.part }}
-          PARTS: 5
+          PARTS: 1
         run: |
           if [ -f grocery-runner-app/tools/photo_picks.json ]; then
             python3 -u grocery-runner-app/tools/fetch_recipe_photos.py "$RUNNER_TEMP/out" grocery-runner-app/tools/photo_picks.json
