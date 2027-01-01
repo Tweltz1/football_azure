@@ -1,0 +1,570 @@
+19:29:05.827 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+19:29:05.828 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+19:29:05.830 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+19:29:05.830 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+19:29:05.830 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "com.tweltz1.totetrack" RUNNING
+19:29:06.792 [ INFO] maestro.Maestro.launchApp$lambda$6: Launching app com.tweltz1.totetrack
+19:29:06.793 [ INFO] maestro.Maestro.launchApp$lambda$6: Stopping com.tweltz1.totetrack app during launch
+19:29:09.031 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "com.tweltz1.totetrack" COMPLETED
+19:29:09.031 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "My Totes" is visible RUNNING
+19:29:11.187 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "My Totes" is visible COMPLETED
+19:29:11.187 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000101?name=Box%201 RUNNING
+19:29:11.188 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000101?name=Box%201 for app: com.tweltz1.totetrack with autoVerify config as false
+19:29:11.971 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000101?name=Box%201 COMPLETED
+19:29:11.972 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:29:19.469 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:29:19.679 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:29:19.697 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:19.874 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:29:19.874 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:29:20.082 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:29:20.083 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:29:20.288 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:29:20.567 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:29:20.571 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:29:20.588 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:29:20.589 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:21.521 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:29:21.522 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:29:21.523 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:29:23.816 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:29:23.844 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:29:24.251 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Save" RUNNING
+19:29:24.656 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Save, title=, value=, text=, hintText=, resource-id=, bounds=[342,90][382,110], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=342, y=90, width=40, height=20))
+19:29:24.981 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:29:24.984 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (362, 100) using hierarchy based logic for wait
+19:29:24.984 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:29:24.985 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:27.430 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:29:27.432 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Save" COMPLETED
+19:29:27.432 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:29:27.433 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:29:27.433 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:29:27.433 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:27.679 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:29:27.680 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:29.169 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:29:29.170 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Not Now" RUNNING
+19:29:36.652 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Not Now
+19:29:36.950 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:29:36.950 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:37.116 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Not Now" WARNED
+19:29:37.117 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Box 1.*" is visible RUNNING
+19:29:37.378 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Box 1.*" is visible COMPLETED
+19:29:37.378 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Back" RUNNING
+19:29:37.640 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Back, title=, value=, text=, hintText=, resource-id=BackButton, bounds=[16,62][60,106], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=16, y=62, width=44, height=44))
+19:29:37.947 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:29:37.948 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 84) using hierarchy based logic for wait
+19:29:37.949 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:29:37.949 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:40.398 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:29:40.399 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Back" COMPLETED
+19:29:40.401 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible COMPLETED
+19:29:40.402 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:29:47.760 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:29:47.760 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible SKIPPED
+19:29:47.764 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000102?name=Box%202 RUNNING
+19:29:47.765 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000102?name=Box%202 for app: com.tweltz1.totetrack with autoVerify config as false
+19:29:52.540 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000102?name=Box%202 COMPLETED
+19:29:52.542 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:29:59.803 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:30:00.455 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:30:00.521 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:00.739 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:30:00.740 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:30:01.130 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:30:01.130 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:30:01.332 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:30:01.594 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:01.595 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:30:01.597 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:01.597 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:02.477 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:02.484 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:30:02.484 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:30:03.861 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:30:03.862 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:30:04.547 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Save" RUNNING
+19:30:04.920 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Save, title=, value=, text=, hintText=, resource-id=, bounds=[342,90][382,110], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=342, y=90, width=40, height=20))
+19:30:05.221 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:05.222 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (362, 100) using hierarchy based logic for wait
+19:30:05.223 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:05.223 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:07.784 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:07.837 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Save" COMPLETED
+19:30:07.839 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:30:07.841 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:30:07.842 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:07.842 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:08.119 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:08.119 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:09.710 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:30:09.710 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Not Now" RUNNING
+19:30:17.094 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Not Now
+19:30:17.333 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:30:17.334 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:17.486 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Not Now" WARNED
+19:30:17.486 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Box 2.*" is visible RUNNING
+19:30:17.724 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Box 2.*" is visible COMPLETED
+19:30:17.724 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Back" RUNNING
+19:30:17.953 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Back, title=, value=, text=, hintText=, resource-id=BackButton, bounds=[16,62][60,106], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=16, y=62, width=44, height=44))
+19:30:18.237 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:18.239 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 84) using hierarchy based logic for wait
+19:30:18.239 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:18.239 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:20.667 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:20.667 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Back" COMPLETED
+19:30:20.668 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible COMPLETED
+19:30:20.668 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:30:27.931 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:30:27.932 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible SKIPPED
+19:30:27.932 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000103?name=Box%203 RUNNING
+19:30:27.933 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000103?name=Box%203 for app: com.tweltz1.totetrack with autoVerify config as false
+19:30:31.077 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000103?name=Box%203 COMPLETED
+19:30:31.078 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:30:38.547 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:30:38.750 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:30:38.750 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:38.892 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:30:38.892 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:30:39.101 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:30:39.101 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:30:39.314 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:30:39.558 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:39.559 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:30:39.559 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:39.560 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:42.178 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:42.179 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:30:42.179 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:30:42.613 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:30:42.613 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:30:43.068 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Save" RUNNING
+19:30:43.503 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Save, title=, value=, text=, hintText=, resource-id=, bounds=[342,90][382,110], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=342, y=90, width=40, height=20))
+19:30:43.839 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:43.840 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (362, 100) using hierarchy based logic for wait
+19:30:43.841 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:43.841 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:46.245 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:46.266 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Save" COMPLETED
+19:30:46.266 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:30:46.267 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:30:46.268 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:46.268 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:46.679 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:46.679 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:47.649 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:30:47.650 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Not Now" RUNNING
+19:30:53.073 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Not Now, title=, value=, text=, hintText=, resource-id=, bounds=[28,555][373,615], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=28, y=555, width=345, height=60))
+19:30:53.579 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:53.581 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 585) using hierarchy based logic for wait
+19:30:53.582 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:53.583 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:55.157 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:55.158 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Not Now" COMPLETED
+19:30:55.158 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Box 3.*" is visible RUNNING
+19:30:55.473 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Box 3.*" is visible COMPLETED
+19:30:55.473 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Back" RUNNING
+19:30:55.778 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Back, title=, value=, text=, hintText=, resource-id=BackButton, bounds=[16,62][60,106], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=16, y=62, width=44, height=44))
+19:30:56.069 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:30:56.072 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 84) using hierarchy based logic for wait
+19:30:56.073 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:30:56.073 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:30:58.441 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:30:58.473 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Back" COMPLETED
+19:30:58.475 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible COMPLETED
+19:30:58.475 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:31:05.922 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:31:05.927 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible SKIPPED
+19:31:05.927 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000104?name=Box%204 RUNNING
+19:31:05.928 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000104?name=Box%204 for app: com.tweltz1.totetrack with autoVerify config as false
+19:31:11.050 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000104?name=Box%204 COMPLETED
+19:31:11.051 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:31:18.366 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:31:18.593 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:31:18.595 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:18.734 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:31:18.735 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:31:18.926 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:31:18.927 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:31:19.143 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:31:19.394 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:31:19.395 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:31:19.395 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:31:19.395 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:21.848 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:31:21.849 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:31:21.849 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:31:22.164 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:31:22.164 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:31:29.362 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:31:29.374 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:31:29.485 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:31:30.690 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:31:30.950 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:31:30.951 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-4 RUNNING
+19:31:30.952 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:31:30.953 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:31.103 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-4 COMPLETED
+19:31:31.103 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:31:31.404 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:31:31.669 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:31:31.671 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:31:31.672 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:31:31.672 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:33.193 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:31:33.200 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:31:33.200 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:31:33.201 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:31:33.202 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:31:33.202 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:33.444 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:31:33.445 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:34.273 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:31:34.274 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:31:41.645 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:31:41.897 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:31:41.898 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:42.119 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:31:42.119 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:31:42.120 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000105?name=Box%205 RUNNING
+19:31:42.121 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000105?name=Box%205 for app: com.tweltz1.totetrack with autoVerify config as false
+19:31:45.602 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000105?name=Box%205 COMPLETED
+19:31:45.602 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:31:53.055 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:31:53.263 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:31:53.263 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:53.394 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:31:53.394 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:31:53.593 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:31:53.593 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:31:53.819 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:31:54.075 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:31:54.076 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:31:54.077 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:31:54.077 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:31:56.432 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:31:56.432 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:31:56.432 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:31:56.719 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:31:56.719 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:32:04.128 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:32:04.133 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:32:04.133 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:32:04.437 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:32:04.723 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:32:04.723 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-5 RUNNING
+19:32:04.725 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:32:04.725 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:04.875 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-5 COMPLETED
+19:32:04.876 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:32:05.156 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:32:05.412 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:32:05.414 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:32:05.415 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:05.415 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:07.021 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:32:07.022 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:32:07.022 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:32:07.023 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:32:07.024 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:07.024 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:07.238 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:07.238 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:08.326 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:32:08.327 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:32:15.838 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:32:16.074 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:32:16.074 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:16.220 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:32:16.220 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:32:16.220 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000106?name=Box%206 RUNNING
+19:32:16.221 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000106?name=Box%206 for app: com.tweltz1.totetrack with autoVerify config as false
+19:32:18.897 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000106?name=Box%206 COMPLETED
+19:32:18.897 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:32:26.309 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:32:26.580 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:32:26.581 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:26.723 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:32:26.724 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:32:26.930 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:32:26.930 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:32:27.132 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:32:27.408 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:32:27.410 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:32:27.411 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:27.412 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:29.766 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:32:29.767 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:32:29.767 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:32:30.037 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:32:30.037 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:32:37.101 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:32:37.102 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:32:37.103 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:32:37.404 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:32:37.720 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:32:37.720 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-6 RUNNING
+19:32:37.721 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:32:37.722 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:37.858 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-6 COMPLETED
+19:32:37.859 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:32:38.140 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:32:38.409 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:32:38.410 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:32:38.411 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:38.411 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:39.862 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:32:39.863 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:32:39.863 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:32:39.864 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:32:39.864 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:39.864 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:40.092 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:32:40.093 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:41.076 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:32:41.077 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:32:48.565 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:32:48.973 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:32:48.975 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:32:49.163 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:32:49.164 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:32:49.164 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000107?name=Box%207 RUNNING
+19:32:49.165 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000107?name=Box%207 for app: com.tweltz1.totetrack with autoVerify config as false
+19:32:53.338 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000107?name=Box%207 COMPLETED
+19:32:53.366 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:33:00.682 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:33:00.916 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:33:00.917 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:01.085 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:33:01.085 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:33:01.307 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:33:01.307 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:33:01.519 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:33:01.769 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:33:01.770 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:33:01.771 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:01.771 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:04.276 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:33:04.277 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:33:04.277 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:33:04.569 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:33:04.571 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:33:11.640 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:33:11.641 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:33:11.642 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:33:11.990 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:33:12.317 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:33:12.317 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-7 RUNNING
+19:33:12.318 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:33:12.320 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:12.483 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-7 COMPLETED
+19:33:12.483 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:33:12.835 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:33:13.145 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:33:13.146 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:33:13.147 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:13.148 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:15.009 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:33:15.009 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:33:15.009 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:33:15.010 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:33:15.011 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:15.011 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:15.258 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:15.258 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:16.273 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:33:16.276 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:33:23.743 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:33:24.016 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:33:24.017 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:24.166 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:33:24.166 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:33:24.167 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000108?name=Box%208 RUNNING
+19:33:24.167 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000108?name=Box%208 for app: com.tweltz1.totetrack with autoVerify config as false
+19:33:27.504 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000108?name=Box%208 COMPLETED
+19:33:27.508 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:33:34.762 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:33:34.969 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:33:34.969 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:35.134 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:33:35.134 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:33:35.322 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:33:35.323 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:33:35.516 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:33:35.783 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:33:35.785 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:33:35.786 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:35.786 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:38.127 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:33:38.128 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:33:38.128 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:33:38.410 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:33:38.410 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:33:45.540 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:33:45.542 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:33:45.543 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:33:45.820 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:33:46.077 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:33:46.077 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-8 RUNNING
+19:33:46.079 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:33:46.080 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:46.226 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-8 COMPLETED
+19:33:46.226 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:33:46.480 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:33:46.739 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:33:46.741 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:33:46.741 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:46.742 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:48.178 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:33:48.180 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:33:48.180 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:33:48.182 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:33:48.183 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:48.183 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:48.398 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:33:48.398 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:49.483 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:33:49.483 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:33:56.950 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:33:57.212 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:33:57.212 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:33:57.352 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:33:57.353 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:33:57.353 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000109?name=Box%209 RUNNING
+19:33:57.355 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000109?name=Box%209 for app: com.tweltz1.totetrack with autoVerify config as false
+19:34:02.777 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000109?name=Box%209 COMPLETED
+19:34:02.786 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:34:10.037 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:34:10.250 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:34:10.251 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:10.420 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:34:10.420 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:34:10.648 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:34:10.648 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:34:10.890 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:34:11.141 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:34:11.143 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:34:11.143 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:11.143 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:13.511 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:34:13.511 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:34:13.511 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:34:13.822 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:34:13.823 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:34:21.012 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:34:21.016 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:34:21.017 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:34:21.430 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:34:21.708 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:34:21.735 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-9 RUNNING
+19:34:21.737 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:34:21.739 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:21.927 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-9 COMPLETED
+19:34:21.927 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:34:22.289 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:34:22.594 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:34:22.595 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:34:22.595 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:22.595 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:24.195 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:34:24.196 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:34:24.196 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:34:24.197 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:34:24.198 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:24.198 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:24.475 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:24.475 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:25.962 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:34:25.962 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:34:33.345 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:34:33.660 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:34:33.661 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:33.806 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:34:33.806 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:34:33.807 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000110?name=Box%2010 RUNNING
+19:34:33.809 [ INFO] maestro.Maestro.openLink: Opening link totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000110?name=Box%2010 for app: com.tweltz1.totetrack with autoVerify config as false
+19:34:38.306 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Open totetrack://tote/0b5c3c1e-7d3a-4f00-9a00-000000000110?name=Box%2010 COMPLETED
+19:34:38.307 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Open" RUNNING
+19:34:45.651 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Open
+19:34:45.833 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:34:45.833 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:45.968 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Open" WARNED
+19:34:45.968 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Set up this tote" is visible RUNNING
+19:34:46.156 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Set up this tote" is visible COMPLETED
+19:34:46.156 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Set up this tote" RUNNING
+19:34:46.343 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Set up this tote, title=, value=, text=, hintText=, resource-id=, bounds=[111,400][290,452], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=400, width=179, height=52))
+19:34:46.585 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:34:46.587 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 426) using hierarchy based logic for wait
+19:34:46.588 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:46.588 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:48.794 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:34:48.794 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Set up this tote" COMPLETED
+19:34:48.794 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Save|ToteTrack Pro" is visible RUNNING
+19:34:49.060 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Save|ToteTrack Pro" is visible COMPLETED
+19:34:49.060 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "Save" is visible RUNNING
+19:34:56.094 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandSkipped: null
+19:34:56.095 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "Save" is visible SKIPPED
+19:34:56.095 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Run flow when "ToteTrack Pro" is visible RUNNING
+19:34:56.333 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*used your 5 free totes.*" is visible RUNNING
+19:34:56.602 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*used your 5 free totes.*" is visible COMPLETED
+19:34:56.602 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 22-limit-from-scan-10 RUNNING
+19:34:56.605 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:34:56.605 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:56.765 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 22-limit-from-scan-10 COMPLETED
+19:34:56.765 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel|Close" RUNNING
+19:34:57.006 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:34:57.270 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:34:57.271 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:34:57.272 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:57.272 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:58.675 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:34:58.675 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel|Close" COMPLETED
+19:34:58.675 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:34:58.676 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:34:58.676 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:58.676 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:34:58.930 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:34:58.930 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:35:00.707 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:35:00.714 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Back" RUNNING
+19:35:08.092 [ INFO] maestro.orchestra.Orchestra.executeSubflowCommands: [Command execution subflow] CommandWarned: Element not found: Text matching regex: Back
+19:35:08.334 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:35:08.335 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:35:08.483 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Back" WARNED
+19:35:08.484 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Run flow when "ToteTrack Pro" is visible COMPLETED
+19:35:08.484 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "My Totes" is visible RUNNING
+19:35:08.727 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "My Totes" is visible COMPLETED
+19:35:08.727 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Scrolling UP until ".*free totes? left.*|.*used all your free totes.*" is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled RUNNING
+19:35:09.042 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Scrolling try count: 0, DeviceWidth: 402, DeviceWidth: 874
+19:35:09.043 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Element bounds: Bounds(x=16, y=277, width=370, height=37)
+19:35:09.043 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Visibility Percent: 1.0
+19:35:09.058 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Command centerElement: ScrollUntilVisibleCommand(selector=ElementSelector(textRegex=.*free totes? left.*|.*used all your free totes.*, idRegex=null, size=null, below=null, above=null, leftOf=null, rightOf=null, containsChild=null, containsDescendants=null, traits=null, index=null, enabled=null, optional=false, selected=null, checked=null, focused=null, childOf=null, css=null), direction=UP, scrollDuration=601, visibilityPercentage=100, timeout=20000, waitToSettleTimeoutMs=null, centerElement=false, originalSpeedValue=40, label=null, optional=true).centerElement
+19:35:09.058 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: visibilityPercentageNormalized: 1.0
+19:35:09.058 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Scrolling UP until ".*free totes? left.*|.*used all your free totes.*" is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled COMPLETED
+19:35:09.059 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 23-ten-totes RUNNING
+19:35:09.060 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:35:09.061 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:35:09.239 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 23-ten-totes COMPLETED
+19:35:09.239 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*New tote.*" RUNNING
+19:35:09.513 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, New tote, title=, value=, text=, hintText=, resource-id=, bounds=[224,776][386,828], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=224, y=776, width=162, height=52))
+19:35:09.785 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:35:09.787 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (305, 802) using hierarchy based logic for wait
+19:35:09.788 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:35:09.788 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:35:11.561 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:35:11.562 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*New tote.*" COMPLETED
+19:35:11.562 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "ToteTrack Pro" is visible RUNNING
+19:35:11.882 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "ToteTrack Pro" is visible COMPLETED
+19:35:11.882 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 24-limit-paywall RUNNING
+19:35:11.884 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:35:11.885 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:35:12.028 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 24-limit-paywall COMPLETED
+19:35:12.028 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Cancel" RUNNING
+19:35:12.303 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Cancel, title=, value=, text=, hintText=, resource-id=, bounds=[22,83][54,116], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=22, y=83, width=32, height=33))
+19:35:12.572 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:35:12.573 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (38, 99) using hierarchy based logic for wait
+19:35:12.574 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:35:12.574 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:35:14.063 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:35:14.064 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Cancel" COMPLETED

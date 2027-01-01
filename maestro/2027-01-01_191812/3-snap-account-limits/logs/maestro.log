@@ -1,0 +1,15 @@
+19:28:40.563 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+19:28:40.564 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+19:28:40.565 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+19:28:40.565 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+19:28:40.565 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "com.tweltz1.totetrack" RUNNING
+19:28:42.488 [ INFO] maestro.Maestro.launchApp$lambda$6: Launching app com.tweltz1.totetrack
+19:28:42.489 [ INFO] maestro.Maestro.launchApp$lambda$6: Stopping com.tweltz1.totetrack app during launch
+19:28:45.288 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "com.tweltz1.totetrack" COMPLETED
+19:28:45.311 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "My Totes" is visible RUNNING
+19:28:48.561 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "My Totes" is visible COMPLETED
+19:28:48.561 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Camping gear.*" RUNNING
+19:29:02.645 [ERROR] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandFailed: Element not found: Text matching regex: .*Camping gear.*
+19:29:02.900 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:29:02.901 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:29:03.040 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Camping gear.*" FAILED

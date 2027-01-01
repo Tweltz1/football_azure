@@ -1,0 +1,8 @@
+warning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
+avery22806   1 page(s) [(612, 792)]  QR right and in place: 8/8  
+avery5160    1 page(s) [(612, 792)]  QR right and in place: 8/8  
+avery5163    1 page(s) [(612, 792)]  QR right and in place: 8/8  
+large        8 page(s) [(612, 792)]  QR right and in place: 8/8  
+inventory.pdf: missing
+snap.json: missing
+Locking on the iPhone: {"id": "3185601f9a74bf9c", "readsNode": true, "roundTrip": true, "refusesOther": true, "photo": true, "photoMs": 7, "keychain": true, "keychainGone": true}

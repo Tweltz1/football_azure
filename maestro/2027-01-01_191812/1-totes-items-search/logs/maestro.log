@@ -1,0 +1,237 @@
+19:20:39.519 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+19:20:39.527 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+19:20:39.539 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+19:20:39.539 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+19:20:39.540 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "com.tweltz1.totetrack" RUNNING
+19:20:47.845 [ INFO] maestro.Maestro.launchApp$lambda$6: Launching app com.tweltz1.totetrack
+19:20:47.865 [ INFO] maestro.Maestro.launchApp$lambda$6: Stopping com.tweltz1.totetrack app during launch
+19:20:56.757 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "com.tweltz1.totetrack" COMPLETED
+19:20:57.189 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Organize your totes" is visible RUNNING
+19:21:14.025 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Organize your totes" is visible COMPLETED
+19:21:14.393 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 01-empty-home RUNNING
+19:21:15.310 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:21:15.358 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:21:15.782 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 01-empty-home COMPLETED
+19:21:15.784 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*New tote.*" RUNNING
+19:21:17.481 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, New tote, title=, value=, text=, hintText=, resource-id=, bounds=[224,776][386,828], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=224, y=776, width=162, height=52))
+19:21:18.488 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:21:18.691 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (305, 802) using hierarchy based logic for wait
+19:21:18.938 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:21:18.938 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:21:25.898 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:21:25.991 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*New tote.*" COMPLETED
+19:21:25.992 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Place" is visible RUNNING
+19:21:29.572 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Place" is visible COMPLETED
+19:21:29.600 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text Christmas lights RUNNING
+19:21:29.937 [ INFO] maestro.Maestro.inputText: Inputting text: Christmas lights
+19:21:35.483 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text Christmas lights COMPLETED
+19:21:35.506 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:21:35.516 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:21:36.854 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:21:36.854 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Garage" RUNNING
+19:21:37.433 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Garage, title=, value=, text=, hintText=, resource-id=, bounds=[199,397][276,431], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=199, y=397, width=77, height=34))
+19:21:37.835 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:21:37.868 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (237, 414) using hierarchy based logic for wait
+19:21:37.874 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:21:37.874 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:21:39.918 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:21:39.921 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Garage" COMPLETED
+19:21:39.923 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Scrolling DOWN until id: tote-spot is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled RUNNING
+19:21:40.576 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Scrolling try count: 0, DeviceWidth: 402, DeviceWidth: 874
+19:21:40.577 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Element bounds: Bounds(x=16, y=587, width=369, height=51)
+19:21:40.578 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Visibility Percent: 1.0
+19:21:40.774 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Command centerElement: ScrollUntilVisibleCommand(selector=ElementSelector(textRegex=null, idRegex=tote-spot, size=null, below=null, above=null, leftOf=null, rightOf=null, containsChild=null, containsDescendants=null, traits=null, index=null, enabled=null, optional=false, selected=null, checked=null, focused=null, childOf=null, css=null), direction=DOWN, scrollDuration=601, visibilityPercentage=100, timeout=20000, waitToSettleTimeoutMs=null, centerElement=false, originalSpeedValue=40, label=null, optional=false).centerElement
+19:21:40.779 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: visibilityPercentageNormalized: 1.0
+19:21:40.780 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Scrolling DOWN until id: tote-spot is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled COMPLETED
+19:21:40.780 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on id: tote-spot RUNNING
+19:21:41.314 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, title=, value=, text=, hintText=e.g. Shelf 2, unit #14, under the stairs, resource-id=tote-spot, bounds=[16,587][385,638], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=16, y=587, width=369, height=51))
+19:21:41.785 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:21:41.789 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (200, 612) using hierarchy based logic for wait
+19:21:41.791 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:21:41.791 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:21:44.510 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:21:44.511 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on id: tote-spot COMPLETED
+19:21:44.511 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text Shelf 2 RUNNING
+19:21:44.512 [ INFO] maestro.Maestro.inputText: Inputting text: Shelf 2
+19:21:46.212 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text Shelf 2 COMPLETED
+19:21:46.212 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:21:46.212 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:21:47.343 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:21:47.343 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "(?i)season or holiday" RUNNING
+19:21:54.773 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: (?i)season or holiday
+19:21:55.666 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:21:55.667 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:21:55.846 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "(?i)season or holiday" WARNED
+19:21:55.881 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Scrolling DOWN until ".*Christmas" is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled RUNNING
+19:21:56.917 [ WARN] maestro.orchestra.Orchestra.scrollUntilVisible: Error: maestro.MaestroException$ElementNotFound: Element not found: Text matching regex: .*Christmas
+19:21:56.966 [ INFO] maestro.Maestro.swipeFromCenter: Swiping UP from center
+19:22:01.117 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Scrolling try count: 0, DeviceWidth: 402, DeviceWidth: 874
+19:22:01.120 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Element bounds: Bounds(x=111, y=535, width=118, height=34)
+19:22:01.120 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Visibility Percent: 1.0
+19:22:01.120 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: Command centerElement: ScrollUntilVisibleCommand(selector=ElementSelector(textRegex=.*Christmas, idRegex=null, size=null, below=null, above=null, leftOf=null, rightOf=null, containsChild=null, containsDescendants=null, traits=null, index=null, enabled=null, optional=false, selected=null, checked=null, focused=null, childOf=null, css=null), direction=DOWN, scrollDuration=601, visibilityPercentage=100, timeout=20000, waitToSettleTimeoutMs=null, centerElement=false, originalSpeedValue=40, label=null, optional=false).centerElement
+19:22:01.120 [ INFO] maestro.orchestra.Orchestra.scrollUntilVisible: visibilityPercentageNormalized: 1.0
+19:22:01.120 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Scrolling DOWN until ".*Christmas" is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering disabled COMPLETED
+19:22:01.121 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on ".*Christmas" RUNNING
+19:22:01.503 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, Christmas, title=, value=, text=, hintText=, resource-id=, bounds=[111,535][229,569], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=111, y=535, width=118, height=34))
+19:22:01.832 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via stabilised hierarchy (null settle after a scroll)
+19:22:02.211 [ INFO] maestro.Maestro.refreshElementUntilStable-Hkttul8: Element is still moving (null -> Bounds(x=111, y=535, width=118, height=34)). Waiting for its position to settle.
+19:22:03.006 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (170, 552) using hierarchy based logic for wait
+19:22:03.007 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:22:03.007 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:04.019 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:22:04.019 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on ".*Christmas" COMPLETED
+19:22:04.019 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Save" RUNNING
+19:22:04.412 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Save, title=, value=, text=, hintText=, resource-id=, bounds=[342,90][382,110], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=342, y=90, width=40, height=20))
+19:22:04.751 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:22:04.753 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (362, 100) using hierarchy based logic for wait
+19:22:04.754 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:22:04.754 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:07.665 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:22:07.666 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Save" COMPLETED
+19:22:07.667 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:22:07.673 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:22:07.684 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:22:07.684 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:08.003 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:22:08.003 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:09.562 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:22:09.567 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on (Optional) "Not Now" RUNNING
+19:22:17.073 [ INFO] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandWarned: Element not found: Text matching regex: Not Now
+19:22:17.428 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:22:17.449 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:17.669 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on (Optional) "Not Now" WARNED
+19:22:17.670 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Garage, Shelf 2.*" is visible RUNNING
+19:22:18.067 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Garage, Shelf 2.*" is visible COMPLETED
+19:22:18.068 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 02-new-tote RUNNING
+19:22:18.069 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:22:18.070 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:18.283 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 02-new-tote COMPLETED
+19:22:18.283 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Add an item.*" RUNNING
+19:22:18.657 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, title=, value=, text=, hintText=Add an item (e.g. 3 beach towels), resource-id=, bounds=[65,316][277,367], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=65, y=316, width=212, height=51))
+19:22:19.016 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:22:19.018 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (171, 341) using hierarchy based logic for wait
+19:22:19.018 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:22:19.019 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:22:59.908 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:22:59.920 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Add an item.*" COMPLETED
+19:22:59.928 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:22:59.930 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:22:59.931 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:22:59.931 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:23:01.644 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:23:01.864 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:23:14.099 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:23:14.141 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:23:16.054 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:23:16.054 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:23:17.285 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:23:17.285 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text 3 strings of lights RUNNING
+19:23:17.289 [ INFO] maestro.Maestro.inputText: Inputting text: 3 strings of lights
+19:23:27.525 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text 3 strings of lights COMPLETED
+19:23:27.558 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:23:27.559 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:23:28.852 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:23:28.853 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:23:28.866 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:23:28.867 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:23:28.867 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:23:31.677 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:23:32.188 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:23:58.721 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:23:58.754 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Add an item.*" RUNNING
+19:23:59.832 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, title=, value=, text=, hintText=Add an item (e.g. 3 beach towels), resource-id=, bounds=[65,316][277,367], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=65, y=316, width=212, height=51))
+19:24:01.350 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:24:01.389 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (171, 341) using hierarchy based logic for wait
+19:24:01.390 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:01.390 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:03.958 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:24:03.972 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Add an item.*" COMPLETED
+19:24:03.973 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text Extension cord x2 RUNNING
+19:24:03.973 [ INFO] maestro.Maestro.inputText: Inputting text: Extension cord x2
+19:24:06.032 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text Extension cord x2 COMPLETED
+19:24:06.141 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:24:06.141 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:24:07.002 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:24:07.003 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:24:07.004 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:24:07.004 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:07.005 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:07.950 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:07.950 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:18.185 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:24:18.188 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Add an item.*" RUNNING
+19:24:18.780 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, title=, value=, text=, hintText=Add an item (e.g. 3 beach towels), resource-id=, bounds=[65,316][277,367], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=65, y=316, width=212, height=51))
+19:24:19.853 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:24:19.868 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (171, 341) using hierarchy based logic for wait
+19:24:19.912 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:19.913 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:24.065 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:24:24.079 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Add an item.*" COMPLETED
+19:24:24.079 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text Timer RUNNING
+19:24:24.079 [ INFO] maestro.Maestro.inputText: Inputting text: Timer
+19:24:25.614 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text Timer COMPLETED
+19:24:25.614 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:24:25.614 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:24:26.717 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:24:26.726 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:24:26.753 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:24:26.753 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:26.753 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:28.041 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:28.041 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:33.133 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:24:33.139 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Add an item.*" RUNNING
+19:24:33.652 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, title=, value=, text=, hintText=Add an item (e.g. 3 beach towels), resource-id=, bounds=[65,316][277,367], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=65, y=316, width=212, height=51))
+19:24:35.268 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:24:35.269 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (171, 341) using hierarchy based logic for wait
+19:24:35.283 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:35.283 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:37.426 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:24:37.427 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Add an item.*" COMPLETED
+19:24:37.427 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text 2024 tax papers RUNNING
+19:24:37.428 [ INFO] maestro.Maestro.inputText: Inputting text: 2024 tax papers
+19:24:40.031 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text 2024 tax papers COMPLETED
+19:24:40.033 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:24:40.035 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:24:42.865 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:24:42.866 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:24:42.867 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:24:42.867 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:42.867 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:43.293 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:43.293 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:45.115 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:24:45.115 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Add an item.*" RUNNING
+19:24:45.619 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=, title=, value=, text=, hintText=Add an item (e.g. 3 beach towels), resource-id=, bounds=[65,316][277,367], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=65, y=316, width=212, height=51))
+19:24:46.082 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:24:46.085 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (171, 341) using hierarchy based logic for wait
+19:24:46.087 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:46.087 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:48.398 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:24:48.399 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Add an item.*" COMPLETED
+19:24:48.400 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Input text Strings of lights RUNNING
+19:24:48.400 [ INFO] maestro.Maestro.inputText: Inputting text: Strings of lights
+19:24:50.264 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Input text Strings of lights COMPLETED
+19:24:50.265 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press Enter key RUNNING
+19:24:50.265 [ INFO] maestro.Maestro.pressKey: Pressing key ENTER
+19:24:50.906 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press Enter key COMPLETED
+19:24:50.907 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end RUNNING
+19:24:50.908 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$54: Waiting for animation to end with timeout 15000
+19:24:50.908 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:50.908 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:51.227 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:51.227 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:53.715 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end COMPLETED
+19:24:53.718 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "What.s inside" RUNNING
+19:24:54.166 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=WHAT’S INSIDE, title=, value=, text=, hintText=, resource-id=, bounds=[16,288][125,304], enabled=true, focused=false, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=16, y=288, width=109, height=16))
+19:24:55.018 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+19:24:55.020 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (70, 296) using hierarchy based logic for wait
+19:24:55.021 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+19:24:55.021 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:24:57.024 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+19:24:57.032 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "What.s inside" COMPLETED
+19:24:57.034 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*2024 tax papers.*" is visible RUNNING
+19:25:14.864 [ERROR] maestro.orchestra.Orchestra.executeCommands: [Command execution] CommandFailed: Assertion is false: ".*2024 tax papers.*" is visible
+19:25:15.183 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+19:25:15.185 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+19:25:15.384 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*2024 tax papers.*" is visible FAILED

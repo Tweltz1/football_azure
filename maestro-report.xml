@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 Pro - iOS 26.5 - 8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F" tests="5" failures="2" time="941.486" timestamp="2027-01-01T19:20:38">
+    <testcase id="1-totes-items-search" name="1-totes-items-search" classname="1-totes-items-search" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/1-totes-items-search.yaml" time="290.954" timestamp="2027-01-01T19:20:38" status="ERROR">
+      <failure>Assertion is false: ".*2024 tax papers.*" is visible</failure>
+    </testcase>
+    <testcase id="2-labels-print" name="2-labels-print" classname="2-labels-print" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/2-labels-print.yaml" time="191.154" timestamp="2027-01-01T19:25:29" status="SUCCESS"/>
+    <testcase id="3-snap-account-limits" name="3-snap-account-limits" classname="3-snap-account-limits" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/3-snap-account-limits.yaml" time="25.306" timestamp="2027-01-01T19:28:40" status="ERROR">
+      <failure>Element not found: Text matching regex: .*Camping gear.*</failure>
+    </testcase>
+    <testcase id="4-free-limit" name="4-free-limit" classname="4-free-limit" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/4-free-limit.yaml" time="376.478" timestamp="2027-01-01T19:29:05" status="SUCCESS"/>
+    <testcase id="5-tote-key" name="5-tote-key" classname="5-tote-key" file="/Users/runner/work/football_azure/football_azure/totetrack-app/e2e/flows/5-tote-key.yaml" time="57.196" timestamp="2027-01-01T19:35:22" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
