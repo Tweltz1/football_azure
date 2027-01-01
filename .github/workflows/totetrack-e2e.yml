@@ -160,7 +160,7 @@ jobs:
           xcrun simctl io "$DEV" screenshot "$OUT/final-screen.png" || true
           cp -R "$DATA/Documents/e2e" "$OUT/app-files" || { echo "No Documents/e2e folder"; mkdir -p "$OUT/app-files"; }
           python3 -m venv "$RUNNER_TEMP/py"
-          "$RUNNER_TEMP/py/bin/pip" -q install opencv-python-headless pymupdf numpy
+          "$RUNNER_TEMP/py/bin/pip" -q install opencv-python-headless pymupdf numpy zxing-cpp
           "$RUNNER_TEMP/py/bin/python" e2e/check_outputs.py "$OUT/app-files" "$OUT/pdf-pages" | tee "$OUT/checks.txt"
 
       # Also kept on the totetrack-e2e-results branch (screenshots, PDF page pictures, report), easy to open.
