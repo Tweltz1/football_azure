@@ -67,11 +67,11 @@ export default function MockDraft({ league }) {
   const done = picks && n >= total;
   const onClock = picks && !done ? snakeTeam(n, teams) : null;
   const taken = useMemo(() => new Set((picks || []).map((p) => p.player.id)), [picks]);
-  // With more teams than playoff kickers or defenses, those can be taken twice once all are gone (same as the real draft).
+  // Once every player at a position is gone, that position can be taken twice (same as the real draft).
   const available = useMemo(() => {
     const all = (data?.players || []).slice().sort((a, b) => a.rank - b.rank);
     const left = all.filter((p) => !taken.has(p.id));
-    const shared = ['K', 'DEF'].filter((pos) => !left.some((p) => p.position === pos));
+    const shared = POSITIONS.slice(1).filter((pos) => !left.some((p) => p.position === pos));
     return shared.length ? [...left, ...all.filter((p) => taken.has(p.id) && shared.includes(p.position))] : left;
   }, [data, taken]);
   const usedBy = (team) => (picks || []).filter((p) => p.team === team).map((p) => p.slot);

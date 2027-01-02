@@ -44,6 +44,10 @@ try {
   let r = await fetch(`${API}/nfl/2026`);
   const race = await r.json().catch(() => null);
   check('public NFL playoff race answers', r.status === 200 && race?.teams?.length === 32, `HTTP ${r.status}`);
+  const inNow = (race?.teams || []).filter((t) => t.seed && t.seed <= 7);
+  results.push(`INFO  playoff spots today: ${inNow.map((t) => `${t.conf}${t.seed} ${t.team} ${t.record}${t.clinch ? ` (${t.clinch})` : ''}`).join(', ')}`);
+  results.push(`INFO  games left per ESPN: ${(race?.games || []).length}; odds from ${race?.oddsFrom}`);
+  check('7 teams in each conference, seeds 1-7 once each', ['AFC', 'NFC'].every((c) => inNow.filter((t) => t.conf === c).map((t) => t.seed).sort().join() === '1,2,3,4,5,6,7'));
 
   r = await call('org', 'POST', '', { name: `QA live check ${stamp} (delete me)` });
   leagueId = r.data?.id;
@@ -67,9 +71,13 @@ try {
   r = await call('org', 'POST', `/${leagueId}/bowls/random`, {}); L = r.data;
   check('bowl draw', r.status === 200 && L.teams.every((t) => t.bowl));
   const open = L.settings.bowls.find((b) => !L.teams.some((t) => t.bowl === b) && !(L.bowlGames || []).some((g) => g.name === b && (g.state !== 'pre' || Date.parse(g.date) <= Date.now())));
-  if (open) { r = await call('a', 'POST', `/${leagueId}/bowls/pick`, { bowl: open }); check('member switches bowl game', r.status === 200, typeof r.data === 'string' ? r.data : ''); }
+  // A game that kicked off is locked in, so late in bowl season the draw can hand out games that can't be switched or traded.
+  const startedGame = (name) => (L.bowlGames || []).some((g) => g.name === name && (g.state !== 'pre' || Date.parse(g.date) <= Date.now()));
+  const bowlOf = (key) => L.teams.find((t) => t.ownerId === users[key].id).bowl;
+  const expected = (name, res, locked) => check(locked ? `${name}: refused, the game already kicked off` : name, locked ? res.status === 400 && /kicked off|locked in/.test(res.data) : res.status === 200, typeof res.data === 'string' ? res.data : '');
+  if (open) { const locked = startedGame(bowlOf('a')); r = await call('a', 'POST', `/${leagueId}/bowls/pick`, { bowl: open }); expected('member switches bowl game', r, locked); if (r.status === 200) L = r.data; }
   const ta = L.teams.find((t) => t.ownerId === users.a.id), tb = L.teams.find((t) => t.ownerId === users.b.id);
-  r = await call('a', 'POST', `/${leagueId}/bowls/offer`, { toTeamId: tb.id }); check('member offers a trade', r.status === 200, typeof r.data === 'string' ? r.data : '');
+  r = await call('a', 'POST', `/${leagueId}/bowls/offer`, { toTeamId: tb.id }); expected('member offers a trade', r, startedGame(bowlOf('a')) || startedGame(bowlOf('b')));
   const offer = (r.data.bowlOffers || [])[0];
   if (offer) { r = await call('b', 'POST', `/${leagueId}/bowls/answer`, { offerId: offer.id, accept: true }); check('other member accepts the trade', r.status === 200); }
   r = await call('org', 'POST', `/${leagueId}/bowls/reset`, {}); check('organizer resets bowl games', r.status === 200 && r.data.teams.every((t) => !t.bowl));
@@ -155,6 +163,46 @@ try {
     }
   } finally {
     await browser.close();
+  }
+
+  // A whole draft on the live server: everyone picks for their own team, two taps at once, then the clock alone.
+  await call('org', 'POST', `/${leagueId}/settings`, { pickSeconds: 0, autoStart: false });
+  r = await call('org', 'POST', `/${leagueId}/start`, {}); L = r.data; check('full draft starts', r.status === 200 && L.draft?.status === 'live', typeof r.data === 'string' ? r.data : '');
+  if (r.status === 200) {
+    const slots = L.settings.slots; const who = (tid) => Object.keys(users).find((k) => users[k].id === L.teams.find((t) => t.id === tid).ownerId);
+    const fits = (tid, p) => { const left = [...slots]; for (const x of L.draft.picks) if (x.teamId === tid) left.splice(left.indexOf(x.slot), 1); return left.includes(p.position) || (['RB', 'WR', 'TE'].includes(p.position) && left.includes('FLX')); };
+    let refused = 0; let clash = '';
+    for (let i = 0; i < L.totalPicks - 2; i++) {
+      const tid = L.onClock; const key = who(tid); const n = L.draft.picks.length;
+      const fit = (await call(key, 'GET', `/${leagueId}/players`)).data.filter((p) => fits(tid, p));
+      const shots = i === 4 ? await Promise.all([call(key, 'POST', `/${leagueId}/pick`, { playerId: fit[0].id, n }), call('org', 'POST', `/${leagueId}/pick`, { playerId: fit[1].id, n })]) : [await call(key, 'POST', `/${leagueId}/pick`, { playerId: fit[0].id, n })];
+      if (i === 4) clash = shots.map((x) => x.status).sort().join();
+      const good = shots.find((x) => x.status === 200); if (!good) refused++;
+      L = good ? good.data : (await call('org', 'GET', `/${leagueId}`)).data;
+    }
+    check('every pick saved on the live server', refused === 0 && L.draft.picks.length === L.totalPicks - 2, `${L.draft.picks.length} of ${L.totalPicks}`);
+    check('two taps at once: one pick', clash === '200,409', clash);
+    // Nobody has the league open now: the server's own minute timer has to make the last two picks.
+    await call('org', 'POST', `/${leagueId}/settings`, { pickSeconds: 5 });
+    await call('org', 'POST', `/${leagueId}/pause`, {}); await call('org', 'POST', `/${leagueId}/pause`, { resume: true });
+    await sleep(200_000);
+    const row = await sql(`select data->'draft'->>'status' as status, jsonb_array_length(data->'draft'->'picks') as picks from playoff_leagues where id = '${createdId}'`);
+    check('the clock finishes the draft with nobody watching', row?.[0]?.status === 'done' && Number(row[0].picks) === L.totalPicks, JSON.stringify(row));
+    L = (await call('a', 'GET', `/${leagueId}`)).data;
+    check('every roster is full, no player twice, a grade for each team', L.teams.every((t) => L.draft.picks.filter((p) => p.teamId === t.id).length === slots.length) && new Set(L.draft.picks.map((p) => p.player.id)).size === L.totalPicks && L.grades?.length === L.teams.length);
+    const b2 = await chromium.launch();
+    try {
+      const ctx = await b2.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+      await ctx.addInitScript(([k, s]) => { localStorage.setItem(k, JSON.stringify(s)); }, [`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`, users.a.session]);
+      const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+      await page.goto(`https://hood-league.com/playoffs/${leagueId}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('nav.playoff-tabbar button', { hasText: 'Standings' }).first().click({ timeout: 15000 });
+      await page.getByRole('tab', { name: 'Bracket' }).or(page.getByRole('button', { name: 'Bracket' })).first().click({ timeout: 10000 });
+      await page.locator('.bracket-card .bk-champ').waitFor({ state: 'visible', timeout: 15000 });
+      const names = await page.locator('.bracket-card .bk-afc .bk-game.is-bye strong, .bracket-card .bk-nfc .bk-game.is-bye strong').allInnerTexts().catch(() => []);
+      check('bracket page shows the league\'s field and a champion', errors.length === 0, `byes ${names.join(' ')}; ${(await page.locator('.bk-champ').innerText()).replace(/\n/g, ' ')} ${errors[0] || ''}`);
+      await ctx.close();
+    } finally { await b2.close(); }
   }
 
   r = await call('a', 'DELETE', `/${leagueId}`); check('member cannot delete the league', r.status === 403);

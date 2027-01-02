@@ -2281,3 +2281,70 @@ test('injured reserve: auto-pick takes one only from the queue, and the list put
   const healthyLast = Math.max(...listed.filter((p) => !p.ir).map((p) => p.rank));
   assert.ok(reserve.every((p) => p.rank > healthyLast && p.position !== 'K'), 'injured reserve sits below everyone healthy');
 });
+
+const SEEDS14 = ['BUF', 'KC', 'JAX', 'CIN', 'DEN', 'PIT', 'NE'].map((team, i) => ({ team, seed: i + 1, conf: 'AFC' as const }))
+  .concat(['SF', 'CHI', 'NYG', 'CAR', 'DET', 'MIN', 'LAR'].map((team, i) => ({ team, seed: i + 1, conf: 'NFC' as const })) as never);
+const fullRace = (seeds = SEEDS14) => ({ season: 2026, updatedAt: '', oddsFrom: null, teams: seeds.map((s) => ({ ...s, name: s.team, division: '', wins: 11, losses: 6, ties: 0, record: '11-6', clinch: 'x', status: 'wildcard', playoffPct: 100, superBowlPct: null, winSuperBowlPct: null })) }) as unknown as NflRace;
+const nTeams = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `T${i + 1}` }));
+
+test('too few NFL teams set: the draft says why instead of starting, and the field fills in once it is final', async () => {
+  const w = world({ players: getPlayoffPlayers });
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: nTeams(12) });
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: [{ team: 'SF', seed: 0, conf: 'NFC' }] });
+  const r = await w.call('boss', 'POST', `playoff/${id}/start`);
+  assert.equal(r!.status, 400);
+  assert.match(String(r!.body), /12 teams need 12 quarterbacks .* only has \d+\. Fill in the rest/);
+  w.setRace(fullRace());
+  const l = (await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague;
+  assert.equal(l.settings.playoffTeams.length, 14);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/start`))!.status, 200);
+  // Eight teams picked on purpose (a league that starts in the Divisional round) stay as set.
+  await w.call('boss', 'POST', `playoff/${id}/reset`);
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { playoffTeams: SEEDS14.filter((s) => s.seed <= 4) });
+  assert.equal(((await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague).settings.playoffTeams.length, 8);
+  assert.equal((await w.call('boss', 'POST', `playoff/${id}/start`))!.status, 200);
+});
+
+test('a 40-team league never freezes: a position with nobody left can be drafted twice, never twice on one team', async () => {
+  const w = world({ players: getPlayoffPlayers });
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: nTeams(40) });
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['TE', 'TE', 'FLX', 'K'], playoffTeams: SEEDS14 });
+  await w.call('boss', 'POST', `playoff/${id}/start`);
+  let l!: PlayoffLeague;
+  for (let i = 0; i < 160; i++) { const r = await w.call('boss', 'POST', `playoff/${id}/pick`, { auto: true }); assert.equal(r!.status, 200, String(r!.body)); l = r!.body as PlayoffLeague; }
+  assert.equal(l.draft.status, 'done');
+  for (const t of l.teams) { const ids = l.draft.picks.filter((p) => p.teamId === t.id).map((p) => p.player.id); assert.equal(new Set(ids).size, 4); }
+});
+
+test('clearing the draft after its set time does not start it again on its own; a new time does', async () => {
+  const w = world();
+  const id = 'league123';
+  await w.call('boss', 'POST', 'playoff', { name: 'P', season: 2026 });
+  await w.call('boss', 'POST', `playoff/${id}/teams`, { teams: [{ name: 'A' }, { name: 'B' }] });
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { slots: ['QB'], draftStartAt: '2027-01-08T22:59:00Z', playoffTeams: [{ team: 'BUF', seed: 1, conf: 'AFC' }, { team: 'KC', seed: 2, conf: 'AFC' }] });
+  const status = async () => ((await w.call('boss', 'GET', `playoff/${id}`))!.body as PlayoffLeague).draft.status;
+  assert.equal(await status(), 'live');
+  w.tick(5 * 60_000);
+  await w.call('boss', 'POST', `playoff/${id}/reset`);
+  w.tick(60_000);
+  assert.equal(await status(), 'setup');
+  await w.call('boss', 'POST', `playoff/${id}/settings`, { draftStartAt: '2027-01-08T23:30:00Z' });
+  assert.equal(await status(), 'setup');
+  w.tick(30 * 60_000);
+  assert.equal(await status(), 'live');
+});
+
+test('knocked-out teams stay in the order they lost when ESPN misses a round', async () => {
+  const g = (id: string, win: string, lose: string) => ({ id, date: '2027-01-16T18:00:00Z', status: { type: { completed: true, state: 'post' } }, competitions: [{ competitors: [{ homeAway: 'home', winner: true, score: '24', team: { abbreviation: win } }, { homeAway: 'away', winner: false, score: '10', team: { abbreviation: lose } }] }] });
+  const boards: Record<string, unknown[]> = { 1: [g('1', 'BUF', 'NE')], 2: [g('2', 'KC', 'BUF')] };
+  const l = { season: 2026, eliminated: [] as string[], nflGames: [] } as unknown as PlayoffLeague;
+  const from = (down: string) => async (url: string) => { const w = /week=(\d)/.exec(url)![1]; if (w === down) throw new Error('offline'); return { events: boards[w] ?? [] }; };
+  await syncNflResults(l, from('1'));
+  assert.deepEqual(l.eliminated, ['BUF']);
+  await syncNflResults(l, from(''));
+  assert.deepEqual(l.eliminated, ['NE', 'BUF']);
+});
