@@ -176,6 +176,8 @@ export interface PlayoffLeague {
     pausedLeft?: number | null;
     /** The organizer paused the draft: only the organizer can pick until it resumes. Works with or without a timer. */
     hold?: boolean;
+    /** When the organizer last went back to setup (cleared the draft or restored a copy from before it). */
+    clearedAt?: string;
     /** Expected playoff games per NFL team (FPI odds) when the draft ended, so draft grades don't drift. */
     teamGames?: Record<string, number>;
     /** When the draft first finished: the "draft grades are in" alert goes out then, not again after an undo and re-pick. */
@@ -504,27 +506,58 @@ export function clockLeft(l: PlayoffLeague, nowMs: number): number | null {
   return Math.max(0, secs - Math.floor((nowMs - Date.parse(l.draft.clockAt)) / 1000));
 }
 
-/**
- * Kickers and defenses can be drafted twice once every one on a playoff team is taken: with 15+ teams there are
- * more fantasy teams than the 14 playoff defenses.
- */
 /** Renumbers ranks 1..n in the order of the overall rank, for a pool of playoff-team players. */
 export function playoffRanks<T extends { rank: number }>(list: T[]): T[] {
   return list.slice().sort((a, b) => (a.rank || 9999) - (b.rank || 9999)).map((p, i) => ({ ...p, rank: i + 1 }));
 }
 
+/**
+ * Positions that can be drafted twice because every player at them on a playoff team is taken. Kickers and defenses get
+ * there with 15+ teams (14 playoff defenses); the others only in very big leagues, where the draft would otherwise
+ * freeze with nobody left for a team's open spot.
+ */
 export function sharedPositions(l: PlayoffLeague, pool: Player[]): Set<string> {
   const teams = new Set(l.settings.playoffTeams.map((t) => t.team));
   const taken = new Set(l.draft.picks.map((p) => p.player.id));
   const out = new Set<string>();
-  for (const pos of ['K', 'DEF']) {
-    const left = pool.some((p) => slotPos(p.position) === pos && teams.has(p.team) && !taken.has(p.id));
-    if (!left) out.add(pos);
+  const gone = (pos: string) => !pool.some((p) => slotPos(p.position) === pos && teams.has(p.team) && !taken.has(p.id));
+  for (const pos of ['K', 'DEF']) if (gone(pos)) out.add(pos);
+  // The others only while someone still has a spot nobody left can fill.
+  const open = new Set<string>();
+  for (const teamId of l.draft.order ?? []) {
+    const left = [...l.settings.slots];
+    for (const p of l.draft.picks) if (p.teamId === teamId) { const i = left.indexOf(p.slot); if (i >= 0) left.splice(i, 1); }
+    for (const s of left) open.add(s);
   }
+  const noFlex = open.has('FLX') && FLEX_OK.every(gone);
+  for (const pos of ['QB', ...FLEX_OK]) if ((open.has(pos) && gone(pos)) || (noFlex && FLEX_OK.includes(pos))) out.add(pos);
   return out;
 }
 
-/** True when this team already has this exact player (a shared kicker or defense can't go to the same team twice). */
+/**
+ * Why the NFL playoff teams that are set can't fill everyone's roster, or null when they can. A league with one team
+ * saved by mistake would otherwise start and run out of players.
+ */
+export function fieldShort(l: PlayoffLeague, pool: Player[]): string | null {
+  const field = new Set(l.settings.playoffTeams.map((t) => t.team));
+  const have = (...pos: string[]) => pool.filter((p) => field.has(p.team) && pos.includes(slotPos(p.position))).length;
+  const spots = (...types: string[]) => l.settings.slots.filter((s) => types.includes(s)).length;
+  const nfl = `the ${field.size} NFL playoff team${field.size === 1 ? '' : 's'} picked in Setup`;
+  const fix = field.size < 14 ? 'Fill in the rest of the NFL playoff teams first.' : 'Use fewer roster spots or fewer teams.';
+  for (const [pos, name] of [['QB', 'quarterbacks'], ['RB', 'running backs'], ['WR', 'receivers'], ['TE', 'tight ends']]) {
+    const need = spots(pos) * l.teams.length;
+    if (need > have(pos)) return `${l.teams.length} teams need ${need} ${name} and ${nfl} only ${field.size === 1 ? 'has' : 'have'} ${have(pos)}. ${fix}`;
+  }
+  const need = spots('RB', 'WR', 'TE', 'FLX') * l.teams.length;
+  if (need > have('RB', 'WR', 'TE')) return `${l.teams.length} teams need ${need} running backs, receivers and tight ends and ${nfl} only ${field.size === 1 ? 'has' : 'have'} ${have('RB', 'WR', 'TE')}. ${fix}`;
+  // Kickers and defenses can be shared, but never twice on one team.
+  for (const [pos, name] of [['K', 'kickers'], ['DEF', 'defenses']]) {
+    if (spots(pos) > have(pos)) return `Each team needs ${spots(pos)} ${name} and ${nfl} only ${field.size === 1 ? 'has' : 'have'} ${have(pos)}. ${fix}`;
+  }
+  return null;
+}
+
+/** True when this team already has this exact player (a shared player can't go to the same team twice). */
 const hasPlayer = (l: PlayoffLeague, teamId: string, playerId: string) => l.draft.picks.some((p) => p.teamId === teamId && p.player.id === playerId);
 
 /** The best-ranked player left that fits one of the team's open spots (players from playoff teams only). */
@@ -789,7 +822,21 @@ export async function syncNflResults(l: PlayoffLeague, fetchJson: FetchJson): Pr
       }
     }
   }
+  l.eliminated = inOrderOut(l, l.eliminated);
   return reached;
+}
+
+/**
+ * Knocked-out teams in the order they lost. The bracket page tells who won a game between two teams that are both out
+ * by who went out later, so a round ESPN failed to send on time must not land at the end of the list.
+ */
+export function inOrderOut(l: PlayoffLeague, teams: string[]): string[] {
+  const lostIn = new Map<string, number>();
+  for (const g of l.nflGames ?? []) {
+    if (g.state !== 'post' || g.homeScore == null || g.awayScore == null || g.homeScore === g.awayScore) continue;
+    lostIn.set(g.homeScore < g.awayScore ? g.home : g.away, ROUNDS.indexOf(g.round));
+  }
+  return [...new Set(teams)].sort((a, b) => (lostIn.get(a) ?? -1) - (lostIn.get(b) ?? -1));
 }
 
 /** Once a round is over, its challenges go to the stats leader (kept up to date for stat fixes) unless the organizer picked. */
@@ -1062,7 +1109,7 @@ function needsOutsideRefresh(league: PlayoffLeague, deps: PlayoffDeps, now: Date
   const bowlSeason = month === 11 || month === 0 || month === 10;
   if (league.draft.status === 'setup') {
     const bowlsStale = !league.bowlsTriedAt || now.getTime() - Date.parse(league.bowlsTriedAt) > BOWL_CHECK_MS;
-    return (bowlSeason && bowlsStale) || (!league.playoffTeamsManual && !!deps.nflRace);
+    return (bowlSeason && bowlsStale) || ((!league.playoffTeamsManual || halfSet(league, deps.players?.() ?? [])) && !!deps.nflRace);
   }
   return league.draft.status === 'done' && (!league.pointsUpdatedAt || now.getTime() - Date.parse(league.pointsUpdatedAt) > every);
 }
@@ -1080,9 +1127,9 @@ async function syncOutside(league: PlayoffLeague, ctx: { now: () => Date; fetchJ
     league.bowlsTriedAt = now.toISOString();
     dirty = true;
   }
-  if (league.draft.status === 'setup' && !league.playoffTeamsManual && deps.nflRace) {
+  if (league.draft.status === 'setup' && (!league.playoffTeamsManual || halfSet(league, deps.players?.() ?? [])) && deps.nflRace) {
     const race = await deps.nflRace(league.season).catch(() => null);
-    if (race && autoFillPlayoffTeams(league, race, now.toISOString())) dirty = true;
+    if (race && autoFillPlayoffTeams(league, race, now.toISOString(), deps.players?.())) dirty = true;
   }
   if (league.draft.status === 'done' && stale) {
     await refreshAll(league, ctx.fetchJson);
@@ -1115,11 +1162,11 @@ async function viewFor(deps: PlayoffDeps, l: PlayoffLeague, userId: string, nowM
 /** The draft room opens this long before the set start time. */
 export const ROOM_OPEN_MS = 30 * 60 * 1000;
 /** Why the draft can't start yet, or null when it can. */
-function cantStart(l: PlayoffLeague) {
+function cantStart(l: PlayoffLeague, pool?: Player[]) {
   if (l.draft.status !== 'setup') return 'The draft already started.';
   if (l.teams.length < 2) return 'Add at least 2 teams first.';
   if (!l.settings.playoffTeams.length) return 'Pick the NFL playoff teams first.';
-  return null;
+  return pool ? fieldShort(l, pool) : null;
 }
 function startDraft(l: PlayoffLeague, nowIso: string) {
   followBowlScores(l);
@@ -1131,10 +1178,12 @@ function startDraft(l: PlayoffLeague, nowIso: string) {
  * Starts the draft at its set time (unless the organizer turned that off). Only within 3 hours of the time,
  * so a league nobody opened for days doesn't start itself out of the blue. True when it started.
  */
-export function autoStartIfDue(l: PlayoffLeague, now: Date) {
+export function autoStartIfDue(l: PlayoffLeague, now: Date, pool?: Player[]) {
   const at = Date.parse(l.settings.draftStartAt ?? '');
-  if (!Number.isFinite(at) || l.settings.autoStart === false || cantStart(l)) return false;
+  if (!Number.isFinite(at) || l.settings.autoStart === false || cantStart(l, pool)) return false;
   const ms = now.getTime();
+  // The organizer cleared the draft after it started: it waits for Start or a new time, not this same one again.
+  if (Date.parse(l.draft.clearedAt ?? '') >= at) return false;
   if (ms < at || ms > at + 3 * 3600 * 1000) return false;
   startDraft(l, now.toISOString());
   return true;
@@ -1675,12 +1724,15 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     }
     const clockBefore = clockKey(league);
     const cardBefore = cardKey(league);
-    const started = autoStartIfDue(league, ctx.now());
+    // The final seeds go in here too, so a draft that starts on its own doesn't use the ones from the last visit.
+    const raceNow = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID) ? null : races.get(league.season) ?? null;
+    const fieldMoved = !!raceNow && autoFillPlayoffTeams(league, raceNow, ctx.now().toISOString(), pool ?? undefined);
+    const started = autoStartIfDue(league, ctx.now(), pool ?? undefined);
     // Time ran out with nobody's screen open: make the pick, so the draft (and the next team's alert) keeps going.
     const autoPicked = !started && league.draft.status === 'live' && !!pool && autoPickIfExpired(league, pool, ctx.now());
     if (autoPicked) await snapTeamGames(league, deps);
     const moved = started || autoPicked;
-    const race = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID) ? null : races.get(league.season) ?? null;
+    const race = raceNow;
     const clinched = newClinches(league, race);
     let bowlsSynced = false;
     const isDemo = league.id === (deps.demoLeagueId ?? DEMO_LEAGUE_ID);
@@ -1701,7 +1753,7 @@ export async function playoffTick(ctx: { now: () => Date; fetchJson: FetchJson }
     const roundNews = over.length ? roundAlerts(finalBefore, league) : [];
     const bowlNews = isDemo ? [] : bowlAlerts(league, nowMs);
     const notes = [...draftReminders(league, nowMs), ...kickoffAlerts(league, nowMs), ...gameOverAlerts(league, over, !roundNews.length), ...roundNews, ...(moved ? draftAlerts(clockBefore, league, null) : [])];
-    if (!moved && !bowlsSynced && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
+    if (!moved && !bowlsSynced && !fieldMoved && JSON.stringify(league.reminders ?? {}) === before && JSON.stringify(league.nflGames ?? []) === gamesBefore) continue;
     // Send only what this pass saved, so two passes never double up.
     if (!(await deps.store.put(league, version, membersOf(league)).catch(() => false))) continue;
     await sendAlerts(deps, notes);
@@ -2078,16 +2130,24 @@ export const fieldClinched = (race: NflRace) => {
   return field.every((t) => t.clinch && t.clinch !== 'e') || race.teams.every((t) => t.wins + t.losses + t.ties >= 17);
 };
 
-/** Fills the league's NFL playoff teams from the live standings once every spot is clinched, unless the organizer set them. */
-export function autoFillPlayoffTeams(l: PlayoffLeague, race: NflRace, now: string): boolean {
-  if (l.playoffTeamsManual || l.draft.status !== 'setup' || !fieldClinched(race)) return false;
+/**
+ * Fills the league's NFL playoff teams from the live standings once every spot is clinched, unless the organizer set
+ * them. Teams set by hand that are too few to draft from (one saved by mistake) are filled in too.
+ */
+export function autoFillPlayoffTeams(l: PlayoffLeague, race: NflRace, now: string, pool?: Player[]): boolean {
+  if (l.draft.status !== 'setup' || !fieldClinched(race)) return false;
+  if (l.playoffTeamsManual && !(pool && halfSet(l, pool))) return false;
   const next = projectedField(race);
   const key = (x: PlayoffTeamSeed[]) => x.map((t) => `${t.conf}${t.seed}${t.team}`).sort().join();
   if (key(next) === key(l.settings.playoffTeams)) return false;
   l.settings.playoffTeams = next;
+  l.playoffTeamsManual = false;
   l.playoffTeamsAutoAt = now;
   return true;
 }
+
+/** The organizer set some NFL playoff teams by hand, but not enough of them to draft from. */
+const halfSet = (l: PlayoffLeague, pool: Player[]) => l.teams.length > 1 && l.settings.playoffTeams.length < 14 && !!fieldShort(l, pool);
 
 /** The draft as a calendar file (name and time only, nothing private), with reminders 1 hour and 10 minutes ahead.
  *  Null when no draft time is set. */
@@ -2217,7 +2277,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     const cardBefore = cardKey(league);
     // Opening the link adds the league to your list.
     if (!membersOf(league).includes(userId)) { league.viewers.push(userId); dirty = true; }
-    if (autoStartIfDue(league, ctx.now())) dirty = true;
+    if (autoStartIfDue(league, ctx.now(), deps.players?.())) dirty = true;
     if (league.draft.status === 'live' && autoPickIfExpired(league, poolOf(ctx, deps), ctx.now())) dirty = true;
     if (await snapTeamGames(league, deps)) dirty = true;
     if (!league.joinCode) { league.joinCode = (deps.newJoinCode ?? newJoinCode)(); dirty = true; }
@@ -2653,7 +2713,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     case 'start':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
-        const why = cantStart(l);
+        const why = cantStart(l, deps.players?.());
         if (why) return bad(why);
         startDraft(l, now());
       });
@@ -2716,6 +2776,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
         Object.assign(l, clone(backup.league), keep);
         // A live draft restarts the clock for the team that's up, so nobody gets auto-picked right away.
         if (l.draft.status === 'live') { l.draft.clockAt = l.draft.hold ? null : now(); l.draft.pausedLeft = null; }
+        if (l.draft.status === 'setup') l.draft.clearedAt = now();
       });
     }
     case 'pause':
@@ -2895,7 +2956,7 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
     case 'reset':
       return mutate(ctx, deps, id, (l) => {
         if (!isComm(l)) return forbidden();
-        l.draft = { status: 'setup', order: l.draft.order, picks: [], startedAt: null, doneAt: null, clockAt: null, pausedLeft: null };
+        l.draft = { status: 'setup', order: l.draft.order, picks: [], startedAt: null, doneAt: null, clockAt: null, pausedLeft: null, clearedAt: now() };
         l.points = {}; l.yards = {}; l.plays = {}; l.pointsUpdatedAt = null;
       }).then(async (res) => { if (res.status === 200) await deps.reactions?.clear?.(id).catch(() => {}); return res; });
     case 'paid':
@@ -2938,7 +2999,8 @@ export async function playoffRoute(ctx: Ctx, deps: PlayoffDeps | null, method: s
       await refreshAll(copy, ctx.fetchJson);
       return mutate(ctx, deps, id, (l) => {
         l.points = copy.points; l.yards = copy.yards; l.plays = copy.plays; l.roundsFinal = copy.roundsFinal; l.pointsUpdatedAt = now();
-        l.eliminated = [...new Set([...l.eliminated, ...copy.eliminated])];
+        l.nflGames = copy.nflGames; l.sbKickoff = copy.sbKickoff;
+        l.eliminated = inOrderOut(l, [...l.eliminated, ...copy.eliminated]);
         if (!l.finalScore && copy.finalScore) l.finalScore = copy.finalScore;
         autoChallenges(l);
       });
